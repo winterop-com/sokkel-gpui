@@ -1,6 +1,7 @@
 //! The parts for the frame around a page: rail, bars, panels, notices, the command palette.
 
 mod banner;
+mod chip_bar;
 mod detail_pane;
 mod detail_sheet;
 mod document_tabs;
@@ -41,6 +42,7 @@ mod top_bar;
 mod tour;
 
 pub use banner::*;
+pub use chip_bar::*;
 pub use detail_pane::*;
 pub use detail_sheet::*;
 pub use document_tabs::*;

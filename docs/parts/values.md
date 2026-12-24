@@ -1,7 +1,7 @@
 # values
 
 - segmented: built.
-- checkbox-field: built, with the bare `Checkbox` and `CheckboxList`.
+- checkbox-field: built, with the bare `Checkbox` and `CheckboxList`, whose `columns` stands short names side by side.
 - switch-field: built, with the bare `Switch`.
 - number-field: built on `TypedField`, which the other typed fields share.
 - slider-field: built, with the bare `Slider`.

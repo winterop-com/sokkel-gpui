@@ -11,7 +11,7 @@ What sokkel-ui's packages hold that sokkel-design has no part for.
 ## Parts
 
 Built from sokkel-ui's own code because an app needed them. `make coverage` does not count them: one that gets a
-spec moves to its family's page. Their stories stand in `runs/`, `notes/` and `records/` under
+spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `records/` and `status/` under
 `examples/storybook/src/stories/`.
 
 | Part | sokkel-ui | What differs |
@@ -54,3 +54,10 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/` and `r
 | `TagChips` | `TagChips` | |
 | `marked_words` | `Highlight` | Marks each word of a query; `marked_text` marks the query as one. |
 | `wiki_links_in`, `tags_in`, `mentions_of` | `wikiLinksIn`, `tagsIn`, `mentionsOf` | Positions are bytes, as elsewhere in Rust. |
+| `Split` | `Split` | |
+| `ListRow`, `ListRows` | `ListRow`, `ListRows` | |
+| `PersonRow` | `PersonRow` | |
+| `ChipBar` | `ChipBar` | Its arrows page at once, where the web scrolls smoothly. |
+| `UptimeBar`, `format_uptime`, `overall_uptime` | `UptimeBar`, `formatUptime`, `overallUptime` | |
+| `DateTimeField` | `DateTimeField` | No seconds. Its value is the wall clock's words, `2026-11-18T09:00`; `instant` takes and gives a moment in a zone. |
+| `KpiRow` | `KpiRow` | In `sokkel-gpui-charts`. On a phone it always stands in rows; the web can have it scroll sideways instead. |

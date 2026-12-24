@@ -595,6 +595,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cd17eb909a8c6a894926bfcc3400a4bb0e732f5a57d37b1f14e8b29e329bace8"
 
 [[package]]
+name = "calendar"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "serde",
+ "serde_json",
+ "sokkel-gpui",
+ "sokkel-gpui-testkit",
+ "tidevann-shared",
+]
+
+[[package]]
 name = "calendrical_calculations"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -7,6 +7,7 @@
 pub use sokkel_gpui_testkit::{Held, Test, stage};
 
 mod base;
+mod calendar;
 mod chat;
 mod data;
 mod forms;
@@ -19,6 +20,7 @@ fn main() {
     sokkel_gpui_testkit::run(
         &[
             base::TESTS,
+            calendar::TESTS,
             chat::TESTS,
             data::TESTS,
             forms::TESTS,

@@ -3,12 +3,12 @@
 
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, ElementId, Pixels, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, ElementId, Pixels, Role, SharedString, Window, div, prelude::*, px};
 
 use super::own_width;
 use crate::{
-    Align, Button, ButtonVariant, ControlSize, Icon, IconButton, Menu, MenuItem, Side, TextRole, Tokens, icons, row,
-    text_width, tokens, widgets::dialog::Act, word,
+    Align, Button, ButtonVariant, ControlSize, Icon, IconButton, Menu, MenuItem, Side, TextExt, TextRole, Tokens,
+    icons, row, text_width, tokens, widgets::dialog::Act, word,
 };
 
 /// An action that is a button in the row and an entry in More.
@@ -178,9 +178,49 @@ fn fit(widths: &[f32], room: f32, more: f32) -> usize {
         .unwrap_or(0)
 }
 
+/// The title a toolbar names its content by, such as the month a calendar shows. As a child of the
+/// toolbar it takes the room the tools leave and is cut short where there is less.
+#[derive(IntoElement)]
+pub struct ToolbarTitle {
+    words: SharedString,
+    level: usize,
+}
+
+impl ToolbarTitle {
+    pub fn new(words: impl Into<SharedString>) -> Self {
+        Self {
+            words: words.into(),
+            level: 2,
+        }
+    }
+
+    /// Its level among the page's headings; 2 without one.
+    pub fn level(mut self, level: usize) -> Self {
+        self.level = level;
+        self
+    }
+}
+
+impl RenderOnce for ToolbarTitle {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = tokens(window, cx);
+        div()
+            .id("toolbar-title")
+            .role(Role::Heading)
+            .aria_level(self.level)
+            .aria_label(self.words.clone())
+            .min_w_0()
+            .flex_auto()
+            .truncate()
+            .text_role(&t, TextRole::DetailTitle)
+            .child(self.words)
+    }
+}
+
 #[derive(IntoElement)]
 pub struct Toolbar {
     id: ElementId,
+    title: Option<ToolbarTitle>,
     lead: Option<(AnyElement, Pixels)>,
     items: Vec<ToolbarItem>,
     menu: Vec<MenuItem>,
@@ -195,6 +235,11 @@ pub struct Toolbar {
     pane: bool,
 }
 
+/// The room the tools ask of the row before they go to a line of their own, and what they ask with a
+/// title among them.
+const ROOM: Pixels = px(96.0);
+const TITLED: Pixels = px(256.0);
+
 /// Narrower than this, a toolbar's search takes a line of its own.
 const NARROW: Pixels = px(448.0);
 
@@ -202,6 +247,7 @@ impl Toolbar {
     pub fn new(id: impl Into<ElementId>, items: impl IntoIterator<Item = ToolbarItem>) -> Self {
         Self {
             id: id.into(),
+            title: None,
             lead: None,
             items: items.into_iter().collect(),
             menu: Vec::new(),
@@ -215,6 +261,13 @@ impl Toolbar {
             children: Vec::new(),
             pane: false,
         }
+    }
+
+    /// A title in the items' own room, before them: the items fold for it, and the row keeps more
+    /// room for both.
+    pub fn title(mut self, title: ToolbarTitle) -> Self {
+        self.title = Some(title);
+        self
     }
 
     /// A part before the items that never folds, and the room kept for it.
@@ -293,13 +346,18 @@ impl RenderOnce for Toolbar {
         let children = std::mem::take(&mut self.children);
         let pane = self.pane;
         if search.is_none() && tail.is_none() && children.is_empty() && !pane {
-            return self.tools(window, cx).into_any_element();
+            return self.tools(None, window, cx).into_any_element();
         }
         let id = ElementId::from((self.id.clone(), "row"));
         let (width, ruler) = own_width(id.clone(), window, cx);
         let t = tokens(window, cx);
         let narrow = width.map_or(t.phone, |width| width < NARROW);
-        let some = self.lead.is_some() || self.primary.is_some() || !self.items.is_empty() || !self.menu.is_empty();
+        let room = if self.title.is_some() { TITLED } else { ROOM };
+        let some = self.title.is_some()
+            || self.lead.is_some()
+            || self.primary.is_some()
+            || !self.items.is_empty()
+            || !self.menu.is_empty();
         let field = div().flex_none().map(|field| match narrow {
             true => field.w_full(),
             false => field.w(px(256.0)),
@@ -315,7 +373,7 @@ impl RenderOnce for Toolbar {
             .child(ruler)
             .children(search.map(|search| field.child(search)))
             .children(children)
-            .children(some.then(|| self.tools(window, cx)))
+            .children(some.then(|| self.tools(Some(room), window, cx)))
             .children(tail.map(|tail| row().ml_auto().min_w_0().flex_wrap().gap(px(GAP)).child(tail)));
         if !pane {
             return line.into_any_element();
@@ -333,15 +391,18 @@ impl RenderOnce for Toolbar {
 }
 
 impl Toolbar {
-    /// The items, those that do not fit folded into More.
-    fn tools(self, window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    /// The items, those that do not fit folded into More, asking `room` of the row they stand in.
+    fn tools(self, room: Option<Pixels>, window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         let t = tokens(window, cx);
         let (width, ruler) = own_width(self.id.clone(), window, cx);
         let icons = !self.words_only;
         let width_of = |item: &ToolbarItem| f32::from(item.width(icons, &t, window));
         let widths: Vec<f32> = self.items.iter().map(width_of).collect();
         let kept = self.primary.iter().map(|p| width_of(p) + GAP).sum::<f32>()
-            + self.lead.as_ref().map_or(0.0, |(_, w)| f32::from(*w) + GAP);
+            + self.lead.as_ref().map_or(0.0, |(_, w)| f32::from(*w) + GAP)
+            + self.title.as_ref().map_or(0.0, |title| {
+                f32::from(text_width(&title.words, TextRole::DetailTitle, &t, window)) + GAP
+            });
         let square = f32::from(t.target(ControlSize::Sm.height(&t)));
         // More stands whenever it holds entries of its own, so its room is kept
         let always = !self.menu.is_empty();
@@ -374,10 +435,12 @@ impl Toolbar {
             .id(self.id)
             .relative()
             .flex_1()
+            .when_some(room, |r, room| r.flex_basis(room))
             .min_w_0()
             .gap(px(GAP))
             .when(self.end, |r| r.justify_end())
             .child(ruler)
+            .children(self.title)
             .children(self.lead.map(|(lead, _)| div().flex_none().child(lead)))
             .children(
                 inline

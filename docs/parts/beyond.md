@@ -11,8 +11,8 @@ What sokkel-ui's packages hold that sokkel-design has no part for.
 ## Parts
 
 Built from sokkel-ui's own code because an app needed them. `make coverage` does not count them: one that gets a
-spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `records/`, `status/`, `mail/` and
-`casework/` under `examples/storybook/src/stories/`.
+spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `records/`, `status/`, `mail/`,
+`casework/` and `calendar/` under `examples/storybook/src/stories/`.
 
 | Part | sokkel-ui | What differs |
 |:--|:--|:--|
@@ -50,6 +50,12 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `WindowedPane`, `WindowedPaneButton` | `WindowedPane`, `WindowedPaneButton` | The content is made for the place it is drawn in, so two editors over one `SharedDocument` stand in the pane and in its window. No full screen, no button that sticks and no inset frame. |
 | `BarList` | `BarList` | Its bars are `BarItem`s. |
 | `MiniMonth` | `MiniMonth` | |
+| `WeekGrid`, `WorkingHours` | `WeekGrid` | Its events are moments and its days those of `.zone(..)`, the app's without one; a change comes back as a `CalendarChange` with the event's id. The second zone is given as a `Zone`, its hours those at noon of the first day. |
+| `MonthGrid` | `MonthGrid` | As `WeekGrid`. |
+| `DayAgenda` | `DayAgenda` | It draws a day as `Agenda` does, without its head. |
+| `DayStrip` | `DayStrip` | |
+| `EventDetails`, `EventPerson` | `EventDetails` | |
+| `ToolbarTitle` | `ToolbarTitle` | `level(1)` is the web's `as="h1"`. `Toolbar::title` stands one in the items' room, as the web's `itemsLead` can. |
 | `ConsequenceList` | `ConsequenceList` | |
 | `TableOfContents` | `TableOfContents` | It follows no scroll itself: the app says which heading is `active`, and scrolls in `on_jump`. |
 | `Item` | `Item` | Two sizes. |

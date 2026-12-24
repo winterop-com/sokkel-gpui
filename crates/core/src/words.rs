@@ -91,6 +91,8 @@ pub enum Arg {
     Text(String),
     Number(f64),
     Day(Day),
+    /// A moment on the wall clock: its day, and the minutes since midnight.
+    Clock(Day, i64),
 }
 
 impl From<&str> for Arg {
@@ -135,12 +137,19 @@ impl From<Day> for Arg {
     }
 }
 
+/// A moment as [`dates::on_clock`](crate::dates::on_clock) reads one.
+impl From<(Day, i64)> for Arg {
+    fn from((day, minutes): (Day, i64)) -> Self {
+        Self::Clock(day, minutes)
+    }
+}
+
 impl Arg {
     fn write(&self, locale: &str) -> String {
         match self {
             Self::Text(text) => text.clone(),
             Self::Number(n) => numbers::number_in(*n, locale),
-            Self::Day(day) => tongue(locale).day(*day, "MMMd"),
+            Self::Day(day) | Self::Clock(day, _) => tongue(locale).day(*day, "MMMd"),
         }
     }
 }
@@ -154,7 +163,7 @@ pub fn phrase(cx: &App, id: &str, args: &[(&str, Arg)]) -> SharedString {
 }
 
 /// Fills a message as ICU writes one: `{name}`, `{count, plural, one {..} other {.. # ..}}`,
-/// `{kind, select, a {..} other {..}}`, `{n, number}` and `{day, date, ::MMMd}`; its numbers, days
+/// `{kind, select, a {..} other {..}}`, `{n, number}`, `{day, date, ::MMMd}` and `{at, time, ::HHmm}`; its numbers, days
 /// and plurals in American English.
 pub fn fill(message: &str, args: &[(&str, Arg)]) -> String {
     fill_in(message, args, "en-US")
@@ -209,7 +218,10 @@ fn argument(body: &str, args: &[(&str, Arg)], locale: &str) -> String {
             "compact-short .#" => numbers::compact_in(*n, locale),
             _ => arg.write(locale),
         },
-        (Some("date"), Arg::Day(day)) => tongue(locale).day(*day, forms.trim().trim_start_matches("::")),
+        (Some("date"), Arg::Day(day) | Arg::Clock(day, _)) => {
+            tongue(locale).day(*day, forms.trim().trim_start_matches("::"))
+        }
+        (Some("time"), Arg::Clock(_, minutes)) => format!("{:02}:{:02}", minutes / 60, minutes % 60),
         _ => arg.write(locale),
     }
 }
@@ -331,11 +343,11 @@ mod tests {
             &[
                 ("allDay", "false".into()),
                 ("title", "Low water".into()),
-                ("start", day.into()),
-                ("end", day.into()),
+                ("start", (day, 545).into()),
+                ("end", (day, 660).into()),
             ],
         );
-        assert!(moved.starts_with("Low water: Thu, Dec 3, "), "{moved}");
+        assert_eq!(moved, "Low water: Thu, Dec 3, 09:05 to 11:00");
     }
 
     #[test]

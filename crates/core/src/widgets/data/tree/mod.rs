@@ -22,7 +22,7 @@ use super::{DragData, RangePress, RowHeights, range_select, rows_in_view};
 use crate::parts::keep_focus;
 use crate::{
     Icon, InputEvent, InputState, MenuItem, PaintExt, TextExt, TextRole, Tokens, col, focus, phrase, scroll_state,
-    scrollbar, spinner, tokens, word,
+    scrollbar, spinner, spoken, tokens, word,
 };
 use nodes::{KeyMove, TreeData, TreePlace};
 
@@ -1055,12 +1055,12 @@ impl RenderOnce for Tree {
             .min_h_0()
             .max_h_full()
             .text_role(&t, TextRole::Body)
+            .child(spoken((tree.id.clone(), "said"), said))
             .child(
                 col()
                     .id(tree.id.clone())
                     .role(Role::Tree)
                     .aria_label(tree.label.clone())
-                    .when(!said.is_empty(), |el| el.aria_description(said))
                     .min_h_0()
                     .overflow_y_scroll()
                     .track_scroll(&scroll)

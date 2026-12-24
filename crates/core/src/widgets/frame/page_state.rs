@@ -5,9 +5,10 @@ use std::rc::Rc;
 
 use gpui::{AnyElement, App, ClickEvent, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
+use super::prose::plain;
 use crate::{
-    Button, ControlSize, PaintExt, TextExt, TextRole, col, icons, prose, row, spinner, tokens, widgets::button::Click,
-    word,
+    Button, ControlSize, PaintExt, TextExt, TextRole, col, icons, prose, row, spinner, spoken, tokens,
+    widgets::button::Click, word,
 };
 
 /// How a failed read came back: an HTTP status, or no answer at all.
@@ -19,7 +20,8 @@ pub enum ReadOutcome {
 
 enum Read {
     Loading,
-    Failed(AnyElement),
+    /// What is drawn of the diagnostic, and what is said of it.
+    Failed(AnyElement, SharedString),
     Empty(AnyElement),
 }
 
@@ -70,7 +72,9 @@ impl PageState {
     /// The read failed: `diagnostic` is the server's words, or the app's sentence in their place,
     /// its backticked parts drawn as code.
     pub fn failed(id: impl Into<ElementId>, diagnostic: impl Into<SharedString>) -> Self {
-        Self::new(id, Read::Failed(prose(diagnostic).into_any_element()))
+        let words = diagnostic.into();
+        let said = plain(&words).into();
+        Self::new(id, Read::Failed(prose(words).into_any_element(), said))
     }
 
     /// The read brought nothing: the one line that says so.
@@ -122,8 +126,8 @@ impl RenderOnce for PageState {
         let paint = |state: &str, piece: &str| t.paint(&format!("page-state.base.{state}.{piece}"));
         let state = match (&self.read, self.warning) {
             (Read::Loading, _) => "loading",
-            (Read::Failed(_), false) => "failed",
-            (Read::Failed(_), true) => "failed+warning",
+            (Read::Failed(..), false) => "failed",
+            (Read::Failed(..), true) => "failed+warning",
             (Read::Empty(_), _) => "empty",
         };
         let frame = row()
@@ -145,7 +149,7 @@ impl RenderOnce for PageState {
                         .when_some(paint(state, "frame").ink, |f, ink| f.text_color(ink))
                 }
             });
-        let (diagnostic, warning) = match self.read {
+        let (diagnostic, said, warning) = match self.read {
             Read::Loading => {
                 let ink = paint("loading", "spinner").ink;
                 return frame
@@ -156,12 +160,13 @@ impl RenderOnce for PageState {
                             .when_some(ink, |s, ink| s.text_color(ink))
                             .child(spinner("turn", px(16.0))),
                     )
-                    .child(word(cx, "pageState.loading"));
+                    .child(spoken("loading", word(cx, "pageState.loading")).around(word(cx, "pageState.loading")));
             }
             Read::Empty(message) => return frame.child(message),
-            Read::Failed(diagnostic) => (diagnostic, self.warning),
+            Read::Failed(diagnostic, said) => (diagnostic, said, self.warning),
         };
         let heading = page_state_heading(self.outcome, warning, cx);
+        let said = format!("{heading}. {said}");
         let icon = if warning {
             icons::TRIANGLE_ALERT
         } else {
@@ -185,6 +190,7 @@ impl RenderOnce for PageState {
         });
         frame
             .role(if warning { Role::Status } else { Role::Alert })
+            .child(spoken("said", said).urgent(!warning))
             .child(
                 div()
                     .pt(px(3.0))

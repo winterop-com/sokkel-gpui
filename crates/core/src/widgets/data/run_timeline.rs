@@ -14,7 +14,7 @@ use crate::parts::home_focus;
 use crate::widgets::frame::own_width;
 use crate::{
     Focus, Layer, PaintExt, TextExt, TextRole, TimeAxis, Tokens, Tooltip, Weight, Zone, col, focus, icons, locale,
-    over_window, phrase, probe, ring, row, status_dot, status_look, tokens, word,
+    over_window, phrase, probe, ring, row, spoken, status_dot, status_look, tokens, word,
 };
 
 const MINUTE: i64 = 60_000;
@@ -270,11 +270,33 @@ impl RenderOnce for RunTimeline {
             carry: window.use_keyed_state((self.id.clone(), "carry"), cx, |_, _| Carry::default()),
             t: t.clone(),
         };
+        let said = window.use_keyed_state((self.id.clone(), "said"), cx, |_, _| SharedString::default());
         let chosen = |lane: &TimelineLane| !lane.total && self.selected.as_ref() == Some(&lane.id);
         let coming = self.lanes.iter().any(|lane| lane.upcoming(self.now).next().is_some());
         let shift = self.shift.clone().filter(|_| {
             let lane = self.lanes.iter().find(|lane| chosen(lane));
             lane.is_some_and(|lane| lane.upcoming(self.now).next().is_some())
+        });
+        let shift = shift.map(|shift| -> Shift {
+            let said = said.clone();
+            let names: Vec<_> = self
+                .lanes
+                .iter()
+                .map(|lane| (lane.id.clone(), lane.name.clone()))
+                .collect();
+            Rc::new(move |step, window, cx| {
+                let name = names.iter().find(|(id, _)| *id == step.lane).map(|(_, name)| name);
+                let args = [
+                    ("lane", name.unwrap_or(&step.lane).into()),
+                    ("amount", shift_words(step.by).into()),
+                ];
+                let words = phrase(cx, "runTimeline.shifted", &args);
+                said.update(cx, |said, cx| {
+                    *said = words;
+                    cx.notify();
+                });
+                shift(step, window, cx);
+            })
         });
 
         // the handle that would end a drag goes with the choice, and with the last run to come
@@ -380,6 +402,7 @@ impl RenderOnce for RunTimeline {
             .child(ticks)
             .children(lanes)
             .children(card)
+            .child(spoken("said", said.read(cx).clone()))
     }
 }
 

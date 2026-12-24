@@ -3,7 +3,7 @@
 The parts of `sokkel-gpui-media`. Playing is the app's: a part is given frames as images and the position as a number.
 
 - playback-timeline: built; its axis is `TimeAxis` in the core, which the run timeline can share.
-- clip-timeline: built; what a change did is told to the app alone, as gpui has no way to say it to a screen reader.
+- clip-timeline: built.
 - camera-control: built; the stop is told however a hold ends: let go, shut, the focus or the window gone, or the control itself.
 - camera-wall: built.
 - detection-gallery: built; the clip shown on hover is the frame the app gives as `preview`.

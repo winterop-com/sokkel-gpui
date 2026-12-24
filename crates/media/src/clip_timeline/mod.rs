@@ -12,7 +12,7 @@ use gpui::{
     PinchEvent, Pixels, Point, Role, ScrollEvent, ScrollHandle, SharedString, Window, canvas, div, point, prelude::*,
     px,
 };
-use sokkel_gpui::{DragData, PaintExt, TextExt, TextRole, scroll_state, tokens, word};
+use sokkel_gpui::{DragData, PaintExt, TextExt, TextRole, phrase, scroll_state, spoken, tokens, word};
 
 use edit::{Edit, Grip, Landing};
 use model::NEAR;
@@ -261,6 +261,8 @@ struct Held {
     /// The clip that had the focus last, which stays drawn wherever the lanes are scrolled: the keys
     /// go to it.
     focused: Option<SharedString>,
+    /// What the last change did.
+    said: SharedString,
 }
 
 /// The timeline as one frame draws it, shared by its handlers.
@@ -322,10 +324,15 @@ impl Scene {
         length(&self.model)
     }
 
-    fn seek(&self, time: f64, window: &mut Window, cx: &mut App) {
+    /// The frame at a time, or the nearest the lanes reach.
+    fn within_reach(&self, time: f64) -> f64 {
         let edit = self.edit();
         let last = edit.to_frame(f64::from(self.width / px(self.pps)));
-        let at = edit.to_frame(time).clamp(0.0, last);
+        edit.to_frame(time).clamp(0.0, last)
+    }
+
+    fn seek(&self, time: f64, window: &mut Window, cx: &mut App) {
+        let at = self.within_reach(time);
         if let Some(hear) = self.model.hears_playhead.as_ref()
             && (at - self.model.playhead).abs() > NEAR
         {
@@ -391,17 +398,64 @@ impl Scene {
         });
     }
 
-    fn let_go(&self, window: &mut Window, cx: &mut App) {
-        let change = {
-            let held = self.held.read(cx);
-            self.carried(held)
-                .and_then(|(clip, _, landing)| self.edit().change(clip, &landing))
+    fn say(&self, words: SharedString, cx: &mut App) {
+        self.held.update(cx, |held, cx| {
+            held.said = words;
+            cx.notify();
+        });
+    }
+
+    fn say_blocked(&self, clip: &SharedString, cx: &mut App) {
+        let words = phrase(cx, "clipTimeline.blocked", &[("clip", clip.into())]);
+        self.say(words, cx);
+    }
+
+    fn track_name(&self, id: &SharedString) -> SharedString {
+        let track = self.model.tracks.iter().find(|track| track.id == *id);
+        track.map_or_else(|| id.clone(), |track| track.name.clone())
+    }
+
+    fn say_change(&self, change: &ClipChange, cx: &mut App) {
+        let Some(clip) = self.model.clips.iter().find(|clip| clip.id == change.id) else {
+            return;
         };
+        let words = match change.duration {
+            Some(length) => {
+                let args = [("clip", (&clip.label).into()), ("length", self.timecode(length).into())];
+                phrase(cx, "clipTimeline.trimmed", &args)
+            }
+            None => {
+                let track = change.track.as_ref().map(|track| self.track_name(track));
+                let args = [
+                    ("clip", (&clip.label).into()),
+                    ("track", track.unwrap_or_else(|| "undefined".into()).into()),
+                    ("at", self.timecode(change.start.unwrap_or(clip.start)).into()),
+                ];
+                phrase(cx, "clipTimeline.moved", &args)
+            }
+        };
+        self.say(words, cx);
+    }
+
+    fn let_go(&self, window: &mut Window, cx: &mut App) {
+        let (change, blocked) = {
+            let carried = self.carried(self.held.read(cx));
+            let blocked = carried.as_ref().filter(|(_, _, landing)| !landing.fits);
+            let blocked = blocked.map(|(clip, ..)| clip.label.clone());
+            let change = carried.and_then(|(clip, _, landing)| self.edit().change(clip, &landing));
+            (change, blocked)
+        };
+        if self.model.hears_clips.is_some()
+            && let Some(clip) = &blocked
+        {
+            self.say_blocked(clip, cx);
+        }
         self.held.update(cx, |held, cx| {
             held.dragged = held.carry.take().is_some_and(|carry| carry.at.is_some());
             cx.notify();
         });
         if let (Some(change), Some(hear)) = (change, &self.model.hears_clips) {
+            self.say_change(&change, cx);
             hear(&[change], window, cx);
         }
     }
@@ -446,7 +500,16 @@ impl Scene {
             "left" | "right" => {
                 let way = if key == "left" { -1.0 } else { 1.0 };
                 if alt {
-                    self.changed(edit.nudge(&chosen, way * edit.frame()), window, cx);
+                    let changes = match edit.nudge(&chosen, way * edit.frame()) {
+                        Ok(changes) => changes,
+                        Err(clip) => {
+                            if self.model.hears_clips.is_some() {
+                                self.say_blocked(&clip.label, cx);
+                            }
+                            Vec::new()
+                        }
+                    };
+                    self.changed(changes, window, cx);
                     return;
                 }
                 self.model.playhead + way * if shift { 1.0 } else { edit.frame() }
@@ -463,6 +526,8 @@ impl Scene {
                         id: clip.id.clone(),
                         at: edit.to_frame(self.model.playhead),
                     };
+                    let args = [("clip", (&clip.label).into()), ("at", self.timecode(split.at).into())];
+                    self.say(phrase(cx, "clipTimeline.split", &args), cx);
                     hear(&split, window, cx);
                 }
                 return;
@@ -472,6 +537,8 @@ impl Scene {
                 let ids: Vec<_> = free.map(|clip| clip.id.clone()).collect();
                 if let Some(hear) = self.model.hears_delete.as_ref().filter(|_| !ids.is_empty()) {
                     cx.stop_propagation();
+                    let args = [("count", ids.len().into()), ("ripple", shift.to_string().into())];
+                    self.say(phrase(cx, "clipTimeline.deleted", &args), cx);
                     hear(&ClipDelete { ids, close_gap: shift }, window, cx);
                 }
                 return;
@@ -480,12 +547,20 @@ impl Scene {
         };
         cx.stop_propagation();
         self.held.update(cx, |held, _| held.in_sight = false);
+        let at = self.timecode(self.within_reach(to));
+        self.say(phrase(cx, "clipTimeline.at", &[("at", at.into())]), cx);
         self.seek(to, window, cx);
     }
 
     fn changed(&self, changes: Vec<ClipChange>, window: &mut Window, cx: &mut App) {
         cx.stop_propagation();
         if let Some(hear) = self.model.hears_clips.as_ref().filter(|_| !changes.is_empty()) {
+            // a trim of several says the last, a move of several nothing
+            if let [change] = changes.as_slice() {
+                self.say_change(change, cx);
+            } else if let Some(change) = changes.last().filter(|change| change.duration.is_some()) {
+                self.say_change(change, cx);
+            }
             hear(&changes, window, cx);
         }
     }
@@ -610,6 +685,7 @@ impl RenderOnce for ClipTimeline {
                         }
                     });
                 })
+                .child(spoken("said", scene.held.read(cx).said.clone()))
                 .children(scene.draw(header, window, cx))
         });
         div()

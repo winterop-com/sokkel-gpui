@@ -7,13 +7,13 @@ use std::time::Instant;
 
 use gpui::{
     AnyElement, App, Bounds, Div, ElementId, Entity, FocusHandle, KeyDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
-    Point, Render, Role, ScrollHandle, SharedString, Size, Stateful, Subscription, Window, canvas, div, prelude::*, px,
+    Point, Render, ScrollHandle, SharedString, Size, Stateful, Subscription, Window, canvas, div, prelude::*, px,
 };
 
 use super::surface::Glide;
 use crate::parts::home_focus;
 use crate::within::around;
-use crate::{DragData, DragPreview, IconButton, focus, icons, phrase, tokens};
+use crate::{DragData, DragPreview, IconButton, focus, icons, phrase, spoken, tokens};
 
 /// What a thing's move from one place of its list to another tells the app: its key, the place it
 /// had, and the place it takes once it is out of the old one.
@@ -282,16 +282,7 @@ impl Sorting {
             .track_focus(&self.home)
             .relative()
             .child(ruler.absolute().inset_0())
-            .when(!said.is_empty(), |el| {
-                el.child(
-                    div()
-                        .id((self.id.clone(), "said"))
-                        .absolute()
-                        .size_0()
-                        .role(Role::Status)
-                        .aria_label(said),
-                )
-            })
+            .child(spoken("said", said))
     }
 
     /// While a thing is carried near an edge of an area around, scrolls that way.

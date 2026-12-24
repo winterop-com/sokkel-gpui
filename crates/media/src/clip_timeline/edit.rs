@@ -183,22 +183,28 @@ impl Edit<'_> {
         (change != none).then_some(change)
     }
 
-    /// The chosen clips a step along their tracks: all of them, or none when one has no room.
-    pub fn nudge(&self, chosen: &[&TimelineClip], by: f64) -> Vec<ClipChange> {
-        let step = |clip: &&TimelineClip| {
+    /// The chosen clips a step along their tracks: all of them, or none when one has no room, which
+    /// is told.
+    pub fn nudge<'b>(&self, chosen: &[&'b TimelineClip], by: f64) -> Result<Vec<ClipChange>, &'b TimelineClip> {
+        let step = |clip: &&'b TimelineClip| {
             let start = self.to_frame(clip.start + by);
             // the other chosen ones go along, so they are not in its way
             let stays =
                 |other: &&TimelineClip| other.track == clip.track && chosen.iter().all(|chosen| chosen.id != other.id);
             let others: Vec<_> = self.clips.iter().filter(stays).map(|c| (c.start, c.duration)).collect();
             let free = start > -NEAR && place_clip(start, clip.duration, &others) == Some(start.max(0.0));
-            (free && !self.locked(clip)).then(|| ClipChange {
+            let change = ClipChange {
                 id: clip.id.clone(),
                 start: Some(start.max(0.0)),
                 ..Default::default()
-            })
+            };
+            if free && !self.locked(clip) {
+                Ok(change)
+            } else {
+                Err(*clip)
+            }
         };
-        chosen.iter().map(step).collect::<Option<_>>().unwrap_or_default()
+        chosen.iter().map(step).collect()
     }
 
     /// The chosen clips with one end at the playhead, or as near as their limits let it; those the
@@ -302,14 +308,14 @@ mod tests {
         assert_eq!(trims[1].start, Some(9.0));
         assert_eq!(at.split(&all).len(), 1);
         // the first stands at 0 and cannot go back, so neither does
-        assert!(at.nudge(&all, -at.frame()).is_empty());
-        assert_eq!(at.nudge(&all, at.frame()).len(), 2);
+        assert_eq!(at.nudge(&all, -at.frame()).unwrap_err().id, "a");
+        assert_eq!(at.nudge(&all, at.frame()).unwrap().len(), 2);
         // side by side, they go together, and neither is in the other's way
         let mut beside = clips.clone();
         beside[1].start = 8.0;
         let both: Vec<_> = beside.iter().collect();
-        assert_eq!(edit(&tracks, &beside, 5.0).nudge(&both, at.frame()).len(), 2);
-        assert!(edit(&tracks, &beside, 5.0).nudge(&both[..1], at.frame()).is_empty());
+        assert_eq!(edit(&tracks, &beside, 5.0).nudge(&both, at.frame()).unwrap().len(), 2);
+        assert!(edit(&tracks, &beside, 5.0).nudge(&both[..1], at.frame()).is_err());
         tracks[0].locked = true;
         assert!(edit(&tracks, &clips, 5.0).trim_to_playhead(&all, Grip::End).is_empty());
     }

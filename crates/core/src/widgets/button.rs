@@ -9,7 +9,7 @@ use gpui::{App, ClickEvent, ElementId, FocusHandle, Pixels, Role, SharedString, 
 use crate::within::is_round;
 use crate::{
     Focus, Icon, Paint, PaintExt, Side, TextExt, TextRole, Tokens, Tooltip, Weight, dot, focus, focus_outline, icons,
-    live, probe, ring, spinner, tokens,
+    live, noted, probe, ring, spinner, tokens,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -417,6 +417,7 @@ impl RenderOnce for Button {
             .id(self.id.clone())
             .role(Role::Button)
             .aria_label(name.clone())
+            .when_some(self.reason.clone(), |b, reason| b.aria_description(reason))
             .when_some(self.pressed, |b, on| b.aria_toggled(on.into()))
             .when_some(self.menu, |b, open| b.aria_expanded(open))
             .relative()
@@ -521,6 +522,11 @@ impl RenderOnce for Button {
                 )
             });
 
+        let button = noted(button, move |node| {
+            if shut {
+                node.set_disabled();
+            }
+        });
         let tooltip = match self.reason {
             Some(reason) => Some(Tooltip::new(reason)),
             None => self.tooltip.filter(|_| !open),

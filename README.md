@@ -61,7 +61,7 @@ message, and a message's plural knows only `=n`, `one` and `other`, which is too
 make check      # format, clippy with warnings denied, unit tests, every picture
 make snap ONLY=button            # some pictures; a difference leaves .new.png and .diff.png beside the saved one
 make snap ONLY=button UPDATE=1   # save them, once each has been looked at
-make tokens     # copy sokkel-design's tokens and words from a checkout beside this one
+make tokens     # copy the tokens and words of sokkel-design's main; make tokens-check compares them
 ```
 
 GitHub runs no pictures, so run `make check` before a merge: green there says nothing about how a part looks.

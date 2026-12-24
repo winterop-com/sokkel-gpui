@@ -28,6 +28,7 @@ pub mod plugins;
 pub mod reactions;
 pub mod seconds;
 mod sideways;
+mod spoken;
 mod status;
 mod style;
 mod text;
@@ -53,6 +54,7 @@ pub use overlay::{
 };
 pub use reactions::{Reaction, toggle_reaction};
 pub use sideways::sideways;
+pub use spoken::{Heard, Spoken, noted, spoken};
 pub use status::{StatusColor, StatusLook, live, set_statuses, status_dot, status_look};
 pub use style::{Focus, PaintExt, Probe, col, focus, focus_outline, probe, ring, row};
 pub use text::{TextExt, TextRole, Tracked, Weight, code_width, marked_text, one_line, text_width, tracked};

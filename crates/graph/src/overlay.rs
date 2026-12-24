@@ -323,7 +323,6 @@ impl RenderOnce for GraphNotice {
         let said = row()
             .id(self.id)
             .role(Role::Status)
-            .aria_label(self.words.clone())
             .occlude()
             .max_w_full()
             .items_start()

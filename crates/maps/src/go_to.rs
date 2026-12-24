@@ -5,7 +5,7 @@ use std::rc::Rc;
 use gpui::{App, Context, Entity, Focusable as _, Role, SharedString, Subscription, Window, div, prelude::*, px};
 use sokkel_gpui::{
     Field, Fielded, IconButton, Input, InputEvent, InputState, IssuePlacement, PaintExt, TextExt, TextRole, icons,
-    probe, row, style_input, word,
+    probe, row, spoken, style_input, word,
 };
 
 use crate::control::{Heard, plate};
@@ -162,14 +162,11 @@ impl MapPart for MapGoTo {
             .when(invalid, |card| {
                 card.child(
                     div()
-                        .id("issue")
-                        .role(Role::Status)
-                        .aria_label(said.clone())
                         .px(px(4.0))
                         .pt(px(4.0))
                         .text_role(t, TextRole::Help)
                         .paint(t.paint("map-go-to.base.rest.issue"))
-                        .child(said),
+                        .child(spoken("issue", said.clone()).urgent(true).around(said)),
                 )
             });
         Drawn::new().corner(corner, card)

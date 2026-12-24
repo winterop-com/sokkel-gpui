@@ -8,7 +8,7 @@ use super::repeat::{RepeatFrequency, RepeatRule, WORKING_DAYS, describe_repeat, 
 use crate::widgets::field::explain;
 use crate::{
     DateField, Day, Fielded, NumberField, PaintExt, SelectField, SelectOption, TextExt, TextRole, Typed, WeekStart,
-    Weight, col, focus, focus_outline, phrase, probe, ring, row, tokens, word,
+    Weight, col, focus, focus_outline, phrase, probe, ring, row, spoken, tokens, word,
 };
 
 type Tell = Rc<dyn Fn(Option<RepeatRule>, &mut Window, &mut App)>;
@@ -180,7 +180,7 @@ impl RenderOnce for RepeatField {
         let own = id.clone();
         let whole = col().w_full().min_w_0().gap(px(12.0)).child(picks);
         let Some(rule) = value else {
-            return explain(&own, reason, whole, window, cx);
+            return explain((&own, &say("label")), reason, whole, window, cx);
         };
 
         // hears a changed copy of the rule
@@ -309,14 +309,11 @@ impl RenderOnce for RepeatField {
         });
         let whole = whole.children(custom).children(toggles).child(pair(ending, end)).child(
             div()
-                .id((id, "line"))
-                .role(Role::Status)
-                .aria_label(line.clone())
                 .text_role(&t, TextRole::Sm)
                 .paint(t.paint("repeat-field.base.rest.summary"))
-                .child(line),
+                .child(spoken((id, "line"), line.clone()).changes().around(line)),
         );
-        explain(&own, reason, whole, window, cx)
+        explain((&own, &say("label")), reason, whole, window, cx)
     }
 }
 

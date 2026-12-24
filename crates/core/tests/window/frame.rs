@@ -2,9 +2,10 @@ use std::time::Duration;
 
 use gpui::{SharedString, div, prelude::*, px};
 use sokkel_gpui::{
-    Button, CommandPalette, DialogClose, Moved, Notice, NotificationInbox, PaletteCommand, PaletteGroup, PaneTab,
-    PaneTabs, Rail, RailBody, RailEntry, RailGroup, RefreshControl, Setting, SettingsDialog, SettingsGroup,
-    SettingsSection, Shell, SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col, scroll_area, tour_target,
+    Banner, BannerTone, Button, CommandPalette, DialogClose, Moved, Notice, NotificationInbox, PageState,
+    PaletteCommand, PaletteGroup, PaneTab, PaneTabs, Rail, RailBody, RailEntry, RailGroup, RefreshControl, Setting,
+    SettingsDialog, SettingsGroup, SettingsSection, Shell, SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col,
+    scroll_area, tour_target,
 };
 
 use crate::{
@@ -13,6 +14,7 @@ use crate::{
 };
 
 pub const TESTS: &[Test] = &[
+    ("a screen reader is told as it happens", told_as_it_happens),
     ("Enter runs the best match", best_match),
     ("Escape closes the settings from their search", settings_escape),
     ("Enter chooses a tab once", tab_once),
@@ -32,6 +34,54 @@ pub const TESTS: &[Test] = &[
     ("a toast swiped far enough closes", swiped_toast),
     ("notices all read leave the focus in the inbox", read_inbox),
 ];
+
+fn told_as_it_happens() {
+    let mut play = Play::new((1100.0, 500.0), (true, 0), |held, _, cx| {
+        let open = put(cx, |held: &mut (bool, u32), open: &bool| held.0 = *open);
+        let column = SubNav::new("column")
+            .title("Jobs")
+            .from(SubNavFrom::Always)
+            .open(held.0)
+            .on_open_change(open)
+            .child(Button::new("job", "nightly-export"));
+        let banner = Banner::new("behind", "Two hosts are behind").tone(BannerTone::Warning);
+        let state = PageState::failed("state", "The host refused: set `retries` first");
+        let page = col()
+            .children((held.1 == 1).then_some(banner))
+            .children((held.1 == 2).then_some(state));
+        div()
+            .flex()
+            .h(px(400.0))
+            .child(column)
+            .child(page)
+            .child(sokkel_gpui::Toaster::new())
+            .into_any_element()
+    });
+    assert!(play.stage.heard().is_empty());
+    play.set(|held| held.1 = 1);
+    assert_eq!(play.stage.heard(), ["Two hosts are behind"]);
+    play.set(|held| held.1 = 2);
+    let refused = play.stage.heard();
+    assert_eq!(refused.len(), 1);
+    assert!(
+        refused[0].ends_with("The host refused: set retries first"),
+        "{refused:?}"
+    );
+    play.stage.update(|window, cx| {
+        let toast = Toast::new("Saved").description("Three jobs run again");
+        toast.show(window, cx);
+    });
+    assert_eq!(play.stage.heard(), ["Saved. Three jobs run again"]);
+    // the edge folds the column and brings it back, each said
+    for _ in 0..2 {
+        play.stage.click("nightly-export");
+        let edge = play.stage.find("Resize the column").center();
+        play.stage.drag(edge, gpui::point(px(30.0), edge.y));
+        assert_eq!(play.stage.heard(), ["Column hidden"]);
+        play.stage.keys("enter");
+        assert_eq!(play.stage.heard(), ["Column shown"]);
+    }
+}
 
 type Log = Vec<String>;
 

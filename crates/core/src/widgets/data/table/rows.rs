@@ -16,8 +16,8 @@ use crate::widgets::data::pieces::{Lettering, whole};
 use crate::widgets::data::{DragData, DragPreview, RowHeights, fitted, rows_in_view};
 use crate::{
     Button, Checkbox, ControlSize, Moved, PaintExt, ResizeEdge, TextExt, TextRole, Tokens, Tooltip, Weight, col,
-    context_menu, focus_outline, icons, phrase, ring, row, scrollbar, scrollbar_across, spinner, text_width, tokens,
-    word,
+    context_menu, focus_outline, icons, phrase, ring, row, scrollbar, scrollbar_across, spinner, spoken, text_width,
+    tokens, word,
 };
 
 /// A step in for each level of a tree.
@@ -881,10 +881,9 @@ impl<R: 'static> View<R> {
             };
             let room = row().flex_none().ml(LEVEL * entry.depth as f32).mr(px(4.0));
             if entry.waiting {
-                let turning = row()
-                    .square(px(20.0))
-                    .justify_center()
-                    .child(spinner("waiting", px(14.0)));
+                let turning = row().square(px(20.0)).justify_center().child(
+                    spoken("loading", word(cx, "dataTable.loadingChildren")).around(spinner("waiting", px(14.0))),
+                );
                 return room.child(turning);
             }
             if !entry.branch {
@@ -1009,6 +1008,7 @@ impl<R: 'static> View<R> {
         };
         self.update(cx, |state| {
             state.said = said;
+            state.moves += 1;
             state.active = Some(key.clone());
             state.reveal = Some(key);
         });
@@ -1152,6 +1152,8 @@ impl<R: 'static> View<R> {
         cx: &mut App,
     ) -> AnyElement {
         let id = (gpui::ElementId::from(self.keys[entry.row].clone()), "why");
+        let words = format!("{}. {why}", word(cx, "dataTable.saveFailed"));
+        let el = el.child(spoken("refused", words).urgent(true));
         Tooltip::new(why).on(id, false, el, window, cx).into_any_element()
     }
 }

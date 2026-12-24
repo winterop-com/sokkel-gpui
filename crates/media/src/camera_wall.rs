@@ -358,6 +358,9 @@ impl Tile {
             .enumerate()
             .map(|(nth, fact)| {
                 let chip = chip(t)
+                    .id((self.id.clone(), format!("fact {nth}")))
+                    .role(Role::Label)
+                    .aria_label(format!("{} {}", fact.label, fact.value))
                     .paint(paint("rest", "fact"))
                     .gap(px(4.0))
                     .tabular()

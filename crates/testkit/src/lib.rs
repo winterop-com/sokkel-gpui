@@ -17,7 +17,7 @@ use gpui::{
     PlatformTextSystem, Point, ScrollDelta, ScrollEvent, Window, point, px, size,
 };
 pub use image::RgbaImage;
-use sokkel_gpui::{Appearance, Day, Motion, Probe, Zone};
+use sokkel_gpui::{Appearance, Day, Heard, Motion, Probe, Zone};
 
 thread_local! {
     static TEXT: Arc<dyn PlatformTextSystem> = gpui_platform::current_platform(true).text_system();
@@ -70,6 +70,7 @@ impl Stage {
             sokkel_gpui::set_zone(Zone::utc(), cx);
             sokkel_gpui::set_today(Some(TODAY), cx);
             cx.set_global(Probe::default());
+            cx.set_global(Heard::default());
         });
         let window = cx
             .open_window(size(px(width), px(height)), |window, cx| {
@@ -130,6 +131,15 @@ impl Stage {
             .expect("the window is open");
         self.settle();
         out
+    }
+
+    /// What a screen reader was told since this was last asked.
+    pub fn heard(&mut self) -> Vec<String> {
+        self.cx
+            .update(|cx| std::mem::take(&mut cx.global_mut::<Heard>().0))
+            .into_iter()
+            .map(String::from)
+            .collect()
     }
 
     /// Every named part drawn now, in the order drawn.

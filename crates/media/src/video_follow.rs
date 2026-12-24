@@ -4,7 +4,7 @@
 use gpui::{App, ClickEvent, ElementId, Role, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::detections::{DetectionBox, DetectionTiming, detection_at};
 use sokkel_gpui::{
-    ControlSize, Detection, IconButton, PaintExt, TextExt, TextRole, Weight, icons, phrase, row, tokens, word,
+    ControlSize, Detection, IconButton, PaintExt, TextExt, TextRole, Weight, icons, phrase, row, spoken, tokens, word,
 };
 
 use crate::PictureRegion;
@@ -120,12 +120,11 @@ impl RenderOnce for VideoFollow {
         } else {
             "videoFollow.following"
         };
-        let said = phrase(cx, id, &[("name", name.into())]);
+        let words = phrase(cx, id, &[("name", name.into())]);
         let color = self.detection.color(&t);
         row()
             .id(self.id.clone())
             .role(Role::Status)
-            .aria_label(said.clone())
             // a press on the banner is not one on the picture
             .occlude()
             .max_w_full()
@@ -142,7 +141,12 @@ impl RenderOnce for VideoFollow {
                     .size(px(14.0))
                     .ink(if lost { color.opacity(0.5) } else { color }),
             )
-            .child(div().min_w_0().truncate().child(said))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .child(spoken("said", words.clone()).around(words)),
+            )
             .child(
                 IconButton::new((self.id, "release"), icons::X, word(cx, "videoFollow.release"))
                     .size(ControlSize::Xs)

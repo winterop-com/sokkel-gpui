@@ -4,8 +4,6 @@
 
 - scene-canvas: built (`SceneCanvas`, `SceneObject`, `SceneShape`, `SceneTransform`, `SceneHandle`).
   - A finger does not turn the camera; the mouse, the wheel, a trackpad's pinch and the keys do.
-  - gpui has no live region: the name of an object picked with the arrows is on an element of role `Status` that draws
-    nothing.
   - The words for a computer without a GPU have no picture of their own; they stand where `failed` has its words.
 - viewport-overlay: built (`ViewportOverlay`, `ViewportPlacement`).
 - axis-gizmo: built (`AxisGizmo`).

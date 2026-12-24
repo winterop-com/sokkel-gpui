@@ -12,7 +12,7 @@ use gpui::{
 use crate::{
     Button, CheckboxField, ControlSize, Icon, IconButton, InputEvent, InputState, Problem, ResizeEdge, TextExt,
     TextField, TextRole, Tokens, col, focus_outline, icons, in_the_dark, parts::pressable, probe, ring, row,
-    scroll_area, spinner, tokens, word,
+    scroll_area, spinner, spoken, tokens, word,
 };
 
 /// Narrower than this, the brand is a bar over the form.
@@ -405,13 +405,11 @@ impl SignIn {
         match self.server? {
             SignInServer::Looking => Some(
                 row()
-                    .id("looking")
-                    .role(Role::Status)
                     .gap(px(8.0))
                     .text_role(t, TextRole::Help)
                     .text_color(t.color("muted-foreground"))
                     .child(spinner("look", px(14.0)))
-                    .child(word(cx, "signIn.looking"))
+                    .child(spoken("looking", word(cx, "signIn.looking")).around(word(cx, "signIn.looking")))
                     .into_any_element(),
             ),
             SignInServer::Found if !self.state.read(cx).another => {

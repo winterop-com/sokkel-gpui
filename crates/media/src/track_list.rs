@@ -118,6 +118,7 @@ pub struct TrackList {
     actions: Option<Actions>,
     moves: Option<Moves>,
     kind: Option<SharedString>,
+    timed: bool,
 }
 
 impl TrackList {
@@ -137,6 +138,7 @@ impl TrackList {
             actions: None,
             moves: None,
             kind: None,
+            timed: false,
         }
     }
 
@@ -205,6 +207,12 @@ impl TrackList {
     /// `on_drop::<DragData>` as this kind, the track's id with them.
     pub fn drag(mut self, kind: impl Into<SharedString>) -> Self {
         self.kind = Some(kind.into());
+        self
+    }
+
+    /// The lines under the titles are times, in the face of figures.
+    pub(crate) fn timed(mut self) -> Self {
+        self.timed = true;
         self
     }
 
@@ -462,11 +470,15 @@ impl TrackList {
             .child(track.title.clone());
         let quiet = |el: Div, role: TextRole| el.text_role(&t, role).text_color(t.color("muted-foreground"));
         let subtitle = track.subtitle.clone();
-        let words = col()
-            .flex_1()
-            .min_w_0()
-            .child(title)
-            .children(subtitle.map(|words| quiet(div().min_w_0().truncate(), TextRole::Xs).child(words)));
+        let words = col().flex_1().min_w_0().child(title).children(subtitle.map(|words| {
+            let line = quiet(div().min_w_0().truncate(), TextRole::Xs);
+            let line = if self.timed {
+                line.code_role(&t, TextRole::Xs)
+            } else {
+                line
+            };
+            line.child(words)
+        }));
         let meta = track.meta.clone().filter(|_| at.list >= META_FROM);
         let (linked, lead) = match plays {
             Some(_) => (Some(lead), None),

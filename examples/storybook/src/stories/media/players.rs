@@ -1,12 +1,13 @@
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{AnyView, App, Context, Render, SharedString, Window, canvas, div, fill, point, prelude::*, px, size};
+use gpui::{AnyView, App, Context, Render, SharedString, Window, div, point, prelude::*, px};
 use sokkel_gpui::{IconButton, PaintExt, TextExt, TextRole, col, icons, row, tokens};
 use sokkel_gpui_media::{
-    Artwork, Lyrics, MediaBar, MediaBarLayout, MediaChange, RepeatMode, SleepTimer, SleepTimerMenu,
+    Artwork, Lyrics, MediaBar, MediaBarLayout, MediaChange, RepeatMode, SleepTimer, SleepTimerMenu, SoundKind,
 };
 
+use super::sound::sound;
 use crate::{Story, still};
 
 const LRC: &str = "[ti:Low Tide]
@@ -38,25 +39,12 @@ fn waveform() -> Rc<[f32]> {
     (0..400).map(level).collect()
 }
 
-/// The sound as an app may draw it: columns rising from the foot.
-fn spectrum(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
-    let ink = tokens(window, cx).color("primary");
-    canvas(
-        |_, _, _| (),
-        move |room, _, window, _| {
-            let count = (f32::from(room.size.width) / 14.0) as usize;
-            for nth in 0..count {
-                let x = nth as f32 / count as f32;
-                let level = (1.0 - x * 0.7) * (0.35 + 0.65 * (nth as f32 * 1.7).sin().abs());
-                let tall = room.size.height * level;
-                let at = point(room.left() + px(nth as f32 * 14.0), room.bottom() - tall);
-                let column = gpui::Bounds::new(at, size(px(10.0), tall));
-                window.paint_quad(fill(column, ink).corner_radii(px(2.0)));
-            }
-        },
-    )
-    .size_full()
-}
+/// The looks the player offers over the whole window.
+const LOOKS: [(&str, SoundKind); 3] = [
+    ("Bars", SoundKind::Spectrum),
+    ("Wave", SoundKind::Wave),
+    ("Ring", SoundKind::Ring),
+];
 
 /// The song the stories play.
 fn song(id: &'static str) -> MediaBar {
@@ -74,7 +62,7 @@ fn song(id: &'static str) -> MediaBar {
         .steps(true, true)
         .shuffle(true)
         .repeat(RepeatMode::Off)
-        .visualizer(spectrum)
+        .sound(|_, _| sound())
         .lyrics(|window, cx| {
             let t = tokens(window, cx);
             Lyrics::new("words", LRC)
@@ -93,6 +81,7 @@ struct Player {
     muted: bool,
     shuffle: bool,
     repeat: RepeatMode,
+    look: usize,
 }
 
 impl Player {
@@ -105,6 +94,7 @@ impl Player {
             muted: false,
             shuffle: true,
             repeat: RepeatMode::Off,
+            look: 0,
         })
         .into()
     }
@@ -121,11 +111,15 @@ impl Render for Player {
                 MediaChange::Muted(muted) => this.muted = muted,
                 MediaChange::Shuffle(on) => this.shuffle = on,
                 MediaChange::Repeat(mode) => this.repeat = mode,
+                MediaChange::Look(nth) => this.look = nth,
                 _ => {}
             }
             cx.notify();
         });
+        let kind = LOOKS[self.look].1;
         let bar = (self.build)()
+            .sound(move |_, _| sound().kind(kind))
+            .looks(LOOKS.map(|(name, _)| name), self.look)
             .playing(self.playing)
             .position(self.position, LENGTH)
             .volume(self.volume)
@@ -297,6 +291,7 @@ pub fn stories() -> Vec<Story> {
         Story::new("Media bar", "whole window, stage", (1100.0, 760.0), |_, cx| {
             whole(cx, MediaBarLayout::Stage)
         })
-        .light_only(),
+        .light_only()
+        .act("ring", |s| s.click("Ring")),
     ]
 }

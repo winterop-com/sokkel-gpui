@@ -22,6 +22,7 @@ use crate::chapters::{
 };
 use crate::controls::{MEDIA_RATES, Told};
 use crate::queue::RepeatMode;
+use crate::sound_visualizer::SoundVisualizer;
 
 pub use self::growth::{MediaBarLayout, rows_height_for};
 
@@ -46,6 +47,8 @@ pub enum MediaChange {
     Fullscreen(bool),
     /// The lyrics shown, or hidden, over the whole window.
     Lyrics(bool),
+    /// The visualizer's look picked over the whole window, by its place in [`MediaBar::looks`].
+    Look(usize),
 }
 
 /// The most of the window's height the bar takes.
@@ -74,6 +77,8 @@ pub struct MediaBar {
     loaded: Vec<(f64, f64)>,
     waveform: Rc<[f32]>,
     visualizer: Option<Draw>,
+    ring: Option<Ring>,
+    looks: (Rc<[SharedString]>, usize),
     volume: f32,
     muted: bool,
     shuffle: Option<bool>,
@@ -94,6 +99,9 @@ pub struct MediaBar {
 }
 
 type Heard = Rc<dyn Fn(&MediaChange, &mut Window, &mut App)>;
+
+/// What plays as a ring, nothing while it has another look.
+type Ring = Rc<dyn Fn(&mut Window, &mut App) -> Option<SoundVisualizer>>;
 
 fn drawn<E: IntoElement>(draw: impl Fn(&mut Window, &mut App) -> E + 'static) -> Option<Draw> {
     Some(Rc::new(move |window, cx| draw(window, cx).into_any_element()))
@@ -123,6 +131,8 @@ impl MediaBar {
             loaded: Vec::new(),
             waveform: Rc::new([]),
             visualizer: None,
+            ring: None,
+            looks: (Rc::new([]), 0),
             volume: 1.0,
             muted: false,
             shuffle: None,
@@ -244,6 +254,25 @@ impl MediaBar {
     /// at full strength over the whole window.
     pub fn visualizer<E: IntoElement>(mut self, draw: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
         self.visualizer = drawn(draw);
+        self
+    }
+
+    /// The visualizer as one of the library's own, which [`MediaBarLayout::Stage`] over the whole
+    /// window arranges with the cover: a ring goes round it.
+    pub fn sound(self, draw: impl Fn(&mut Window, &mut App) -> SoundVisualizer + 'static) -> Self {
+        let draw = Rc::new(draw);
+        let ring = draw.clone();
+        let mut bar = self.visualizer(move |window, cx| draw(window, cx));
+        bar.ring = Some(Rc::new(move |window, cx| {
+            Some(ring(window, cx)).filter(SoundVisualizer::is_ring)
+        }));
+        bar
+    }
+
+    /// The names of the looks the app's visualizer has and the one it draws, for a choice over the
+    /// whole window, heard as [`MediaChange::Look`].
+    pub fn looks<I: Into<SharedString>>(mut self, names: impl IntoIterator<Item = I>, drawn: usize) -> Self {
+        self.looks = (names.into_iter().map(Into::into).collect(), drawn);
         self
     }
 
@@ -437,6 +466,8 @@ impl RenderOnce for MediaBar {
                 layout: self.layout,
                 room: viewport,
                 visualizer: self.visualizer,
+                ring: self.ring,
+                looks: self.looks,
                 lyrics: self.lyrics,
                 worded: sung,
                 word: Rc::new(move |on, window, cx| word_it(MediaChange::Lyrics(on), window, cx)),

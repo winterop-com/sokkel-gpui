@@ -3,16 +3,17 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Div, KeyDownEvent, Pixels, Role, Size, Window, div, linear_color_stop, linear_gradient, prelude::*, px,
-    relative,
+    App, Div, KeyDownEvent, Pixels, Role, SharedString, Size, Window, div, linear_color_stop, linear_gradient,
+    prelude::*, px, relative,
 };
 use sokkel_gpui::{
-    PaintExt, TextExt, TextRole, Tokens, Weight, col, focus_inside, held_focus, icons, row, tokens, word,
+    PaintExt, Segment, Segmented, TextExt, TextRole, Tokens, Weight, col, focus_inside, held_focus, icons, row, tokens,
+    word,
 };
 
 use super::deck::{Deck, Draw};
 use super::growth::PHONE;
-use super::{MediaBarLayout, MediaChange};
+use super::{MediaBarLayout, MediaChange, Ring};
 use crate::controls::{Scale, step_button};
 
 /// The width under which the rows view puts its transport under what plays.
@@ -24,6 +25,9 @@ pub(super) struct Screen {
     pub layout: MediaBarLayout,
     pub room: Size<Pixels>,
     pub visualizer: Option<Draw>,
+    pub ring: Option<Ring>,
+    /// The names of the visualizer's looks, and the one drawn.
+    pub looks: (Rc<[SharedString]>, usize),
     /// The words of what plays, and whether they show in the visualizer's place.
     pub lyrics: Option<Draw>,
     pub worded: bool,
@@ -60,6 +64,7 @@ impl RenderOnce for Screen {
             .pressed(on)
             .ink(t.color(if on { "primary-ink" } else { "muted-foreground" }))
         });
+        let looks = self.look_picker(phone, &t, cx);
         let exit = step_button(
             (self.deck.id.clone(), "leave"),
             icons::MINIMIZE_2,
@@ -93,6 +98,7 @@ impl RenderOnce for Screen {
                     .gap(px(8.0))
                     .children(speed)
                     .children(worded)
+                    .children(looks)
                     .child(exit),
             );
         focus_inside((self.deck.id.clone(), "room"), &focus, room)
@@ -107,6 +113,37 @@ impl Screen {
             false => self.visualizer.as_ref(),
         };
         draw.map(|draw| draw(window, cx))
+    }
+
+    /// The visualizer's looks side by side; on a phone, one button that goes to the next.
+    fn look_picker(&self, phone: bool, t: &Tokens, cx: &App) -> Option<gpui::AnyElement> {
+        let (names, drawn) = &self.looks;
+        if names.len() < 2 || self.visualizer.is_none() || self.sung() {
+            return None;
+        }
+        let (label, ask) = (word(cx, "mediaBar.visualizerKind"), self.deck.ask.clone());
+        let id = (self.deck.id.clone(), "looks");
+        if phone {
+            let next = (drawn + 1) % names.len();
+            let label = names
+                .get(*drawn)
+                .map_or(label.clone(), |name| format!("{label}: {name}").into());
+            let press = Rc::new(move |window: &mut Window, cx: &mut App| ask(MediaChange::Look(next), window, cx));
+            let button = step_button(id, icons::AUDIO_LINES, label, Scale::Bar, Some(press));
+            return Some(button.ink(t.color("muted-foreground")).into_any_element());
+        }
+        let segments = names
+            .iter()
+            .enumerate()
+            .map(|(nth, name)| Segment::new(nth.to_string(), name.clone()));
+        let picker = Segmented::new(id, label, segments)
+            .value(SharedString::from(drawn.to_string()))
+            .on_change(move |value, window, cx| {
+                if let Ok(nth) = value.parse() {
+                    ask(MediaChange::Look(nth), window, cx)
+                }
+            });
+        Some(picker.into_any_element())
     }
 
     fn sung(&self) -> bool {
@@ -315,7 +352,16 @@ impl Screen {
             false => (height * 0.46).min(440.0),
         };
         let sung = self.sung();
-        let show = self.show(window, cx);
+        let ring = self.ring.as_ref().filter(|_| !sung).and_then(|ring| ring(window, cx));
+        let round = ring.is_some();
+        let show = match ring {
+            Some(ring) => {
+                let deck = self.deck.clone();
+                let ring = ring.middle(move |side, window, cx| deck.cover(side, side / 2.0, &tokens(window, cx)));
+                Some(ring.into_any_element())
+            }
+            None => self.show(window, cx),
+        };
         let middle = row()
             .relative()
             .flex_none()
@@ -323,7 +369,7 @@ impl Screen {
             .h(px(band))
             .justify_center()
             .children(show.map(|show| div().absolute().inset_0().child(show)))
-            .when(!sung, |middle| {
+            .when(!sung && !round, |middle| {
                 middle.child(self.cover((band * 0.78).min(width * 0.8), &t).relative())
             });
         let pad = if phone { 20.0 } else { 40.0 };

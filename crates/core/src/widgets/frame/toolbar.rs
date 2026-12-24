@@ -116,6 +116,7 @@ impl ToolbarItem {
             .reason(self.reason.clone())
             .map(|b| if self.destructive { b.destructive_hover() } else { b })
             .map(|b| if split { b.joined(Side::Right) } else { b })
+            .when_some(self.pressed, Button::pressed)
             .on_click(move |_, window, cx| act(window, cx));
         if !split {
             return face.into_any_element();
@@ -182,6 +183,8 @@ pub struct Toolbar {
     id: ElementId,
     lead: Option<(AnyElement, Pixels)>,
     items: Vec<ToolbarItem>,
+    menu: Vec<MenuItem>,
+    open: bool,
     primary: Option<ToolbarItem>,
     words_only: bool,
     variant: ButtonVariant,
@@ -199,6 +202,8 @@ impl Toolbar {
             id: id.into(),
             lead: None,
             items: items.into_iter().collect(),
+            menu: Vec::new(),
+            open: false,
             primary: None,
             words_only: false,
             variant: ButtonVariant::Ghost,
@@ -211,6 +216,18 @@ impl Toolbar {
     /// A part before the items that never folds, and the room kept for it.
     pub fn lead(mut self, lead: impl IntoElement, width: Pixels) -> Self {
         self.lead = Some((lead.into_any_element(), width));
+        self
+    }
+
+    /// Entries that are always in More, after the items folded into it.
+    pub fn menu(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
+        self.menu = items.into_iter().collect();
+        self
+    }
+
+    /// More stands open when it is first drawn.
+    pub fn default_more_open(mut self, open: bool) -> Self {
+        self.open = open;
         self
     }
 
@@ -261,7 +278,7 @@ impl RenderOnce for Toolbar {
         let id = ElementId::from((self.id.clone(), "row"));
         let (width, ruler) = own_width(id.clone(), window, cx);
         let narrow = width.map_or(tokens(window, cx).phone, |width| width < NARROW);
-        let some = self.lead.is_some() || self.primary.is_some() || !self.items.is_empty();
+        let some = self.lead.is_some() || self.primary.is_some() || !self.items.is_empty() || !self.menu.is_empty();
         let field = div().flex_none().map(|field| match narrow {
             true => field.w_full(),
             false => field.w(px(256.0)),
@@ -293,13 +310,24 @@ impl Toolbar {
         let kept = self.primary.iter().map(|p| width_of(p) + GAP).sum::<f32>()
             + self.lead.as_ref().map_or(0.0, |(_, w)| f32::from(*w) + GAP);
         let square = f32::from(t.target(ControlSize::Sm.height(&t)));
-        let count = width.map_or(widths.len(), |width| fit(&widths, f32::from(width) - kept, square));
+        // More stands whenever it holds entries of its own, so its room is kept
+        let always = !self.menu.is_empty();
+        let (kept, more) = if always {
+            (kept + square + GAP, 0.0)
+        } else {
+            (kept, square)
+        };
+        let count = width.map_or(widths.len(), |width| fit(&widths, f32::from(width) - kept, more));
         let ways = word(cx, "toolbar.moreWays");
         let mut inline = self.items;
         let folded = inline.split_off(count);
         let variant = self.variant;
-        let more = (!folded.is_empty()).then(|| {
-            Menu::new("more", folded.into_iter().flat_map(ToolbarItem::entries))
+        let rule = (always && !folded.is_empty()).then_some(MenuItem::Separator);
+        let entries = folded.into_iter().flat_map(ToolbarItem::entries);
+        let entries: Vec<MenuItem> = entries.chain(rule).chain(self.menu).collect();
+        let more = (!entries.is_empty()).then(|| {
+            Menu::new("more", entries)
+                .default_open(self.open)
                 .align(Align::End)
                 .min_width(px(192.0))
                 .trigger(move |menu, _, cx| {

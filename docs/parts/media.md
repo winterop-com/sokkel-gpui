@@ -21,4 +21,12 @@ Beyond the contract:
 - queue: built, logic only; the list a listener reorders is `TrackList::on_move`.
 - lyrics: built; the app gives the position, so the line sung changes when the app draws again.
 - sleep timer: built; the minutes left are the app's to count, with `SleepState`.
-- media bar: built in its three layouts, on one line, in a narrow window and over the whole window; missing the choice of a visualizer over the whole window, as there is no sound visualizer here (`visualizer` takes the app's own).
+- media bar: built in its three layouts, on one line, in a narrow window and over the whole window, where the listener picks the visualizer's look from the names given as `looks`; the desktop's own now-playing panel and media keys are not told, as gpui has no way to.
+- sound visualizer: built, over the levels and samples an app gives or a `SoundMeter` that hears them; a glow is laid up in layers rather than blurred, and trails keep the last few frames' shapes.
+- channel row: built; its viewer's actions are a `MediaActions`.
+- media actions: built over the core's `Toolbar`; an action is always a button, so one drawn as the app likes, such as a download that shows how far it is, is not there.
+- up next: built.
+- video stats overlay: built; its ground is not blurred.
+- watch layout: built.
+- chapter list: built over the track list; `follow` takes the scroller it follows in.
+- transcript: built; the line said follows the position the app gives, as the lyrics do.

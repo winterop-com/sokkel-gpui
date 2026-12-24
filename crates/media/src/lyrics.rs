@@ -2,18 +2,16 @@
 //! line seeking to it.
 
 use std::rc::Rc;
-use std::time::{Duration, Instant};
 
 use gpui::{
-    App, ElementId, Entity, Hsla, Pixels, Role, ScrollHandle, SharedString, Window, canvas, container_query, div,
-    linear_color_stop, linear_gradient, point, prelude::*, px, relative,
+    App, ElementId, Entity, Hsla, Pixels, Role, SharedString, Window, container_query, div, linear_color_stop,
+    linear_gradient, prelude::*, px, relative,
 };
 use sokkel_gpui::{PaintExt, TextExt, TextRole, Weight, col, focus, probe, row, scroll_state, scrollbar, tokens, word};
 
+use crate::follow::{Following, follower};
 use crate::lrc::{LyricLine, ParsedLyrics, lyric_line_at, parse_lyrics};
 
-/// How long following waits after the reader last scrolled.
-const PAUSE: Duration = Duration::from_secs(4);
 /// The width from which the lines are drawn larger, and the widest they run.
 const LARGE_FROM: Pixels = px(768.0);
 const WIDEST: Pixels = px(768.0);
@@ -99,75 +97,6 @@ impl Lyrics {
         self.seek = Some(Rc::new(seek));
         self
     }
-}
-
-/// Where the scroller is on its way to.
-#[derive(Default)]
-struct Following {
-    /// Drawn once before, so the next move glides.
-    settled: bool,
-    glide: Option<Glide>,
-    /// The reader scrolled then.
-    scrolled: Option<Instant>,
-}
-
-struct Glide {
-    from: Pixels,
-    to: Pixels,
-    since: Instant,
-}
-
-impl Following {
-    fn waits(&self, now: Instant) -> bool {
-        self.scrolled.is_some_and(|at| now - at < PAUSE)
-    }
-}
-
-/// Keeps the child numbered `line` in the middle of its scroller.
-fn follower(state: Entity<Following>, scroll: ScrollHandle, line: usize, glide: Duration) -> impl IntoElement {
-    canvas(
-        move |_, window, cx| {
-            let Some(at) = scroll.bounds_for_item(line) else { return };
-            let room = scroll.bounds();
-            let to = (room.center().y - at.center().y).clamp(-scroll.max_offset().y, px(0.0));
-            let here = scroll.offset().y;
-            let now = cx.background_executor().now();
-            let still = cx.reduce_motion() || glide.is_zero();
-            let moved = state.update(cx, |state, _| {
-                if state.waits(now) {
-                    state.glide = None;
-                    return None;
-                }
-                if !std::mem::replace(&mut state.settled, true) || still {
-                    return Some(to);
-                }
-                if (to - here).abs() < px(1.0) {
-                    state.glide = None;
-                    return None;
-                }
-                let glides = state.glide.as_ref().is_some_and(|glide| glide.to == to);
-                if !glides {
-                    state.glide = Some(Glide {
-                        from: here,
-                        to,
-                        since: now,
-                    });
-                }
-                let way = state.glide.as_ref()?;
-                let share = ((now - way.since).as_secs_f32() / glide.as_secs_f32()).min(1.0);
-                Some(way.from + (way.to - way.from) * (1.0 - (1.0 - share).powi(3)))
-            });
-            if let Some(y) = moved.filter(|y| *y != here) {
-                scroll.set_offset(point(px(0.0), y));
-                window.request_animation_frame();
-            } else if state.read(cx).glide.is_some() {
-                window.request_animation_frame();
-            }
-        },
-        |_, _, _, _| {},
-    )
-    .absolute()
-    .size_0()
 }
 
 impl RenderOnce for Lyrics {
@@ -264,10 +193,7 @@ impl Lyrics {
                 .when(self.follow, |a| {
                     a.child(follower(state, scroll.clone(), at.unwrap_or(0) + 1, glide))
                 })
-                .on_scroll(move |_, _, cx| {
-                    let now = cx.background_executor().now();
-                    scrolled.update(cx, |state, _| state.scrolled = Some(now));
-                })
+                .on_scroll(move |_, _, cx| Following::pause(&scrolled, cx))
         } else {
             let role = if large { TextRole::Page } else { TextRole::Base };
             let verses = lyrics.lines.split(|line| line.text.is_empty());
@@ -337,7 +263,7 @@ impl Lyrics {
                     })
                     .on_click(move |_, window, cx| {
                         // a press follows again at once
-                        state.update(cx, |state, _| state.scrolled = None);
+                        Following::resume(&state, cx);
                         seek(&time, window, cx);
                     })
                     .child(probe(text.clone()))

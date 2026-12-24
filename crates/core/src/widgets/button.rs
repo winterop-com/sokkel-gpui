@@ -201,6 +201,12 @@ impl Button {
         self
     }
 
+    /// Over a picture's dark, whatever the page wears.
+    pub fn on_picture(mut self) -> Self {
+        self.on_picture = true;
+        self
+    }
+
     pub fn outline(self) -> Self {
         self.variant(ButtonVariant::Outline)
     }

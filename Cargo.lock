@@ -1043,6 +1043,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "dashboard"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "serde",
+ "sokkel-gpui",
+ "sokkel-gpui-charts",
+ "sokkel-gpui-maps",
+ "sokkel-gpui-testkit",
+ "tidevann-shared",
+]
+
+[[package]]
 name = "data-url"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

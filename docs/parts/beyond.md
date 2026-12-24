@@ -39,6 +39,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `FoldingRail` | `FoldingRail` | |
 | `ExampleList` | `ExampleList` | No tabs. |
 | `ApiPlayground` | `ApiPlayground` | The app holds the builder in an `ApiPlaygroundState`. |
+| `ActivityList` | `ActivityList` | Its items are `ActivityItem`s of plain words. No `fit` to a panel's height (it scrolls), and no bell or popover for a top bar (`ActivityButton`, `ActivityMenu`). |
 | `appearance_commands` | `appearanceCommands` | The look's commands for the palette. |
 | `Search` | `Search` | `ask` answers with a task, which a later question drops. |
 | `SearchResults` | `SearchResults` | The app holds the words in an `InputState` and says how the answer stands with `answer`. `count_facets` and `filter_groups` do the narrowing for both. |

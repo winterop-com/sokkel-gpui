@@ -37,9 +37,10 @@ use super::code::check::{self, Rules};
 use super::code::document::{self, ReadDocument};
 use super::code::edit::{self, Offsets};
 use super::code::{CodeLanguage, MarkTone, YamlVersion, complete};
+use crate::wiki_links::wiki_links_in;
 use crate::{
-    Align, PaintExt, Place, Side, TextRole, TextSpec, Tokens, attach, col, icons, phrase, probe, ring, row, tokens,
-    word,
+    Align, MarkdownNote, PaintExt, Place, Side, TextRole, TextSpec, Tokens, attach, col, icons, phrase, probe, ring,
+    row, tokens, word,
 };
 use find::Find;
 use line::GoTo;
@@ -148,8 +149,8 @@ pub enum CodeEditorEvent {
     Change,
     /// Mod+Enter, or Enter in a line.
     Run,
-    /// A `[[link]]` pressed with Mod held: its target.
-    Follow(SharedString),
+    /// A `[[link]]` pressed with Mod held: its note and heading.
+    Follow(MarkdownNote),
     /// [`CodeEditorState::problems`] are others now.
     Problems,
     Focus,
@@ -176,7 +177,7 @@ struct Config {
     complete: Option<Complete>,
     language_words: bool,
     describe: Option<Describe>,
-    links: Option<Rc<[SharedString]>>,
+    links: Option<Rc<[CodeCompletion]>>,
     schema: Option<Rc<Value>>,
     deferred: Option<Deferred>,
     resolve: Option<Resolve>,
@@ -1193,11 +1194,14 @@ impl CodeEditorState {
         let Some(Spot::Text(at)) = self.spot(event.position, cx) else {
             return false;
         };
-        let links = edit::wiki_links(&self.reading.borrow().text);
+        let links = wiki_links_in(&self.reading.borrow().text);
         let Some(link) = links.into_iter().find(|link| link.from <= at && at < link.to) else {
             return false;
         };
-        cx.emit(CodeEditorEvent::Follow(link.target.into()));
+        cx.emit(CodeEditorEvent::Follow(MarkdownNote {
+            note: link.target.into(),
+            heading: link.heading.map(Into::into),
+        }));
         true
     }
 
@@ -1336,7 +1340,7 @@ impl CodeEditorState {
                 .map(|one| TextDecoration::new(one.range.clone(), line(underlines.2[one.tone as usize], true)))
                 .collect();
             if held {
-                let links = edit::wiki_links(&reading.text).into_iter();
+                let links = wiki_links_in(&reading.text).into_iter();
                 drawn.extend(links.map(|link| TextDecoration::new(link.from..link.to, line(None, false))));
             }
             (drawn, underlines)
@@ -1518,8 +1522,9 @@ impl CodeEditor {
         self
     }
 
-    /// The names a Markdown `[[link]]` can go to, offered while one is typed.
-    pub fn links(mut self, names: impl Into<Rc<[SharedString]>>) -> Self {
+    /// The names a Markdown `[[link]]` can go to, offered while one is typed. A `detail`, such as the
+    /// folder a note lies in, tells two of one name apart.
+    pub fn links(mut self, names: impl Into<Rc<[CodeCompletion]>>) -> Self {
         self.config.links = Some(names.into());
         self
     }

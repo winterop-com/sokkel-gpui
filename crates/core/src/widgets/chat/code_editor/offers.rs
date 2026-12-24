@@ -9,6 +9,7 @@ use serde_json::Value;
 use super::super::code::check::Say;
 use super::super::code::edit::{self, Offsets};
 use super::super::code::{CodeLanguage, CodeToken, complete, highlight};
+use crate::wiki_links::wiki_link_query;
 
 /// What an offered word is, told by its icon.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -65,6 +66,12 @@ impl CodeCompletion {
     pub fn apply(mut self, text: impl Into<SharedString>) -> Self {
         self.apply = Some(text.into());
         self
+    }
+}
+
+impl<S: Into<SharedString>> From<S> for CodeCompletion {
+    fn from(label: S) -> Self {
+        Self::new(label)
     }
 }
 
@@ -141,7 +148,7 @@ pub(super) struct Sources<'s> {
     pub completions: &'s [CodeCompletion],
     pub complete: Option<&'s Complete>,
     pub language_words: bool,
-    pub links: Option<&'s [SharedString]>,
+    pub links: Option<&'s [CodeCompletion]>,
     pub schema: Option<&'s Value>,
     /// The document's value, as it was read last.
     pub value: Option<&'s Value>,
@@ -160,11 +167,12 @@ pub(super) fn offers(
 ) -> Option<(usize, Vec<Item>)> {
     if let Some(links) = sources.links
         && sources.language == CodeLanguage::Markdown
-        && let Some((from, _)) = edit::wiki_query(text, caret)
+        && let Some((from, _)) = wiki_link_query(text, caret)
     {
         let closed = text[caret..].starts_with("]]");
-        let items = links.iter().map(|name| {
-            let word = CodeCompletion::new(name.clone()).kind(CompletionKind::Link);
+        let items = links.iter().map(|link| {
+            let word = link.clone().kind(CompletionKind::Link);
+            let name = word.apply.as_ref().unwrap_or(&word.label).clone();
             Item::of(if closed { word } else { word.apply(format!("{name}]]")) })
         });
         return Some((from, items.collect()));
@@ -392,7 +400,7 @@ mod tests {
 
     #[test]
     fn a_link_closes_itself_once() {
-        let notes = [SharedString::from("Harbor plan"), "Juniper".into()];
+        let notes = [CodeCompletion::new("Harbor plan").detail("Plans"), "Juniper".into()];
         let linked = || Sources {
             links: Some(&notes),
             ..sources(CodeLanguage::Markdown)

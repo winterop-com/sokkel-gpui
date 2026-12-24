@@ -38,6 +38,8 @@ ratex-katex-fonts = "0.1.16"
 gpui_platform.workspace = true
 sokkel-gpui-testkit.workspace = true
 ttf-parser = "0.25"
+# the time a thread has worked, for the tests that bound it
+rustix = { version = "1.1", features = ["time"] }
 
 # a window's pictures and keys are had on the main thread only
 [[test]]

@@ -202,6 +202,11 @@ impl Stage {
         self.press(at, MouseButton::Left, Modifiers::default(), count);
     }
 
+    /// A press at a point with keys held.
+    pub fn press_with(&mut self, at: Point<Pixels>, held: Modifiers) {
+        self.press(at, MouseButton::Left, held, 1);
+    }
+
     fn press(&mut self, at: Point<Pixels>, button: MouseButton, modifiers: Modifiers, click_count: usize) {
         self.move_to(at);
         self.send(PlatformInput::MouseDown(MouseDownEvent {

@@ -2,7 +2,7 @@
 //! caret, the blocks that fold, `[[links]]`, and the find bar's matches.
 
 use super::CodeLanguage;
-use super::highlight::{CodeTag as Kind, CodeToken as Token, fence_of};
+use super::highlight::{CodeTag as Kind, CodeToken as Token};
 use super::regex::Regex;
 
 /// The start of every line, in bytes.
@@ -201,106 +201,6 @@ pub(crate) fn folds(text: &str, tokens: &[Token], language: CodeLanguage) -> Vec
     out
 }
 
-/// One `[[link]]`: the note it names, the heading after `#`, and where it stands in bytes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct WikiLink {
-    pub target: String,
-    pub heading: Option<String>,
-    pub from: usize,
-    pub to: usize,
-}
-
-/// The text with its code blanked, fenced blocks and backtick spans, every offset kept.
-fn without_code(text: &str) -> String {
-    let mut fence: Option<String> = None;
-    let mut out = String::with_capacity(text.len());
-    for (i, line) in text.split('\n').enumerate() {
-        if i > 0 {
-            out.push('\n');
-        }
-        let mark = fence_of(line);
-        let blank = |s: &str| " ".repeat(s.len());
-        if fence.is_none() && mark.is_some() {
-            fence = mark;
-            out.push_str(&blank(line));
-            continue;
-        }
-        if let Some(open) = &fence {
-            if mark
-                .as_ref()
-                .is_some_and(|m| m.starts_with(&open[..1]) && m.len() >= open.len() && line.trim() == m)
-            {
-                fence = None;
-            }
-            out.push_str(&blank(line));
-            continue;
-        }
-        let b = line.as_bytes();
-        let mut kept = line.to_owned().into_bytes();
-        let mut i = 0;
-        while i < b.len() {
-            if b[i] != b'`' {
-                i += 1;
-                continue;
-            }
-            let open = i;
-            while i < b.len() && b[i] == b'`' {
-                i += 1;
-            }
-            let ticks = i - open;
-            let Some(close) = line[i..].find(&"`".repeat(ticks)).map(|c| i + c) else {
-                break;
-            };
-            for x in kept.iter_mut().take(close + ticks).skip(open) {
-                *x = b' ';
-            }
-            i = close + ticks;
-        }
-        out.push_str(&String::from_utf8(kept).unwrap_or_else(|_| line.to_owned()));
-    }
-    out
-}
-
-/// Every `[[link]]` in a text outside its code, in order.
-pub(crate) fn wiki_links(text: &str) -> Vec<WikiLink> {
-    let plain = without_code(text);
-    let mut out = Vec::new();
-    let mut at = 0;
-    while let Some(found) = plain[at..].find("[[") {
-        let from = at + found;
-        match super::highlight::wiki_end(&plain[from..]) {
-            Some(len) => {
-                let inside = &text[from + 2..from + len - 2];
-                let name = inside.split('|').next().unwrap_or("");
-                let (target, heading) = match name.split_once('#') {
-                    Some((t, h)) => (t.trim(), Some(h.trim().to_owned()).filter(|h| !h.is_empty())),
-                    None => (name.trim(), None),
-                };
-                if !target.is_empty() {
-                    out.push(WikiLink {
-                        target: target.to_owned(),
-                        heading,
-                        from,
-                        to: from + len,
-                    });
-                }
-                at = from + len;
-            }
-            None => at = from + 2,
-        }
-    }
-    out
-}
-
-/// The `[[link]]` being typed at the caret: where its name starts and what is typed of it so far.
-pub(crate) fn wiki_query(text: &str, caret: usize) -> Option<(usize, &str)> {
-    let start = text[..caret].rfind('\n').map_or(0, |n| n + 1);
-    let line = &text[start..caret];
-    let open = line.rfind("[[")?;
-    let query = &line[open + 2..];
-    (!query.contains(['[', ']'])).then_some((caret - query.len(), query))
-}
-
 /// The word under a byte offset: letters, digits, `_`, and a leading `$` or `@`.
 pub(crate) fn word_at(text: &str, at: usize) -> Option<(usize, usize)> {
     let word = |c: char| c.is_alphanumeric() || c == '_' || c == '$' || c == '@';
@@ -432,17 +332,6 @@ mod tests {
                 last: 2
             }]
         );
-    }
-
-    #[test]
-    fn wiki_links_outside_code() {
-        let text = "See [[Runs#Failed|the runs]] and `[[not]]`.";
-        let links = wiki_links(text);
-        assert_eq!(links.len(), 1);
-        assert_eq!(links[0].target, "Runs");
-        assert_eq!(links[0].heading.as_deref(), Some("Failed"));
-        assert_eq!(&text[links[0].from..links[0].to], "[[Runs#Failed|the runs]]");
-        assert_eq!(wiki_query("x [[Ni", 6), Some((4, "Ni")));
     }
 
     #[test]

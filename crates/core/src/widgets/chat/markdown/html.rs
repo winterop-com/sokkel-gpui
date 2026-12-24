@@ -818,7 +818,7 @@ mod tests {
 
     #[test]
     fn elements_nested_deep_are_read_in_time() {
-        let start = std::time::Instant::now();
+        let start = crate::work::Work::start();
         for tag in [
             "<blockquote>",
             "<ul><li>",
@@ -839,7 +839,7 @@ mod tests {
             "<tr><td>a</td></tr>".repeat(3000)
         );
         whole(&wide);
-        assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+        start.under(20);
     }
 
     #[test]

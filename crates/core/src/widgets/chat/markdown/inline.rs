@@ -1055,7 +1055,7 @@ mod tests {
 
     #[test]
     fn long_sentences_of_marks_are_read_in_time() {
-        let start = std::time::Instant::now();
+        let start = crate::work::Work::start();
         let people = [crate::mentions::MentionPerson::new("ada", "Ada Berg")];
         let marks = [
             "[", "[a](", "[[a", "![", "`a``", "*a_ ", "**a", "_a", "a_", "$a ", "\\(a", "<a", "&", "(www.a",
@@ -1075,7 +1075,7 @@ mod tests {
             read(&text, reading);
             read(&format!("{text}{}", "](b)".repeat(10_000)), reading);
         }
-        assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+        start.under(20);
     }
 
     #[test]

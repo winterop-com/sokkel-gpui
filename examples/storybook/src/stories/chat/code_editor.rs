@@ -1,7 +1,7 @@
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{AnyView, App, Entity, SharedString, Window, point, prelude::*, px};
+use gpui::{AnyView, App, Entity, Window, point, prelude::*, px};
 use serde_json::{Value, json};
 use sokkel_gpui::{
     ActiveLine, CodeCompletion, CodeEditor, CodeEditorState, CodeLanguage, CodeMark, CodeSize, CodeVariant,
@@ -123,7 +123,7 @@ fn completing(window: &mut Window, cx: &mut App) -> AnyView {
 
 fn looks(window: &mut Window, cx: &mut App) -> AnyView {
     let draw = |states: &[Entity<CodeEditorState>], _: &mut Window, _: &mut App| {
-        let notes: Rc<[SharedString]> = Rc::new(["Harbor plan".into(), "Juniper".into()]);
+        let notes: Rc<[CodeCompletion]> = Rc::new(["Harbor plan".into(), "Juniper".into()]);
         col()
             .w(px(448.0))
             .gap(px(12.0))

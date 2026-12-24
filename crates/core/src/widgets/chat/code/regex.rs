@@ -416,7 +416,6 @@ fn one(c: char) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Instant;
 
     use super::Regex;
 
@@ -469,7 +468,7 @@ mod tests {
     #[test]
     fn a_long_text_and_a_hostile_pattern_take_no_stack_and_little_time() {
         assert!(test(r"^[\s\S]*$", &"a".repeat(200_000)));
-        let began = Instant::now();
+        let began = crate::work::Work::start();
         assert!(!test("(a+)+$", &format!("{}b", "a".repeat(60_000))));
         assert!(Regex::new(&"(".repeat(100_000), false).is_none());
         assert!(Regex::new(&format!("{}a{}", "(".repeat(5_000), ")".repeat(5_000)), false).is_none());
@@ -478,7 +477,7 @@ mod tests {
         Regex::new(".*[^A-Z]|[A-Z]", false)
             .unwrap()
             .find_all(&"A".repeat(200_000));
-        assert!(began.elapsed().as_secs() < 5);
+        began.under(5);
     }
 
     #[test]

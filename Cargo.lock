@@ -5281,6 +5281,7 @@ dependencies = [
  "ratex-parser",
  "ratex-types",
  "regex",
+ "rustix",
  "serde",
  "serde_json",
  "sokkel-gpui-testkit",

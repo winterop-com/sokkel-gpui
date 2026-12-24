@@ -332,8 +332,22 @@ mod tests {
             }
             Line::Row(entry) => format!("{}{}", "-".repeat(entry.depth), rows.keys[entry.row]),
             Line::Detail(row) => format!("{} detail", rows.keys[row]),
+            Line::Refused(entry) => format!("{} refused", rows.keys[entry.row]),
         };
         rows.lines(&rows.top()).into_iter().map(said).collect()
+    }
+
+    #[test]
+    fn a_refused_branch_says_so_while_it_is_open() {
+        let (keys, tree, open) = (four(), Tree::new(4, None, None), Keys::from(["b".into()]));
+        let (closed, folded) = (Keys::new(), Keys::new());
+        let refused = |open| Rows {
+            lazy: &|_| true,
+            refused: &|_| true,
+            ..rows(&keys, &tree, open, &folded)
+        };
+        assert_eq!(said(&refused(&open)), ["a", "b", "b refused", "c", "d"]);
+        assert_eq!(said(&refused(&closed)), ["a", "b", "c", "d"]);
     }
 
     #[test]

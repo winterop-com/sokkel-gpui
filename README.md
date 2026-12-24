@@ -54,6 +54,7 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 - [dashboard](examples/dashboard): live dashboards to arrange
 - [mail](examples/mail): a mailbox
 - [metrics](examples/metrics): live dashboards of time series, a panel editor and alerts
+- [network](examples/network): a machine's connections, on a map and over time
 - [notes](examples/notes): a vault of linked notes
 - [records](examples/records): survey records and their forms
 - [runs](examples/runs): a console for jobs

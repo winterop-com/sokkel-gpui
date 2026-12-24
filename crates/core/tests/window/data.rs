@@ -5,9 +5,9 @@ use gpui::{IntoElement, SharedString, div, point, prelude::*, px};
 use sokkel_gpui::{
     Agenda, ApiLink, Appearance, Asset, AssetGrid, Board, BoardCard, BoardColumn, BoardMove, CalendarEvent, CellEditor,
     Column, Day, DragData, FileKind, ItemCard, Motion, Moved, Reference, ReferenceField, RepeatedGroup, RowAction,
-    RunTimeline, SavedCell, SearchSource, SortableGrid, SortableItem, Table, TablePage, TableView, TaskAction,
-    TaskCard, TaskState, TimelineLane, TimelineRun, TimelineShift, Tree, TreeNode, WeekStart, Zone, col, drop_place,
-    probe, row as gpui_row, scroll_area,
+    RunTimeline, SavedCell, SearchSource, SortableGrid, SortableItem, Table, TableGroup, TablePage, TableView,
+    TaskAction, TaskCard, TaskState, TimelineLane, TimelineRun, TimelineShift, Tree, TreeNode, WeekStart, Zone, col,
+    drop_place, probe, row as gpui_row, scroll_area,
 };
 use sokkel_gpui_testkit::Stage;
 
@@ -59,6 +59,14 @@ pub const TESTS: &[Test] = &[
         every_page_is_selected_by_the_app,
     ),
     ("table: the app holds the view", the_app_holds_the_view),
+    (
+        "table: a group is headed by the app's words",
+        a_group_is_headed_by_the_apps_words,
+    ),
+    (
+        "table: a head breaks between its words alone",
+        a_head_breaks_between_its_words_alone,
+    ),
     ("table: Tab passes a cell that is shut", tab_passes_a_cell_that_is_shut),
     (
         "table: a day is typed as the reader writes it",
@@ -236,6 +244,40 @@ fn no_column_is_shown() {
             .child(table("hidden", &["a"], vec![hidden]))
     });
     stage.settle();
+}
+
+fn a_group_is_headed_by_the_apps_words() {
+    let (mut stage, _) = stage((), |(), _, _| {
+        table("hosts", &["b1", "a1", "b2", "c1"], vec![named()])
+            .group_by(|key| key[..1].to_owned())
+            .groups([TableGroup::new("c", "The third")])
+            .group_label(|key| format!("Host {key}"))
+    });
+    let names = stage.names().into_iter().map(|(name, _)| name);
+    let heads = names.filter(|name| name.starts_with("Host") || name.starts_with("The"));
+    // the one named with its place comes first, the others as their rows do
+    assert_eq!(heads.collect::<Vec<_>>(), ["The third", "Host b", "Host a"]);
+    stage.click("Host b");
+    assert!(!stage.has("b1") && stage.has("a1"), "folded by its key");
+}
+
+fn a_head_breaks_between_its_words_alone() {
+    let (mut stage, _) = stage((), |(), _, _| {
+        let narrow = |id, head: &'static str| {
+            let column = Column::new(id, head, |key: &&'static str| *key).sort(|key| *key);
+            column.width(px(80.0))
+        };
+        let columns = vec![
+            narrow("short", "Id"),
+            narrow("word", "Protocol"),
+            narrow("words", "Last protocol"),
+        ];
+        table("flows", &["a"], columns)
+    });
+    let height = |stage: &mut Stage, head| stage.find(head).size.height;
+    let line = height(&mut stage, "Id");
+    assert_eq!(height(&mut stage, "Protocol"), line, "cut on its line");
+    assert!(height(&mut stage, "Last protocol") > line, "on two lines");
 }
 
 fn two_tables_in_one_parent() {

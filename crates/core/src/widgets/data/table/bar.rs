@@ -5,18 +5,22 @@ use std::rc::Rc;
 
 use gpui::{AnyElement, App, Div, SharedString, Window, div, prelude::*, px};
 
-use super::{Mode, Sort, TablePage, View, ordered};
+use super::{Mode, Sort, TablePage, TableView, View, ordered};
 use crate::{
     Align, Button, CheckboxField, ControlSize, IconButton, Menu, MenuItem, PaintExt, Place, Popover, SearchField,
-    Segment, Segmented, Select, Side, TextExt, TextRole, Tokens, icons, phrase, popup_surface, row, scroll_area, word,
+    Segment, Segmented, Select, Side, TextExt, TextRole, Tokens, Weight, icons, phrase, popup_surface, row,
+    scroll_area, word,
 };
 
 impl<R: 'static> View<R> {
     fn counted(&self, cx: &App) -> Option<SharedString> {
-        let first = self.table.loading && self.table.rows.is_empty();
-        let count = self.table.total.unwrap_or(self.count);
-        (!first).then(|| match &self.table.row_words {
+        let table = &self.table;
+        let count = table.total.unwrap_or(self.count);
+        (!self.lines.is_empty()).then(|| match &table.row_words {
             Some(words) => words(count),
+            None if table.more.is_some() && table.total.is_none() => {
+                phrase(cx, "dataTable.loaded", &[("count", count.into())])
+            }
             None => phrase(cx, "dataTable.rows", &[("count", count.into())]),
         })
     }
@@ -30,7 +34,7 @@ impl<R: 'static> View<R> {
     ) -> Option<Div> {
         let table = &self.table;
         let state = self.state.read(cx);
-        let (grid, stacked) = (state.grid, state.stacked);
+        let (grid, stacked) = (self.is_grid(cx), state.stacked);
         // as tall while rows are chosen as with its search
         let least = if self.search.is_some() || search.is_some() {
             t.target(t.density("control")) + px(17.0)
@@ -101,26 +105,39 @@ impl<R: 'static> View<R> {
         let table = &self.table;
         let state = self.state.read(cx);
         let chosen = table.selected.as_ref().unwrap_or(&state.selected).clone();
-        let paged = self.page.is_some() && table.paged_of.is_none();
-        let every = self.top.len();
+        // with pages of the app's own, only it can select the rows that are not here
+        let ours = table.paged_of.is_none();
+        let every = table.paged_of.unwrap_or(self.top.len());
         let all = self
             .flat
             .iter()
             .all(|entry| self.selected.contains(&self.keys[entry.row]));
+        let whole_choice = self.page.is_some()
+            && if ours {
+                chosen.len() >= every && all
+            } else {
+                table.pages_selected
+            };
+        let offers = self.page.is_some() && all && !whole_choice && chosen.len() < every;
         let (view, whole) = (self.clone(), self.clone());
-        let mut inside = vec![
-            div()
-                .child(phrase(cx, "dataTable.selected", &[("count", chosen.len().into())]))
-                .into_any_element(),
-        ];
-        if paged && all && chosen.len() < every {
+        let said = if whole_choice {
+            phrase(cx, "dataTable.allSelected", &[("count", every.into())])
+        } else {
+            phrase(cx, "dataTable.selected", &[("count", chosen.len().into())])
+        };
+        let t = crate::tokens(window, cx);
+        let mut inside = vec![div().weight(&t, Weight::Medium).child(said).into_any_element()];
+        if offers && (ours || table.select_pages.is_some()) {
             inside.push(
                 Button::new("every", phrase(cx, "dataTable.selectEvery", &[("count", every.into())]))
                     .link()
                     .size(ControlSize::Sm)
-                    .on_click(move |_, window, cx| {
-                        let keys = whole.top.iter().map(|row| whole.keys[*row].clone()).collect();
-                        whole.select(keys, window, cx);
+                    .on_click(move |_, window, cx| match &whole.table.select_pages {
+                        Some(select) if !ours => select(window, cx),
+                        _ => {
+                            let keys = whole.top.iter().map(|row| whole.keys[*row].clone()).collect();
+                            whole.select(keys, window, cx);
+                        }
                     })
                     .into_any_element(),
             );
@@ -199,9 +216,13 @@ impl<R: 'static> View<R> {
         ];
         Segmented::new("view", format!("{table}, {cards}"), ways)
             .value(SharedString::from(if grid { "grid" } else { "table" }))
-            .on_change(move |way, _, cx| {
-                let grid = way.as_ref() == "grid";
-                view.update(cx, |state| state.grid = grid);
+            .on_change(move |way, window, cx| {
+                let way = if way.as_ref() == "grid" {
+                    TableView::Grid
+                } else {
+                    TableView::Table
+                };
+                view.set_view(way, window, cx);
             })
     }
 

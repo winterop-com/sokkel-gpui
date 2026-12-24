@@ -20,6 +20,8 @@ pub(super) enum Line {
     Row(Entry),
     /// The detail of the row over it.
     Detail(usize),
+    /// Under a row whose children did not come.
+    Refused(Entry),
 }
 
 /// A row as it stands among the lines.
@@ -195,6 +197,8 @@ pub(super) struct Rows<'a> {
     pub found: Option<&'a [bool]>,
     /// Whether a row has children that are not here.
     pub lazy: &'a dyn Fn(usize) -> bool,
+    /// Whether they were asked for and did not come.
+    pub refused: &'a dyn Fn(usize) -> bool,
     pub detailed: &'a dyn Fn(usize) -> bool,
     pub open: &'a HashSet<SharedString>,
     pub folded: &'a HashSet<SharedString>,
@@ -258,16 +262,21 @@ impl Rows<'_> {
             let branch = under.is_some() || lazy || detailed;
             let searched = self.found.is_some() && under.is_some();
             let open = branch && (searched || self.open.contains(&self.keys[row]));
-            lines.push(Line::Row(Entry {
+            let refused = open && lazy && (self.refused)(row);
+            let entry = Entry {
                 row,
                 place: *place,
                 depth,
                 parent,
                 branch,
                 open,
-                waiting: open && lazy,
-            }));
+                waiting: open && lazy && !refused,
+            };
+            lines.push(Line::Row(entry));
             *place += 1;
+            if refused {
+                lines.push(Line::Refused(entry));
+            }
             if open && detailed {
                 lines.push(Line::Detail(row));
             }
@@ -309,6 +318,7 @@ mod tests {
             order: &[],
             found: None,
             lazy: &|_| false,
+            refused: &|_| false,
             detailed: &|_| false,
             open,
             folded,
@@ -322,8 +332,22 @@ mod tests {
             }
             Line::Row(entry) => format!("{}{}", "-".repeat(entry.depth), rows.keys[entry.row]),
             Line::Detail(row) => format!("{} detail", rows.keys[row]),
+            Line::Refused(entry) => format!("{} refused", rows.keys[entry.row]),
         };
         rows.lines(&rows.top()).into_iter().map(said).collect()
+    }
+
+    #[test]
+    fn a_refused_branch_says_so_while_it_is_open() {
+        let (keys, tree, open) = (four(), Tree::new(4, None, None), Keys::from(["b".into()]));
+        let (closed, folded) = (Keys::new(), Keys::new());
+        let refused = |open| Rows {
+            lazy: &|_| true,
+            refused: &|_| true,
+            ..rows(&keys, &tree, open, &folded)
+        };
+        assert_eq!(said(&refused(&open)), ["a", "b", "b refused", "c", "d"]);
+        assert_eq!(said(&refused(&closed)), ["a", "b", "c", "d"]);
     }
 
     #[test]

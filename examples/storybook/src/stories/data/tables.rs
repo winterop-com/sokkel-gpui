@@ -3,7 +3,8 @@ use std::rc::Rc;
 use gpui::{AnyView, App, Context, Render, SharedString, Window, div, point, prelude::*, px};
 use sokkel_gpui::{
     Button, Cell, CellEditor, CellSave, Chip, Column, ControlSize, Day, PageState, ReadOutcome, RowAction, RowTone,
-    Sort, SortValue, StackLabel, StackPlace, Table, TableGroup, Tokens, WeekStart, col, icons, row, tokens,
+    Sort, SortValue, StackLabel, StackPlace, Table, TableGroup, TextExt, TextRole, Tokens, WeekStart, col, icons, row,
+    tokens,
 };
 use sokkel_gpui_testkit::Stage;
 
@@ -357,6 +358,47 @@ fn narrow(id: &'static str, count: usize) -> Table<Run> {
     Table::new(id, "Runs", runs(count), |run| run.id.clone(), columns)
 }
 
+/// Rows stacked where each piece is of its own kind: covers, names over codes, whole facts said.
+fn stacked(id: &'static str, count: usize) -> Table<Run> {
+    let cover = |run: &Run, window: &mut Window, cx: &mut App| {
+        let color = ["chart-1", "chart-2", "chart-3"][run.rows % 3];
+        let t = tokens(window, cx);
+        div().size(px(40.0)).rounded(px(6.0)).bg(t.color_at(color, 0.35))
+    };
+    let columns = vec![
+        Column::drawn("cover", "Cover", move |run: &Run, window, cx| {
+            Cell::element(cover(run, window, cx))
+        })
+        .width(px(60.0))
+        .stack(StackPlace::Lead),
+        Column::drawn("job", "Job", |run: &Run, window, cx| {
+            let t = tokens(window, cx);
+            let code = div()
+                .code_role(&t, TextRole::Help)
+                .text_color(t.color("muted-foreground"));
+            Cell::element(col().child(run.job).child(code.child(run.id.clone())))
+        })
+        .free_title(),
+        status(),
+        Column::new("note", "Note", |run: &Run| {
+            format!(
+                "{} keeps the export for ninety days, then hands it to the {} archive",
+                run.by, run.project
+            )
+        })
+        .stack(StackPlace::Primary),
+        Column::new("project", "Project", |run: &Run| run.project),
+        Column::new("time", "Duration", seconds).stack(StackPlace::Secondary),
+        Column::new("rows", "Rows", |run: &Run| thousands(run.rows))
+            .stack(StackPlace::Secondary)
+            .stack_says(|run| match run.rows {
+                0 => Some("No rows".into()),
+                rows => Some(format!("{} rows", thousands(rows))),
+            }),
+    ];
+    Table::new(id, "Runs", runs(count), |run| run.id.clone(), columns).actions(actions)
+}
+
 fn slide(stage: &mut Stage, over: &str, x: f32, y: f32) {
     let at = stage.find(over).center();
     stage.scroll(at, point(px(x), px(y)), Default::default());
@@ -455,6 +497,10 @@ pub fn stories() -> Vec<Story> {
                 s.keys("enter");
                 s.type_text("730");
             })
+            .act("times", |s| {
+                s.click("sync-inventory At");
+                s.keys("enter down");
+            })
             .act("lines", |s| {
                 s.click("nightly-export Note");
                 s.keys("enter enter");
@@ -490,6 +536,34 @@ pub fn stories() -> Vec<Story> {
             })
         })
         .act("selected", |s| s.click_with("run-2418", gpui::Modifiers::command())),
+        Story::new("Table", "Stacked", (1120.0, 620.0), |_, cx| {
+            still(cx, |_, _| {
+                let third = |table: Table<Run>| div().w(px(340.0)).h(px(560.0)).child(table);
+                row()
+                    .w_full()
+                    .items_start()
+                    .gap(px(24.0))
+                    .child(third(stacked("free", 3).inline_always().bar(false)))
+                    .child(third(stacked("beside", 3).list().compact().no_action_button()))
+                    .child(
+                        col()
+                            .w(px(340.0))
+                            .gap(px(24.0))
+                            .child(
+                                tree()
+                                    .stack_below(px(400.0))
+                                    .min_width(px(400.0))
+                                    .open(["North shore", "West shore"])
+                                    .refused(|_| true),
+                            )
+                            .child(
+                                div()
+                                    .h(px(260.0))
+                                    .child(narrow("coming", 0).loading(true).bar(false).fill()),
+                            ),
+                    )
+            })
+        }),
         Story::new("Table", "States", (1120.0, 640.0), |_, cx| {
             still(cx, |_, _| {
                 let failed = PageState::failed("failure", "connection to `harbor-db` timed out")
@@ -519,20 +593,29 @@ pub fn stories() -> Vec<Story> {
         }),
         Story::new("Table", "Grid", (900.0, 420.0), |_, cx| {
             still(cx, |_, _| {
-                div()
-                    .h(px(372.0))
-                    .child(table(20).card(px(220.0), px(96.0), |run, _, cx| {
-                        col()
-                            .size_full()
-                            .p(px(12.0))
-                            .gap(px(8.0))
+                div().h(px(372.0)).child(table(20).selectable().actions(actions).card(
+                    px(220.0),
+                    px(96.0),
+                    |run, window, cx| {
+                        let t = tokens(window, cx);
+                        let words = row()
+                            .flex_1()
+                            .justify_between()
+                            .px(px(12.0))
                             .child(run.job)
-                            .child(row().child(Chip::status("state", run.status, cx)))
-                    }))
+                            .child(Chip::status("state", run.status, cx));
+                        let corner = t.radius("surface") - px(1.0);
+                        let cover = div().flex_1().rounded_t(corner).bg(t.color_at("chart-1", 0.2));
+                        col().size_full().child(cover).child(words)
+                    },
+                ))
             })
         })
         .light_only()
-        .act("cards", |s| s.click("Grid"))
+        .act("cards", |s| {
+            s.click("Grid");
+            s.hover("run-2417");
+        })
         .act("sorted", |s| {
             s.click("Grid");
             s.click("Sort");

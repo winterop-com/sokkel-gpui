@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
-use super::time_field::clock_format;
+use super::clock_format;
 use super::{DayPicker, TimeField};
 use crate::dates::format_time;
 use crate::widgets::values::Change;

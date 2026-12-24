@@ -106,6 +106,22 @@ pub enum RowTone {
     Muted,
 }
 
+/// How a table that offers cards draws its rows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TableView {
+    #[default]
+    Table,
+    Grid,
+}
+
+/// When a row's menu button shows; a right-click opens the menu whichever it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MenuButton {
+    Always,
+    Hover,
+    Never,
+}
+
 type Act = Rc<dyn Fn(&mut Window, &mut App)>;
 type Hears<E> = Rc<dyn Fn(&E, &mut Window, &mut App)>;
 type Draw<R> = Rc<dyn Fn(&R, &mut Window, &mut App) -> AnyElement>;
@@ -171,14 +187,16 @@ pub struct Table<R: 'static> {
     fold: Option<Select>,
     parent: Option<Rc<dyn Fn(&R) -> Option<SharedString>>>,
     lazy: Option<Rc<dyn Fn(&R) -> bool>>,
+    refused: Option<Rc<dyn Fn(&R) -> bool>>,
     on_expand: Option<Hears<R>>,
+    expand_label: Option<Rc<dyn Fn(&R, bool) -> SharedString>>,
     detail: Option<Draw<R>>,
     has_detail: Option<Rc<dyn Fn(&R) -> bool>>,
     open: Option<Vec<SharedString>>,
     default_open: Vec<SharedString>,
     on_open_change: Option<Select>,
     actions: Option<Rc<dyn Fn(&R) -> Vec<RowAction>>>,
-    actions_on_hover: bool,
+    menu_button: MenuButton,
     inline_always: bool,
     tone: Option<Rc<dyn Fn(&R) -> Option<RowTone>>>,
     search_by: Option<Rc<dyn Fn(&R) -> String>>,
@@ -192,6 +210,8 @@ pub struct Table<R: 'static> {
     on_page: Option<Hears<TablePage>>,
     /// The rows given are one page of so many.
     paged_of: Option<usize>,
+    select_pages: Option<Act>,
+    pages_selected: bool,
     total: Option<usize>,
     more: Option<Hears<usize>>,
     more_button: bool,
@@ -199,14 +219,18 @@ pub struct Table<R: 'static> {
     failure: Option<PageState>,
     empty: Option<SharedString>,
     card: Option<GridCard<R>>,
-    stack_below: Option<Pixels>,
+    view: Option<TableView>,
+    default_view: TableView,
+    on_view: Option<Hears<TableView>>,
+    /// Its own default where the app says nothing.
+    stack_below: Option<Option<Pixels>>,
     min_width: Option<Pixels>,
     compact: bool,
     auto_rows: bool,
     resizable: bool,
     reorderable: bool,
     on_move: Option<Hears<Moved>>,
-    drag_kind: SharedString,
+    drag_kind: Option<SharedString>,
     bar: Option<bool>,
     heads: bool,
     framed: bool,
@@ -217,6 +241,9 @@ pub struct Table<R: 'static> {
     cell_focus: CellFocus,
     today: Option<Day>,
     reveal: Option<SharedString>,
+    reveal_opens: bool,
+    reveal_focuses: bool,
+    scroll: Option<ScrollHandle>,
     name: Option<Rc<dyn Fn(&R) -> SharedString>>,
 }
 
@@ -259,14 +286,16 @@ impl<R: 'static> Table<R> {
             fold: None,
             parent: None,
             lazy: None,
+            refused: None,
             on_expand: None,
+            expand_label: None,
             detail: None,
             has_detail: None,
             open: None,
             default_open: Vec::new(),
             on_open_change: None,
             actions: None,
-            actions_on_hover: false,
+            menu_button: MenuButton::Always,
             inline_always: false,
             tone: None,
             search_by: None,
@@ -278,6 +307,8 @@ impl<R: 'static> Table<R> {
             default_page: None,
             on_page: None,
             paged_of: None,
+            select_pages: None,
+            pages_selected: false,
             total: None,
             more: None,
             more_button: false,
@@ -285,14 +316,17 @@ impl<R: 'static> Table<R> {
             failure: None,
             empty: None,
             card: None,
-            stack_below: Some(px(576.0)),
+            view: None,
+            default_view: TableView::default(),
+            on_view: None,
+            stack_below: None,
             min_width: Some(px(768.0)),
             compact: false,
             auto_rows: false,
             resizable: true,
             reorderable: true,
             on_move: None,
-            drag_kind: "row".into(),
+            drag_kind: None,
             bar: None,
             heads: true,
             framed: true,
@@ -303,6 +337,9 @@ impl<R: 'static> Table<R> {
             cell_focus: CellFocus::default(),
             today: None,
             reveal: None,
+            reveal_opens: false,
+            reveal_focuses: false,
+            scroll: None,
             name: None,
         }
     }
@@ -452,6 +489,20 @@ impl<R: 'static> Table<R> {
         self
     }
 
+    /// Whether a [`Table::lazy`] row's children were asked for and did not come: a line under it says
+    /// so, and its Try again asks [`Table::on_expand`] once more.
+    pub fn refused(mut self, refused: impl Fn(&R) -> bool + 'static) -> Self {
+        self.refused = Some(Rc::new(refused));
+        self
+    }
+
+    /// The name of the control that opens a row or, while it is open, shuts it: "Show the tokens of
+    /// ada".
+    pub fn expand_label<S: Into<SharedString>>(mut self, label: impl Fn(&R, bool) -> S + 'static) -> Self {
+        self.expand_label = Some(Rc::new(move |row, open| label(row, open).into()));
+        self
+    }
+
     /// What a row opens to under itself.
     pub fn detail<E: IntoElement>(mut self, detail: impl Fn(&R, &mut Window, &mut App) -> E + 'static) -> Self {
         self.detail = Some(Rc::new(move |row, window, cx| {
@@ -492,7 +543,14 @@ impl<R: 'static> Table<R> {
 
     /// Shows the menu's button only on the row under the pointer or the keys.
     pub fn actions_on_hover(mut self) -> Self {
-        self.actions_on_hover = true;
+        self.menu_button = MenuButton::Hover;
+        self
+    }
+
+    /// Leaves the menu's button out: its actions come from a right-click, Shift+F10 and what stands
+    /// on the row.
+    pub fn no_action_button(mut self) -> Self {
+        self.menu_button = MenuButton::Never;
         self
     }
 
@@ -568,6 +626,19 @@ impl<R: 'static> Table<R> {
         self
     }
 
+    /// With [`Table::paged_by_app`], the bar offers every row on every page once those shown are
+    /// selected, and the app selects them.
+    pub fn on_select_pages(mut self, select: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.select_pages = Some(Rc::new(select));
+        self
+    }
+
+    /// Whether the app holds every row on every page as selected.
+    pub fn pages_selected(mut self, selected: bool) -> Self {
+        self.pages_selected = selected;
+        self
+    }
+
     /// How many rows there are, when not all are here.
     pub fn total(mut self, total: usize) -> Self {
         self.total = Some(total);
@@ -619,9 +690,27 @@ impl<R: 'static> Table<R> {
         self
     }
 
-    /// Stacks the rows in a box narrower than this (576 by default); never with `None`.
+    /// Whether the rows or their cards show, held by the app.
+    pub fn view(mut self, view: TableView) -> Self {
+        self.view = Some(view);
+        self
+    }
+
+    /// Which of the two shows at first.
+    pub fn default_view(mut self, view: TableView) -> Self {
+        self.default_view = view;
+        self
+    }
+
+    pub fn on_view(mut self, change: impl Fn(&TableView, &mut Window, &mut App) + 'static) -> Self {
+        self.on_view = Some(Rc::new(change));
+        self
+    }
+
+    /// Stacks the rows in a box narrower than this and than its columns; never with `None`. 576
+    /// without it, and for a [`Table::list`] 480, which stacks also once its columns do not fit.
     pub fn stack_below(mut self, width: impl Into<Option<Pixels>>) -> Self {
-        self.stack_below = width.into();
+        self.stack_below = Some(width.into());
         self
     }
 
@@ -657,9 +746,10 @@ impl<R: 'static> Table<R> {
         self
     }
 
-    /// What its rows are called while dragged, for other parts to take them by.
+    /// What its rows are called while dragged, for other parts to take them by. They have their
+    /// grips then whether or not they can be put in order here.
     pub fn drag_kind(mut self, kind: impl Into<SharedString>) -> Self {
-        self.drag_kind = kind.into();
+        self.drag_kind = Some(kind.into());
         self
     }
 
@@ -674,7 +764,8 @@ impl<R: 'static> Table<R> {
         self
     }
 
-    /// No frame of its own, inside a panel that has one.
+    /// No frame of its own, inside what has one: a [`crate::Section`] that is `flush`, its count
+    /// beside its title.
     pub fn unframed(mut self) -> Self {
         self.framed = false;
         self
@@ -713,6 +804,25 @@ impl<R: 'static> Table<R> {
     /// Scrolls to this row, opening what is over it, once each time it is another.
     pub fn reveal(mut self, key: impl Into<Option<SharedString>>) -> Self {
         self.reveal = key.into();
+        self
+    }
+
+    /// Opens the row revealed too, to its children or its detail.
+    pub fn reveal_opens(mut self) -> Self {
+        self.reveal_opens = true;
+        self
+    }
+
+    /// Moves the focus to the table as it reveals a row, such as one chosen from a search.
+    pub fn reveal_focuses(mut self) -> Self {
+        self.reveal_focuses = true;
+        self
+    }
+
+    /// Where its rows are scrolled to, kept by the app: a table drawn again with the same handle
+    /// comes back where it was.
+    pub fn scroll(mut self, scroll: &ScrollHandle) -> Self {
+        self.scroll = Some(scroll.clone());
         self
     }
 }
@@ -772,6 +882,7 @@ enum LineKey {
     Row(SharedString),
     Card(SharedString),
     Detail(SharedString),
+    Refused(SharedString),
 }
 
 /// A table as it stands in one frame, for what draws it and what hears its keys.
@@ -868,7 +979,7 @@ impl TableState {
             anchor: None,
             selected: Vec::new(),
             page: table.default_page,
-            grid: false,
+            grid: table.default_view == TableView::Grid,
             stacked: false,
             heights: HashMap::new(),
             kept: None,
@@ -931,7 +1042,9 @@ impl TableState {
             let here: HashSet<&SharedString> = kept.keys.iter().collect();
             self.heights.retain(|line, _| match line {
                 LineKey::Group(_) => true,
-                LineKey::Row(key) | LineKey::Card(key) | LineKey::Detail(key) => here.contains(key),
+                LineKey::Row(key) | LineKey::Card(key) | LineKey::Detail(key) | LineKey::Refused(key) => {
+                    here.contains(key)
+                }
             });
             self.refused.retain(|(row, _), _| here.contains(row));
         }
@@ -982,6 +1095,7 @@ impl<R: 'static> View<R> {
             order: &order,
             found: kept.found.as_deref(),
             lazy: &|row| table.lazy.as_ref().is_some_and(|lazy| lazy(&table.rows[row])),
+            refused: &|row| table.refused.as_ref().is_some_and(|refused| refused(&table.rows[row])),
             detailed: &detailed,
             open: &open,
             folded: folded.as_ref().unwrap_or(&now.folded),
@@ -1026,7 +1140,7 @@ impl<R: 'static> View<R> {
         for (place, at) in shown.iter().enumerate() {
             let column = &table.columns[*at];
             let arrow = if column.sort.is_some() { ARROW } else { px(0.0) };
-            let grip = if place == 0 && table.on_move.is_some() {
+            let grip = if place == 0 && (table.on_move.is_some() || table.drag_kind.is_some()) {
                 GRIP
             } else {
                 px(0.0)
@@ -1036,7 +1150,7 @@ impl<R: 'static> View<R> {
             tracks.push(match (wide, column.width) {
                 (Some(width), _) | (None, ColumnWidth::Fixed(width)) => Track::Fixed(width),
                 (None, ColumnWidth::Share { least, share }) => Track::Share(least, share),
-                (None, ColumnWidth::Content { most }) => {
+                (None, ColumnWidth::Content { least, most }) => {
                     let words = column.header.split_whitespace().map(|word| word.to_owned().into());
                     let word = words.map(|word| head_role(&word, window)).fold(px(0.0), Pixels::max);
                     let mut widest = px(0.0);
@@ -1047,7 +1161,8 @@ impl<R: 'static> View<R> {
                     let opens = place == 0 && (table.parent.is_some() || table.detail.is_some());
                     let before = grip + if opens { px(24.0) } else { px(0.0) };
                     let head = heads[heads.len() - 1];
-                    Track::Fixed((widest + before + pad).max(head).min(most).max(word + arrow + pad))
+                    let wide = (widest + before + pad).max(head).max(least).min(most);
+                    Track::Fixed(wide.max(word + arrow + pad))
                 }
             });
         }
@@ -1083,7 +1198,10 @@ impl<R: 'static> View<R> {
             edits: table.columns.iter().any(|column| column.edit.is_some()),
             failed: false,
             opens: table.parent.is_some() || table.detail.is_some() || table.lazy.is_some(),
-            scroll: scroll_state(table.id.clone(), window, cx),
+            scroll: match &table.scroll {
+                Some(scroll) => scroll.clone(),
+                None => scroll_state(table.id.clone(), window, cx),
+            },
             end,
             pad: t.density("panel-pad"),
             row: t.density("row"),
@@ -1114,7 +1232,6 @@ impl<R: 'static> View<R> {
 
     fn layout(&self, room: Pixels, cx: &App) -> Layout {
         let table = &self.table;
-        let state = self.state.read(cx);
         let select = if table.selectable { SELECT } else { px(0.0) };
         let gaps = if table.list {
             let cells = self.shown.len() + usize::from(table.selectable) + usize::from(self.end > px(0.0));
@@ -1123,10 +1240,19 @@ impl<R: 'static> View<R> {
             px(0.0)
         };
         let least = self.tracks.iter().map(|track| track.least()).sum::<Pixels>() + select + self.end + gaps;
-        let narrow = table.stack_below.is_some_and(|below| room < below);
-        let stacked = table.stack_below.is_some() && (narrow || (table.min_width.is_none() && room < least));
+        let columns = least.max(table.min_width.unwrap_or_default());
+        let below = table
+            .stack_below
+            .unwrap_or(Some(px(if table.list { 480.0 } else { 576.0 })));
+        let stacked = below.is_some_and(|below| {
+            room < if table.min_width.is_none() {
+                below.max(columns)
+            } else {
+                below.min(columns)
+            }
+        });
         let mode = match &table.card {
-            Some(card) if state.grid && !stacked => {
+            Some(card) if self.is_grid(cx) && !stacked => {
                 let per = ((room - CARD_GAP) / (card.least + CARD_GAP)).floor().max(1.0);
                 Mode::Grid(per as usize)
             }
@@ -1134,7 +1260,7 @@ impl<R: 'static> View<R> {
             _ if stacked => Mode::Cards,
             _ => Mode::Columns,
         };
-        let total = room.max(least).max(table.min_width.unwrap_or_default());
+        let total = room.max(columns);
         let widths = column::widths(&self.tracks, total - select - self.end - gaps);
         let wraps = (0..self.shown.len()).any(|place| {
             // a name of one word is cut, never broken
@@ -1182,6 +1308,7 @@ impl<R: 'static> View<R> {
                     Line::Row(_) => known(line, card),
                     Line::Group { .. } => known(line, self.row),
                     Line::Detail(_) => known(line, px(96.0)),
+                    Line::Refused(_) => known(line, self.row),
                 };
                 let heights = RowHeights::each(self.lines.iter().map(line));
                 self.placed.replace(Some((mode, heights.clone())));
@@ -1197,6 +1324,7 @@ impl<R: 'static> View<R> {
             Line::Row(entry) => LineKey::Row(self.keys[entry.row].clone()),
             Line::Group { name, .. } => LineKey::Group(name.clone()),
             Line::Detail(row) => LineKey::Detail(self.keys[*row].clone()),
+            Line::Refused(entry) => LineKey::Refused(self.keys[entry.row].clone()),
         }
     }
 
@@ -1205,6 +1333,20 @@ impl<R: 'static> View<R> {
             change(state);
             cx.notify();
         });
+    }
+
+    /// Whether the reader asked for the cards.
+    fn is_grid(&self, cx: &App) -> bool {
+        let held = self.table.view.map(|view| view == TableView::Grid);
+        self.table.card.is_some() && held.unwrap_or(self.state.read(cx).grid)
+    }
+
+    fn set_view(&self, view: TableView, window: &mut Window, cx: &mut App) {
+        self.scroll.set_offset(Default::default());
+        self.update(cx, |state| state.grid = view == TableView::Grid);
+        if let Some(change) = self.table.on_view.clone() {
+            change(&view, window, cx);
+        }
     }
 
     fn is_folded(&self, group: &SharedString, cx: &App) -> bool {
@@ -1274,7 +1416,7 @@ impl<R: 'static> View<R> {
         let head = state
             .head
             .as_ref()
-            .filter(|_| self.table.heads && !state.grid && !state.stacked)?;
+            .filter(|_| self.table.heads && !state.stacked && !self.is_grid(cx))?;
         let sorts = (0..self.shown.len()).any(|place| {
             let column = self.column(place);
             column.id == *head && column.sort.is_some()
@@ -1349,6 +1491,13 @@ impl<R: 'static> View<R> {
         let lazy = self.table.lazy.as_ref().is_some_and(|lazy| lazy(row));
         if let Some(expand) = self.table.on_expand.clone().filter(|_| open && lazy) {
             expand(row, window, cx);
+        }
+    }
+
+    /// Asks again for children that did not come.
+    fn ask_again(&self, entry: &Entry, window: &mut Window, cx: &mut App) {
+        if let Some(expand) = self.table.on_expand.clone() {
+            expand(self.data(entry), window, cx);
         }
     }
 

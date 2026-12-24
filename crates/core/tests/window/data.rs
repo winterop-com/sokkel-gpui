@@ -4,8 +4,9 @@ use std::rc::Rc;
 use gpui::{IntoElement, SharedString, div, point, prelude::*, px};
 use sokkel_gpui::{
     Agenda, ApiLink, Board, BoardCard, BoardColumn, BoardMove, CalendarEvent, CellEditor, Column, Day, ItemCard, Moved,
-    RepeatedGroup, RunTimeline, SavedCell, SortableGrid, SortableItem, Table, TablePage, TaskAction, TaskCard,
-    TaskState, TimelineLane, TimelineRun, TimelineShift, Tree, TreeNode, Zone, col, scroll_area,
+    RepeatedGroup, RowAction, RunTimeline, SavedCell, SortableGrid, SortableItem, Table, TablePage, TableView,
+    TaskAction, TaskCard, TaskState, TimelineLane, TimelineRun, TimelineShift, Tree, TreeNode, WeekStart, Zone, col,
+    probe, scroll_area,
 };
 use sokkel_gpui_testkit::Stage;
 
@@ -45,6 +46,24 @@ pub const TESTS: &[Test] = &[
         "table: its heads go while the keys are there",
         its_heads_go_while_the_keys_are_there,
     ),
+    (
+        "table: a row revealed opens and has the keys",
+        a_row_revealed_opens_and_has_the_keys,
+    ),
+    ("table: a menu without its button", a_menu_without_its_button),
+    ("table: children that did not come", children_that_did_not_come),
+    (
+        "table: every page is selected by the app",
+        every_page_is_selected_by_the_app,
+    ),
+    ("table: the app holds the view", the_app_holds_the_view),
+    ("table: Tab passes a cell that is shut", tab_passes_a_cell_that_is_shut),
+    (
+        "table: a day is typed as the reader writes it",
+        a_day_is_typed_as_written,
+    ),
+    ("table: a time is picked from a list", a_time_is_picked_from_a_list),
+    ("table: a compact row is edited", a_compact_row_is_edited),
     ("tree: a choice not all here", a_choice_not_all_here),
     ("board: the dragged card goes", the_dragged_card_goes),
     ("board: the dragged column goes", the_dragged_column_goes),
@@ -353,6 +372,163 @@ fn its_heads_go_while_the_keys_are_there() {
     let before = heard.get();
     stage.keys("escape");
     assert!(heard.get() > before, "Escape is not the table's");
+}
+
+fn a_row_revealed_opens_and_has_the_keys() {
+    let (mut stage, view) = stage(None, |reveal: &Option<SharedString>, _, _| {
+        table("jobs", &["a", "b", "c"], vec![named()])
+            .detail(|key, _, _| div().child(probe(format!("all of {key}"))))
+            .reveal(reveal.clone())
+            .reveal_opens()
+            .reveal_focuses()
+    });
+    put(&mut stage, &view, Some("b".into()));
+    assert!(stage.has("all of b") && !stage.has("all of a"));
+    stage.keys("left down right");
+    assert!(
+        stage.has("all of c") && !stage.has("all of b"),
+        "the keys go on from it"
+    );
+}
+
+fn a_menu_without_its_button() {
+    let (mut stage, _) = stage((), |(), _, _| {
+        table("jobs", &["a", "b"], vec![named()])
+            .actions(|_| vec![RowAction::new("Stop", |_, _| {})])
+            .no_action_button()
+    });
+    assert!(!stage.has("Actions"));
+    stage.keys("tab shift-f10");
+    assert!(stage.has("Stop"));
+    stage.keys("escape");
+    assert!(!stage.has("Stop"));
+    stage.click_right("b");
+    assert!(stage.has("Stop"));
+}
+
+fn children_that_did_not_come() {
+    let asked = Rc::new(Cell::new(0));
+    let asks = asked.clone();
+    let (mut stage, view) = stage(false, move |refused: &bool, _, _| {
+        let (refused, asks) = (*refused, asks.clone());
+        table("places", &["harbor", "juniper"], vec![named()])
+            .parent(|_| None)
+            .lazy(|key| *key == "harbor")
+            .refused(move |_| refused)
+            .on_expand(move |_, _, _| asks.set(asks.get() + 1))
+            .expand_label(|key, open| format!("{} what is in {key}", if open { "Hide" } else { "Show" }))
+    });
+    stage.click("Show what is in harbor");
+    assert_eq!(asked.get(), 1);
+    assert!(!stage.has("Try again"));
+    put(&mut stage, &view, true);
+    assert!(stage.has("Hide what is in harbor"));
+    stage.click("Try again");
+    assert_eq!(asked.get(), 2);
+}
+
+fn every_page_is_selected_by_the_app() {
+    let (mut stage, _) = stage(false, |every: &bool, _, cx| {
+        table("jobs", &["a", "b"], vec![named()])
+            .selectable()
+            .paging([2])
+            .page(TablePage::new(0, 2))
+            .paged_by_app(40)
+            .pages_selected(*every)
+            .on_select_pages({
+                let view = cx.weak_entity();
+                move |_, cx| {
+                    let _ = view.update(cx, |held, cx| {
+                        held.state = true;
+                        cx.notify();
+                    });
+                }
+            })
+    });
+    stage.click("Select all rows");
+    stage.click("Select all 40");
+    assert!(!stage.has("Select all 40"), "nothing is left to offer");
+}
+
+fn the_app_holds_the_view() {
+    let (mut stage, view) = stage((TableView::Table, 0), |(way, told), _, cx| {
+        assert!(*told < 2, "it is told once");
+        table("jobs", &["a", "b"], vec![named()])
+            .card(px(120.0), px(40.0), |key, _, _| {
+                div().child(probe(format!("card {key}")))
+            })
+            .view(*way)
+            .on_view(cx.listener(|held, _: &TableView, _, _| held.state.1 += 1))
+    });
+    stage.click("Grid");
+    assert!(!stage.has("card a"), "the app did not take it");
+    put(&mut stage, &view, (TableView::Grid, 1));
+    assert!(stage.has("card a"));
+}
+
+/// Jobs with a cell of each editor given, and what they save.
+fn edited(
+    editor: CellEditor,
+    value: &'static str,
+    change: impl Fn(Column<&'static str>) -> Column<&'static str> + 'static,
+) -> (Stage, gpui::Entity<crate::Held<Vec<SavedCell>>>) {
+    stage(Vec::new(), move |_: &Vec<SavedCell>, _, cx| {
+        let column = Column::new("cell", "Cell", move |_: &&'static str| value)
+            .edit(editor.clone(), move |_| value.into())
+            .on_save(cx.listener(|held, cell: &SavedCell, _, _| held.state.push(cell.clone())));
+        table("jobs", &["a", "b", "c"], vec![change(column)])
+    })
+}
+
+fn saved(stage: &mut Stage, view: &gpui::Entity<crate::Held<Vec<SavedCell>>>) -> Vec<(String, String)> {
+    let cells = stage.update(|_, cx| view.read(cx).state.clone());
+    let cell = |cell: SavedCell| (cell.row.to_string(), cell.value.to_string());
+    cells.into_iter().map(cell).collect()
+}
+
+fn tab_passes_a_cell_that_is_shut() {
+    let (mut stage, view) = edited(CellEditor::Text, "one", |column| column.editable(|key| *key != "b"));
+    stage.keys("tab enter");
+    stage.type_text("two");
+    stage.keys("tab enter");
+    stage.type_text("three");
+    stage.keys("enter");
+    let told = saved(&mut stage, &view);
+    assert_eq!(told, [("a".into(), "two".into()), ("c".into(), "three".into())]);
+}
+
+fn a_day_is_typed_as_written() {
+    let day = CellEditor::Date(WeekStart::Monday);
+    let (mut stage, view) = edited(day, "2026-12-03", |column| column.date_format("DD.MM.YYYY"));
+    stage.keys("tab enter end backspace 7 enter");
+    assert_eq!(saved(&mut stage, &view), [("a".into(), "2027-12-03".into())]);
+    // from the calendar, a week on
+    stage.keys("up enter down down enter enter");
+    let last = saved(&mut stage, &view).pop();
+    assert_eq!(last, Some(("a".into(), "2026-12-10".into())));
+}
+
+fn a_time_is_picked_from_a_list() {
+    let (mut stage, view) = edited(CellEditor::Time, "14:30", Column::twelve_hour);
+    stage.keys("tab enter down");
+    assert!(stage.has("2:30 PM"));
+    stage.keys("down enter enter");
+    assert_eq!(saved(&mut stage, &view), [("a".into(), "15:00".into())]);
+}
+
+fn a_compact_row_is_edited() {
+    let (mut stage, view) = stage(Vec::new(), |_: &Vec<SavedCell>, _, cx| {
+        let edited = Column::new("project", "Project", |_: &&'static str| "harbor")
+            .edit(CellEditor::Text, |_| "harbor".into())
+            .on_save(cx.listener(|held, cell: &SavedCell, _, _| held.state.push(cell.clone())));
+        div()
+            .w(px(300.0))
+            .child(table("jobs", &["a", "b"], vec![named(), edited]).list().compact())
+    });
+    stage.click("a Project");
+    stage.type_text("juniper");
+    stage.keys("enter");
+    assert_eq!(saved(&mut stage, &view), [("a".into(), "juniper".into())]);
 }
 
 fn a_choice_not_all_here() {

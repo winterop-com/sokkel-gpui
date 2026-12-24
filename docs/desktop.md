@@ -15,6 +15,8 @@ desktop::open_window("Tidevann", cx, |window, cx| cx.new(|cx| Console::new(windo
 - `Shell` and `SignIn` make room for the buttons by themselves, and their heads move the window; in full screen, where
   macOS hides the buttons, they take the room back. An app that opens a window with options of its own says so with
   `hide_title_bar`.
+- `before_closing` has a window ask before it closes, by its button, by Cmd+W or as the app quits: one with changes not
+  saved answers no, asks the person, and closes itself once they choose to leave.
 - `buttons(false, child)` is for a frame drawn inside another's page, as the storybook draws the shell's stories.
 
 `make apps` builds every example as a macOS app with an icon in `dist/apps`; `make apps NAME=tasks` one of them. They are

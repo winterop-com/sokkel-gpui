@@ -27,7 +27,7 @@ pub use code::{
 pub use code_block::{CodeBlock, CodeText, CopyButton};
 pub use code_editor::{
     ActiveLine, CodeCompletion, CodeEditor, CodeEditorEvent, CodeEditorState, CodeMark, CodeProblem, CodeSize,
-    CodeVariant, CompletionKind, MarkPlace, SharedDocument, SharedDocumentChange,
+    CodeVariant, CompletionKind, MarkPlace, SharedDocument, SharedDocumentChange, json_schema_2020_12,
 };
 pub use composer::{Composer, ComposerContext, ComposerLayout, Dictation, DictationAsk, DictationProblem};
 pub use composer_files::ComposerAttachment;

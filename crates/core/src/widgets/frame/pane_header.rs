@@ -10,6 +10,7 @@ pub struct PaneHeader {
     title: Option<AnyElement>,
     name: Option<SharedString>,
     meta: Option<SharedString>,
+    chip: Option<AnyElement>,
     description: Option<SharedString>,
     code: Option<SharedString>,
     start: Vec<AnyElement>,
@@ -41,6 +42,12 @@ impl PaneHeader {
     /// A count or a short fact beside the title.
     pub fn meta(mut self, meta: impl Into<Option<SharedString>>) -> Self {
         self.meta = meta.into();
+        self
+    }
+
+    /// A chip beside the title, such as how the pane's run stands.
+    pub fn chip(mut self, chip: impl Into<Option<AnyElement>>) -> Self {
+        self.chip = chip.into();
         self
     }
 
@@ -122,18 +129,23 @@ impl RenderOnce for PaneHeader {
                 .text_color(t.color("section-head-ink"))
                 .when(!large, |title| title.truncate())
                 .child(title);
+            // a meta too long to stand beside the title goes under it, cut short where wider still
             row()
                 .min_w_0()
-                .gap(px(8.0))
-                .child(title)
+                .flex_wrap()
+                .gap_x(px(8.0))
+                .child(title.max_w_full())
                 .children(self.meta.map(|meta| {
                     div()
-                        .flex_none()
+                        .min_w_0()
+                        .max_w_full()
+                        .truncate()
                         .text_role(&t, TextRole::Help)
                         .tabular()
                         .text_color(quiet)
                         .child(meta)
                 }))
+                .children(self.chip)
         });
         let words = titled.then(|| {
             col()
@@ -179,7 +191,8 @@ impl RenderOnce for PaneHeader {
                 if described {
                     head.items_start().py(px(8.0))
                 } else {
-                    head.py(px(4.0))
+                    // a small button leaves the head as tall as it is, and one under the title clear of the rule
+                    head.py(px(3.5))
                 }
             })
             .when(!start.is_empty() || words.is_some(), |head| {

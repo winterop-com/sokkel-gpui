@@ -1,7 +1,7 @@
 use gpui::{AnyView, App, AppContext as _, Context, IntoElement, Render, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{
     Button, Chip, ControlSize, DocumentTab, DocumentTabs, EditPreview, EditPreviewView, IconButton, PaneHeader,
-    SplitPane, TextExt, TextRole, col, icons, row, tokens,
+    SplitPane, TextExt, TextRole, WindowedPane, WindowedPaneButton, col, icons, row, tokens,
 };
 
 use crate::{Story, still};
@@ -90,6 +90,16 @@ fn headers(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         ))
         .child(framed(
             PaneHeader::new()
+                .title("Steps")
+                .chip(
+                    Chip::status("last", "succeeded", cx)
+                        .label("Run 12 succeeded")
+                        .into_any_element(),
+                )
+                .action(edit()),
+        ))
+        .child(framed(
+            PaneHeader::new()
                 .title("Orders")
                 .description("What came over the harbor desk since midnight.")
                 .action(edit()),
@@ -155,6 +165,34 @@ fn edits(pane: bool, view: EditPreviewView, window: &mut Window, cx: &mut App) -
         .child(part)
 }
 
+/// A pane that opens near the size of the window, a reference beside it there.
+fn windowed(own: bool, open: bool, window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let t = tokens(window, cx);
+    let pane = WindowedPane::new("notes", "Night watch", move |_, window, cx| {
+        let head = PaneHeader::new().title("Night watch");
+        let head = if own {
+            head.action(WindowedPaneButton::new().size(ControlSize::Sm).label("Pop out"))
+        } else {
+            head
+        };
+        col()
+            .size_full()
+            .child(head)
+            .child(words("Hands over at six, by the harbor desk.", window, cx))
+    })
+    .aside(words("What the desk writes down.", window, cx));
+    let pane = if own { pane.own_button().keep_pane() } else { pane };
+    let pane = if open { pane.open(true) } else { pane };
+    div().size_full().p(px(16.0)).child(
+        div()
+            .w_full()
+            .h(px(180.0))
+            .border_1()
+            .border_color(t.color("border"))
+            .child(pane),
+    )
+}
+
 pub fn stories() -> Vec<Story> {
     vec![
         Story::new("document tabs", "", (760.0, 120.0), |_, cx| tabs(4, "Retry a run", cx))
@@ -165,7 +203,19 @@ pub fn stories() -> Vec<Story> {
         })
         .light_only(),
         Story::new("pane header", "", (560.0, 400.0), |_, cx| still(cx, headers)),
-        Story::new("pane header", "narrow", (260.0, 520.0), |_, cx| still(cx, headers)).light_only(),
+        Story::new("pane header", "narrow", (260.0, 620.0), |_, cx| still(cx, headers)).light_only(),
+        Story::new("windowed pane", "", (860.0, 480.0), |_, cx| {
+            still(cx, |window, cx| windowed(false, false, window, cx))
+        })
+        .act("opened", |s| s.click("Expand")),
+        Story::new("windowed pane", "own button", (860.0, 480.0), |_, cx| {
+            still(cx, |window, cx| windowed(true, true, window, cx))
+        })
+        .light_only(),
+        Story::new("windowed pane", "narrow", (420.0, 480.0), |_, cx| {
+            still(cx, |window, cx| windowed(true, true, window, cx))
+        })
+        .light_only(),
         Story::new("split pane", "", (760.0, 440.0), |_, cx| still(cx, split))
             .act("keys", |s| s.keys("tab right right")),
         Story::new("split pane", "narrow", (420.0, 440.0), |_, cx| still(cx, split)).light_only(),

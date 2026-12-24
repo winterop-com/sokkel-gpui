@@ -10,7 +10,7 @@ use gpui::{
     Pixels, Window, WindowAppearance, px,
 };
 
-use crate::{Appearance, Motion, Scheme, Tokens};
+use crate::{Appearance, Motion, Scheme, Tokens, bar_styles};
 
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct Key {
@@ -62,10 +62,13 @@ pub fn set_appearance(appearance: Appearance, cx: &mut App) {
     cx.refresh_windows();
 }
 
-/// Puts the tokens on what gpui-base paints by itself, such as selected text.
+/// Puts the tokens on what gpui-base paints by itself, such as selected text and an editor's
+/// scrollbars.
 pub(crate) fn dress_base(system: WindowAppearance, cx: &mut App) {
     let t = Tokens::resolve(&cx.global::<Theme>().appearance, is_dark(system), false);
-    let colors = &mut gpui_base::Theme::global_mut(cx).tokens.colors;
+    let base = gpui_base::Theme::global_mut(cx);
+    base.scrollbar = base.scrollbar.clone().with_styles(bar_styles(&t));
+    let colors = &mut base.tokens.colors;
     colors.selection = t.color_at("primary", 0.25);
     colors.foreground = t.color("foreground");
     colors.muted_foreground = t.color("muted-foreground");

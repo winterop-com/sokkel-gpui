@@ -21,7 +21,7 @@ pub fn popup_surface(t: &Tokens) -> Div {
         .elevation(t, "pop")
 }
 
-fn bar_styles(t: &Tokens) -> ScrollbarStyles {
+pub(crate) fn bar_styles(t: &Tokens) -> ScrollbarStyles {
     let thumb = t.color("scroll-thumb");
     ScrollbarStyles::default()
         .track(|track| track.width(t.length("scrollbar-width")))

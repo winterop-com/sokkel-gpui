@@ -74,6 +74,13 @@ fn two_edit_one_document() {
     stage.keys(REDO);
     assert_eq!(texts(&mut stage), ["port: 8080\nhost: harbor\n"; 3]);
 
+    // a place shown leaves the focus where it is
+    stage.update(|_, cx| assert!(pane.update(cx, |state, cx| state.show(&MarkPlace::Line(2), cx))));
+    stage.update(|win, cx| {
+        assert_eq!(pane.read(cx).selected_range(cx), 11..23);
+        assert!(window.read(cx).focus_handle(cx).is_focused(win));
+    });
+
     stage.update(|_, cx| doc.update(cx, |doc, cx| doc.set_text("port: 1", cx)));
     stage.keys(UNDO);
     assert_eq!(texts(&mut stage), ["port: 1"; 3]);

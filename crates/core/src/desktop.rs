@@ -1,7 +1,8 @@
 //! An app in a window of its own: the page reaches the window's top edge, macOS's buttons standing
 //! over the frame's head, and the menus and keys every app has quit it, close it and hide it.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use gpui::{
     AnyView, App, Global, IntoElement, KeyBinding, Menu, MenuItem, OsAction, QuitMode, SharedString, SystemMenuType,
@@ -39,19 +40,31 @@ struct Bare(HashSet<WindowId>);
 
 impl Global for Bare {}
 
+/// What each window asks before it closes.
+#[derive(Default)]
+struct Asks(HashMap<WindowId, Rc<dyn Fn(&mut Window, &mut App) -> bool>>);
+
+impl Global for Asks {}
+
 /// Gives the app its menus and keys, by the name a menu calls it, and has it quit with its last
 /// window. Call it once, after [`crate::init`].
 pub fn start(name: impl Into<SharedString>, cx: &mut App) {
     let name = name.into();
     cx.set_quit_mode(QuitMode::LastWindowClosed);
-    cx.on_action(|_: &Quit, cx| cx.quit());
+    cx.on_action(|_: &Quit, cx| cx.defer(quit));
     cx.on_action(|_: &Hide, cx| cx.hide());
     cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
     cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
-    cx.on_action(|_: &CloseWindow, cx| in_front(cx, Window::remove_window));
-    cx.on_action(|_: &Minimize, cx| in_front(cx, |window| window.minimize_window()));
-    cx.on_action(|_: &Zoom, cx| in_front(cx, |window| window.zoom_window()));
-    cx.on_action(|_: &FullScreen, cx| in_front(cx, |window| window.toggle_fullscreen()));
+    cx.on_action(|_: &CloseWindow, cx| {
+        in_front(cx, |window, cx| {
+            if may_close(window, cx) {
+                window.remove_window();
+            }
+        });
+    });
+    cx.on_action(|_: &Minimize, cx| in_front(cx, |window, _| window.minimize_window()));
+    cx.on_action(|_: &Zoom, cx| in_front(cx, |window, _| window.zoom_window()));
+    cx.on_action(|_: &FullScreen, cx| in_front(cx, |window, _| window.toggle_fullscreen()));
     if cfg!(target_os = "macos") {
         cx.bind_keys([
             KeyBinding::new("cmd-q", Quit, None),
@@ -98,12 +111,44 @@ pub fn start(name: impl Into<SharedString>, cx: &mut App) {
 }
 
 /// Acts on the window in front once what was pressed in it is dealt with.
-fn in_front(cx: &mut App, act: fn(&mut Window)) {
+fn in_front(cx: &mut App, act: fn(&mut Window, &mut App)) {
     cx.defer(move |cx| {
         if let Some(window) = cx.active_window() {
-            window.update(cx, |_, window, _| act(window)).ok();
+            window.update(cx, |_, window, cx| act(window, cx)).ok();
         }
     });
+}
+
+/// Has `window` ask before it closes, by its button, by its key or as the app quits: `ask` answers
+/// whether it may. One that holds changes not saved answers no and puts the question to the person,
+/// and closes the window itself ([`Window::remove_window`]) once they choose to leave.
+pub fn before_closing(window: &Window, cx: &mut App, ask: impl Fn(&mut Window, &mut App) -> bool + 'static) {
+    let id = window.window_handle().window_id();
+    cx.default_global::<Asks>().0.insert(id, Rc::new(ask));
+    window.on_window_should_close(cx, may_close);
+}
+
+fn may_close(window: &mut Window, cx: &mut App) -> bool {
+    let id = window.window_handle().window_id();
+    let ask = cx.try_global::<Asks>().and_then(|asks| asks.0.get(&id).cloned());
+    ask.is_none_or(|ask| ask(window, cx))
+}
+
+/// Quits, unless a window asks first; that one comes to the front.
+fn quit(cx: &mut App) {
+    for window in cx.windows() {
+        let stays = window.update(cx, |_, window, cx| {
+            let stays = !may_close(window, cx);
+            if stays {
+                window.activate_window();
+            }
+            stays
+        });
+        if stays.unwrap_or(false) {
+            return;
+        }
+    }
+    cx.quit();
 }
 
 /// Opens a window called `title` around the app's own view, under [`crate::root`]. On macOS its

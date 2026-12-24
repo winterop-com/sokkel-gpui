@@ -81,6 +81,8 @@ pub struct LogLine {
     pub level: Option<LogLevel>,
     /// Where it came from: a step, a service, a logger.
     pub source: Option<SharedString>,
+    /// Its source is only named, where a log's others are pressed: the run itself among its steps.
+    pub plain_source: bool,
     /// A mark before the text, such as the item of a fan-out the line belongs to.
     pub item: Option<SharedString>,
     pub text: SharedString,
@@ -108,6 +110,12 @@ impl LogLine {
 
     pub fn source(mut self, source: impl Into<SharedString>) -> Self {
         self.source = Some(source.into());
+        self
+    }
+
+    /// Its source leads nowhere, whatever [`LogView::on_source`] hears of the others.
+    pub fn plain_source(mut self) -> Self {
+        self.plain_source = true;
         self
     }
 
@@ -451,7 +459,7 @@ impl Lines {
         let source = (columns.source > 0.0).then(|| {
             let cell = cell(columns.source).text_color(ink("terminal-accent"));
             match (&line.source, &self.on_source) {
-                (Some(source), Some(open)) => {
+                (Some(source), Some(open)) if !line.plain_source => {
                     let (open, line) = (open.clone(), line.clone());
                     let (face, focus) = pressable("source", source.clone(), window, cx);
                     let outline = crate::focus_outline(t);

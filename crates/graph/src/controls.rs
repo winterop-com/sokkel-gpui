@@ -399,6 +399,11 @@ impl GraphControls {
         self.0.read(cx).nodes.is_empty()
     }
 
+    /// The way the graph is drawn: across, or down in a narrow canvas.
+    pub fn direction(&self, cx: &App) -> GraphDirection {
+        self.0.read(cx).direction
+    }
+
     /// Where a node stands, in the graph's own points.
     pub fn node_box(&self, code: &str, cx: &App) -> Option<Bounds<f32>> {
         let nodes = &self.0.read(cx).nodes;

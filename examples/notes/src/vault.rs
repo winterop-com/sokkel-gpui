@@ -8,7 +8,7 @@ use sokkel_gpui::wiki_links::{WikiLink, mentions_of, tags_in, wiki_links_in};
 use sokkel_gpui::{Icon, TreeNode, icons};
 
 use crate::model::{Folder, Note, Order, bad_title};
-use crate::order::locale_compare;
+use tidevann_shared::order::locale_compare;
 
 /// A link from one note to another, with the line it stands in.
 #[derive(Clone, Debug, PartialEq, Eq)]

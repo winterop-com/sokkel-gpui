@@ -15,7 +15,8 @@ fn lines() -> Vec<LogLine> {
             LogLevel::Info,
             "scheduler",
             "nightly-export queued by ada",
-        ),
+        )
+        .plain_source(),
         line("09:00:02.390", LogLevel::Debug, "worker-2", "claimed the run").field("pid", "4117"),
         line("09:00:03.001", LogLevel::Info, "extract", "reading stations")
             .field("rows", "18204")

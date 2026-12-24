@@ -392,7 +392,11 @@ impl RenderOnce for Button {
             hover = t.paint("button.destructive-hover.hover.container");
         }
         rest.ink = self.ink.or(rest.ink);
-        if self.on_picture {
+        if self.on_picture && self.variant == ButtonVariant::Default {
+            let (ground, ink) = (t.color("terminal-foreground"), Some(t.color("terminal")));
+            (rest.ground, rest.ink) = (Some(ground), ink);
+            (hover.ground, hover.ink) = (Some(ground.opacity(0.85)), ink);
+        } else if self.on_picture {
             let ink = self.ink.or(Some(t.color("terminal-foreground")));
             (rest.ground, rest.ink) = (None, ink);
             hover = Paint {

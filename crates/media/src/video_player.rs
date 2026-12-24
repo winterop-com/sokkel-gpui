@@ -1,0 +1,908 @@
+//! A video with its controls over its foot, captions, and what the app draws on it. The app plays:
+//! it hands in the frame of the moment and hears what the viewer asks for.
+
+use std::rc::Rc;
+
+use gpui::{
+    Animation, AnimationExt as _, AnyElement, App, Div, ElementId, Entity, FocusHandle, KeyDownEvent, MouseButton,
+    Pixels, Role, SharedString, Task, Window, container_query, div, prelude::*, px,
+};
+use sokkel_gpui::parts::pressable;
+use sokkel_gpui::{
+    Align, Button, CaptionChoice, CaptionStyle, CaptionTrack, Captions, CaptionsMenu, ControlSize, Focus, IconButton,
+    Layer, Menu, MenuItem, PaintExt, Side, TextExt, TextRole, Tokens, Weight, chosen_caption_track, col, focus,
+    focus_inside, focus_outline, held_focus, icons, over_window, ring, row, tokens, word,
+};
+
+use crate::controls::{
+    MEDIA_RATES, Position, Scale, Told, Track, Volume, live_mark, play_button, position, rate_items, rate_menu,
+    step_button, volume,
+};
+use crate::picture::{VideoPicture, foot_fade};
+
+/// How far the arrow keys seek and the buttons beside play skip, in seconds, and how far the arrows
+/// move the volume.
+const SEEK_STEP: f64 = 5.0;
+const SKIP: f64 = 10.0;
+const VOLUME_STEP: f32 = 0.1;
+/// How long the controls stay once the pointer rests while it plays.
+const HIDE_AFTER: std::time::Duration = std::time::Duration::from_millis(2500);
+/// The widths from which picture in picture's neighbors, one line of controls and the volume's
+/// slider have room.
+const ONE_LINE: Pixels = px(448.0);
+const ROOMY: Pixels = px(512.0);
+const WITH_VOLUME: Pixels = px(768.0);
+
+/// One rendition a viewer may pick, such as Auto or 720p.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VideoQuality {
+    pub value: SharedString,
+    /// What the menu and its button say.
+    pub label: SharedString,
+    /// Quiet words beside it in the menu, such as its bitrate or what Auto plays now.
+    pub detail: Option<SharedString>,
+}
+
+impl VideoQuality {
+    pub fn new(value: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
+        Self {
+            value: value.into(),
+            label: label.into(),
+            detail: None,
+        }
+    }
+
+    pub fn detail(mut self, detail: impl Into<Option<SharedString>>) -> Self {
+        self.detail = detail.into();
+        self
+    }
+}
+
+/// What keeps a video from playing, said over its picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VideoTrouble {
+    /// It stalled or failed, and is tried again.
+    Retrying,
+    /// The tries are spent; a button asks for another.
+    Failed,
+    /// It cannot be played here at all.
+    Unsupported,
+}
+
+/// What a viewer asks a [`VideoPlayer`] for.
+#[derive(Clone, Debug, PartialEq)]
+pub enum VideoChange {
+    Playing(bool),
+    /// Seconds from the start.
+    Seek(f64),
+    /// From 0 to 1.
+    Volume(f32),
+    Muted(bool),
+    Rate(f64),
+    /// A quality by its value.
+    Quality(SharedString),
+    Captions(CaptionChoice),
+    CaptionStyle(CaptionStyle),
+    /// Over the whole window, or back in its place.
+    Fullscreen(bool),
+    /// Play it again after [`VideoTrouble::Failed`].
+    Retry,
+}
+
+/// A video at sixteen by nine: its picture on dark, the words said over it, and its controls along
+/// its foot while it is paused, pointed at or played by keys. A press on the picture plays or
+/// pauses, a double press fills the window.
+#[derive(IntoElement)]
+pub struct VideoPlayer {
+    id: ElementId,
+    picture: Option<VideoPicture>,
+    title: Option<SharedString>,
+    playing: bool,
+    started: bool,
+    position: f64,
+    duration: f64,
+    loaded: Vec<(f64, f64)>,
+    volume: f32,
+    muted: bool,
+    rate: Option<f64>,
+    rates: Vec<f64>,
+    qualities: Vec<VideoQuality>,
+    quality: SharedString,
+    tracks: Vec<CaptionTrack>,
+    choice: CaptionChoice,
+    caption_style: CaptionStyle,
+    cue: SharedString,
+    live: bool,
+    trouble: Option<VideoTrouble>,
+    overlay: Option<AnyElement>,
+    cover: Option<AnyElement>,
+    actions: Option<AnyElement>,
+    fullscreen: Option<bool>,
+    keys: bool,
+    change: Option<Rc<dyn Fn(&VideoChange, &mut Window, &mut App)>>,
+}
+
+impl VideoPlayer {
+    /// The picture is the frame of the moment, its poster until it plays, with the layers that move
+    /// with it.
+    pub fn new(id: impl Into<ElementId>, picture: VideoPicture) -> Self {
+        Self {
+            id: id.into(),
+            picture: Some(picture),
+            title: None,
+            playing: false,
+            started: false,
+            position: 0.0,
+            duration: 0.0,
+            loaded: Vec::new(),
+            volume: 1.0,
+            muted: false,
+            rate: None,
+            rates: MEDIA_RATES.to_vec(),
+            qualities: Vec::new(),
+            quality: SharedString::default(),
+            tracks: Vec::new(),
+            choice: CaptionChoice::default(),
+            caption_style: CaptionStyle::default(),
+            cue: SharedString::default(),
+            live: false,
+            trouble: None,
+            overlay: None,
+            cover: None,
+            actions: None,
+            fullscreen: None,
+            keys: true,
+            change: None,
+        }
+    }
+
+    /// What plays, at the start of the controls where they have room.
+    pub fn title(mut self, title: impl Into<SharedString>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    pub fn playing(mut self, playing: bool) -> Self {
+        self.playing = playing;
+        self
+    }
+
+    /// Whether it has played at all: until then a large button stands over the picture in place of
+    /// the controls.
+    pub fn started(mut self, started: bool) -> Self {
+        self.started = started;
+        self
+    }
+
+    /// Where it is and how long it is, in seconds. A length of zero is one not known yet.
+    pub fn position(mut self, position: f64, duration: f64) -> Self {
+        (self.position, self.duration) = (position, duration);
+        self
+    }
+
+    /// The stretches that are loaded, in seconds.
+    pub fn loaded(mut self, loaded: impl IntoIterator<Item = (f64, f64)>) -> Self {
+        self.loaded = loaded.into_iter().collect();
+        self
+    }
+
+    /// From 0 to 1.
+    pub fn volume(mut self, volume: f32) -> Self {
+        self.volume = volume;
+        self
+    }
+
+    pub fn muted(mut self, muted: bool) -> Self {
+        self.muted = muted;
+        self
+    }
+
+    /// The speed, as a multiple of normal, in a menu that changes it.
+    pub fn rate(mut self, rate: f64) -> Self {
+        self.rate = Some(rate);
+        self
+    }
+
+    pub fn rates(mut self, rates: impl IntoIterator<Item = f64>) -> Self {
+        self.rates = rates.into_iter().collect();
+        self
+    }
+
+    /// The renditions to pick among and the value of the one that plays.
+    pub fn qualities(
+        mut self,
+        qualities: impl IntoIterator<Item = VideoQuality>,
+        chosen: impl Into<SharedString>,
+    ) -> Self {
+        self.qualities = qualities.into_iter().collect();
+        self.quality = chosen.into();
+        self
+    }
+
+    /// The tracks of captions, what the viewer chose among them, and how the words look.
+    pub fn captions(
+        mut self,
+        tracks: impl IntoIterator<Item = CaptionTrack>,
+        choice: CaptionChoice,
+        style: CaptionStyle,
+    ) -> Self {
+        self.tracks = tracks.into_iter().collect();
+        (self.choice, self.caption_style) = (choice, style);
+        self
+    }
+
+    /// The words said now in the track that shows, by [`chosen_caption_track`].
+    pub fn cue(mut self, words: impl Into<Option<SharedString>>) -> Self {
+        self.cue = words.into().unwrap_or_default();
+        self
+    }
+
+    /// A feed with no length, such as a camera's: a mark stands where the position would, and once
+    /// it runs nothing pauses, skips or seeks it and its controls stay.
+    pub fn live(mut self) -> Self {
+        self.live = true;
+        self
+    }
+
+    pub fn trouble(mut self, trouble: impl Into<Option<VideoTrouble>>) -> Self {
+        self.trouble = trouble.into();
+        self
+    }
+
+    /// Stands in the picture's top corner over everything, such as [`crate::VideoStatsOverlay`].
+    pub fn overlay<E: IntoElement>(mut self, overlay: impl Into<Option<E>>) -> Self {
+        self.overlay = overlay.into().map(IntoElement::into_any_element);
+        self
+    }
+
+    /// In the middle of the picture, dimmed, such as [`crate::UpNext`]: the controls, the keys and
+    /// the press on the picture are out of reach while it stands.
+    pub fn cover<E: IntoElement>(mut self, cover: impl Into<Option<E>>) -> Self {
+        self.cover = cover.into().map(IntoElement::into_any_element);
+        self
+    }
+
+    /// The app's own buttons before the last one, where there is room, such as theater mode: an
+    /// [`IconButton`] made [`IconButton::on_picture`].
+    pub fn actions(mut self, actions: impl IntoElement) -> Self {
+        self.actions = Some(actions.into_any_element());
+        self
+    }
+
+    /// Whether it is over the whole window, held by the app; it holds this itself without.
+    pub fn fullscreen(mut self, open: bool) -> Self {
+        self.fullscreen = Some(open);
+        self
+    }
+
+    /// Whether it answers keys itself while it has the focus: Space or K, the arrows, M and F. Off,
+    /// the app's own shortcuts drive it.
+    pub fn keys(mut self, keys: bool) -> Self {
+        self.keys = keys;
+        self
+    }
+
+    /// Hears everything the viewer asks for.
+    pub fn on_change(mut self, change: impl Fn(&VideoChange, &mut Window, &mut App) + 'static) -> Self {
+        self.change = Some(Rc::new(change));
+        self
+    }
+}
+
+/// What the player keeps for itself.
+#[derive(Default)]
+struct Own {
+    fullscreen: bool,
+    /// The pointer moved, or a key was pressed, a moment ago.
+    active: bool,
+    /// The pointer is on the controls.
+    held: bool,
+    menu: bool,
+    /// The second under a dragging pointer.
+    scrub: Option<f64>,
+    /// Whether the controls showed when last drawn, and how often that turned.
+    shown: Option<bool>,
+    turns: usize,
+    rest: Option<Task<()>>,
+}
+
+impl Own {
+    fn set(&mut self, change: impl FnOnce(&mut Self), cx: &mut Context<Self>) {
+        change(self);
+        cx.notify();
+    }
+
+    /// Shows the controls for a while.
+    fn reveal(&mut self, cx: &mut Context<Self>) {
+        let wait = cx.background_executor().timer(HIDE_AFTER);
+        self.rest = Some(cx.spawn(async move |own, cx| {
+            wait.await;
+            own.update(cx, |own, cx| own.set(|own| own.active = false, cx)).ok();
+        }));
+        if !self.active {
+            self.set(|own| own.active = true, cx);
+        }
+    }
+}
+
+type Ask = Told<VideoChange>;
+
+/// Whether the controls show: they rest while it plays unmoved, and before it first plays, when the
+/// large button stands alone; a live feed keeps them once it runs.
+fn shows(live: bool, playing: bool, started: bool, touched: bool) -> bool {
+    touched || if live { started } else { started && !playing }
+}
+
+impl RenderOnce for VideoPlayer {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = tokens(window, cx);
+        let own = window.use_keyed_state((self.id.clone(), "own"), cx, |_, _| Own::default());
+        let open = self.fullscreen.unwrap_or(own.read(cx).fullscreen);
+        let heard = self.change.take();
+        let held = own.clone();
+        let ask: Ask = Rc::new(move |change, window, cx| {
+            if let VideoChange::Fullscreen(open) = change {
+                held.update(cx, |own, cx| own.set(|own| own.fullscreen = open, cx));
+            }
+            if let Some(heard) = &heard {
+                heard(&change, window, cx);
+            }
+        });
+        let place = col()
+            .id(self.id.clone())
+            .relative()
+            .w_full()
+            .aspect_ratio(16.0 / 9.0)
+            .bg(t.color("terminal"))
+            .corner(&t, "surface");
+        if !open {
+            let id = (self.id.clone(), "player").into();
+            return place.child(self.player(id, false, own, ask, window, cx));
+        }
+        // its place keeps its room on the page while the player is over the window
+        place.child(over_window(Layer::Dialog, move |_, window, cx| {
+            let id: ElementId = (self.id.clone(), "whole").into();
+            self.player(id, true, own, ask, window, cx)
+        }))
+    }
+}
+
+impl VideoPlayer {
+    fn player(
+        mut self,
+        id: ElementId,
+        whole: bool,
+        own: Entity<Own>,
+        ask: Ask,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let t = tokens(window, cx);
+        let focus = match whole {
+            true => Focus::of(held_focus((id.clone(), "screen"), window, cx), window),
+            false => focus(id.clone(), window, cx),
+        };
+        let kept = own.read(cx);
+        let covered = self.cover.is_some();
+        // the keyboard is on one of its controls
+        let inside = window.last_input_was_keyboard()
+            && !focus.handle.is_focused(window)
+            && focus.handle.contains_focused(window, cx);
+        let touched = kept.active || kept.held || kept.menu || inside;
+        let shown = !covered && shows(self.live, self.playing, self.started, touched);
+        let turns = own.update(cx, |own, _| {
+            if own.shown.is_some_and(|was| was != shown) {
+                own.turns += 1;
+            }
+            own.shown = Some(shown);
+            own.turns
+        });
+        let watched = self.live && self.started;
+        let playing = self.playing;
+        let toggle: Rc<dyn Fn(&mut Window, &mut App)> = {
+            let ask = ask.clone();
+            Rc::new(move |window, cx| ask(VideoChange::Playing(!playing), window, cx))
+        };
+        let press = {
+            let (toggle, ask, own) = (toggle.clone(), ask.clone(), own.clone());
+            move |event: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
+                match watched {
+                    true => own.update(cx, |own, cx| own.reveal(cx)),
+                    false => toggle(window, cx),
+                }
+                if event.click_count() == 2 {
+                    ask(VideoChange::Fullscreen(!whole), window, cx);
+                }
+            }
+        };
+        let picture = div()
+            .id("picture")
+            .absolute()
+            .inset_0()
+            .when(!covered, |b| b.on_click(press))
+            .children(self.picture.take().map(|picture| picture.square(whole).fill()));
+        let said = (!self.cue.is_empty() && chosen_caption_track(&self.tracks, &self.choice).is_some()).then(|| {
+            let (cue, style) = (self.cue.clone(), self.caption_style);
+            div().absolute().inset_0().child(container_query(move |room, _, _| {
+                let foot = if shown {
+                    px(64.0)
+                } else {
+                    (room.width * 0.025).max(px(16.0))
+                };
+                Captions::new(cue.clone()).style(style).foot(foot).widest(0.85)
+            }))
+        });
+        let first = !covered && self.trouble.is_none() && !self.started && !playing && !shown;
+        let first = first.then(|| first_play((id.clone(), "first"), toggle.clone(), &t, window, cx));
+        let trouble = self.trouble.map(|trouble| said_over(trouble, ask.clone(), &t, cx));
+        let keys = self
+            .keys
+            .then(|| self.key_press(whole, focus.handle.clone(), own.clone(), ask.clone()));
+        let title = self.title.clone();
+        let (cover, overlay) = (self.cover.take(), self.overlay.take());
+        let controls = Controls {
+            id: (id.clone(), "controls").into(),
+            player: self,
+            whole,
+            own: own.clone(),
+            ask: ask.clone(),
+        };
+        let bar = (!covered).then(|| {
+            // hidden it is drawn on, so that a menu keeps its button
+            let bar = div()
+                .absolute()
+                .inset_0()
+                .opacity(if shown { 1.0 } else { 0.0 })
+                .child(container_query(move |room, window, cx| {
+                    col()
+                        .size_full()
+                        .justify_end()
+                        .child(controls.draw(room.width, window, cx))
+                }));
+            if turns == 0 || cx.reduce_motion() {
+                return bar.into_any_element();
+            }
+            let fade = Animation::new(t.duration("motion-base"));
+            bar.with_animation((id.clone(), format!("fade-{turns}")), fade, move |bar, share| {
+                bar.opacity(if shown { share } else { 1.0 - share })
+            })
+            .into_any_element()
+        });
+        let pad = move |room: Pixels| if room >= ROOMY { px(12.0) } else { px(8.0) };
+        let cover = cover.map(|cover| {
+            col()
+                .id("cover")
+                .absolute()
+                .inset_0()
+                .overflow_y_scroll()
+                .items_center()
+                .p(px(8.0))
+                .bg(t.color_at("terminal", 0.75))
+                .child(div().my_auto().w_full().flex().justify_center().child(cover))
+        });
+        let overlay = overlay.map(|overlay| {
+            div().absolute().inset_0().child(container_query(move |room, _, _| {
+                row().items_start().p(pad(room.width)).child(
+                    div()
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .child(overlay),
+                )
+            }))
+        });
+        let radius = if whole { px(0.0) } else { t.radius("surface") };
+        let room = window.viewport_size();
+        let (moved, left, escape) = (own.clone(), own, ask);
+        let player = div()
+            .id(id.clone())
+            .role(Role::Group)
+            .when_some(title, |b, title| b.aria_label(title))
+            .key_context("VideoPlayer")
+            .track_focus(&focus.handle.clone().tab_stop(true))
+            .relative()
+            .map(|b| match whole {
+                true => b.occlude().w(room.width).h(room.height),
+                false => b.size_full(),
+            })
+            .overflow_hidden()
+            .rounded(radius)
+            .bg(t.color("terminal"))
+            .text_color(t.color("terminal-foreground"))
+            .on_mouse_move(move |_, _, cx| moved.update(cx, |own, cx| own.reveal(cx)))
+            .on_hover(move |over, _, cx| {
+                if !over {
+                    left.update(cx, |own, cx| own.set(|own| own.active = false, cx));
+                }
+            })
+            .on_key_down(move |event, window, cx| {
+                if whole && event.keystroke.key == "escape" {
+                    cx.stop_propagation();
+                    escape(VideoChange::Fullscreen(false), window, cx);
+                } else if let Some(keys) = keys.as_ref().filter(|_| !covered) {
+                    keys(event, window, cx);
+                }
+            })
+            .child(picture)
+            .children(said)
+            .children(trouble)
+            .children(bar)
+            .children(cover)
+            .children(overlay)
+            .children(first)
+            .when(focus.visible, |b| b.child(ring(focus_outline(&t), radius, px(0.0))));
+        match whole {
+            true => focus_inside((id, "inside"), &focus.handle, player).into_any_element(),
+            false => player.into_any_element(),
+        }
+    }
+
+    /// What its keys ask for. A slider in it keeps the arrows, and a button in it Space.
+    fn key_press(
+        &self,
+        whole: bool,
+        head: FocusHandle,
+        own: Entity<Own>,
+        ask: Ask,
+    ) -> impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static {
+        let (playing, watched, live) = (self.playing, self.live && self.started, self.live);
+        let (at, duration) = (self.position, self.duration);
+        let (level, muted) = (self.volume, self.muted);
+        move |event, window, cx| {
+            if event.keystroke.modifiers.modified() {
+                return;
+            }
+            let seek = |by: f64| VideoChange::Seek(within(at + by, duration));
+            let louder = |by: f32| VideoChange::Volume((level + by).clamp(0.0, 1.0));
+            let change = match event.keystroke.key.as_str() {
+                "space" if !head.is_focused(window) => return,
+                "space" | "k" if !watched => VideoChange::Playing(!playing),
+                "left" if !live => seek(-SEEK_STEP),
+                "right" if !live => seek(SEEK_STEP),
+                "up" => louder(VOLUME_STEP),
+                "down" => louder(-VOLUME_STEP),
+                "f" => VideoChange::Fullscreen(!whole),
+                "m" => VideoChange::Muted(!muted),
+                _ => return,
+            };
+            cx.stop_propagation();
+            own.update(cx, |own, cx| own.reveal(cx));
+            ask(change, window, cx);
+        }
+    }
+}
+
+/// The large button a video that has not played yet waits with.
+fn first_play(
+    id: impl Into<ElementId>,
+    toggle: Rc<dyn Fn(&mut Window, &mut App)>,
+    t: &Tokens,
+    window: &mut Window,
+    cx: &mut App,
+) -> Div {
+    let (button, focus) = pressable(id, word(cx, "videoPlayer.play"), window, cx);
+    let (radius, ground) = (t.radius("surface"), t.color("terminal"));
+    let button = button
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(56.0))
+        .rounded(radius)
+        .bg(ground.opacity(0.7))
+        .hover(move |b| b.bg(ground.opacity(0.85)))
+        .elevation(t, "pop")
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            toggle(window, cx)
+        })
+        .child(icons::PLAY.filled().size(px(24.0)))
+        .when(focus.visible, |b| b.child(ring(focus_outline(t), radius, px(0.0))));
+    over_middle(button)
+}
+
+fn over_middle(child: impl IntoElement) -> Div {
+    row().absolute().inset_0().justify_center().child(child)
+}
+
+/// What is wrong, in the middle of the picture.
+fn said_over(trouble: VideoTrouble, ask: Ask, t: &Tokens, cx: &App) -> Div {
+    let said = |name: &str| word(cx, &format!("videoPlayer.{name}"));
+    let body = match trouble {
+        VideoTrouble::Retrying => row()
+            .gap(px(8.0))
+            .child(sokkel_gpui::spinner("retrying", px(16.0)))
+            .child(said("retrying")),
+        VideoTrouble::Unsupported => row().child(said("unsupported")),
+        VideoTrouble::Failed => col().items_center().gap(px(8.0)).child(said("failed")).child(
+            Button::new("retry", said("retry"))
+                .icon(icons::REFRESH_CW)
+                .ghost()
+                .on_picture()
+                .size(ControlSize::Sm)
+                .on_click(move |_, window, cx| {
+                    cx.stop_propagation();
+                    ask(VideoChange::Retry, window, cx)
+                }),
+        ),
+    };
+    let panel = body
+        .max_w_full()
+        .px(px(16.0))
+        .py(px(12.0))
+        .corner(t, "surface")
+        .bg(t.color_at("terminal", 0.75))
+        .elevation(t, "pop")
+        .text_center()
+        .text_role(t, TextRole::Body);
+    over_middle(panel).p(px(16.0))
+}
+
+/// The position and the buttons along the picture's foot.
+struct Controls {
+    id: ElementId,
+    player: VideoPlayer,
+    whole: bool,
+    own: Entity<Own>,
+    ask: Ask,
+}
+
+impl Controls {
+    fn part(&self, name: &'static str) -> ElementId {
+        (self.id.clone(), name).into()
+    }
+
+    fn asks<T: 'static>(&self, change: impl Fn(T) -> VideoChange + 'static) -> Told<T> {
+        let ask = self.ask.clone();
+        Rc::new(move |value, window, cx| ask(change(value), window, cx))
+    }
+
+    /// Keeps the controls up while a menu of theirs is open.
+    fn menu_opens(&self) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
+        let own = self.own.clone();
+        move |open, _, cx| {
+            let open = *open;
+            own.update(cx, |own, cx| own.set(|own| own.menu = open, cx))
+        }
+    }
+
+    fn draw(mut self, room: Pixels, window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+        let t = tokens(window, cx);
+        let one_line = room >= ONE_LINE;
+        let live = self.player.live;
+        let at = self.own.read(cx).scrub.unwrap_or(self.player.position);
+        let position = (!live).then(|| self.position(at, window, cx));
+        let start = row()
+            .min_w_0()
+            .when(live, |b| {
+                let mark = live_mark(false, window, cx).flex_none().px(px(6.0));
+                b.child(mark)
+            })
+            .when_some(self.player.title.clone().filter(|_| one_line), |b, title| {
+                let title = div()
+                    .min_w_0()
+                    .truncate()
+                    .px(px(6.0))
+                    .text_role(&t, TextRole::Body)
+                    .weight(&t, Weight::Medium)
+                    .child(title);
+                b.child(title)
+            });
+        let steps = (!live).then(|| self.steps(at, cx));
+        let end = self.end(room, window, cx);
+        let line = row().gap_x(px(8.0)).gap_y(px(2.0)).map(|line| match one_line {
+            true => line
+                .child(start.flex_1())
+                .children(steps)
+                .child(end.flex_1().justify_end()),
+            false => line
+                .flex_wrap()
+                .justify_between()
+                .when(live, |line| line.child(start))
+                .children(steps)
+                .child(end.ml_auto()),
+        });
+        let own = self.own.clone();
+        let radius = if self.whole { px(0.0) } else { t.radius("surface") };
+        div()
+            .id(self.id)
+            .relative()
+            .px(if room >= ROOMY { px(12.0) } else { px(8.0) })
+            .pt(px(40.0))
+            .pb(px(6.0))
+            // a press between the buttons is not one on the picture
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_hover(move |over, _, cx| {
+                let over = *over;
+                own.update(cx, |own, cx| own.set(|own| own.held = over, cx))
+            })
+            .child(foot_fade(t.color_at("terminal", 0.9), radius))
+            .child(col().relative().children(position).child(line))
+    }
+
+    fn position(&self, at: f64, window: &mut Window, cx: &mut App) -> Div {
+        let own = self.own.clone();
+        let how = Position {
+            at,
+            duration: self.player.duration,
+            track: Track::Line {
+                loaded: self.player.loaded.clone(),
+            },
+            large: false,
+            on_picture: true,
+            seek: self.asks(VideoChange::Seek),
+            scrub: Rc::new(move |at, _, cx| own.update(cx, |own, cx| own.set(|own| own.scrub = at, cx))),
+        };
+        position(self.part("position"), how, window, cx).px(px(4.0))
+    }
+
+    /// Play, and the skips beside it.
+    fn steps(&self, at: f64, cx: &App) -> Div {
+        let duration = self.player.duration;
+        let skip = |name: &'static str, icon, by: f64| {
+            let ask = self.ask.clone();
+            let to = within(at + by, duration);
+            let press: Rc<dyn Fn(&mut Window, &mut App)> =
+                Rc::new(move |window, cx| ask(VideoChange::Seek(to), window, cx));
+            let label = word(cx, &format!("videoPlayer.{name}"));
+            step_button(self.part(name), icon, label, Scale::Picture, Some(press))
+        };
+        let (ask, playing) = (self.ask.clone(), self.player.playing);
+        let toggle = Rc::new(move |window: &mut Window, cx: &mut App| ask(VideoChange::Playing(!playing), window, cx));
+        row()
+            .flex_none()
+            .gap(px(6.0))
+            .child(skip("back", icons::ROTATE_CCW, -SKIP))
+            .child(play_button(self.part("play"), playing, Scale::Picture, toggle, cx))
+            .child(skip("forward", icons::ROTATE_CW, SKIP))
+    }
+
+    /// The volume, the captions, the speed, the quality, the app's own buttons and the whole window.
+    fn end(&mut self, room: Pixels, window: &mut Window, cx: &mut App) -> Div {
+        let one_line = room >= ONE_LINE;
+        let sound = Volume {
+            level: if self.player.muted { 0.0 } else { self.player.volume },
+            muted: self.player.muted,
+            compact: room < WITH_VOLUME,
+            on_picture: true,
+            mute: Some(self.asks(VideoChange::Muted)),
+            change: self.asks(VideoChange::Volume),
+        };
+        let sound = volume(self.part("volume"), sound, window, cx);
+        let captions = (!self.player.tracks.is_empty()).then(|| {
+            let (choose, restyle) = (self.ask.clone(), self.ask.clone());
+            CaptionsMenu::new(self.part("captions"), std::mem::take(&mut self.player.tracks))
+                .choice(self.player.choice.clone())
+                .style(self.player.caption_style)
+                .on_choose(move |choice, window, cx| choose(VideoChange::Captions(choice.clone()), window, cx))
+                .on_style(move |style, window, cx| restyle(VideoChange::CaptionStyle(*style), window, cx))
+                .on_open_change(self.menu_opens())
+        });
+        let whole = self.whole;
+        let (icon, name) = match whole {
+            true => (icons::MINIMIZE, "videoPlayer.exitFullscreen"),
+            false => (icons::MAXIMIZE, "videoPlayer.fullscreen"),
+        };
+        let ask = self.ask.clone();
+        let fill = IconButton::new(self.part("fullscreen"), icon, word(cx, name))
+            .size(ControlSize::Md)
+            .on_picture()
+            .on_click(move |_, window, cx| ask(VideoChange::Fullscreen(!whole), window, cx));
+        row()
+            .min_w_0()
+            .gap(px(2.0))
+            .child(sound)
+            .children(captions)
+            .children(self.choices(one_line, window, cx))
+            .children(self.player.actions.take().filter(|_| one_line))
+            .child(fill)
+    }
+
+    /// The speed and the quality, each in a menu of its own or both in one where there is no room.
+    fn choices(&self, one_line: bool, window: &mut Window, cx: &mut App) -> Vec<AnyElement> {
+        let player = &self.player;
+        let rate = player.rate.filter(|_| player.rates.len() > 1 && !player.live);
+        let chosen = player.qualities.iter().find(|one| one.value == player.quality);
+        let chosen = chosen
+            .or(player.qualities.first())
+            .filter(|_| player.qualities.len() > 1);
+        let change = self.asks(VideoChange::Rate);
+        let qualities = || {
+            player.qualities.iter().map(|one| {
+                let (value, ask) = (one.value.clone(), self.ask.clone());
+                let on = Some(one) == chosen;
+                MenuItem::radio(one.label.clone(), on, move |_, window, cx| {
+                    ask(VideoChange::Quality(value.clone()), window, cx)
+                })
+                .note(one.detail.clone())
+                .closes()
+            })
+        };
+        let menu = |name: &'static str, items: Vec<MenuItem>, least: Pixels| {
+            Menu::new(self.part(name), items)
+                .side(Side::Top)
+                .align(Align::End)
+                .min_width(least)
+                .on_open_change(self.menu_opens())
+        };
+        let said = |name: &str| word(cx, &format!("videoPlayer.{name}"));
+        if one_line {
+            let quality = chosen.map(|chosen| {
+                let (id, label) = (self.part("quality-button"), chosen.label.clone());
+                let name = format!("{}: {label}", said("quality"));
+                menu("quality", qualities().collect(), px(96.0))
+                    .trigger(move |menu, _, cx| {
+                        Button::new(id, label)
+                            .named(name)
+                            .ghost()
+                            .on_picture()
+                            .menu(menu.is_open(cx))
+                            .on_click(menu.toggles())
+                    })
+                    .into_any_element()
+            });
+            let speed = rate.map(|rate| {
+                rate_menu(
+                    self.part("speed"),
+                    rate,
+                    &player.rates,
+                    Scale::Picture,
+                    change,
+                    window,
+                    cx,
+                )
+                .on_open_change(self.menu_opens())
+                .into_any_element()
+            });
+            return speed.into_iter().chain(quality).collect();
+        }
+        let mut items = Vec::new();
+        if let Some(rate) = rate {
+            items.push(MenuItem::label(said("speed")));
+            items.extend(rate_items(rate, &player.rates, &change, cx));
+        }
+        if chosen.is_some() {
+            items.extend((!items.is_empty()).then_some(MenuItem::Separator));
+            items.push(MenuItem::label(said("quality")));
+            items.extend(qualities());
+        }
+        if items.is_empty() {
+            return Vec::new();
+        }
+        let (id, name) = (self.part("more-button"), said("more"));
+        let more = menu("more", items, px(160.0)).trigger(move |menu, _, cx| {
+            IconButton::new(id, icons::ELLIPSIS, name)
+                .size(ControlSize::Md)
+                .on_picture()
+                .menu(menu.is_open(cx))
+                .on_click(menu.toggles())
+        });
+        vec![more.into_any_element()]
+    }
+}
+
+/// A second to go to, held inside the video once its length is known.
+fn within(at: f64, duration: f64) -> f64 {
+    let end = if duration > 0.0 { duration } else { f64::INFINITY };
+    at.clamp(0.0, end)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_controls_rest_while_it_plays_and_stay_on_a_live_feed() {
+        assert!(!shows(false, false, false, false), "the large button stands alone");
+        assert!(shows(false, false, true, false));
+        assert!(!shows(false, true, true, false));
+        assert!(shows(false, true, true, true));
+        assert!(shows(true, true, true, false));
+        assert!(!shows(true, false, false, false));
+    }
+
+    #[test]
+    fn a_seek_ends_inside_the_video() {
+        assert_eq!(within(-4.0, 60.0), 0.0);
+        assert_eq!(within(64.0, 60.0), 60.0);
+        // its length is not known yet
+        assert_eq!(within(64.0, 0.0), 64.0);
+    }
+}

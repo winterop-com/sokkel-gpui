@@ -27,6 +27,9 @@ its pictures alone.
   line say that they are being saved, or why one was refused.
 - `demo_commands`, `account_menu`, `appearance_section`, `demo_section`, `settings_dialog`, `reset_question` and
   `saving_line` draw what is the same in every app.
+- `clips` makes the videos of the video apps: `clips::frame(&spec, seconds, size, card)` paints a scene of Tidevann's world
+  at any second, and `clips::synthesize(&spec)` the sound under it, the same every time. Each new frame of a clip replaces
+  the one before, which the app drops by `cx.drop_image`.
 - `MARK` is Tidevann's mark. An app's own pictures come through `Demo::picture`, by the path its `Icon::asset` names.
 
 ## Rules

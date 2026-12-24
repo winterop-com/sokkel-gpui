@@ -3,6 +3,7 @@
 //! and, with the feature `shots`, its pictures. `docs/examples.md` says how an app is added.
 
 pub mod backend;
+pub mod clips;
 mod frame;
 #[cfg(feature = "shots")]
 pub mod shots;

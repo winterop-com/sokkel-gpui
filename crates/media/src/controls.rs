@@ -11,26 +11,28 @@ use sokkel_gpui::{
 
 use sokkel_gpui::seconds::{format_length, format_remaining};
 
-/// How large a player's controls are drawn: in a bar, in a tall panel, or on a screen of their own.
+/// How large a player's controls are drawn: in a bar, in a tall panel, on a screen of their own, or
+/// over a video, where they are light on its dark whatever the page wears.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Scale {
     #[default]
     Bar,
     Panel,
     Screen,
+    Picture,
 }
 
 impl Scale {
     fn step(self) -> ControlSize {
         match self {
-            Self::Bar => ControlSize::Sm,
+            Self::Bar | Self::Picture => ControlSize::Sm,
             Self::Panel => ControlSize::Md,
             Self::Screen => ControlSize::Lg,
         }
     }
 
     fn play(self) -> ControlSize {
-        if self == Self::Bar {
+        if matches!(self, Self::Bar | Self::Picture) {
             ControlSize::Md
         } else {
             ControlSize::Lg
@@ -49,7 +51,9 @@ pub(crate) fn step_button(
     scale: Scale,
     press: Option<Press>,
 ) -> IconButton {
-    let button = IconButton::new(id, icon, label).size(scale.step());
+    let button = IconButton::new(id, icon, label)
+        .size(scale.step())
+        .when(scale == Scale::Picture, IconButton::on_picture);
     match press {
         Some(press) => button.on_click(move |_, window, cx| press(window, cx)),
         None => button.disabled(true),
@@ -66,6 +70,7 @@ pub(crate) fn play_button(id: impl Into<ElementId>, playing: bool, scale: Scale,
     IconButton::new(id, icon.filled(), word(cx, name))
         .variant(sokkel_gpui::ButtonVariant::Default)
         .size(scale.play())
+        .when(scale == Scale::Picture, IconButton::on_picture)
         .on_click(move |_, window, cx| press(window, cx))
 }
 
@@ -132,6 +137,7 @@ pub(crate) struct Position {
     pub duration: f64,
     pub track: Track,
     pub large: bool,
+    pub on_picture: bool,
     pub seek: Told<f64>,
     pub scrub: Told<Option<f64>>,
 }
@@ -142,6 +148,7 @@ pub(crate) fn position(id: impl Into<ElementId>, p: Position, window: &mut Windo
     let Position {
         at,
         duration,
+        on_picture,
         seek,
         scrub,
         ..
@@ -155,6 +162,7 @@ pub(crate) fn position(id: impl Into<ElementId>, p: Position, window: &mut Windo
             .max(duration)
             .steps(5.0, 30.0)
             .loaded(loaded)
+            .on_picture(on_picture)
             .written(move |at| format!("{} / {}", format_length(at), format_length(duration)))
             .on_change(seek)
             .on_scrub(scrub)
@@ -173,14 +181,18 @@ pub(crate) fn position(id: impl Into<ElementId>, p: Position, window: &mut Windo
         false => (px(44.0), TextRole::Xs, px(8.0)),
     };
     let time = |words: String| div().flex_none().w(width).child(words);
+    let (ink, quiet) = match on_picture {
+        true => ("terminal-foreground", "terminal-muted"),
+        false => ("muted-foreground", "muted-foreground"),
+    };
     row()
         .min_w_0()
         .gap(gap)
         .code_role(&t, role)
-        .text_color(t.color("muted-foreground"))
+        .text_color(t.color(ink))
         .child(time(format_length(at)).text_right())
         .child(slider)
-        .child(time(format_remaining(at, duration)))
+        .child(time(format_remaining(at, duration)).text_color(t.color(quiet)))
 }
 
 /// What stands where the position would on a live stream.
@@ -198,6 +210,23 @@ pub(crate) fn live_mark(large: bool, window: &mut Window, cx: &mut App) -> gpui:
 /// The speeds a player offers unless told others.
 pub const MEDIA_RATES: [f64; 7] = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 
+/// A speed as its button and its menu say it.
+fn rate_words(rate: f64, cx: &App) -> SharedString {
+    phrase(cx, "mediaBar.rate", &[("rate", rate.to_string().into())])
+}
+
+/// The rows of a menu of speeds.
+pub(crate) fn rate_items(rate: f64, rates: &[f64], change: &Told<f64>, cx: &App) -> Vec<MenuItem> {
+    let item = |each: &f64| {
+        let (each, change) = (*each, change.clone());
+        MenuItem::radio(rate_words(each, cx), each == rate, move |_, window, cx| {
+            change(each, window, cx)
+        })
+        .closes()
+    };
+    rates.iter().map(item).collect()
+}
+
 /// The speed as a button that says it and opens the choice of others.
 pub(crate) fn rate_menu(
     id: impl Into<ElementId>,
@@ -209,17 +238,9 @@ pub(crate) fn rate_menu(
     cx: &mut App,
 ) -> Menu {
     let t = tokens(window, cx);
-    let written = |rate: f64| phrase(cx, "mediaBar.rate", &[("rate", rate.to_string().into())]);
-    let items: Vec<_> = rates
-        .iter()
-        .map(|each| {
-            let (each, change) = (*each, change.clone());
-            MenuItem::radio(written(each), each == rate, move |_, window, cx| {
-                change(each, window, cx)
-            })
-        })
-        .collect();
-    let (now, ink) = (written(rate), t.color("muted-foreground"));
+    let items = rate_items(rate, rates, &change, cx);
+    let over = scale == Scale::Picture;
+    let (now, ink) = (rate_words(rate, cx), t.color("muted-foreground"));
     let name = format!("{}: {now}", word(cx, "mediaBar.speed"));
     let id = id.into();
     let size = if scale == Scale::Bar {
@@ -236,7 +257,7 @@ pub(crate) fn rate_menu(
                 .named(name)
                 .ghost()
                 .size(size)
-                .ink(ink)
+                .map(|b| if over { b.on_picture() } else { b.ink(ink) })
                 .menu(menu.is_open(cx))
                 .on_click(menu.toggles())
         })
@@ -248,6 +269,7 @@ pub(crate) struct Volume {
     pub muted: bool,
     /// Without the slider, where there is no room for it.
     pub compact: bool,
+    pub on_picture: bool,
     pub mute: Option<Told<bool>>,
     pub change: Told<f32>,
 }
@@ -260,6 +282,7 @@ pub(crate) fn volume(id: impl Into<ElementId>, v: Volume, window: &mut Window, c
         level,
         muted,
         compact,
+        on_picture,
         mute,
         change,
     } = v;
@@ -272,11 +295,14 @@ pub(crate) fn volume(id: impl Into<ElementId>, v: Volume, window: &mut Window, c
     let press = mute
         .clone()
         .map(|mute| -> Press { Rc::new(move |window, cx| mute(!muted, window, cx)) });
-    let button = step_button((id.clone(), "mute"), icon, name, Scale::Bar, press).ink(t.color("muted-foreground"));
+    let scale = if on_picture { Scale::Picture } else { Scale::Bar };
+    let button = step_button((id.clone(), "mute"), icon, name, scale, press)
+        .when(!on_picture, |b| b.ink(t.color("muted-foreground")));
     let scrubbed = change.clone();
     let slider = MediaSlider::new((id, "level"), word(cx, "mediaBar.volume"))
         .value(f64::from(level * 100.0).round())
         .max(100.0)
+        .on_picture(on_picture)
         .written(|level| format!("{}%", level.round()))
         .on_scrub(move |level, window, cx| {
             if let Some(level) = level {

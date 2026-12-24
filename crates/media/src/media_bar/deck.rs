@@ -225,6 +225,7 @@ impl Deck {
             level: self.level,
             muted: self.muted,
             compact,
+            on_picture: false,
             mute: Some(Rc::new(move |muted, window, cx| {
                 mute(MediaChange::Muted(muted), window, cx)
             })),
@@ -247,6 +248,7 @@ impl Deck {
             duration: self.duration,
             track,
             large,
+            on_picture: false,
             seek: self.seek.clone(),
             scrub: self.scrub.clone(),
         };

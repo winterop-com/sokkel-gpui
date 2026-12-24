@@ -6,7 +6,8 @@ use gpui::{
     Point, Role, ScrollDelta, SharedString, Size, Window, checkerboard, div, img, point, prelude::*, px, size,
 };
 
-use crate::parts::{loaded_image, pressable};
+use super::image_annotations::{ImageBox, ImageBoxes};
+use crate::parts::{loaded_image, pressable, wide_picture};
 use crate::widgets::dialog::{Act, DialogState, backdrop, on_top};
 use crate::within::{Round, within};
 use crate::{
@@ -19,6 +20,7 @@ use crate::{
 pub struct LightboxImage {
     source: ImageSource,
     name: SharedString,
+    boxes: Vec<ImageBox>,
 }
 
 impl LightboxImage {
@@ -26,7 +28,14 @@ impl LightboxImage {
         Self {
             source: source.into(),
             name: name.into(),
+            boxes: Vec::new(),
         }
+    }
+
+    /// What was found in it, each in a box over it as an [`crate::ImageAnnotations`] draws them.
+    pub fn boxes(mut self, boxes: impl IntoIterator<Item = ImageBox>) -> Self {
+        self.boxes = boxes.into_iter().collect();
+        self
     }
 }
 
@@ -41,6 +50,8 @@ pub struct ImageLightbox {
     index: usize,
     width: Option<Pixels>,
     max_height: Option<Pixels>,
+    fill: bool,
+    numbered: bool,
     checkered: bool,
     flat: bool,
     open: bool,
@@ -55,6 +66,8 @@ impl ImageLightbox {
             index: 0,
             width: None,
             max_height: None,
+            fill: false,
+            numbered: false,
             checkered: false,
             flat: false,
             open: false,
@@ -72,6 +85,25 @@ impl ImageLightbox {
     /// Of the picture on the page, whose height follows.
     pub fn width(mut self, width: impl Into<Pixels>) -> Self {
         self.width = Some(width.into());
+        self
+    }
+
+    /// The picture on the page is as wide as its container, and its height follows.
+    pub fn fill(mut self) -> Self {
+        self.fill = true;
+        self
+    }
+
+    /// What was found in the picture, in boxes over it on the page and open. Give it a width, or
+    /// [`ImageLightbox::fill`].
+    pub fn boxes(mut self, boxes: impl IntoIterator<Item = ImageBox>) -> Self {
+        self.image = self.image.boxes(boxes);
+        self
+    }
+
+    /// Each box's tag starts with its place among them, from 1.
+    pub fn numbered(mut self) -> Self {
+        self.numbered = true;
         self
     }
 
@@ -111,18 +143,28 @@ impl RenderOnce for ImageLightbox {
             let name = format!("{name}: {}", self.image.name);
             pressable((self.id.clone(), "picture"), name, window, cx)
         };
-        let picture = img(self.image.source.clone())
-            .max_w_full()
-            .rounded(radius)
-            .object_fit(ObjectFit::Contain)
-            .when_some(self.width, |el, width| el.w(width))
-            .when_some(self.max_height, |el, height| el.max_h(height));
+        let source = self.image.source.clone();
+        let picture = if self.fill {
+            wide_picture(source, radius, window, cx).into_any_element()
+        } else {
+            img(source)
+                .max_w_full()
+                .rounded(radius)
+                .object_fit(ObjectFit::Contain)
+                .when_some(self.width, |el, width| el.w(width))
+                .when_some(self.max_height, |el, height| el.max_h(height))
+                .into_any_element()
+        };
+        let boxes = self.image.boxes.clone();
+        let boxes = (!boxes.is_empty()).then(|| ImageBoxes::new(boxes, self.numbered));
         let opens = open.clone();
         let button = press
             .flex_none()
             .max_w_full()
+            .when(self.fill, |el| el.w_full())
             .rounded(radius)
             .child(picture)
+            .children(boxes)
             .when(own.visible, |el| {
                 el.child(ring(focus_outline(&t), radius.max(t.length("radius-md")), px(0.0)))
             })
@@ -142,12 +184,14 @@ impl RenderOnce for ImageLightbox {
             .id(self.id)
             .flex_none()
             .max_w_full()
+            .when(self.fill, |el| el.w_full())
             .child(button)
             .when(shown, |el| {
                 el.child(Open {
                     images,
                     start: index,
                     checkered: self.checkered,
+                    numbered: self.numbered,
                     open,
                 })
             })
@@ -342,6 +386,7 @@ struct Open {
     images: Vec<LightboxImage>,
     start: usize,
     checkered: bool,
+    numbered: bool,
     open: Entity<bool>,
 }
 
@@ -369,7 +414,7 @@ impl RenderOnce for Open {
                 cx.notify();
             })
         });
-        let (images, checkered) = (self.images, self.checkered);
+        let (images, checkered, numbered) = (self.images, self.checkered, self.numbered);
         over_window(Layer::Dialog, move |room, window, cx| {
             let t = tokens(window, cx);
             let focus = dialog.read(cx).focus.clone();
@@ -377,6 +422,7 @@ impl RenderOnce for Open {
             let sheet = Sheet {
                 images,
                 checkered,
+                numbered,
                 room,
                 viewer: viewer.clone(),
                 close: close.clone(),
@@ -421,6 +467,7 @@ impl RenderOnce for Open {
 struct Sheet {
     images: Vec<LightboxImage>,
     checkered: bool,
+    numbered: bool,
     room: Size<Pixels>,
     viewer: Entity<Viewer>,
     close: Act,
@@ -563,6 +610,9 @@ impl RenderOnce for Sheet {
                         .border_1()
                         .border_color(t.color("border-strong")),
                 )
+            })
+            .when(!image.boxes.is_empty(), |el| {
+                el.child(ImageBoxes::new(image.boxes, self.numbered))
             });
         let side = |id: &'static str, icon, name, side: Side, act| {
             row()

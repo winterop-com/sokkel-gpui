@@ -79,6 +79,8 @@ struct Editing {
     /// What the field itself finds wrong with what is typed.
     unreadable: Option<SharedString>,
     refusal: Option<SharedString>,
+    /// It opened by itself once.
+    begun: bool,
     within: FocusHandle,
     _heard: Option<Subscription>,
     _left: Option<Subscription>,
@@ -98,6 +100,7 @@ pub struct InlineEdit<V: Edited> {
     title: bool,
     read_only: bool,
     drops: bool,
+    opens: bool,
     placeholder: Option<SharedString>,
     state: CellSave,
     display: Option<Box<dyn Fn(&V) -> SharedString>>,
@@ -157,6 +160,7 @@ impl<V: Edited> InlineEdit<V> {
             title: false,
             read_only: false,
             drops: false,
+            opens: false,
             placeholder: None,
             state: CellSave::Saved,
             display: None,
@@ -180,6 +184,12 @@ impl<V: Edited> InlineEdit<V> {
     /// Leaving the editor drops what was typed rather than saving it.
     pub fn drops_on_leave(mut self) -> Self {
         self.drops = true;
+        self
+    }
+
+    /// Starts in its editor, for a thing just made that wants a name.
+    pub fn editing(mut self, editing: bool) -> Self {
+        self.opens = editing;
         self
     }
 
@@ -300,11 +310,17 @@ impl<V: Edited> InlineEdit<V> {
             value: None,
             unreadable: None,
             refusal: None,
+            begun: false,
             within: cx.focus_handle(),
             _heard: None,
             _left: None,
         });
         let edits = !self.read_only && self.save.is_some();
+        if edits && self.opens && !state.read(cx).begun {
+            state.update(cx, |state, _| state.begun = true);
+            let placeholder = self.placeholder.clone().unwrap_or_default();
+            start(&state, &self.kind, &self.value.hold(), &placeholder, window, cx);
+        }
         let draft = state.read(cx).draft.clone().filter(|_| edits);
         match draft {
             Some(draft) => self.editor(draft, state, &t, window, cx),

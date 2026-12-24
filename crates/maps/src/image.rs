@@ -4,9 +4,10 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use gpui::{
-    App, AppContext as _, Bounds, DevicePixels, Hsla, Pixels, Point, RenderImage, Rgba, SharedString, Size, SvgSize,
-    Task, Window, px, size,
+    App, Bounds, DevicePixels, Hsla, Pixels, Point, RenderImage, Rgba, SharedString, Size, SvgSize, Task, Window, px,
+    size,
 };
+use sokkel_gpui::files::save_file;
 use sokkel_gpui::{TextRole, Tokens};
 
 use crate::paint::{Mark, Tag};
@@ -82,19 +83,10 @@ impl MapImage {
     /// Asks where to, offering the home folder and `name` with its ending, and writes the PNG: the
     /// path, or `None` where the reader left it.
     pub fn save(&self, name: &str, cx: &App) -> Task<gpui::Result<Option<PathBuf>>> {
-        let bytes = match self.png(cx) {
-            Ok(bytes) => bytes,
-            Err(error) => return Task::ready(Err(error)),
-        };
-        let home = std::env::home_dir().unwrap_or_default();
-        let asked = cx.prompt_for_new_path(&home, Some(&format!("{name}.png")));
-        cx.background_spawn(async move {
-            let Some(path) = asked.await?? else {
-                return Ok(None);
-            };
-            std::fs::write(&path, bytes)?;
-            Ok(Some(path))
-        })
+        match self.png(cx) {
+            Ok(bytes) => save_file(&format!("{name}.png"), bytes, cx),
+            Err(error) => Task::ready(Err(error)),
+        }
     }
 }
 

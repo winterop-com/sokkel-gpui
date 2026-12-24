@@ -617,6 +617,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "casework"
+version = "0.46.0"
+dependencies = [
+ "base64",
+ "gpui",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sokkel-gpui",
+ "sokkel-gpui-graph",
+ "sokkel-gpui-maps",
+ "sokkel-gpui-testkit",
+ "sokkel-gpui-tracking",
+ "tidevann-shared",
+]
+
+[[package]]
 name = "cast"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

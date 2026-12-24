@@ -184,6 +184,7 @@ pub struct Dialog {
     dismissible: bool,
     outside: bool,
     focus_confirm: bool,
+    initial: Option<FocusHandle>,
     release: Option<Duration>,
     close: Option<Close>,
     children: Vec<AnyElement>,
@@ -214,6 +215,7 @@ impl Dialog {
             dismissible: true,
             outside: true,
             focus_confirm: false,
+            initial: None,
             release: None,
             close: None,
             children: Vec::new(),
@@ -296,6 +298,12 @@ impl Dialog {
     /// Opens on the confirm, so Enter confirms.
     pub fn focus_confirm(mut self) -> Self {
         self.focus_confirm = true;
+        self
+    }
+
+    /// Opens on this rather than on its first control, such as the one field to fill in.
+    pub fn initial_focus(mut self, handle: FocusHandle) -> Self {
+        self.initial = Some(handle);
         self
     }
 
@@ -477,9 +485,12 @@ impl Dialog {
         if !settled {
             state.update(cx, |state, _| state.settled = true);
             if !self.focus_confirm {
-                let focus = focus.clone();
+                let (focus, initial) = (focus.clone(), self.initial);
                 // this frame's tab stops are known once it is drawn
-                window.defer(cx, move |window, cx| first_stop(&focus, window, cx));
+                window.defer(cx, move |window, cx| match initial {
+                    Some(initial) => window.focus(&initial, cx),
+                    None => first_stop(&focus, window, cx),
+                });
             }
         }
 

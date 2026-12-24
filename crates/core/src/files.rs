@@ -3,7 +3,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use gpui::{App, ClipboardEntry, ClipboardItem, Hsla, Image, ImageSource, PathPromptOptions, SharedString, Window};
+use gpui::{
+    App, AppContext as _, ClipboardEntry, ClipboardItem, Hsla, Image, ImageSource, PathPromptOptions, SharedString,
+    Task, Window,
+};
 
 use crate::numbers::to_fixed;
 use crate::{Icon, Tokens, icons};
@@ -251,6 +254,20 @@ pub fn pick_files(
             cx.update(|window, cx| then(brought, window, cx)).ok();
         })
         .detach();
+}
+
+/// Asks where to, offering the home folder and `name`, and writes `bytes` there: the path, or
+/// `None` where the reader left it.
+pub fn save_file(name: &str, bytes: Vec<u8>, cx: &App) -> Task<gpui::Result<Option<PathBuf>>> {
+    let home = std::env::home_dir().unwrap_or_default();
+    let asked = cx.prompt_for_new_path(&home, Some(name));
+    cx.background_spawn(async move {
+        let Some(path) = asked.await?? else {
+            return Ok(None);
+        };
+        std::fs::write(&path, bytes)?;
+        Ok(Some(path))
+    })
 }
 
 #[cfg(test)]

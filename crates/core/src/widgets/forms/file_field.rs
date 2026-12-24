@@ -1,14 +1,17 @@
-//! File field (sokkel-ui `FileField`), in the small form a message being written takes: a button and
-//! the files beside it.
+//! File field (sokkel-ui `FileField`): a button with the files beside it, as a message being written
+//! takes, or a zone to drop them on in a form.
 
 use std::rc::Rc;
 
-use gpui::{App, ElementId, ExternalPaths, ImageSource, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, ClickEvent, Div, ElementId, ExternalPaths, ImageSource, Pixels, Role, SharedString, Stateful,
+    Window, div, prelude::*, px,
+};
 
 use crate::files::{accepts, format_size, pick_files};
 use crate::{
-    BroughtFile, Button, Chip, ChipTone, ControlSize, IconButton, TextExt, TextRole, Weight, col, icons, phrase, row,
-    tokens,
+    AttachmentFile, AttachmentList, BroughtFile, Button, Chip, ChipTone, ControlSize, Field, Fielded, IconButton,
+    TextExt, TextRole, Tokens, Weight, col, icons, phrase, row, tokens,
 };
 
 /// Why a file is not taken.
@@ -71,6 +74,27 @@ impl FileLimits {
         names
     }
 
+    /// The limits as one line: "CSV, up to 10 MB each, at most 3 files" with a dot between.
+    fn said(&self, cx: &App) -> String {
+        let types = self.types(cx).join(", ");
+        let many = self.max_files != Some(1);
+        let size = self.max_size.map(|most| {
+            let args = [("each", many.to_string().into()), ("limit", format_size(most).into())];
+            phrase(cx, "fileField.sizeLimit", &args).to_string()
+        });
+        let count = self.max_files;
+        let count = count.map(|most| phrase(cx, "fileField.countLimit", &[("limit", most.into())]).to_string());
+        let parts: Vec<String> = [(!types.is_empty()).then_some(types), size, count]
+            .into_iter()
+            .flatten()
+            .collect();
+        let line = parts.join(" \u{b7} ");
+        let mut letters = line.chars();
+        letters
+            .next()
+            .map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
+    }
+
     fn words(&self, why: FileRefusal, file: &BroughtFile, cx: &App) -> SharedString {
         match why {
             FileRefusal::Type => {
@@ -122,9 +146,11 @@ impl HeldFile {
 }
 
 type Add = Rc<dyn Fn(&Vec<BroughtFile>, &mut Window, &mut App)>;
+type Remove = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
-/// A button that opens the file picker with the files held as chips after it. It takes files dropped
-/// on it too, and says a file it does not take under it until that is dismissed or the next come.
+/// A button that opens the file picker with the files held as chips after it, or a
+/// [`FileField::zone`]. It takes files dropped on it too, and says a file it does not take under it
+/// until that is dismissed or the next come.
 #[derive(IntoElement)]
 pub struct FileField {
     id: ElementId,
@@ -132,8 +158,10 @@ pub struct FileField {
     files: Vec<HeldFile>,
     limits: FileLimits,
     disabled: bool,
+    zone: bool,
+    error: Option<SharedString>,
     add: Option<Add>,
-    remove: Option<Rc<dyn Fn(&SharedString, &mut Window, &mut App)>>,
+    remove: Option<Remove>,
 }
 
 impl FileField {
@@ -144,6 +172,8 @@ impl FileField {
             files: Vec::new(),
             limits: FileLimits::default(),
             disabled: false,
+            zone: false,
+            error: None,
             add: None,
             remove: None,
         }
@@ -161,6 +191,19 @@ impl FileField {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// A field of a form: its label over a zone the files are dropped on, which says the limits, and
+    /// the files held listed under it.
+    pub fn zone(mut self) -> Self {
+        self.zone = true;
+        self
+    }
+
+    /// Why the files will not do as a whole, such as none chosen; a zone's mark says it.
+    pub fn error(mut self, error: Option<impl Into<SharedString>>) -> Self {
+        self.error = error.map(Into::into);
         self
     }
 
@@ -185,6 +228,8 @@ impl RenderOnce for FileField {
         });
         let problem = window.use_keyed_state((self.id.clone(), "problem"), cx, |_, _| None::<SharedString>);
         let takes = !self.disabled;
+        let limits = self.limits.said(cx);
+        let many = self.limits.max_files != Some(1);
         let take: Add = {
             let (refused, limits, held, add) = (refused.clone(), self.limits, self.files.len(), self.add);
             Rc::new(move |files, window, cx| {
@@ -205,7 +250,7 @@ impl RenderOnce for FileField {
         };
         let pick = {
             let (take, problem) = (take.clone(), problem.clone());
-            move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
+            move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
                 let (take, problem) = (take.clone(), problem.clone());
                 pick_files(true, window, cx, move |brought, window, cx| {
                     let failed = brought.as_ref().err().cloned();
@@ -219,63 +264,24 @@ impl RenderOnce for FileField {
                 });
             }
         };
-        let chips = self.files.into_iter().map(|file| {
-            let remove = self.remove.clone().filter(|_| takes);
-            let named = phrase(cx, "attachmentList.remove", &[("name", (&file.name).into())]);
-            let mut chip = Chip::new(ElementId::Name(format!("file-{}", file.id).into()), file.name.clone())
-                .tone(ChipTone::Outline)
-                .title(format!("{} \u{b7} {}", file.name, format_size(file.size)));
-            chip = match file.image {
-                Some(image) => chip.picture(image),
-                None => chip.icon(icons::FILE_TEXT),
+        let shown = if self.zone {
+            let zone = Zone {
+                label: self.label,
+                files: self.files,
+                error: self.error,
+                limits,
+                many,
+                remove: self.remove.filter(|_| takes),
             };
-            if let Some(remove) = remove {
-                let id = file.id;
-                chip = chip
-                    .remove_label(named)
-                    .on_remove(move |_, window, cx| remove(&id, window, cx));
-            }
-            div().max_w(px(240.0)).child(chip)
-        });
-        let over = t.color_at("primary", 0.05);
-        let radius = t.radius("control");
-        let line = row()
-            .id("files")
-            .group("file-field")
-            .relative()
-            .min_w_0()
-            .flex_wrap()
-            .gap(px(6.0))
-            .rounded(radius)
-            .child(
-                Button::new("attach", self.label)
-                    .ghost()
-                    .size(ControlSize::Sm)
-                    .icon(icons::PAPERCLIP)
-                    .disabled(self.disabled)
-                    .on_click(pick),
-            )
-            .children(chips)
-            .when(takes, |el| {
-                let primary = t.color("primary");
-                el.drag_over::<ExternalPaths>(move |el, _, _, _| el.bg(over))
-                    .can_drop(|dragged, _, _| dragged.is::<ExternalPaths>())
-                    .on_drop(move |paths: &ExternalPaths, window, cx| {
-                        let files = paths.paths().iter().map(|path| BroughtFile::read(path)).collect();
-                        take(&files, window, cx);
-                    })
-                    .child(
-                        div()
-                            .absolute()
-                            .inset(px(-4.0))
-                            .rounded(radius)
-                            .border_2()
-                            .border_dashed()
-                            .border_color(primary)
-                            .invisible()
-                            .group_drag_over::<ExternalPaths>("file-field", |el| el.visible()),
-                    )
-            });
+            zone.draw(pick, takes.then_some(take), window, cx)
+        } else {
+            let files = Beside {
+                label: self.label,
+                files: self.files,
+                remove: self.remove.filter(|_| takes),
+            };
+            files.draw(pick, takes.then_some(take), &t, cx)
+        };
         let critical = t.color("critical-ink");
         let refusals = refused.read(cx).clone().into_iter().enumerate();
         let refusals = refusals.map(|(at, (file, why))| {
@@ -319,8 +325,8 @@ impl RenderOnce for FileField {
             .role(Role::Group)
             .w_full()
             .min_w_0()
-            .gap(px(6.0))
-            .child(line)
+            .gap(px(if self.zone { 8.0 } else { 6.0 }))
+            .child(shown)
             .children(problem.map(|problem| div().text_role(&t, TextRole::Help).text_color(critical).child(problem)))
             .when(!refusals.is_empty(), |el| {
                 el.child(
@@ -335,6 +341,183 @@ impl RenderOnce for FileField {
     }
 }
 
+/// Takes the files dropped on an element, and rings it while some are over it.
+fn drops(el: Stateful<Div>, take: Option<Add>, room: Pixels, t: &Tokens) -> Stateful<Div> {
+    let Some(take) = take else { return el };
+    let (over, primary) = (t.color_at("primary", 0.05), t.color("primary"));
+    el.group("file-field")
+        .drag_over::<ExternalPaths>(move |el, _, _, _| el.bg(over))
+        .can_drop(|dragged, _, _| dragged.is::<ExternalPaths>())
+        .on_drop(move |paths: &ExternalPaths, window, cx| {
+            let files = paths.paths().iter().map(|path| BroughtFile::read(path)).collect();
+            take(&files, window, cx);
+        })
+        .child(
+            div()
+                .absolute()
+                .inset(-room)
+                .rounded(t.radius("control"))
+                .border_2()
+                .border_dashed()
+                .border_color(primary)
+                .invisible()
+                .group_drag_over::<ExternalPaths>("file-field", |el| el.visible()),
+        )
+}
+
+/// The small form: a button and the files as chips after it.
+struct Beside {
+    label: SharedString,
+    files: Vec<HeldFile>,
+    remove: Option<Remove>,
+}
+
+impl Beside {
+    fn draw(
+        self,
+        pick: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        take: Option<Add>,
+        t: &Tokens,
+        cx: &App,
+    ) -> AnyElement {
+        let chips = self.files.into_iter().map(|file| {
+            let named = phrase(cx, "attachmentList.remove", &[("name", (&file.name).into())]);
+            let mut chip = Chip::new(ElementId::Name(format!("file-{}", file.id).into()), file.name.clone())
+                .tone(ChipTone::Outline)
+                .title(format!("{} \u{b7} {}", file.name, format_size(file.size)));
+            chip = match file.image {
+                Some(image) => chip.picture(image),
+                None => chip.icon(icons::FILE_TEXT),
+            };
+            if let Some(remove) = self.remove.clone() {
+                let id = file.id;
+                chip = chip
+                    .remove_label(named)
+                    .on_remove(move |_, window, cx| remove(&id, window, cx));
+            }
+            div().max_w(px(240.0)).child(chip)
+        });
+        let line = row()
+            .id("files")
+            .relative()
+            .min_w_0()
+            .flex_wrap()
+            .gap(px(6.0))
+            .rounded(t.radius("control"))
+            .child(
+                Button::new("attach", self.label)
+                    .ghost()
+                    .size(ControlSize::Sm)
+                    .icon(icons::PAPERCLIP)
+                    .disabled(take.is_none())
+                    .on_click(pick),
+            )
+            .children(chips);
+        drops(line, take, px(4.0), t).into_any_element()
+    }
+}
+
+/// The large form: a labeled zone and the files listed under it.
+struct Zone {
+    label: SharedString,
+    files: Vec<HeldFile>,
+    error: Option<SharedString>,
+    limits: String,
+    many: bool,
+    remove: Option<Remove>,
+}
+
+impl Zone {
+    fn draw(
+        self,
+        pick: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        take: Option<Add>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let t = tokens(window, cx);
+        let takes = take.is_some();
+        let field = Field::new("zone", self.label).error(self.error);
+        let args = [("many", self.many.to_string().into())];
+        let (drop, choose) = (
+            phrase(cx, "fileField.drop", &args),
+            phrase(cx, "fileField.choose", &args),
+        );
+        let pick = Rc::new(pick);
+        let pressed = pick.clone();
+        let hover = t.color("hover");
+        let quiet = t.color("muted-foreground");
+        let words = col()
+            .flex_1()
+            .min_w(px(128.0))
+            // nothing is dropped on a phone
+            .when(!t.phone, |el| {
+                el.child(div().text_role(&t, TextRole::Sm).weight(&t, Weight::Medium).child(drop))
+            })
+            .when(!self.limits.is_empty(), |el| {
+                el.child(div().text_role(&t, TextRole::Help).text_color(quiet).child(self.limits))
+            });
+        let zone = row()
+            .id("zone")
+            .relative()
+            .w_full()
+            .min_w_0()
+            .flex_wrap()
+            .gap_x(px(12.0))
+            .gap_y(px(8.0))
+            .py(px(12.0))
+            .pl(px(12.0))
+            .pr(field.end_pad(px(12.0)))
+            .rounded(t.radius("control"))
+            .border_1()
+            .border_dashed()
+            .border_color(t.color("border-strong"))
+            .bg(t.color("field"))
+            .map(|el| match takes {
+                true => el
+                    .cursor_pointer()
+                    .hover(|el| el.bg(hover))
+                    .on_click(move |event, window, cx| pick(event, window, cx)),
+                false => el.opacity(t.number("disabled-opacity")).cursor_not_allowed(),
+            })
+            .child(icons::CLOUD_UPLOAD.size(px(20.0)).ink(quiet))
+            .child(words)
+            .child(
+                Button::new("choose", choose)
+                    .outline()
+                    .size(ControlSize::Sm)
+                    .disabled(!takes)
+                    .on_click(move |event, window, cx| {
+                        // the zone around it opens the picker too
+                        cx.stop_propagation();
+                        pressed(event, window, cx);
+                    }),
+            );
+        let zone = div().relative().w_full().child(drops(zone, take, px(1.0), &t));
+        let list = (!self.files.is_empty()).then(|| {
+            let files = self.files.into_iter().map(|file| {
+                let listed = AttachmentFile::new(file.id, file.name).detail(format_size(file.size));
+                match file.image {
+                    Some(image) => listed.image(image),
+                    None => listed,
+                }
+            });
+            let list = AttachmentList::new("held", files);
+            match self.remove {
+                Some(remove) => list.on_remove(move |id, window, cx| remove(id, window, cx)),
+                None => list,
+            }
+        });
+        col()
+            .w_full()
+            .min_w_0()
+            .gap(px(8.0))
+            .child(field.frame(zone, None, window, cx))
+            .children(list)
+            .into_any_element()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -346,6 +529,29 @@ mod tests {
             path: None,
             pasted: None,
         }
+    }
+
+    #[gpui::test]
+    fn the_limits_are_said_in_one_line(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            let limits = FileLimits {
+                accept: vec![".csv".into(), ".json".into()],
+                max_size: Some(400_000),
+                max_files: Some(10),
+            };
+            assert_eq!(
+                limits.said(cx),
+                "CSV, JSON \u{b7} up to 400 KB each \u{b7} at most 10 files"
+            );
+            let one = FileLimits {
+                max_files: Some(1),
+                ..FileLimits::default()
+            };
+            assert_eq!(
+                (one.said(cx), FileLimits::default().said(cx)),
+                ("One file".into(), String::new())
+            );
+        });
     }
 
     #[test]

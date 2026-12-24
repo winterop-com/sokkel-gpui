@@ -3,6 +3,7 @@
 use crate::Story;
 
 mod base;
+mod casework;
 mod charts;
 mod chat;
 mod data;
@@ -42,6 +43,7 @@ pub fn all() -> Vec<Story> {
         ("records", records::stories()),
         ("status", status::stories()),
         ("mail", mail::stories()),
+        ("casework", casework::stories()),
         ("health", health::stories()),
         ("deck", deck::stories()),
     ];

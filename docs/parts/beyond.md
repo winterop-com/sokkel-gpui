@@ -11,8 +11,8 @@ What sokkel-ui's packages hold that sokkel-design has no part for.
 ## Parts
 
 Built from sokkel-ui's own code because an app needed them. `make coverage` does not count them: one that gets a
-spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `records/`, `status/` and `mail/` under
-`examples/storybook/src/stories/`.
+spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `records/`, `status/`, `mail/` and
+`casework/` under `examples/storybook/src/stories/`.
 
 | Part | sokkel-ui | What differs |
 |:--|:--|:--|
@@ -67,7 +67,12 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `SelectionBar` | `SelectionBar` | |
 | `AttachmentList` | `AttachmentList` | A sound's player comes from the app, as `sokkel-gpui-media`'s stands above the core. |
 | `FilePreview` | `FilePreview` | No PDF: gpui has no viewer for one. |
-| `ImageLightbox` | `ImageLightbox` | No boxes drawn on the image. |
+| `ImageLightbox` | `ImageLightbox` | |
 | `AddressInput` | `AddressInput` | |
 | `InlineField` | `InlineField` | The app gives the control's focus handle, which a press on the label goes to. |
-| `FileField` | `FileField` | Its compact form only. The app holds the files: `on_add` tells of those within the limits. |
+| `FileField` | `FileField` | Small, unless told to be a `zone`; it takes no photo. The app holds the files: `on_add` tells of those within the limits. |
+| `FileList`, `order_files` | `FileList`, `sortFiles` | A list only, without the grid of icons. A row of more than a file is a type of the app's that is `Filed`. |
+| `ImageAnnotations` | `ImageAnnotations` | |
+| `DownloadButton` | `DownloadButton` | Its full form only. |
+| `Callout` | `Callout` | |
+| `Tabs` | the primitive `tabs` | Its line look only, laid across. The app draws what the shown tab holds. |

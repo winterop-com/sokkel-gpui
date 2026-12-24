@@ -16,9 +16,6 @@ use crate::timeline::{is_live, run_at};
 /// seconds a step takes, about, and the share that fail.
 pub const QUICK: (f64, f64) = (1.6, 0.25);
 
-/// How often the engine looks, in milliseconds.
-pub const TICK: i64 = 1000;
-
 /// The scheduler fires a schedule at most this many times in one look.
 const DUE: usize = 4;
 
@@ -291,7 +288,7 @@ impl Backend {
         Ok(job)
     }
 
-    /// One look of the engine at `now`, as the web's does every `TICK`: it stores the state each
+    /// One look of the engine at `now`, as the web's does every second: it stores the state each
     /// live run has reached and gives back those that settled, and it starts the runs whose
     /// schedules came due since it last looked, or skips one whose job still has a run going.
     pub fn tick(&mut self, now: i64) -> Vec<Settled> {

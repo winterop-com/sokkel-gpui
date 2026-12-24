@@ -16,8 +16,8 @@ Beyond the contract:
 - captions: built in the core, as a deck draws them too; the menu's submenus do not write the chosen value beside their names.
 - media slider, audio scrubber: built in the core.
 - artwork: built; a cover is an svg drawn at the next of six widths and scaled down from it.
-- media card, media grid: built; a card dragged out has no keyboard way to do the same.
-- track list: built, long lists drawn only where they show; `follow` brings the track playing into view rather than to the middle; a track dragged out has no keyboard way to do the same. Its tracks' ids are unique: the same song twice in a list needs two.
+- media card, media grid: built.
+- track list: built, long lists drawn only where they show; `follow` brings the track playing into view rather than to the middle. Its tracks' ids are unique: the same song twice in a list needs two.
 - queue: built, logic only; the list a listener reorders is `TrackList::on_move`.
 - lyrics: built; the app gives the position, so the line sung changes when the app draws again.
 - sleep timer: built; the minutes left are the app's to count, with `SleepState`.

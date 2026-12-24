@@ -1,5 +1,9 @@
 # sokkel-gpui
 
+[![CI](https://github.com/winterop-com/sokkel-gpui/actions/workflows/ci.yml/badge.svg)](https://github.com/winterop-com/sokkel-gpui/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/winterop-com/sokkel-gpui/actions/workflows/codeql.yml/badge.svg)](https://github.com/winterop-com/sokkel-gpui/actions/workflows/codeql.yml)
+[![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)](LICENSE)
+
 [sokkel-ui](https://github.com/winterop-com/sokkel-ui)'s design system drawn with [gpui](https://gpui.rs): the
 same tokens, themes, parts and words, native in Rust. The contract is
 [sokkel-design](https://winterop-com.github.io/sokkel-design/), which every renderer reads, so a theme or a density
@@ -40,8 +44,10 @@ Button::new("run", "Run now")
 [`crates/core/examples/hello.rs`](crates/core/examples/hello.rs) is the least an app needs: `sokkel_gpui::init`, a window
 and `root` around its view.
 
-`make storybook` opens every part in its states. `make runs` opens a whole app, [the jobs console](examples/runs)
-ported one to one from sokkel-ui's; [`docs/parity/runs.md`](docs/parity/runs.md) says what differs.
+`make storybook` opens every part in its states. Whole apps, ported one to one from sokkel-ui's, stand beside it:
+`make app NAME=runs` opens [the jobs console](examples/runs) and `make app NAME=tasks` [the lists of
+tasks](examples/tasks). [`docs/parity`](docs/parity) says what differs in each, [`docs/examples.md`](docs/examples.md)
+how one is added.
 
 ### In another language
 
@@ -57,6 +63,8 @@ make snap ONLY=button            # some pictures; a difference leaves .new.png a
 make snap ONLY=button UPDATE=1   # save them, once each has been looked at
 make tokens     # copy sokkel-design's tokens and words from a checkout beside this one
 ```
+
+GitHub runs no pictures, so run `make check` before a merge: green there says nothing about how a part looks.
 
 Pictures need a GPU (Metal or Vulkan) but no screen. [`CLAUDE.md`](CLAUDE.md) holds the project's rules.
 

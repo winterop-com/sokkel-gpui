@@ -1,0 +1,38 @@
+# Adding an example app
+
+An example is a package under `examples/`, ported from sokkel-ui's folder of the same name, on `tidevann-shared`
+(`examples/shared`). `examples/tasks` is the least of them and the one to copy.
+
+| File | What it holds |
+|:--|:--|
+| `Cargo.toml` | The package, named as its folder: `tidevann-shared` as a dependency, and once more with the feature `shots` under `[dev-dependencies]`. |
+| `src/main.rs` | `tidevann_shared::open::<Tasks>()`, nothing else. |
+| `src/lib.rs`, `src/app.rs` | The view of the window, which implements `Demo`. |
+| `tests/snapshots.rs` | The list of its pictures, given to `take`. A test without cargo's harness. |
+| `docs/parity/<name>.md` | What differs from the web's, and why. |
+
+The workspace, `make app NAME=<name>` and `make snap` find it by its folder; `make snap NAME=<name>` builds and takes
+its pictures alone.
+
+## What the shared crate does
+
+- `Demo` is what an app says of itself: its name, its themes, how it starts, what it keeps and puts back, and what it
+  does each second. `Kept` is written to `sokkel-gpui-<name>/settings.json` with the look and the rail, by a window only.
+- `Frame` holds what every app has: the address, the open settings and their search, the reset question, whether the
+  rail is folded, and whether the changes are saved. `app.go("larkspur")` goes to a page, `settings/appearance` opens a
+  section over it.
+- `Hand` is how a part's handler reaches the app: `press` for a click, `hear` for a value, `act` for what takes neither,
+  `go` for an address.
+- `backend::Collection` holds rows by id. Its changes answer at once; `self.frame.follow(answer, cx)` has the status
+  line say that they are being saved, or why one was refused.
+- `demo_commands`, `account_menu`, `appearance_section`, `demo_section`, `settings_dialog`, `reset_question` and
+  `saving_line` draw what is the same in every app.
+- `MARK` is Tidevann's mark. An app's own pictures come through `Demo::picture`, by the path its `Icon::asset` names.
+
+## Rules
+
+- Public parts only. What a part lacks goes into the library, with a story or a test.
+- Read the clock by `now(cx)` and `today(cx)`: a picture holds both still. Nothing goes to the network.
+- 12 to 20 pictures, each showing something new: `shot(name, path)`, then `.dark()`, `.phone()`, `.tall(height)` and
+  `.act(..)`, which presses and types as a person would. `saved(stage)` waits for the status line.
+- Look at each picture beside the web's before `make snap NAME=<name> UPDATE=1`.

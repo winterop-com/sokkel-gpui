@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Bounds, CursorStyle, Div, DragMoveEvent, ElementId, Entity, FocusHandle, KeyDownEvent,
+    AnyElement, App, Bounds, CursorStyle, Div, DragMoveEvent, ElementId, Entity, FocusHandle, Hsla, KeyDownEvent,
     MouseButton, Pixels, Point, Role, ScrollHandle, SharedString, Stateful, Window, canvas, div, prelude::*, px,
 };
 
@@ -53,6 +53,7 @@ pub struct BoardColumn {
     id: SharedString,
     title: SharedString,
     icon: Option<Icon>,
+    ink: Option<Hsla>,
     count: Option<usize>,
     limit: Option<usize>,
     empty: Option<SharedString>,
@@ -68,6 +69,7 @@ impl BoardColumn {
             id: id.into(),
             title: title.into(),
             icon: None,
+            ink: None,
             count: None,
             limit: None,
             empty: None,
@@ -85,6 +87,12 @@ impl BoardColumn {
 
     pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
         self.icon = icon.into();
+        self
+    }
+
+    /// The icon's own ink, such as the color of the state the column holds.
+    pub fn icon_ink(mut self, ink: Hsla) -> Self {
+        self.ink = Some(ink);
         self
     }
 
@@ -1044,7 +1052,7 @@ fn draw_head(
         .min_w_0()
         .h(px(36.0))
         .gap(px(8.0))
-        .children(column.icon.map(|icon| icon.size(px(16.0))))
+        .children(column.icon.map(|icon| icon.size(px(16.0)).ink(column.ink)))
         .child(
             div()
                 .id("name")

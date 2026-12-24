@@ -1,0 +1,22 @@
+[package]
+name = "tidevann-shared"
+description = "What every example app of Tidevann stands on: its window, its frame, its data and its pictures."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# the picture harness, for an app's tests alone
+shots = ["dep:sokkel-gpui-testkit"]
+
+[dependencies]
+sokkel-gpui.workspace = true
+sokkel-gpui-testkit = { workspace = true, optional = true }
+gpui.workspace = true
+gpui_platform.workspace = true
+serde.workspace = true
+serde_json.workspace = true

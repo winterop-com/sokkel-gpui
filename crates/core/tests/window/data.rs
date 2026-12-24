@@ -3,10 +3,11 @@ use std::rc::Rc;
 
 use gpui::{IntoElement, SharedString, div, point, prelude::*, px};
 use sokkel_gpui::{
-    Agenda, ApiLink, Board, BoardCard, BoardColumn, BoardMove, CalendarEvent, CellEditor, Column, Day, ItemCard, Moved,
-    RepeatedGroup, RowAction, RunTimeline, SavedCell, SortableGrid, SortableItem, Table, TablePage, TableView,
-    TaskAction, TaskCard, TaskState, TimelineLane, TimelineRun, TimelineShift, Tree, TreeNode, WeekStart, Zone, col,
-    probe, scroll_area,
+    Agenda, ApiLink, Appearance, Asset, AssetGrid, Board, BoardCard, BoardColumn, BoardMove, CalendarEvent, CellEditor,
+    Column, Day, DragData, FileKind, ItemCard, Motion, Moved, Reference, ReferenceField, RepeatedGroup, RowAction,
+    RunTimeline, SavedCell, SearchSource, SortableGrid, SortableItem, Table, TablePage, TableView, TaskAction,
+    TaskCard, TaskState, TimelineLane, TimelineRun, TimelineShift, Tree, TreeNode, WeekStart, Zone, col, drop_place,
+    probe, row as gpui_row, scroll_area,
 };
 use sokkel_gpui_testkit::Stage;
 
@@ -23,6 +24,7 @@ pub const TESTS: &[Test] = &[
         "sorting: cards change while one is dragged",
         cards_change_while_one_is_dragged,
     ),
+    ("sorting: the others glide aside", the_others_glide_aside),
     ("table: no column is shown", no_column_is_shown),
     ("cards: a title holds a line break", a_title_holds_a_line_break),
     ("table: two in one parent", two_tables_in_one_parent),
@@ -64,6 +66,9 @@ pub const TESTS: &[Test] = &[
     ),
     ("table: a time is picked from a list", a_time_is_picked_from_a_list),
     ("table: a compact row is edited", a_compact_row_is_edited),
+    ("carry: an asset goes to a field by the keys", an_asset_goes_to_a_field),
+    ("carry: Escape puts it back", escape_puts_what_is_carried_back),
+    ("carry: a tree's row takes it", a_tree_takes_what_is_carried),
     ("tree: a choice not all here", a_choice_not_all_here),
     ("board: the dragged card goes", the_dragged_card_goes),
     ("board: the dragged column goes", the_dragged_column_goes),
@@ -179,6 +184,35 @@ fn cards_change_while_one_is_dragged() {
         to: 0,
     };
     assert_eq!(stage.update(|_, cx| view.read(cx).state.1.clone()), [moved]);
+}
+
+fn the_others_glide_aside() {
+    let (mut stage, _) = stage((), |(), _, _| {
+        let cards = ["a", "b", "c"].map(|key| SortableItem::new(key, key, |_, _, _| div().h(px(40.0))));
+        SortableGrid::new("cards", "Cards", cards)
+            .min_item_width(px(500.0))
+            .on_move(|_, _, _| {})
+    });
+    let (first, second) = (stage.find("a"), stage.find("b"));
+    stage.drag_and_hold(first.center(), second.center());
+    assert_eq!(stage.find("b"), first, "at once with motion off");
+    stage.keys("escape");
+    stage.let_go();
+    stage.update(|_, cx| {
+        let moving = Appearance {
+            motion: Motion::On,
+            ..sokkel_gpui::appearance(cx).clone()
+        };
+        sokkel_gpui::set_appearance(moving, cx)
+    });
+    stage.drag_and_hold(first.center(), second.center());
+    stage.advance(std::time::Duration::from_millis(50));
+    let on_its_way = stage.find("b").top();
+    assert!(first.top() < on_its_way && on_its_way < second.top());
+    stage.advance(std::time::Duration::from_millis(300));
+    assert_eq!(stage.find("b"), first);
+    stage.let_go();
+    assert_eq!(stage.find("b"), second, "the app kept its order");
 }
 
 /// A table of names and places by its rows' keys.
@@ -529,6 +563,98 @@ fn a_compact_row_is_edited() {
     stage.type_text("juniper");
     stage.keys("enter");
     assert_eq!(saved(&mut stage, &view), [("a".into(), "juniper".into())]);
+}
+
+/// A script's field, a place of the app's own, a tree and an asset to carry to them.
+fn carrying() -> (Stage, gpui::Entity<crate::Held<Vec<String>>>) {
+    stage(Vec::new(), |_: &Vec<String>, _, cx| {
+        let nothing = || SearchSource::held(Vec::<Reference>::new());
+        let texture = ReferenceField::new("texture", "Texture", nothing()).accept(["image"]);
+        let script = ReferenceField::new("script", "Script", nothing())
+            .accept(["script"])
+            .on_change(cx.listener(|held, value: &Option<Reference>, _, _| {
+                let label = value.as_ref().map(|value| value.label.to_string());
+                held.state.push(format!("script {}", label.unwrap_or_default()));
+            }));
+        let bin = div()
+            .id("bin")
+            .relative()
+            .h(px(40.0))
+            .child(drop_place("Bin", |_| true))
+            .on_drop(cx.listener(|held, drag: &DragData, _, _| held.state.push(format!("bin {}", drag.id))));
+        let folders = vec![
+            TreeNode::new("harbor", "Harbor").children([TreeNode::new("pier", "Pier")]),
+            TreeNode::new("shed", "Shed"),
+        ];
+        let folders = Tree::new("folders", "Folders", folders).on_drop(cx.listener(
+            |held, drop: &sokkel_gpui::TreeDrop, _, _| {
+                held.state.push(format!("folder {:?} {}", drop.to.parent, drop.drag.id));
+            },
+        ));
+        let beam = vec![Asset::new("beam", "beam.lua", FileKind::Script)];
+        gpui_row()
+            .items_start()
+            .w(px(560.0))
+            .child(
+                col()
+                    .w(px(240.0))
+                    .child(texture)
+                    .child(script)
+                    .child(bin)
+                    .child(folders),
+            )
+            .child(
+                div()
+                    .w(px(200.0))
+                    .h(px(200.0))
+                    .child(AssetGrid::new("assets", "Assets", beam).draggable()),
+            )
+    })
+}
+
+fn told(stage: &mut Stage, view: &gpui::Entity<crate::Held<Vec<String>>>) -> Vec<String> {
+    stage.update(|_, cx| view.read(cx).state.clone())
+}
+
+/// Puts the keys on the asset's grip and picks it up.
+fn pick_up(stage: &mut Stage) {
+    stage.click("beam.lua");
+    stage.keys("tab space");
+    assert!(stage.update(|_, cx| cx.has_active_drag()));
+}
+
+fn an_asset_goes_to_a_field() {
+    let (mut stage, view) = carrying();
+    pick_up(&mut stage);
+    stage.keys("left space");
+    assert_eq!(
+        told(&mut stage, &view),
+        ["script beam.lua"],
+        "the texture's is passed by"
+    );
+    assert!(!stage.update(|_, cx| cx.has_active_drag()));
+    // the keys are still on the grip; sideways it stands before a place, and down goes after it first
+    stage.keys("space left down down space");
+    assert_eq!(told(&mut stage, &view).last().map(String::as_str), Some("bin beam"));
+}
+
+fn escape_puts_what_is_carried_back() {
+    let (mut stage, view) = carrying();
+    pick_up(&mut stage);
+    stage.keys("left escape");
+    assert!(!stage.update(|_, cx| cx.has_active_drag()));
+    pick_up(&mut stage);
+    // let go where it was, and then left by Tab
+    stage.keys("space space tab");
+    assert!(!stage.update(|_, cx| cx.has_active_drag()));
+    assert!(told(&mut stage, &view).is_empty());
+}
+
+fn a_tree_takes_what_is_carried() {
+    let (mut stage, view) = carrying();
+    pick_up(&mut stage);
+    stage.keys("left down down down enter");
+    assert_eq!(told(&mut stage, &view), ["folder Some(\"harbor\") beam"]);
 }
 
 fn a_choice_not_all_here() {

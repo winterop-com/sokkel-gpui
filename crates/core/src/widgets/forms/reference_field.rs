@@ -11,7 +11,7 @@ use crate::widgets::{
 };
 use crate::{
     Align, ControlSize, DragData, Icon, PaintExt, Place, Popover, SearchList, SearchPage, SearchSource, Searched,
-    SelectOption, Side, TextExt, TextRole, focus, icons, phrase, popup_surface, probe, row, tokens, word,
+    SelectOption, Side, TextExt, TextRole, drop_place, focus, icons, phrase, popup_surface, probe, row, tokens, word,
 };
 
 /// A thing a field can point at.
@@ -48,7 +48,7 @@ impl Reference {
 impl From<&DragData> for Reference {
     fn from(drag: &DragData) -> Self {
         Self::new(drag.id.clone(), drag.label.clone())
-            .kind(drag.kind.clone())
+            .kind(drag.what.as_ref().unwrap_or(&drag.kind).clone())
             .icon(drag.icon)
     }
 }
@@ -260,7 +260,7 @@ impl RenderOnce for ReferenceField {
                         window.focus(&pick, cx);
                     })
             }))
-            .child(probe(self.label));
+            .child(probe(self.label.clone()));
         let pick = FrameButton::new((id.clone(), "pick"), icons::CROSSHAIR, word(cx, "referenceField.pick")).size(size);
         if shut {
             let field = field.child(pick.shut(true));
@@ -269,7 +269,9 @@ impl RenderOnce for ReferenceField {
 
         let field = {
             let (accepts, drops, change) = (self.accepts.clone(), self.accepts.clone(), change.clone());
+            let reached = self.accepts.clone();
             field
+                .child(drop_place(self.label.clone(), move |drag| reached.takes(&drag.into())))
                 .on_drag_move(move |event: &DragMoveEvent<DragData>, _, cx| {
                     let thing = Reference::from(event.drag(cx));
                     let on = event.bounds.contains(&event.event.position) && accepts.takes(&thing);

@@ -4,8 +4,8 @@ use std::rc::Rc;
 
 use gpui::{App, ClickEvent, Div, ElementId, Pixels, Role, SharedString, Window, div, prelude::*, px, relative};
 use sokkel_gpui::{
-    Align, DragData, DragPreview, IconButton, Menu, MenuItem, Outline, PaintExt, TextExt, TextRole, Tooltip, Weight,
-    col, focus, focus_outline, icons, phrase, probe, ring, row, tokens, word,
+    Align, ControlSize, DragData, DragGrip, DragPreview, IconButton, Menu, MenuItem, Outline, PaintExt, TextExt,
+    TextRole, Tooltip, Weight, col, focus, focus_outline, icons, phrase, probe, ring, row, tokens, word,
 };
 
 use crate::artwork::Artwork;
@@ -181,6 +181,7 @@ impl RenderOnce for MediaCard {
                 })
                 .child(accent(div(), px(32.0)).child(icons::VOLUME_2.size(px(16.0))))
         });
+        let group = SharedString::from(format!("media/{id:?}"));
         let shown = hovered || own.visible || play_focus.visible;
         let play = self.play.clone().filter(|_| !self.playing).map(|play| {
             let name = format!("{}: {}", word(cx, "mediaCard.play"), self.title);
@@ -277,6 +278,22 @@ impl RenderOnce for MediaCard {
                 .when(!self.beside, |line| line.truncate())
                 .child(words)
         });
+        let carried = window.use_keyed_state((id.clone(), "carried"), cx, |_, _| false);
+        if !cx.has_active_drag() && *carried.read(cx) {
+            carried.update(cx, |carried, _| *carried = false);
+        }
+        let grip = self.drag.clone().map(|data| {
+            let label = phrase(cx, "mediaCard.drag", &[("title", (&self.title).into())]);
+            let carried = carried.clone();
+            let grip = DragGrip::new((id.clone(), "grip"), label, data)
+                .size(ControlSize::Sm)
+                .on_lift(move |_, _, cx| carried.update(cx, |carried, _| *carried = true));
+            if own.visible {
+                grip
+            } else {
+                grip.on_hover(group.clone())
+            }
+        });
         let menu = (!self.menu.is_empty()).then(|| {
             let (id, words) = (id.clone(), word(cx, "mediaCard.menu"));
             let name = format!("{words}: {}", self.title);
@@ -296,6 +313,7 @@ impl RenderOnce for MediaCard {
             .gap(px(4.0))
             .when(self.beside, |words| words.flex_1())
             .child(col().flex_1().min_w_0().child(title).children(subtitle))
+            .children(grip.map(|grip| div().flex_none().mr(px(-6.0)).child(grip)))
             .children(menu.map(|menu| div().flex_none().mr(px(-6.0)).child(menu)));
         // under the rest, so the card's own controls take their presses first
         let cover = self.open.map(|open| {
@@ -318,13 +336,10 @@ impl RenderOnce for MediaCard {
                 })
                 .child(probe(self.title.clone()))
         });
-        let carried = window.use_keyed_state((id.clone(), "carried"), cx, |_, _| false);
-        if !cx.has_active_drag() && *carried.read(cx) {
-            carried.update(cx, |carried, _| *carried = false);
-        }
         let faded = *carried.read(cx);
         div()
             .id(id)
+            .group(group)
             .role(Role::Article)
             .relative()
             .w_full()

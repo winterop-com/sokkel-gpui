@@ -6,12 +6,13 @@ use std::rc::Rc;
 
 use gpui::{AnyElement, App, Div, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
+use super::calendar::{Opening, Shown, event_name, opens};
 use super::sticky::sticky;
 use super::{KindColor, press};
 use crate::dates::{clock_time, on_clock};
 use crate::{
-    Align, Day, Outline, PaintExt, Place, Popover, Side, TextExt, TextRole, Tokens, Weight, Zone, col, focus,
-    focus_outline, phrase, popup_surface, ring, row, tokens, word,
+    Align, Day, Outline, PaintExt, Place, Side, TextExt, TextRole, Tokens, Weight, Zone, col, focus, focus_outline,
+    phrase, ring, row, tokens, word,
 };
 
 const TIMES: f32 = 48.0;
@@ -81,10 +82,6 @@ pub fn events_on<'a>(events: &'a [CalendarEvent], day: Day, zone: &Zone) -> Vec<
     on
 }
 
-type Detail = Rc<dyn Fn(&CalendarEvent, &mut Window, &mut App) -> AnyElement>;
-type Select = Rc<dyn Fn(&CalendarEvent, &mut Window, &mut App)>;
-type OpenChange = Rc<dyn Fn(&Option<SharedString>, &mut Window, &mut App)>;
-
 #[derive(IntoElement)]
 pub struct Agenda {
     id: ElementId,
@@ -93,10 +90,7 @@ pub struct Agenda {
     now: Option<i64>,
     zone: Option<Zone>,
     empty_days: bool,
-    detail: Option<Detail>,
-    open: Option<Option<SharedString>>,
-    open_change: Option<OpenChange>,
-    select: Option<Select>,
+    opening: Opening,
 }
 
 impl Agenda {
@@ -113,10 +107,7 @@ impl Agenda {
             now: None,
             zone: None,
             empty_days: false,
-            detail: None,
-            open: None,
-            open_change: None,
-            select: None,
+            opening: Opening::default(),
         }
     }
 
@@ -138,45 +129,23 @@ impl Agenda {
         self
     }
 
-    /// What an event's popover holds; pressing an event opens it.
-    pub fn detail<E: IntoElement>(
-        mut self,
-        detail: impl Fn(&CalendarEvent, &mut Window, &mut App) -> E + 'static,
-    ) -> Self {
-        self.detail = Some(Rc::new(move |event, window, cx| {
-            detail(event, window, cx).into_any_element()
-        }));
-        self
-    }
-
-    /// The event whose details are open, held by the app; pair it with [`Self::on_open_change`].
-    /// One listed on several days opens on the first of them.
-    pub fn open(mut self, event: impl Into<Option<SharedString>>) -> Self {
-        self.open = Some(event.into());
-        self
-    }
-
-    pub fn on_open_change(mut self, change: impl Fn(&Option<SharedString>, &mut Window, &mut App) + 'static) -> Self {
-        self.open_change = Some(Rc::new(change));
-        self
-    }
-
-    /// Hears an event pressed.
-    pub fn on_select(mut self, select: impl Fn(&CalendarEvent, &mut Window, &mut App) + 'static) -> Self {
-        self.select = Some(Rc::new(select));
-        self
-    }
+    opens!();
 }
 
 impl RenderOnce for Agenda {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);
         let paint = |state: &str, piece: &str| t.paint(&format!("agenda.base.{state}.{piece}"));
-        let zone = self.clock_zone(cx);
+        let list = DayList {
+            id: self.id.clone(),
+            zone: self.zone.unwrap_or_else(|| crate::zone(cx)),
+            opening: self.opening,
+        };
+        let zone = &list.zone;
         let listed: Vec<(Day, Vec<&CalendarEvent>)> = self
             .days
             .iter()
-            .map(|day| (*day, events_on(&self.events, *day, &zone)))
+            .map(|day| (*day, events_on(&self.events, *day, zone)))
             .filter(|(_, on)| self.empty_days || !on.is_empty())
             .collect();
         let empty = |words: SharedString, tall: f32| {
@@ -191,7 +160,7 @@ impl RenderOnce for Agenda {
         if listed.is_empty() {
             return div().id(self.id).w_full().child(empty(word(cx, "agenda.empty"), 32.0));
         }
-        let today = self.now.map(|now| on_clock(now, &zone).0);
+        let today = self.now.map(|now| on_clock(now, zone).0);
         let (mut sections, mut seen) = (Vec::new(), HashSet::new());
         for (day, on) in listed {
             let is_today = today == Some(day);
@@ -239,7 +208,7 @@ impl RenderOnce for Agenda {
             let body = if on.is_empty() {
                 empty(word(cx, "calendar.empty"), 12.0).into_any_element()
             } else {
-                self.day_list(day, &on, is_today, &mut seen, &t, window, cx)
+                list.rows(day, &on, self.now.filter(|_| is_today), &mut seen, &t, window, cx)
                     .into_any_element()
             };
             let height = t.role(TextRole::Action).line_height + 17.0;
@@ -266,22 +235,91 @@ impl RenderOnce for Agenda {
     }
 }
 
-impl Agenda {
-    fn clock_zone(&self, cx: &App) -> Zone {
-        self.zone.clone().unwrap_or_else(|| crate::zone(cx))
+/// One day on a phone (sokkel-ui's `DayAgenda`): its events as a list, with a line at the time.
+#[derive(IntoElement)]
+pub struct DayAgenda {
+    id: ElementId,
+    day: Day,
+    events: Rc<Vec<CalendarEvent>>,
+    now: Option<i64>,
+    zone: Option<Zone>,
+    opening: Opening,
+}
+
+impl DayAgenda {
+    /// The app scrolls it.
+    pub fn new(id: impl Into<ElementId>, day: Day, events: impl Into<Rc<Vec<CalendarEvent>>>) -> Self {
+        Self {
+            id: id.into(),
+            day,
+            events: events.into(),
+            now: None,
+            zone: None,
+            opening: Opening::default(),
+        }
     }
 
-    fn day_list(
+    /// Draws a line at the time, on its day.
+    pub fn now(mut self, now: impl Into<Option<i64>>) -> Self {
+        self.now = now.into();
+        self
+    }
+
+    /// The zone its day and times are told in; the app's without one.
+    pub fn zone(mut self, zone: Zone) -> Self {
+        self.zone = Some(zone);
+        self
+    }
+
+    opens!();
+}
+
+impl RenderOnce for DayAgenda {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = tokens(window, cx);
+        let list = DayList {
+            id: self.id.clone(),
+            zone: self.zone.unwrap_or_else(|| crate::zone(cx)),
+            opening: self.opening,
+        };
+        let on = events_on(&self.events, self.day, &list.zone);
+        let now = self.now.filter(|now| list.zone.day_at(*now) == self.day);
+        let body = if on.is_empty() {
+            let look = t.paint("agenda.base.rest.empty");
+            div()
+                .px(px(12.0))
+                .py(px(32.0))
+                .text_center()
+                .text_role(&t, TextRole::Body)
+                .paint(look)
+                .child(word(cx, "calendar.empty"))
+        } else {
+            list.rows(self.day, &on, now, &mut HashSet::new(), &t, window, cx)
+        };
+        div().id(self.id).w_full().min_w_0().child(body)
+    }
+}
+
+/// The rows of a day, as both lists draw them.
+struct DayList {
+    id: ElementId,
+    zone: Zone,
+    opening: Opening,
+}
+
+impl DayList {
+    /// `now` on today alone.
+    #[allow(clippy::too_many_arguments)]
+    fn rows(
         &self,
         day: Day,
         on: &[&CalendarEvent],
-        today: bool,
+        now: Option<i64>,
         seen: &mut HashSet<SharedString>,
         t: &Tokens,
         window: &mut Window,
         cx: &mut App,
     ) -> Div {
-        let now = self.now.filter(|_| today);
         let mut line = now.map(|now| self.now_line(now, t, cx));
         let mut rows = Vec::new();
         for event in on {
@@ -312,7 +350,7 @@ impl Agenda {
                     .weight(t, Weight::Medium)
                     .tabular()
                     .text_color(t.color("critical-ink"))
-                    .child(clock_time(now, &self.clock_zone(cx))),
+                    .child(clock_time(now, &self.zone)),
             )
             .child(
                 div().relative().flex_1().h(px(2.0)).bg(mark).child(
@@ -340,15 +378,11 @@ impl Agenda {
     ) -> AnyElement {
         let id = ElementId::from((ElementId::from((self.id.clone(), event.id.clone())), day.0.to_string()));
         let muted = t.color("muted-foreground");
-        let zone = self.clock_zone(cx);
-        let (start, end) = (clock_time(event.start, &zone), clock_time(event.end, &zone));
+        let (start, end) = (clock_time(event.start, &self.zone), clock_time(event.end, &self.zone));
         let times = if event.all_day {
             vec![div().child(word(cx, "calendar.allDay"))]
         } else {
-            vec![
-                div().text_color(t.color("foreground")).child(start.clone()),
-                div().child(end.clone()),
-            ]
+            vec![div().text_color(t.color("foreground")).child(start), div().child(end)]
         };
         let line = row()
             .relative()
@@ -394,14 +428,8 @@ impl Agenda {
                             .child(words)
                     })),
             );
-        let when = if event.all_day {
-            word(cx, "calendar.allDay")
-        } else {
-            format!("{start} {end}").into()
-        };
-        let name = [Some(when), Some(event.title.clone()), event.detail.clone()];
-        let name = SharedString::from(name.into_iter().flatten().collect::<Vec<_>>().join(", "));
-        if self.detail.is_none() && self.select.is_none() {
+        let name = event_name(event, &self.zone, cx);
+        if !self.opening.answers() {
             return line.id(id).role(Role::ListItem).aria_label(name).into_any_element();
         }
         let own = focus(id.clone(), window, cx);
@@ -412,8 +440,6 @@ impl Agenda {
             ..focus_outline(t)
         };
         let visible = own.visible;
-        let select = self.select.clone();
-        let pressed = event.clone();
         let line = move |open: bool, click: super::Click| {
             press(line, id, Role::Button, name, &own, click)
                 .aria_expanded(open)
@@ -421,59 +447,14 @@ impl Agenda {
                 .when(!open, |el| el.hover(|el| el.bg(wash)))
                 .when(visible, |el| el.child(ring(outline, px(4.0), px(0.0))))
         };
-        let Some(detail) = self.detail.clone() else {
-            return line(
-                false,
-                Rc::new(move |_, window, cx| {
-                    if let Some(select) = &select {
-                        select(&pressed, window, cx);
-                    }
-                }),
-            )
-            .into_any_element();
+        let shown = Shown {
+            part: &self.id,
+            event,
+            day,
+            first,
+            place: Place::new(Side::Bottom, Align::Start).gap(px(6.0)),
         };
-        let key = ElementId::from((
-            ElementId::from((self.id.clone(), "details")),
-            format!("{}/{}", day.0, event.id),
-        ));
-        let shown = event.clone();
-        let popover = Popover::new(key)
-            .place(Place::new(Side::Bottom, Align::Start).gap(px(6.0)))
-            .trigger(move |popover, _, cx| {
-                let handle = popover.clone();
-                let toggle = Rc::new(move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
-                    if let Some(select) = &select {
-                        select(&pressed, window, cx);
-                    }
-                    handle.toggle(window, cx);
-                });
-                line(popover.is_open(cx), toggle)
-            })
-            .content(move |_, _, window, cx| {
-                let t = tokens(window, cx);
-                let inside = detail(&shown, window, cx);
-                popup_surface(&t)
-                    .flex()
-                    .flex_col()
-                    .w(px(320.0))
-                    .p(px(14.0))
-                    .gap(px(12.0))
-                    .text_role(&t, TextRole::Body)
-                    .child(inside)
-            });
-        let popover = match &self.open {
-            Some(open) => popover.open(first && open.as_ref() == Some(&event.id)),
-            None => popover,
-        };
-        match self.open_change.clone() {
-            Some(change) => {
-                let id = event.id.clone();
-                popover
-                    .on_open_change(move |open, window, cx| change(&open.then(|| id.clone()), window, cx))
-                    .into_any_element()
-            }
-            None => popover.into_any_element(),
-        }
+        self.opening.draw(shown, line, window, cx)
     }
 }
 

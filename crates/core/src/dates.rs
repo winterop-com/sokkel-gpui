@@ -453,6 +453,12 @@ pub fn medium_day(day: Day, locale: &str) -> String {
     tongue(locale).day(day, "MMMdyyyy")
 }
 
+/// A day with the parts ICU's `skeleton` names, in the order and the words of `locale`: `EEEMMMd` is
+/// `Thu, Dec 3` in en-US and `tor. 3. des.` in nb-NO, `MMMMyyyy` is `December 2026`.
+pub fn day_words(day: Day, skeleton: &str, locale: &str) -> String {
+    tongue(locale).day(day, skeleton)
+}
+
 /// A moment in milliseconds since the epoch as `Intl.DateTimeFormat`'s medium time in `locale` on
 /// `zone`'s wall clock, and its medium date before it with `date`: `Nov 20, 2026, 2:29:59 PM` in
 /// en-US, `20. nov. 2026, 14:29:59` in nb-NO.

@@ -11,7 +11,7 @@ What sokkel-ui's packages hold that sokkel-design has no part for.
 ## Parts
 
 Built from sokkel-ui's own code because an app needed them. `make coverage` does not count them: one that gets a
-spec moves to its family's page. Their stories stand in `runs/` and `notes/` under
+spec moves to its family's page. Their stories stand in `runs/`, `notes/` and `records/` under
 `examples/storybook/src/stories/`.
 
 | Part | sokkel-ui | What differs |
@@ -26,12 +26,19 @@ spec moves to its family's page. Their stories stand in `runs/` and `notes/` und
 | `ThemePicker` | `ThemePicker` | `.settings(cx)` gives the rows of a settings section. |
 | `Empty` | `Empty` | |
 | `MetaLine` | `MetaLine` | One size and ink, those of a header's facts. |
-| `Columns` | `Columns` | |
+| `Columns` | `Columns` | `Columns::new` goes by the window and `Columns::fitting` by its own box, whose width it knows a frame later. `fields()` lines up the controls of a row by the tallest words over one, where the web shares the rows of a grid: a label and a description are measured together. |
 | `ControlField` | `Field` | For a control without a field of its own, such as `Segmented`. |
 | `Sparkline` | `Sparkline` | In `sokkel-gpui-charts`; the stat panel draws its own with it. |
 | `DueText` | `DueText` | Always in the muted ink where it is not toned. |
 | `QuickAdd` | `QuickAdd` | The app holds the text in an `InputState`, and says `adding` and `refused` itself where the web awaits a promise. |
 | `NotFound` | `NotFound` | |
+| `TextLink`, `LinkedText` | `TextLink` | `LinkedText` is a sentence with links among its words, which in the web are elements in the text. No dotted `data` variant: gpui draws no dotted underline. |
+| `Inspector`, `InspectorSection` | `Inspector`, `InspectorSection` | `full()` stands it under its list on a phone. |
+| `DetailSheet`, `SourceSheet` | `DetailSheet`, `SourceSheet` | Drawn while open, as a `Dialog` is. The chips and the actions of the head are both `item`s of one line. |
+| `FormBar` | `FormBar` | A page has one, which the shell draws under what scrolls. |
+| `FoldingRail` | `FoldingRail` | |
+| `ExampleList` | `ExampleList` | No tabs. |
+| `ApiPlayground` | `ApiPlayground` | The app holds the builder in an `ApiPlaygroundState`. |
 | `appearance_commands` | `appearanceCommands` | The look's commands for the palette. |
 | `Search` | `Search` | `ask` answers with a task, which a later question drops. |
 | `SearchResults` | `SearchResults` | The app holds the words in an `InputState` and says how the answer stands with `answer`. `count_facets` and `filter_groups` do the narrowing for both. |

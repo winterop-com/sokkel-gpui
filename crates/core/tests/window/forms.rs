@@ -1,10 +1,12 @@
 use std::time::Duration;
 
-use gpui::{SharedString, div, prelude::*};
+use gpui::{App, SharedString, Task, Window, div, prelude::*};
 use sokkel_gpui::{
-    Button, ComponentSection, Day, DayTime, Fielded, InputState, Issue, NumberField, PeriodPicker, PropertyRow,
-    QuickAdd, RepeatField, RepeatFrequency, RepeatRule, RepeatedGroup, SignIn, SignInServer, SignInState, TimeRange,
-    TimeRangePicker, TreeNode, TreeSelect, Typed, now, periods::PeriodType, set_now, set_today, today,
+    ApiParamHint, ApiPlayground, ApiPlaygroundState, ApiRequest, ApiSent, Button, ComponentSection, Day, DayTime,
+    Fielded, InputState, Issue, NumberField, PeriodPicker, PropertyRow, QuickAdd, RepeatField, RepeatFrequency,
+    RepeatRule, RepeatedGroup, SelectField, SelectOption, SignIn, SignInServer, SignInState, TimeRange,
+    TimeRangePicker, TreeNode, TreeSelect, Typed, Unfoldable, col, now, periods::PeriodType, probe, set_now, set_today,
+    today,
 };
 
 use crate::{
@@ -26,7 +28,85 @@ pub const TESTS: &[Test] = &[
     ("a clock held stands still", held_clock),
     ("a name of two lines is a handle too", broken_name),
     ("a quick add empties for the next one", quick_adds),
+    ("what two unfoldables hold keeps apart", apart),
+    ("a form's issue puts the focus on its field", sent_to),
+    ("a parameter's name is completed", named_param),
 ];
+
+fn apart() {
+    let mut play = Play::new((500.0, 400.0), (), |_, _, _| {
+        let one = |id: &'static str, name: &'static str, inside: &'static str| {
+            let more = Unfoldable::new("more", inside).child(div().child(probe(format!("What {inside} holds"))));
+            Unfoldable::new(id, name).default_open(true).child(more)
+        };
+        col()
+            .child(one("harbor", "Harbor", "Harbor's more"))
+            .child(one("juniper", "Juniper", "Juniper's more"))
+            .into_any_element()
+    });
+    play.stage.click("Harbor's more");
+    assert!(play.stage.has("What Harbor's more holds"));
+    assert!(!play.stage.has("What Juniper's more holds"));
+}
+
+fn sent_to() {
+    let mut play = Play::new((500.0, 400.0), None, |_, window, cx| {
+        let handle = |name: &'static str, window: &mut Window, cx: &mut App| {
+            let kept = window.use_keyed_state(name, cx, |_, cx| cx.focus_handle());
+            kept.read(cx).clone()
+        };
+        let (period, place) = (handle("period-focus", window, cx), handle("place-focus", window, cx));
+        let (to_period, to_place) = (period.clone(), place.clone());
+        let tell = put(cx, |held: &mut Option<SharedString>, id: &SharedString| {
+            *held = Some(id.clone())
+        });
+        col()
+            .child(Button::new("a", "Go to the period").on_click(move |_, window, cx| window.focus(&to_period, cx)))
+            .child(Button::new("b", "Go to the place").on_click(move |_, window, cx| window.focus(&to_place, cx)))
+            .child(PeriodPicker::new("period", "Period", PeriodType::Monthly).focus(period))
+            .child(
+                SelectField::new(
+                    "place",
+                    "Place",
+                    [SelectOption::new("harbor", "Harbor"), "juniper".into()],
+                )
+                .focus(place)
+                .on_change(tell),
+            )
+            .into_any_element()
+    });
+    play.stage.activate();
+    play.stage.click("Go to the place");
+    play.stage.keys("j");
+    assert_eq!(play.held(), Some("juniper".into()));
+    play.stage.click("Go to the period");
+    play.stage.keys("down");
+    assert!(play.stage.has("Other period"), "{:?}", play.stage.names());
+}
+
+fn named_param() {
+    let mut play = Play::new((700.0, 700.0), 0, |_, window, cx| {
+        let state = window.use_keyed_state("state", cx, |window, cx| {
+            ApiPlaygroundState::new(&ApiRequest::get("/forms"), window, cx)
+        });
+        let sent = put(cx, |sent: &mut usize, _: &ApiSent| *sent += 1);
+        ApiPlayground::new(&state, "https://records.example.org/api", |_, _, _| {
+            Task::ready(Err("Down.".into()))
+        })
+        .param_hints(|_| vec![ApiParamHint::new("count"), ApiParamHint::new("page")])
+        .on_sent(sent)
+        .into_any_element()
+    });
+    play.stage.activate();
+    play.stage.click("Add a parameter");
+    play.stage.type_text("co");
+    play.stage.keys("down");
+    play.stage.keys("enter");
+    assert!(play.stage.has("Remove count"), "{:?}", play.stage.names());
+    assert_eq!(play.held(), 0, "the key that takes a name does not send");
+    play.stage.keys("enter");
+    assert_eq!(play.held(), 1);
+}
 
 fn quick_adds() {
     let mut play = Play::new((500.0, 300.0), Vec::<String>::new(), |held, window, cx| {

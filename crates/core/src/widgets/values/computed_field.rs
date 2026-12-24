@@ -14,6 +14,8 @@ pub struct ComputedField {
     unit: Option<SharedString>,
     formula: Option<SharedString>,
     numeric: bool,
+    pending: Option<SharedString>,
+    computed: Option<SharedString>,
 }
 
 impl ComputedField {
@@ -26,6 +28,8 @@ impl ComputedField {
             unit: None,
             formula: None,
             numeric: false,
+            pending: None,
+            computed: None,
         }
     }
 
@@ -56,13 +60,20 @@ impl ComputedField {
         self.numeric = true;
         self
     }
+
+    /// Its own words for a value still missing and for where it comes from, as for an id a server
+    /// gives.
+    pub fn words(mut self, pending: impl Into<SharedString>, computed: impl Into<SharedString>) -> Self {
+        (self.pending, self.computed) = (Some(pending.into()), Some(computed.into()));
+        self
+    }
 }
 
 impl RenderOnce for ComputedField {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);
         let mut field = self.field;
-        field.hint = Some(word(cx, "computedField.computed"));
+        field.hint = Some(self.computed.unwrap_or_else(|| word(cx, "computedField.computed")));
         let own = focus(field.id.clone(), window, cx);
         let focused = own.handle.is_focused(window);
         let look = t.paint(if focused {
@@ -74,7 +85,7 @@ impl RenderOnce for ComputedField {
         let text = match (&self.value, &self.unit) {
             (Some(value), Some(unit)) => SharedString::from(format!("{value} {unit}")),
             (Some(value), None) => value.clone(),
-            (None, _) => word(cx, "computedField.pending"),
+            (None, _) => self.pending.unwrap_or_else(|| word(cx, "computedField.pending")),
         };
         let handle = own.handle.clone();
         let box_ = div()

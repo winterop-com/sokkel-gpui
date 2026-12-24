@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Bounds, Element, ElementId, FocusHandle, Global, GlobalElementId, InspectorElementId,
+    AnyElement, App, Bounds, Element, ElementId, FocusHandle, Global, GlobalElementId, Hsla, InspectorElementId,
     KeyDownEvent, LayoutId, Pixels, Role, SharedString, Size, Subscription, Window, div, prelude::*, px,
 };
 use gpui_base::FocusTrapElement as _;
@@ -48,6 +48,7 @@ struct Stated {
     trail: Option<Vec<Crumb>>,
     top: Option<TopBar>,
     head: Option<(AnyElement, bool)>,
+    foot: Option<AnyElement>,
     panel: Option<ShellPanel>,
     mode: Option<RailMode>,
     heading: Option<FocusHandle>,
@@ -77,6 +78,12 @@ pub(super) fn state_trail(trail: &[Crumb], cx: &App) -> bool {
 /// The page's heading, which takes the focus when the route changes.
 pub(super) fn state_heading(heading: &FocusHandle, cx: &App) {
     state(cx, |stated| stated.heading = Some(heading.clone()));
+}
+
+/// Takes the bar a page has at its foot, to stand under what scrolls; leaves it where there is no
+/// shell.
+pub(super) fn state_foot(bar: &mut Option<AnyElement>, cx: &App) {
+    state(cx, |stated| stated.foot = bar.take());
 }
 
 /// Asks the shell to narrow or hide its rail while the part that asks is drawn, as a page with
@@ -533,11 +540,11 @@ impl RenderOnce for Shell {
             .text_role(&t, TextRole::Body);
         Framed {
             page: Some(page.into_any_element()),
-            build: Some(Box::new(move |stated, page, head, window, cx| {
+            build: Some(Box::new(move |stated, page, (head, bar), window, cx| {
                 if let Some(heading) = stated.heading.clone().filter(|_| moved) {
                     window.defer(cx, move |window, cx| window.focus(&heading, cx));
                 }
-                self.frame(stated, page, head, kept, &t, window, cx)
+                self.frame(stated, page, (head, bar), kept, &t, window, cx)
             })),
             frame: None,
         }
@@ -550,7 +557,7 @@ impl Shell {
         mut self,
         mut stated: Stated,
         page: Laid,
-        head: Option<(Laid, bool)>,
+        (head, bar): Beside,
         kept: gpui::Entity<ShellState>,
         t: &Rc<Tokens>,
         window: &mut Window,
@@ -778,6 +785,7 @@ impl Shell {
             over(
                 (self.id.clone(), "drawer").into(),
                 Edge::Left,
+                t.color("scrim"),
                 None,
                 close,
                 window,
@@ -831,6 +839,7 @@ impl Shell {
                     over(
                         (self.id.clone(), "sheet").into(),
                         if stripping { Edge::Bottom } else { Edge::Right },
+                        t.color("scrim"),
                         below,
                         shut,
                         window,
@@ -871,7 +880,8 @@ impl Shell {
                     .child(head)
             }))
             .child(div().absolute().size_0().track_focus(&home.read(cx).at))
-            .child(page);
+            .child(page)
+            .children(bar);
         let foot = self.foot.map(|foot| {
             div()
                 .flex()
@@ -999,17 +1009,18 @@ fn panel_strip(
 
 /// The window's edge a drawer or a sheet comes in from.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Edge {
+pub(super) enum Edge {
     Left,
     Right,
     Bottom,
 }
 
-/// A drawer or a sheet on the scrim, which a press beside it and Escape close. `build` gives it
+/// A drawer or a sheet over `shade`, which a press beside it and Escape close. `build` gives it
 /// and how far it reaches in from its edge; `below` is what it leaves uncovered at the foot.
-fn over(
+pub(super) fn over(
     id: ElementId,
     edge: Edge,
+    shade: Hsla,
     below: Option<Pixels>,
     close: Act,
     window: &mut Window,
@@ -1069,7 +1080,7 @@ fn over(
             .w(room.width)
             .h(room.height - below.unwrap_or_default())
             .overflow_hidden()
-            .bg(t.color("scrim"))
+            .bg(shade)
             .on_click(move |_, window, cx| beside(window, cx))
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" {
@@ -1082,7 +1093,9 @@ fn over(
     })
 }
 
-type Build = Box<dyn FnOnce(Stated, Laid, Option<(Laid, bool)>, &mut Window, &mut App) -> AnyElement>;
+/// A page's head, ruled or not, and the bar at its foot.
+type Beside = (Option<(Laid, bool)>, Option<Laid>);
+type Build = Box<dyn FnOnce(Stated, Laid, Beside, &mut Window, &mut App) -> AnyElement>;
 
 /// Lays its page out first and then the frame around it. No box between the two may have an id:
 /// the page is asked for its layout outside them.
@@ -1134,8 +1147,13 @@ impl Element for Framed {
                 stated = heard;
                 (Laid { child: head, layout }, ruled)
             });
+            let bar = stated.foot.take().map(|mut child| {
+                let (layout, heard) = Self::hear(&mut child, std::mem::take(&mut stated), window, cx);
+                stated = heard;
+                Laid { child, layout }
+            });
             let build = self.build.take().expect("built once a frame");
-            build(stated, page, head, window, cx)
+            build(stated, page, (head, bar), window, cx)
         });
         (frame.request_layout(window, cx), ())
     }

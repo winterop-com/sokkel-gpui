@@ -24,7 +24,7 @@ use self::table::Table;
 use super::code::CodeLanguage;
 use super::code_block::CodeBlock;
 use super::formula::Formula;
-use super::rich_text::{Face, PAD_WIDTH, RichLink, RichText, Wash};
+use super::rich_text::{Face, PAD_WIDTH, Press, RichLink, RichText, Wash};
 use crate::links::open_link;
 use crate::mentions::MentionPerson;
 use crate::{
@@ -940,32 +940,32 @@ impl Draw {
             .track_focus(&focus.handle.clone().tab_stop(true))
             .role(Role::Link)
             .aria_label(if words.trim().is_empty() { url.clone() } else { words })
-            .on_click(move |_: &ClickEvent, window, cx| follow(window, cx))
+            .on_click(move |event, window, cx| follow(event, window, cx))
             .child(picture)
             .children(ring);
         Some(link.into_any_element())
     }
 
     /// What a press on an address does: what the app says, else in this text or by the opener.
-    fn follow(&self, url: String) -> Rc<dyn Fn(&mut Window, &mut App)> {
+    fn follow(&self, url: String) -> Press {
         let own = self.md.answers.link.clone();
         let goes = url.strip_prefix('#').map(|id| self.goes(format!("heading-{id}")));
         let url = SharedString::from(url);
-        Rc::new(move |window, cx| {
+        Rc::new(move |event, window, cx| {
             if own.as_ref().is_some_and(|own| own(&url, window, cx)) {
                 return;
             }
             match &goes {
-                Some(goes) => goes(window, cx),
+                Some(goes) => goes(event, window, cx),
                 None => open_link(&url, window, cx),
             }
         })
     }
 
     /// A press that brings a named spot of the text into view.
-    fn goes(&self, to: String) -> Rc<dyn Fn(&mut Window, &mut App)> {
+    fn goes(&self, to: String) -> Press {
         let (scroll, spots) = (self.md.scroll.clone(), self.spots.clone());
-        Rc::new(move |window, cx| {
+        Rc::new(move |_, window, cx| {
             let spot = spots.borrow().get(&to).copied();
             if let (Some(scroll), Some(spot)) = (&scroll, spot) {
                 scroll_to(scroll, spot, px(16.0), window, cx);
@@ -1488,12 +1488,12 @@ impl Draw {
                 let mut chip = None;
                 match &run.link {
                     Some(RunLink::Note { target, .. }) => {
-                        face.underline = true;
                         if self.md.answers.exists.as_ref().is_some_and(|exists| !exists(target)) {
                             face.ink = face.ink.opacity(0.6);
                         }
+                        face.underline = Some(face.ink);
                     }
-                    Some(RunLink::Url(_) | RunLink::FootnoteBack(_)) => face.underline = true,
+                    Some(RunLink::Url(_) | RunLink::FootnoteBack(_)) => face.underline = Some(face.ink),
                     Some(RunLink::Tag(_)) => chip = Some((paint("tag"), 4.0)),
                     Some(RunLink::Mention(id)) => {
                         let me = self.md.me.as_ref().is_some_and(|me| me == id);
@@ -1576,7 +1576,6 @@ impl Draw {
     }
 
     fn add_link(&mut self, out: &mut RichText, (link, range, words): (RunLink, std::ops::Range<usize>, String)) {
-        type Press = Rc<dyn Fn(&mut Window, &mut App)>;
         let answers = self.md.answers.clone();
         let mut made = RichLink {
             range,
@@ -1588,14 +1587,16 @@ impl Draw {
             placed: None,
         };
         let told = |told: Option<Told>, what: SharedString| {
-            told.map(|told| Rc::new(move |window: &mut Window, cx: &mut App| told(&what, window, cx)) as Press)
+            told.map(|told| {
+                Rc::new(move |_: &ClickEvent, window: &mut Window, cx: &mut App| told(&what, window, cx)) as Press
+            })
         };
         match link {
             RunLink::Note { target, heading, .. } => {
                 let note = MarkdownNote::new(&target, heading.as_deref());
-                made.press = answers
-                    .open
-                    .map(|open| Rc::new(move |window: &mut Window, cx: &mut App| open(&note, window, cx)) as Press);
+                made.press = answers.open.map(|open| {
+                    Rc::new(move |_: &ClickEvent, window: &mut Window, cx: &mut App| open(&note, window, cx)) as Press
+                });
             }
             RunLink::Tag(tag) => made.press = told(answers.tag, tag.into()),
             RunLink::Mention(id) => {

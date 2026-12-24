@@ -15,6 +15,7 @@ mod health;
 mod maps;
 mod media;
 mod notes;
+mod records;
 mod runs;
 mod scene;
 mod values;
@@ -36,6 +37,7 @@ pub fn all() -> Vec<Story> {
         ("media", media::stories()),
         ("runs", runs::stories()),
         ("notes", notes::stories()),
+        ("records", records::stories()),
         ("health", health::stories()),
         ("deck", deck::stories()),
     ];

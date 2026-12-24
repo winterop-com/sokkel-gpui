@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use gpui::{App, Context, ElementId, Entity, SharedString, Subscription, Window, prelude::*, px};
+use gpui::{App, Context, ElementId, Entity, FocusHandle, SharedString, Subscription, Window, prelude::*, px};
 
 use crate::periods::{PeriodType, PeriodWords, parse_period, recent_periods};
 use crate::widgets::values::{Change, Follow};
@@ -76,6 +76,7 @@ pub struct PeriodPicker {
     open_change: Option<Change<bool>>,
     change: Option<Change<Option<SharedString>>>,
     issue: Option<Change<Option<Issue>>>,
+    focus: Option<FocusHandle>,
 }
 
 impl Fielded for PeriodPicker {
@@ -97,6 +98,7 @@ impl PeriodPicker {
             open_change: None,
             change: None,
             issue: None,
+            focus: None,
         }
     }
 
@@ -144,6 +146,12 @@ impl PeriodPicker {
         self.issue = Some(Rc::new(told));
         self
     }
+
+    /// What puts the focus on it, as a form's issue count does.
+    pub fn focus(mut self, handle: FocusHandle) -> Self {
+        self.focus = Some(handle);
+        self
+    }
 }
 
 impl RenderOnce for PeriodPicker {
@@ -179,7 +187,9 @@ impl RenderOnce for PeriodPicker {
             .iter()
             .map(|period| SelectOption::new(period.id.clone(), words.label(period)).detail(period.id.clone()))
             .chain([SelectOption::new(OTHER, word(cx, "periodPicker.other")).apart()]);
-        let handle = focus((field.id.clone(), "control"), window, cx).handle;
+        let handle = self
+            .focus
+            .unwrap_or_else(|| focus((field.id.clone(), "control"), window, cx).handle);
         let picks = typing.clone();
         let select = Select::new((field.id.clone(), "select"), field.label.clone(), options)
             .full()

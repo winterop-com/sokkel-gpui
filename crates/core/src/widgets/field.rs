@@ -8,6 +8,7 @@ use gpui::{
     App, ClickEvent, Div, ElementId, FocusHandle, Hsla, Pixels, Role, SharedString, Window, div, prelude::*, px,
 };
 
+use super::columns::lined_up;
 use crate::{
     Align, Button, ControlSize, PaintExt, Place, Popover, Scrub, Side, TextExt, TextRole, Tokens, Tooltip, Weight, col,
     focus, focus_outline, icons, popup_surface, probe, ring, row, spinner, tokens, word,
@@ -244,6 +245,8 @@ impl Field {
             .child(
                 row()
                     .id((self.id.clone(), "label"))
+                    .min_w_0()
+                    .items_start()
                     .gap(px(2.0))
                     .map(|l| {
                         if self.mono_label {
@@ -253,7 +256,7 @@ impl Field {
                         }
                     })
                     .text_color(ink("label"))
-                    .child(self.label.clone())
+                    .child(div().min_w_0().child(self.label.clone()))
                     .when(self.required && self.required_mark == RequiredMark::Star, |l| {
                         l.child(div().text_color(ink("requiredStar")).child("*"))
                     })
@@ -345,12 +348,17 @@ impl Field {
             });
         let below = below.collect::<Vec<_>>();
         let helps = self.help.is_some() || self.fallback.is_some();
+        let headed = !self.hide_label || self.description.is_some();
+        let head = col()
+            .gap(px(6.0))
+            .when(!self.hide_label, |head| head.child(label))
+            .children(self.description.clone().map(|words| line("description", words)));
+        let (head, control) = lined_up(head, control, cx);
         col()
             .w_full()
             .min_w_0()
             .gap(px(6.0))
-            .when(!self.hide_label, |f| f.child(label))
-            .children(self.description.clone().map(|words| line("description", words)))
+            .when(headed, |f| f.child(head))
             .child(control)
             .children(below)
             .when(helps, |f| {

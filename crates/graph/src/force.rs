@@ -42,6 +42,8 @@ const DISTANCE_MIN2: f64 = 1.0;
 const FARTHEST: f64 = 1e12;
 /// d3's spiral for bodies with no place: its first radius and the golden angle.
 const INITIAL_RADIUS: f64 = 10.0;
+/// How cool a simulation is before its bodies' rooms are kept clear.
+const MAKES_ROOM: f64 = 0.1;
 
 /// One body in the simulation: a node by its id, held apart from the others by `radius`. `x` and
 /// `y` are its middle; what is no place, such as NaN, puts it on d3's starting spiral. `fx` and `fy`
@@ -56,6 +58,15 @@ pub struct ForceBody {
     pub vy: f64,
     pub fx: Option<f64>,
     pub fy: Option<f64>,
+    room: Option<Room>,
+}
+
+/// A box around a body's middle, with the words under it, which no other body's may cover.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Room {
+    half: f64,
+    above: f64,
+    below: f64,
 }
 
 impl ForceBody {
@@ -70,7 +81,15 @@ impl ForceBody {
             vy: f64::NAN,
             fx: None,
             fy: None,
+            room: None,
         }
+    }
+
+    /// Keeps a box clear of the others' too, `half` to either side of its middle, for words under a
+    /// dot. d3 has no such force.
+    pub fn room(mut self, half: f64, above: f64, below: f64) -> Self {
+        self.room = Some(Room { half, above, below });
+        self
     }
 
     /// The body starting from a place it had.
@@ -224,6 +243,10 @@ impl ForceSimulation {
         self.link(alpha);
         self.charge(alpha);
         self.collide();
+        // the forces lay the network out first, as the web's do; the names then only step aside
+        if alpha < MAKES_ROOM {
+            self.make_room();
+        }
         for body in &mut self.bodies {
             body.vx += (0.0 - body.x) * CENTERING * alpha;
         }
@@ -386,6 +409,43 @@ impl ForceSimulation {
                 }
                 false
             });
+        }
+    }
+
+    /// Two bodies whose boxes lie over each other are pushed apart, half each, the way that is
+    /// shorter.
+    fn make_room(&mut self) {
+        let boxes = self.bodies.iter().enumerate().filter_map(|(nth, body)| {
+            let room = body.room?;
+            Some((nth, body.x + body.vx, body.y + body.vy, room))
+        });
+        let mut boxes: Vec<_> = boxes.collect();
+        boxes.sort_by(|a, b| (a.1 - a.3.half).total_cmp(&(b.1 - b.3.half)));
+        for (k, (one, x, y, room)) in boxes.iter().enumerate() {
+            for (other, x2, y2, room2) in &boxes[k + 1..] {
+                let wide = (x + room.half) - (x2 - room2.half);
+                if wide <= 0.0 {
+                    // the rest start further on still
+                    break;
+                }
+                let (under, over) = (
+                    (y + room.below) - (y2 - room2.above),
+                    (y2 + room2.below) - (y - room.above),
+                );
+                let tall = under.min(over);
+                if tall <= 0.0 {
+                    continue;
+                }
+                let (across, along) = match wide < tall {
+                    true => (wide / 2.0, 0.0),
+                    false if under <= over => (0.0, tall / 2.0),
+                    false => (0.0, -tall / 2.0),
+                };
+                self.bodies[*one].vx -= across;
+                self.bodies[*other].vx += across;
+                self.bodies[*one].vy -= along;
+                self.bodies[*other].vy += along;
+            }
         }
     }
 
@@ -857,6 +917,23 @@ mod tests {
             }
             simulation.bodies_mut()[0].x = far;
             simulation.tick();
+        }
+    }
+
+    #[test]
+    fn no_name_lies_over_another() {
+        let ids: Vec<String> = (0..24).map(|nth| format!("n{nth}")).collect();
+        let bodies = ids.iter().map(|id| ForceBody::new(id, 44.0).room(60.0, 6.0, 25.0));
+        // a hub with everything on it, which pulls them close
+        let links: Vec<_> = ids[1..].iter().map(|id| ("n0", id.as_str())).collect();
+        let mut simulation = ForceSimulation::new(bodies.collect(), &links);
+        simulation.settle(FORCE_MOST_TICKS);
+        let at: Vec<_> = simulation.bodies().iter().map(|body| (body.x, body.y)).collect();
+        for (nth, (x, y)) in at.iter().enumerate() {
+            for (x2, y2) in &at[nth + 1..] {
+                let (wide, tall) = (120.0 - (x - x2).abs(), 31.0 - (y - y2).abs());
+                assert!(wide < 2.0 || tall < 2.0, "{wide} by {tall}");
+            }
         }
     }
 }

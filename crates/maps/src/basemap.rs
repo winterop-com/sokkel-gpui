@@ -301,14 +301,14 @@ impl Basemap {
             .child(
                 canvas(
                     |_, _, _| {},
-                    move |bounds, _, window, _| {
+                    move |bounds, _, window, cx| {
                         let whole = land.as_ref().and_then(|land| land.bounds());
                         let view = match whole {
                             Some(whole) => Camera::framing(whole, bounds.size, 0.0, 22.0),
                             None => Camera::new((50.0, 8.0), 0.2),
                         };
                         let look = Projection::new(view, bounds);
-                        let brush = &mut Brush::new(window);
+                        let brush = &mut Brush::new(window, cx);
                         match land {
                             Some(land) => paint_land(&land.drawn(&look), colors, brush),
                             None => paint_graticule(&look, line, brush),

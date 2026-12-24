@@ -1,12 +1,14 @@
 //! What the map's layers draw with: lines and shapes cut to the view, soft circles, and small tags
 //! of text.
 
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
     App, Bounds, BoxShadow, Corners, FontFeatures, Hsla, LineCap, LineJoin, Path, PathBuilder, PathStyle, Pixels,
-    Point, RenderImage, ShapedLine, SharedString, Size, StrokeOptions, TextAlign, Window, fill, point, px, size,
+    Point, RenderImage, ScaledPixels, ShapedLine, SharedString, Size, StrokeOptions, TextAlign, TransformationMatrix,
+    Window, fill, point, px, radians, size,
 };
 use sokkel_gpui::{Paint, TextSpec, Tokens, TrackKind, one_line};
 
@@ -39,12 +41,66 @@ pub(crate) enum Mark {
 /// map is wanted.
 pub(crate) struct Brush<'a> {
     pub window: &'a mut Window,
+    pub cx: &'a mut App,
     pub kept: Option<Vec<Mark>>,
+    symbols: HashMap<(TrackKind, i32), Symbol>,
+}
+
+/// The room around a symbol's 48 square in its sprites, for its halo.
+const SPRITE_PAST: f32 = 6.0;
+
+/// A track's symbol and the halo under it as sprites of one size, each by its name in gpui's atlas:
+/// a path would be cut into triangles again for every track of every frame.
+#[derive(Clone)]
+struct Symbol {
+    halo: (SharedString, Rc<str>),
+    face: (SharedString, Rc<str>),
+}
+
+impl Symbol {
+    /// For a symbol `side` device pixels wide with a halo `width` of them out from it.
+    fn new(kind: TrackKind, side: i32, width: f32) -> Self {
+        let edge = width * 2.0 * 48.0 / side as f32;
+        let outline = kind.outline();
+        let svg = |halo: bool| {
+            let drawn = if outline.is_empty() {
+                // a ring 5 wide round a dot
+                let out = if halo { edge } else { 0.0 };
+                format!(
+                    r#"<circle cx="24" cy="24" r="14" fill="none" stroke="black" stroke-width="{}"/><circle cx="24" cy="24" r="{}"/>"#,
+                    5.0 + out,
+                    4.5 + out / 2.0
+                )
+            } else {
+                let points: Vec<_> = outline.iter().map(|[x, y]| format!("{x},{y}")).collect();
+                let stroke = match halo {
+                    true => format!(r#" stroke="black" stroke-linejoin="round" stroke-width="{edge}""#),
+                    false => String::new(),
+                };
+                format!(r#"<polygon points="{}"{stroke}/>"#, points.join(" "))
+            };
+            let (from, whole) = (-SPRITE_PAST, 48.0 + SPRITE_PAST * 2.0);
+            let svg = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{from} {from} {whole} {whole}">{drawn}</svg>"#
+            );
+            let part = if halo { format!("halo-{width}") } else { "face".into() };
+            (format!("sokkel-map/{kind:?}-{side}-{part}.svg").into(), svg.into())
+        };
+        Self {
+            halo: svg(true),
+            face: svg(false),
+        }
+    }
 }
 
 impl<'a> Brush<'a> {
-    pub fn new(window: &'a mut Window) -> Self {
-        Self { window, kept: None }
+    pub fn new(window: &'a mut Window, cx: &'a mut App) -> Self {
+        Self {
+            window,
+            cx,
+            kept: None,
+            symbols: HashMap::new(),
+        }
     }
 
     fn keep(&mut self, mark: impl FnOnce() -> Mark) {
@@ -69,12 +125,7 @@ impl<'a> Brush<'a> {
         color: Hsla,
     ) {
         let (width, edge) = halo;
-        if let Some(path) = kind.halo(at, px(side), heading, px(width)) {
-            self.window.paint_path(path, edge);
-        }
-        if let Some(path) = kind.path(at, px(side), heading) {
-            self.window.paint_path(path, color);
-        }
+        self.sprites(kind, at, side, heading, halo, color);
         let Some(kept) = &mut self.kept else {
             return;
         };
@@ -100,6 +151,46 @@ impl<'a> Brush<'a> {
         let halo = lines([closed(&ring).as_slice()], Stroke::new(width * 2.0).round(), view);
         kept.extend(halo.map(|halo| Mark::Sketch(halo, edge)));
         kept.extend(shape([ring.as_slice()], view).map(|shape| Mark::Sketch(shape, color)));
+    }
+
+    fn sprites(
+        &mut self,
+        kind: TrackKind,
+        at: Point<Pixels>,
+        side: f32,
+        heading: f32,
+        (width, edge): (f32, Hsla),
+        color: Hsla,
+    ) {
+        let dense = self.window.scale_factor();
+        // a whole number of pixels, so a zoom draws few sprites anew; the transform takes the rest
+        let whole = (side * dense).ceil().max(1.0) as i32;
+        let symbol = self
+            .symbols
+            .entry((kind, whole))
+            .or_insert_with(|| Symbol::new(kind, whole, width * dense))
+            .clone();
+        let reach = (whole as f32 * (1.0 + SPRITE_PAST / 24.0)).ceil();
+        // gpui puts a sprite on whole pixels
+        let corner = at.map(|along| (along.as_f32() * dense - reach / 2.0).round());
+        let middle = corner.map(|along| ScaledPixels::from(along + reach / 2.0));
+        let share = side * dense / whole as f32;
+        let turned = if kind.outline().is_empty() { 0.0 } else { heading };
+        let turn = TransformationMatrix::unit()
+            .translate(at.scale(dense))
+            .rotate(radians(turned.to_radians()))
+            .scale(size(share, share))
+            .translate(middle.map(|along| -along));
+        let bounds = Bounds::new(
+            corner.map(|along| px(along / dense)),
+            size(px(reach / dense), px(reach / dense)),
+        );
+        for ((name, svg), color) in [(symbol.halo, edge), (symbol.face, color)] {
+            let drawn = self
+                .window
+                .paint_svg(bounds, name, Some(svg.as_bytes()), turn, color, self.cx);
+            drawn.ok();
+        }
     }
 
     pub fn fill(&mut self, bounds: Bounds<Pixels>, radius: f32, color: Hsla) {

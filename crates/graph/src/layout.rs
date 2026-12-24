@@ -422,6 +422,11 @@ impl Ranked {
         });
         let apart: Vec<Vec<f32>> = apart.collect();
         let ranks = self.layers.len();
+        // where neighbors want one place, a long edge passing keeps it and a node gives way: were both
+        // to give, a chain with steps beside it would climb by half a gap at every one
+        let hold = |stop: usize| if real(stop) { 1.0 } else { 1000.0 };
+        let holds = self.layers.iter().map(|layer| layer.iter().map(|&v| hold(v)).collect());
+        let holds: Vec<Vec<f32>> = holds.collect();
         let mut others: Vec<(f32, f32)> = Vec::new();
         let mut still = 0;
         // each sweep pulls a rank toward the rank it came from: down toward those before it, back up
@@ -455,7 +460,7 @@ impl Ranked {
                         median(&mut others)
                     });
                 }
-                for (&v, c) in self.layers[r].iter().zip(spaced(&wanted, &apart[r])) {
+                for (&v, c) in self.layers[r].iter().zip(spaced(&wanted, &holds[r], &apart[r])) {
                     if center[v] != c {
                         center[v] = c;
                         still = 0;
@@ -845,29 +850,29 @@ fn median(values: &mut [(f32, f32)]) -> f32 {
 }
 
 /// Centers as near as can be to `wanted`, in order, each at least `apart[k]` past the one before:
-/// the least-squares fit, by pooling neighbors that would overlap.
-fn spaced(wanted: &[f32], apart: &[f32]) -> Vec<f32> {
+/// the least-squares fit, by pooling neighbors that would overlap, each pulling by its `hold`.
+fn spaced(wanted: &[f32], hold: &[f32], apart: &[f32]) -> Vec<f32> {
     let mut offset = vec![0.0f32; wanted.len()];
     for k in 1..wanted.len() {
         offset[k] = offset[k - 1] + apart[k - 1];
     }
     // with the gaps taken out, the centers need only not fall: pool adjacent violators
-    let mut blocks: Vec<(f32, usize)> = Vec::new();
+    let mut blocks: Vec<(f32, f32, usize)> = Vec::new();
     for (k, w) in wanted.iter().enumerate() {
-        blocks.push((w - offset[k], 1));
+        blocks.push((w - offset[k], hold[k], 1));
         while blocks.len() > 1 {
-            let (b, nb) = blocks[blocks.len() - 1];
-            let (a, na) = blocks[blocks.len() - 2];
+            let (b, pull, nb) = blocks[blocks.len() - 1];
+            let (a, held, na) = blocks[blocks.len() - 2];
             if a <= b {
                 break;
             }
             blocks.pop();
             let last = blocks.len() - 1;
-            blocks[last] = ((a * na as f32 + b * nb as f32) / (na + nb) as f32, na + nb);
+            blocks[last] = ((a * held + b * pull) / (held + pull), held + pull, na + nb);
         }
     }
     let mut out = Vec::with_capacity(wanted.len());
-    for (value, count) in blocks {
+    for (value, _, count) in blocks {
         for _ in 0..count {
             out.push(value + offset[out.len()]);
         }
@@ -916,6 +921,20 @@ mod tests {
         assert_eq!(placed.nodes[2].left(), 280.0);
         assert_eq!(placed.nodes[0].center().y, placed.nodes[2].center().y);
         assert_eq!(placed.edges[0], vec![point(100.0, 22.0), point(140.0, 22.0)]);
+    }
+
+    #[test]
+    fn a_long_chain_with_steps_beside_it_runs_level() {
+        // in threes: a step, one beside the chain, and the step that waits for both
+        let edges = (0..18usize).step_by(3).flat_map(|nth| {
+            let on = [(nth, nth + 2), (nth, nth + 1), (nth + 1, nth + 2)];
+            on.into_iter().chain((nth > 0).then(|| (nth - 1, nth)))
+        });
+        let edges: Vec<_> = edges.collect();
+        let placed = layout(&boxes(18), &edges, GraphDirection::Right, GraphSpacing::NORMAL);
+        let height = |nth: usize| placed.nodes[nth].center().y;
+        assert!((height(0) - height(17)).abs() < 1.0);
+        assert!(height(1) != height(0));
     }
 
     #[test]

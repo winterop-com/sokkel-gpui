@@ -31,3 +31,5 @@ here is counted by `make coverage`.
 - A first fit leaves the corner with the view buttons clear of boxes, where the web draws the buttons over them.
 - Laid out by stress, a network's nodes with no link stand in a row under the rest; by forces, where the forces leave
   them. A separate part of more than 1,500 nodes is placed by forces either way.
+- Laid out by forces, the dots' names step off each other as the network cools. The web leaves them where the forces do,
+  one over another at times.

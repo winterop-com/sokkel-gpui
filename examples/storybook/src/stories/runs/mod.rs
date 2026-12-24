@@ -5,6 +5,7 @@ use crate::Story;
 mod adds;
 mod doors;
 mod edits;
+mod happenings;
 mod logs;
 mod marks;
 mod pages;
@@ -17,6 +18,7 @@ pub fn stories() -> Vec<Story> {
         doors::stories(),
         pages::stories(),
         adds::stories(),
+        happenings::stories(),
     ]
     .concat()
 }

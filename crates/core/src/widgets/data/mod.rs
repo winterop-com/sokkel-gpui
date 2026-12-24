@@ -1,5 +1,6 @@
 //! The parts for data on a page: tables, trees, badges, boards, walls and runs.
 
+mod activity_list;
 mod agenda;
 mod alert_ticker;
 mod api_link;
@@ -46,6 +47,7 @@ mod task_card;
 mod tree;
 mod uptime_bar;
 
+pub use activity_list::*;
 pub use agenda::*;
 pub use alert_ticker::*;
 pub use api_link::*;

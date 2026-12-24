@@ -150,8 +150,8 @@ impl Swatch {
             LegendShape::Diamond => base.square(px(12.0)).child(
                 canvas(
                     |_, _, _| {},
-                    move |bounds, (), window, _| {
-                        let mut brush = Brush::new(window);
+                    move |bounds, (), window, cx| {
+                        let mut brush = Brush::new(window, cx);
                         // as long across as a square of 10 stood on its corner
                         let radius = 10.0 / 2.0 * std::f32::consts::SQRT_2 / 1.2;
                         let mark = TrackMark::Diamond;

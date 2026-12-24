@@ -33,6 +33,7 @@ const NAME_GAP: f32 = 4.0;
 const FIT_LEAST: f32 = 0.35;
 /// The room a dot keeps the others from its middle beyond its own, for the name under it.
 const NAME_ROOM: f64 = 38.0;
+const NAME_LETTER: f64 = 6.5;
 /// The most nodes whose ticks run while a frame is drawn; the rest of a larger network's frame
 /// cannot wait for them.
 const AT_ONCE: usize = 60;
@@ -228,7 +229,14 @@ impl Net {
     fn simulation(&self, before: &[(SharedString, Spot)], still: bool) -> (ForceSimulation, usize) {
         let before: HashMap<&SharedString, Spot> = before.iter().map(|(id, at)| (id, *at)).collect();
         let bodies = self.nodes.iter().zip(&self.dots).map(|(node, dot)| {
-            let body = ForceBody::new(node.id.to_string(), f64::from(*dot) / 2.0 + NAME_ROOM);
+            let radius = f64::from(*dot) / 2.0;
+            // as wide as its letters are on the whole: a frame's text is not at hand here
+            let name = (node.label.chars().count() as f64 * NAME_LETTER).min(NAME_WIDTH.into());
+            let body = ForceBody::new(node.id.to_string(), radius + NAME_ROOM).room(
+                name.max(radius * 2.0) / 2.0,
+                radius,
+                radius + f64::from(NAME_GAP + NAME_LINE),
+            );
             match before.get(&node.id) {
                 Some((x, y)) => body.at(*x, *y),
                 None => body,

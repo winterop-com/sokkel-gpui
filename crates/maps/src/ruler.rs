@@ -260,7 +260,7 @@ impl MapPart for MapRuler {
             (tag, place)
         });
         drawn.over(move |window, cx| {
-            let mut brush = Brush::new(window);
+            let mut brush = Brush::new(window, cx);
             let whole = || line.iter().map(Vec::as_slice);
             if let Some(path) = lines(whole(), Stroke::new(4.0).round(), view) {
                 brush.sketch(path, casing);

@@ -554,7 +554,7 @@ impl MapPart for TrackLayer {
                     continue;
                 };
                 let key = (label, one.selected);
-                let known = kept.get(&key).cloned().or_else(|| shaped.remove(&key));
+                let known = kept.remove(&key).or_else(|| shaped.remove(&key));
                 let tag = known.unwrap_or_else(|| {
                     let (look, spec) = if one.selected {
                         ("track-layer.base.selected.label", small(&t))
@@ -567,14 +567,14 @@ impl MapPart for TrackLayer {
                     };
                     Tag::new(key.0.clone(), spec, t.paint(look), &t, window)
                 });
-                kept.insert(key, tag.clone());
                 let size = tag.size();
                 let place = Bounds::new(one.at + point(px(beside), -size.height / 2.0), size);
                 // its own symbol never reaches where it stands
                 let clear = one.selected || !symbols.touches(&place);
                 if clear && frame.take(place, one.selected) {
-                    tags.push((tag, place));
+                    tags.push((tag.clone(), place));
                 }
+                kept.insert(key, tag);
             }
             names.update(cx, |names, _| names.tags = kept);
         }

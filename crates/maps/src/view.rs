@@ -430,16 +430,16 @@ impl MapView {
                     let (mut tiles, land) =
                         state.update(cx, |state, _| (std::mem::take(&mut state.tiles), state.land.clone()));
                     let asked = state.update(cx, |state, _| std::mem::take(&mut state.asked_for));
-                    let mut brush = Brush::new(window);
+                    let mut brush = Brush::new(window, cx);
                     brush.kept = (!asked.is_empty()).then(Vec::new);
                     basemap.paint(&map, &mut tiles, &land, &t, &mut brush);
-                    state.update(cx, |state, _| state.tiles = tiles);
+                    state.update(brush.cx, |state, _| state.tiles = tiles);
                     for (ink, paint) in under {
                         if let Some(ink) = ink {
                             ink(&mut brush);
                         }
                         if let Some(paint) = paint {
-                            paint(brush.window, cx);
+                            paint(brush.window, brush.cx);
                         }
                     }
                     if let Some(marks) = brush.kept.take() {

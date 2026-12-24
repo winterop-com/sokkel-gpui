@@ -7,4 +7,5 @@
   the arrows carry it, Space or Enter lets it go and Escape puts it back. A pane folds, is resized by its edge (a double
   click puts its size back), and a double click on a tab maximizes it. On a phone the side panes open over the documents.
   - `DockLayoutValue` serializes in the web's shape, for an app that keeps the layout itself.
-  - A finger does not pick a tab up by holding it; the pane's menu moves a panel there.
+  - A finger does not pick a tab up by holding it: gpui's macOS, Linux and Windows windows tell of no finger, only its
+    iOS and web ones do. The pane's menu moves a panel there.

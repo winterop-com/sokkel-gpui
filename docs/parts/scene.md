@@ -3,7 +3,8 @@
 `crates/scene` (`sokkel-gpui-scene`): a 3D viewport of an app's objects, and what stands over it.
 
 - scene-canvas: built (`SceneCanvas`, `SceneObject`, `SceneShape`, `SceneTransform`, `SceneHandle`).
-  - A finger does not turn the camera; the mouse, the wheel, a trackpad's pinch and the keys do.
+  - A finger does not turn the camera, as gpui tells of none on a desktop; the mouse, the wheel, a trackpad's pinch and
+    the keys do.
   - The words for a computer without a GPU have no picture of their own; they stand where `failed` has its words.
 - viewport-overlay: built (`ViewportOverlay`, `ViewportPlacement`).
 - axis-gizmo: built (`AxisGizmo`).

@@ -54,6 +54,7 @@ pub struct ImageLightbox {
     numbered: bool,
     checkered: bool,
     flat: bool,
+    framed: Option<Size<Pixels>>,
     open: bool,
 }
 
@@ -70,6 +71,7 @@ impl ImageLightbox {
             numbered: false,
             checkered: false,
             flat: false,
+            framed: None,
             open: false,
         }
     }
@@ -125,6 +127,13 @@ impl ImageLightbox {
         self
     }
 
+    /// With an edge and the corners of a card, as a picture sent with a message has: in its own
+    /// proportions, no larger than `room`.
+    pub(crate) fn framed(mut self, room: Size<Pixels>) -> Self {
+        self.framed = Some(room);
+        self
+    }
+
     pub fn default_open(mut self, open: bool) -> Self {
         self.open = open;
         self
@@ -137,12 +146,24 @@ impl RenderOnce for ImageLightbox {
         let first = self.open;
         let open = window.use_keyed_state((self.id.clone(), "open"), cx, |_, _| first);
         let shown = *open.read(cx);
-        let radius = if self.flat { px(0.0) } else { t.length("radius-md") };
+        let radius = match (self.flat, self.framed.is_some()) {
+            (true, _) => px(0.0),
+            (_, true) => t.length("radius-lg"),
+            _ => t.length("radius-md"),
+        };
         let name = word(cx, "imageLightbox.open");
         let (press, own) = {
             let name = format!("{name}: {}", self.image.name);
             pressable((self.id.clone(), "picture"), name, window, cx)
         };
+        let framed = self.framed.map(|room| {
+            let own = loaded_image(&self.image.source, window, cx).map(|image| image.size(0));
+            own.map_or(room, |own| {
+                let own = own.map(|side| px(side.0 as f32));
+                let scale = (room.width / own.width).min(room.height / own.height).min(1.0);
+                own.map(|side| side * scale)
+            })
+        });
         let source = self.image.source.clone();
         let picture = if self.fill {
             wide_picture(source, radius, window, cx).into_any_element()
@@ -151,6 +172,13 @@ impl RenderOnce for ImageLightbox {
                 .max_w_full()
                 .rounded(radius)
                 .object_fit(ObjectFit::Contain)
+                .when_some(framed, |el, own| {
+                    el.w(own.width)
+                        .h(own.height)
+                        .object_fit(ObjectFit::Cover)
+                        .border_1()
+                        .border_color(t.color("border"))
+                })
                 .when_some(self.width, |el, width| el.w(width))
                 .when_some(self.max_height, |el, height| el.max_h(height))
                 .into_any_element()

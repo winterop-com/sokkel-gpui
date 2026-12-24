@@ -417,6 +417,65 @@ pub fn over_window<E: IntoElement>(
     .size_0()
 }
 
+/// `child`, laid out where it stands and painted over all of the page, still cut off with what it
+/// scrolls in: a message's bar over the day's head that stays at the top.
+pub(crate) fn lifted(child: impl IntoElement) -> Lifted {
+    Lifted(Some(child.into_any_element()))
+}
+
+pub(crate) struct Lifted(Option<AnyElement>);
+
+impl Element for Lifted {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let child = self.0.as_mut().expect("it is laid out before it is drawn");
+        (child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        _: &mut App,
+    ) {
+        if let Some(child) = self.0.take() {
+            let (offset, mask) = (window.element_offset(), window.content_mask());
+            window.defer_draw(child, offset, 0, Some(mask));
+        }
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        _: &mut Window,
+        _: &mut App,
+    ) {
+    }
+}
+
 /// The focus of a part that takes the whole window, such as a player's own screen: it goes there as
 /// the part is first drawn, and back to where it was once the part is drawn no more.
 pub fn held_focus(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> FocusHandle {

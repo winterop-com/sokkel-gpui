@@ -1,0 +1,233 @@
+//! Prompt dialog (sokkel-ui `PromptDialog`): asks for one value.
+
+use std::rc::Rc;
+
+use gpui::{App, ElementId, Entity, Focusable as _, SharedString, Subscription, Window, div, prelude::*};
+use gpui_base::input::Enter;
+
+use super::dialog::Close;
+use crate::{
+    Dialog, DialogClose, DialogConfirm, DialogWidth, Fielded, InputEvent, InputState, ProblemLine, TextField, word,
+};
+
+type Check = Rc<dyn Fn(&str) -> Option<SharedString>>;
+type Submit = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
+
+/// A title, an optional line under it, one field, and Cancel and Submit. Draw it while it is open:
+/// the field starts anew each time. Enter submits. The app closes it from `on_submit`, or once what
+/// it asked for is done, `busy` until then.
+#[derive(IntoElement)]
+pub struct PromptDialog {
+    id: ElementId,
+    title: SharedString,
+    label: SharedString,
+    description: Option<SharedString>,
+    hint: Option<SharedString>,
+    help: Option<SharedString>,
+    placeholder: Option<SharedString>,
+    value: SharedString,
+    mono: bool,
+    allow_empty: bool,
+    busy: bool,
+    failed: Option<SharedString>,
+    check: Option<Check>,
+    submit: Option<Submit>,
+    submit_label: Option<SharedString>,
+    close: Option<Close>,
+}
+
+struct Asked {
+    input: Entity<InputState>,
+    /// Submit was pressed, so what is wrong is said though nothing was typed.
+    tried: bool,
+    _heard: Subscription,
+}
+
+impl PromptDialog {
+    /// `title` is what is asked, `label` the field's.
+    pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
+        Self {
+            id: id.into(),
+            title: title.into(),
+            label: label.into(),
+            description: None,
+            hint: None,
+            help: None,
+            placeholder: None,
+            value: SharedString::default(),
+            mono: false,
+            allow_empty: false,
+            busy: false,
+            failed: None,
+            check: None,
+            submit: None,
+            submit_label: None,
+            close: None,
+        }
+    }
+
+    /// One line under the title on what the value is for.
+    pub fn description(mut self, words: impl Into<SharedString>) -> Self {
+        self.description = Some(words.into());
+        self
+    }
+
+    /// A short note beside the label: a unit, a format.
+    pub fn hint(mut self, words: impl Into<SharedString>) -> Self {
+        self.hint = Some(words.into());
+        self
+    }
+
+    /// A sentence under the field.
+    pub fn help(mut self, words: impl Into<SharedString>) -> Self {
+        self.help = Some(words.into());
+        self
+    }
+
+    pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
+        self.placeholder = Some(words.into());
+        self
+    }
+
+    /// What the field holds as it opens.
+    pub fn default_value(mut self, value: impl Into<SharedString>) -> Self {
+        self.value = value.into();
+        self
+    }
+
+    /// The value in the code face, for codes, keys and addresses.
+    pub fn mono(mut self) -> Self {
+        self.mono = true;
+        self
+    }
+
+    /// An empty value may be submitted; by default Submit is shut while the field is empty.
+    pub fn allow_empty(mut self) -> Self {
+        self.allow_empty = true;
+        self
+    }
+
+    /// Why a value is refused: the field's issue once something is typed, and Submit shut with it.
+    pub fn check<W: Into<SharedString>>(mut self, check: impl Fn(&str) -> Option<W> + 'static) -> Self {
+        self.check = Some(Rc::new(move |value| check(value).map(Into::into)));
+        self
+    }
+
+    /// The app's own work for the value is under way.
+    pub fn busy(mut self, busy: bool) -> Self {
+        self.busy = busy;
+        self
+    }
+
+    /// Why the last submit failed, over the verbs; empty words say only that it did.
+    pub fn failed(mut self, why: impl Into<Option<SharedString>>) -> Self {
+        self.failed = why.into();
+        self
+    }
+
+    /// The verb of the button that submits; "Submit" by default.
+    pub fn submit_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.submit_label = Some(label.into());
+        self
+    }
+
+    /// Takes the value.
+    pub fn on_submit(mut self, submit: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
+        self.submit = Some(Rc::new(submit));
+        self
+    }
+
+    /// It asks to close; the app stops drawing it.
+    pub fn on_close(mut self, close: impl Fn(&DialogClose, &mut Window, &mut App) + 'static) -> Self {
+        self.close = Some(Rc::new(close));
+        self
+    }
+}
+
+impl RenderOnce for PromptDialog {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let first = self.value;
+        let asked = window.use_keyed_state((self.id.clone(), "asked"), cx, |window, cx| {
+            let input = cx.new(|cx| InputState::new(window, cx).default_value(first));
+            Asked {
+                _heard: cx.subscribe(&input, |_, _, event, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        cx.notify();
+                    }
+                }),
+                input,
+                tried: false,
+            }
+        });
+        let input = asked.read(cx).input.clone();
+        let value = input.read(cx).value();
+        let issue = self.check.as_ref().and_then(|check| check(&value));
+        let said = issue.clone().filter(|_| asked.read(cx).tried || !value.is_empty());
+        let why = match value.is_empty() && !self.allow_empty {
+            true => Some(word(cx, "promptDialog.empty")),
+            false => said.clone(),
+        };
+        let refused = issue.is_some() || (value.is_empty() && !self.allow_empty);
+        let submit: Rc<dyn Fn(&mut Window, &mut App)> = {
+            let (asked, busy, tell) = (asked.clone(), self.busy, self.submit);
+            Rc::new(move |window, cx| {
+                asked.update(cx, |asked, cx| {
+                    asked.tried = true;
+                    cx.notify();
+                });
+                if let Some(tell) = tell.as_ref().filter(|_| !busy && !refused) {
+                    tell(&value, window, cx);
+                }
+            })
+        };
+
+        let mut field = TextField::new(&input, self.label)
+            .read_only(self.busy)
+            .placeholder(self.placeholder.unwrap_or_default())
+            .error(said);
+        if self.mono {
+            field = field.mono();
+        }
+        if let Some(hint) = self.hint {
+            field = field.hint(hint);
+        }
+        if let Some(help) = self.help {
+            field = field.help(help);
+        }
+        let entered = submit.clone();
+        let label = self.submit_label.unwrap_or_else(|| word(cx, "promptDialog.submit"));
+        let confirm = DialogConfirm::new(label, move |_, window, cx| submit(window, cx))
+            .busy(self.busy)
+            .busy_label(word(cx, "promptDialog.submitting"))
+            .reason(why);
+        let mut dialog = Dialog::new(self.id, self.title)
+            .width(DialogWidth::Sm)
+            .fit_on_phone()
+            .initial_focus(input.focus_handle(cx))
+            .cancel_label(word(cx, "promptDialog.cancel"))
+            .confirm(confirm);
+        if let Some(words) = self.description {
+            dialog = dialog.description(words);
+        }
+        if let Some(why) = self.failed {
+            let why = if why.is_empty() {
+                word(cx, "promptDialog.failed")
+            } else {
+                why
+            };
+            dialog = dialog.status(ProblemLine::new(why));
+        }
+        if let Some(close) = self.close {
+            dialog = dialog.on_close(move |why, window, cx| close(why, window, cx));
+        }
+        dialog.child(
+            div()
+                .w_full()
+                .capture_action(move |_: &Enter, window, cx| {
+                    cx.stop_propagation();
+                    entered(window, cx);
+                })
+                .child(field),
+        )
+    }
+}

@@ -14,7 +14,7 @@ use super::writing::{
 use crate::{
     Align, BroughtFile, Checkbox, ControlSize, EmojiPicker, EmojiPickerPopover, Focus, Icon, IconButton, MarkdownView,
     Menu, MenuItem, PaintExt, Place, PopoverHandle, Segment, Segmented, Side, TextExt, TextRole, TextSpec, Tokens,
-    Tooltip, Weight, col, icons, own_width, pressable, ring, row, scroll_area, tokens, word,
+    Tooltip, Weight, col, icons, own_width, pressable, probe, ring, row, scroll_area, tokens, word,
 };
 
 /// A formatting the toolbar offers.
@@ -551,7 +551,7 @@ impl MessageComposer {
         let mentions = self.mentions.clone();
         let change = self.change.take();
         state.update(cx, |state, cx| {
-            state.dress((placeholder, 9), mentions, change, window, cx);
+            state.dress((placeholder.clone(), 9), mentions, change, window, cx);
             state.area().update(cx, |area, cx| area.set_disabled(disabled, cx));
         });
         let formatting = window.use_keyed_state("formatting", cx, |_, _| self.formatting);
@@ -649,7 +649,11 @@ impl MessageComposer {
                 .px(px(12.0))
                 .py(px(8.0))
                 .text_spec(&t, spec)
-                .child(writing(div().relative(), &state, send.clone(), &t, window, cx).children(list))
+                .child(
+                    writing(div().relative(), &state, send.clone(), &t, window, cx)
+                        .child(probe(placeholder.clone()))
+                        .children(list),
+                )
                 .into_any_element()
         };
         let held = self.held(set_files, &t, cx);

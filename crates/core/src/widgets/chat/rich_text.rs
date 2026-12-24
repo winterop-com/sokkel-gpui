@@ -14,7 +14,7 @@ use gpui::{
 use gpui_base::{TextSelectionHandle, TextSelectionRegistration, TextSelectionRun};
 
 use super::formula::Formula;
-use crate::{Outline, TextSpec, Tokens, Tooltip, focus, focus_outline, one_line, probe, ring, tokens};
+use crate::{Icon, Outline, TextSpec, Tokens, Tooltip, focus, focus_outline, one_line, probe, ring, tokens};
 
 /// A space no line breaks at, which holds the room beside a chip's words.
 const PAD: &str = "\u{a0}";
@@ -80,6 +80,15 @@ pub(crate) struct RichLink {
     pub placed: Option<Rc<dyn Fn(Bounds<Pixels>)>>,
 }
 
+/// What is drawn over room held among the words, in a size of its own.
+#[derive(Clone)]
+pub(crate) enum Aside {
+    /// An icon so large, before the words after it.
+    Icon(Icon, f32, Hsla),
+    /// Words in the plain face at this size.
+    Words(SharedString, f32, Hsla),
+}
+
 #[derive(Clone)]
 pub(crate) struct RichText {
     id: ElementId,
@@ -91,6 +100,7 @@ pub(crate) struct RichText {
     links: Vec<RichLink>,
     raised: Vec<(Range<usize>, Hsla)>,
     formulas: Vec<(Range<usize>, Formula, Hsla)>,
+    asides: Vec<(Range<usize>, Aside)>,
     size: f32,
     line_height: f32,
     align: TextAlign,
@@ -111,6 +121,7 @@ impl RichText {
             links: Vec::new(),
             raised: Vec::new(),
             formulas: Vec::new(),
+            asides: Vec::new(),
             size: spec.size,
             line_height: spec.line_height,
             align: TextAlign::Left,
@@ -226,19 +237,28 @@ impl RichText {
         let above = self.size * (ASCENT - DESCENT) / 2.0;
         let line = 2.0 * (over - above).max(under + above);
         self.line_height = self.line_height.max(line.ceil());
-        // the text only holds its room: spaces of its own face, which keep the line's baseline, and
-        // the rest in finer ones
-        let own = (formula.width() / (self.size * PAD_WIDTH)).floor().max(1.0);
-        let rest = (formula.width() - own * self.size * PAD_WIDTH).max(0.0);
+        let range = self.hold(formula.width(), source, family);
+        self.formulas.push((range.clone(), formula, ink));
+        range
+    }
+
+    /// Holds room so wide, which stands for `words`: spaces of the text's own face, which keep the
+    /// line's baseline, and the rest in finer ones.
+    fn hold(&mut self, width: f32, words: String, family: &SharedString) -> Range<usize> {
+        let own = (width / (self.size * PAD_WIDTH)).floor().max(1.0);
+        let rest = (width - own * self.size * PAD_WIDTH).max(0.0);
         let fine = (rest / (self.size * FINE)).ceil();
         let none = gpui::transparent_black();
         let range = self.push(&PAD.repeat(own as usize), &Face::new(family.clone(), none));
-        let range = range.start
-            ..self
-                .push(&PAD.repeat(fine as usize), &Face::new(FINE_FACE.into(), none))
-                .end;
-        self.rooms.push((range.clone(), source));
-        self.formulas.push((range.clone(), formula, ink));
+        let end = self.push(&PAD.repeat(fine as usize), &Face::new(FINE_FACE.into(), none));
+        self.rooms.push((range.start..end.end, words));
+        range.start..end.end
+    }
+
+    /// Adds room so wide with something drawn in it, read out and copied as `words`.
+    pub fn push_aside(&mut self, aside: Aside, width: f32, words: String, family: &SharedString) -> Range<usize> {
+        let range = self.hold(width, words, family);
+        self.asides.push((range.clone(), aside));
         range
     }
 
@@ -679,6 +699,11 @@ impl Element for RichText {
                 formula.paint(point(row.left, row.baseline), *ink, window);
             }
         }
+        for (range, aside) in &self.asides {
+            if let Some(row) = rows.of(range.clone()).first() {
+                aside.paint(row, &t, window, cx);
+            }
+        }
         for link in &mut placed.links {
             link.paint(window, cx);
         }
@@ -688,19 +713,42 @@ impl Element for RichText {
     }
 }
 
+impl Aside {
+    fn paint(&self, row: &Row, t: &Tokens, window: &mut Window, cx: &mut App) {
+        match self {
+            Self::Icon(icon, side, ink) => {
+                // an eighth of it under the baseline, as a word's own descent
+                let at = point(row.left, row.baseline - px(side * 0.875));
+                icon.paint(Bounds::new(at, size(px(*side), px(*side))), *ink, window, cx);
+            }
+            Self::Words(words, em, ink) => {
+                let line = small_line(words, *em, *ink, t, window);
+                let at = point(row.right - line.width, row.baseline - px(em * ASCENT));
+                line.paint(at, px(em * (ASCENT + DESCENT)), TextAlign::Left, None, window, cx)
+                    .ok();
+            }
+        }
+    }
+}
+
+/// Words in the plain face at a size of their own.
+pub(super) fn small_line(words: &SharedString, em: f32, ink: Hsla, t: &Tokens, window: &Window) -> gpui::ShapedLine {
+    let run = TextRun {
+        len: words.len(),
+        font: gpui::font(t.sans(400.0)),
+        color: ink,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    window.text_system().shape_line(words.clone(), px(em), &[run], None)
+}
+
 impl RichText {
     fn paint_raised(&self, rows: &Rows, range: Range<usize>, ink: Hsla, t: &Tokens, window: &mut Window, cx: &mut App) {
         let words = one_line(&self.text[range.clone()].to_owned().into());
         let em = self.size * 0.75;
-        let run = TextRun {
-            len: words.len(),
-            font: gpui::font(t.sans(400.0)),
-            color: ink,
-            background_color: None,
-            underline: None,
-            strikethrough: None,
-        };
-        let line = window.text_system().shape_line(words, px(em), &[run], None);
+        let line = small_line(&words, em, ink, t, window);
         for row in rows.of(range) {
             let height = em * (ASCENT + DESCENT);
             let top = row.baseline - px(em * (0.5 + ASCENT));

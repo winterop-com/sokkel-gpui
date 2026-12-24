@@ -72,6 +72,14 @@ impl Icon {
         }
     }
 
+    /// Paints it here, for a part that lays its icons out itself.
+    pub(crate) fn paint(self, bounds: Bounds<Pixels>, ink: Hsla, window: &mut Window, cx: &mut App) {
+        let drawn = window.paint_svg(bounds, self.path(), None, TransformationMatrix::unit(), ink, cx);
+        if let Err(error) = drawn {
+            debug_assert!(false, "the icon {} did not draw: {error}", self.name);
+        }
+    }
+
     /// The icon at a size, in the ink of the text around it.
     pub fn size(self, size: impl Into<Pixels>) -> IconElement {
         IconElement {

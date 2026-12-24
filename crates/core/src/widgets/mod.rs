@@ -31,6 +31,7 @@ mod sign_in;
 mod sortable;
 mod surface;
 mod text_field;
+mod text_link;
 mod theme_picker;
 mod timeline;
 mod values;
@@ -59,6 +60,7 @@ pub use sign_in::*;
 pub use sortable::*;
 pub use surface::*;
 pub use text_field::*;
+pub use text_link::*;
 pub use theme_picker::*;
 pub use timeline::*;
 #[allow(unused_imports)]

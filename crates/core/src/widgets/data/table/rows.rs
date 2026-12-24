@@ -853,11 +853,22 @@ impl<R: 'static> View<R> {
             return self.draw_edit_cell(el, place, entry, on, t, window, cx);
         }
         let cell = (column.cell)(self.data(entry), window, cx);
+        let part = matches!(cell.inside, Inside::Element(_));
         el.when(place == 0, |el| {
             el.children(self.draw_grip(entry, t, cx))
                 .children(self.draw_opener(entry, t, window, cx))
         })
-        .child(draw_cell(cell, auto, t).when(auto, |el| el.flex_1()))
+        // the whole of its column, for a part that lays itself out by its room, with one that
+        // does not no wider than itself and a long one cut to the column
+        .child(
+            draw_cell(cell, auto, t)
+                .when(auto || part, |el| match column.align {
+                    ColumnAlign::Start => el.flex_1().justify_start(),
+                    ColumnAlign::Center => el.flex_1().justify_center().text_center(),
+                    ColumnAlign::End => el.flex_1().justify_end().text_right(),
+                })
+                .when(part, |el| el.flex().items_center()),
+        )
     }
 
     /// What opens a branch or a detail, stepped in by its level.

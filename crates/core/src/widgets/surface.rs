@@ -2,7 +2,9 @@
 
 use std::time::{Duration, Instant};
 
-use gpui::{App, Bounds, Div, ElementId, Pixels, Point, ScrollHandle, Stateful, Window, point, prelude::*, px};
+use gpui::{
+    App, Bounds, Div, ElementId, FocusHandle, Pixels, Point, ScrollHandle, Stateful, Window, point, prelude::*, px,
+};
 use gpui_base::{ScrollbarMode, ScrollbarStyles};
 
 use crate::within::within;
@@ -82,6 +84,33 @@ pub fn scroll_area(
         .min_h_0()
         .child(within(handle.clone(), fill(area)))
         .child(scrollbar((id, "bar"), &handle, &t))
+}
+
+/// The keys that scroll a page, on an area that has the focus itself: the arrows, the page keys,
+/// Space, Home and End.
+pub(crate) fn scroll_keys(area: Stateful<Div>, own: &FocusHandle, handle: &ScrollHandle) -> Stateful<Div> {
+    let (own, handle) = (own.clone(), handle.clone());
+    area.on_key_down(move |event, window, cx| {
+        let keys = &event.keystroke;
+        if !own.is_focused(window) || keys.modifiers.control || keys.modifiers.alt || keys.modifiers.platform {
+            return;
+        }
+        let page = handle.bounds().size.height * 0.9;
+        let by = match keys.key.as_str() {
+            "down" => px(-40.0),
+            "up" => px(40.0),
+            "space" if keys.modifiers.shift => page,
+            "pagedown" | "space" => -page,
+            "pageup" => page,
+            "end" => -handle.max_offset().y,
+            "home" => handle.max_offset().y,
+            _ => return,
+        };
+        cx.stop_propagation();
+        if shift(&handle, point(px(0.0), by)).y != px(0.0) {
+            window.refresh();
+        }
+    })
 }
 
 /// Scrolls the least that brings `part` into view, and says how far that moves it.

@@ -1,14 +1,18 @@
 //! Columns (sokkel-ui `Columns`): sections side by side, as wide and as tall as each other.
 
-use gpui::{AnyElement, App, Pixels, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Div, ElementId, Entity, Pixels, Window, div, prelude::*, px};
 
-use crate::tokens;
+use crate::{innermost, own_width, tokens, within};
 
-/// Side by side from a width of the window up, and one under the other below it.
+/// Side by side from a width of the window up, and one under the other below it; or, made with
+/// [`Columns::fitting`], as many as the room it stands in has place for.
 #[derive(IntoElement)]
 pub struct Columns {
     count: u16,
     from: Pixels,
+    fitting: Option<(ElementId, Pixels)>,
+    gap: Option<Pixels>,
+    fields: bool,
     children: Vec<AnyElement>,
 }
 
@@ -17,13 +21,38 @@ impl Columns {
         Self {
             count,
             from: px(768.0),
+            fitting: None,
+            gap: None,
+            fields: false,
             children: Vec::new(),
+        }
+    }
+
+    /// Up to `most` side by side, and fewer where one would be narrower than `least`: for figures,
+    /// cards and short fields, in a panel as on a page.
+    pub fn fitting(id: impl Into<ElementId>, most: u16, least: impl Into<Pixels>) -> Self {
+        Self {
+            fitting: Some((id.into(), least.into())),
+            ..Self::new(most)
         }
     }
 
     /// The window's width they stand side by side from, 768 without it.
     pub fn from(mut self, width: impl Into<Pixels>) -> Self {
         self.from = width.into();
+        self
+    }
+
+    /// The room between two, a section's gap without it.
+    pub fn gap(mut self, gap: impl Into<Pixels>) -> Self {
+        self.gap = Some(gap.into());
+        self
+    }
+
+    /// Every child is a field, and the controls of a row stand level when one field has a
+    /// description or a longer label and its neighbor has none.
+    pub fn fields(mut self) -> Self {
+        self.fields = true;
         self
     }
 }
@@ -34,15 +63,112 @@ impl ParentElement for Columns {
     }
 }
 
+/// How many columns at least `least` wide stand in `room`, one and `most` at the outside.
+fn count(room: Pixels, least: Pixels, gap: Pixels, most: u16) -> u16 {
+    (((room + gap) / (least + gap)).floor().max(1.0) as u16).min(most)
+}
+
 impl RenderOnce for Columns {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let wide = window.viewport_size().width >= self.from;
+        let t = tokens(window, cx);
+        let gap = self.gap.unwrap_or(t.density("section-gap"));
+        let view = window.viewport_size().width;
+        let (columns, ruler) = match self.fitting {
+            Some((id, least)) => {
+                let (room, ruler) = own_width(id, window, cx);
+                let columns = count(room.unwrap_or(view), least, gap, self.count);
+                (columns, Some(ruler))
+            }
+            None => (if view >= self.from { self.count } else { 1 }, None),
+        };
+        let children: Vec<AnyElement> = match self.fields {
+            true => {
+                let heads = window.use_keyed_state("heads", cx, |_, _| Vec::new());
+                let slots = self.children.into_iter().enumerate().map(|(at, child)| {
+                    let slot = FieldSlot {
+                        heads: heads.clone(),
+                        at,
+                        columns: columns.into(),
+                    };
+                    within(Some(slot), child).into_any_element()
+                });
+                slots.collect()
+            }
+            false => self.children,
+        };
         div()
+            .relative()
             .grid()
-            .grid_cols(if wide { self.count } else { 1 })
+            .grid_cols(columns)
             .w_full()
             .min_w_0()
-            .gap(tokens(window, cx).density("section-gap"))
-            .children(self.children)
+            .gap(gap)
+            .children(children)
+            .children(ruler)
+    }
+}
+
+/// Where a field stands among those lined up with it.
+#[derive(Clone)]
+struct FieldSlot {
+    /// How tall each field's words over its control were when last drawn.
+    heads: Entity<Vec<Pixels>>,
+    at: usize,
+    columns: usize,
+}
+
+impl FieldSlot {
+    fn tallest(&self, cx: &App) -> Pixels {
+        let row = self.at / self.columns * self.columns;
+        let heads = self.heads.read(cx).iter().skip(row).take(self.columns);
+        heads.copied().max().unwrap_or_default()
+    }
+
+    fn tell(self, height: Pixels, window: &mut Window, cx: &mut App) {
+        let was = self.heads.read(cx).get(self.at).copied().unwrap_or_default();
+        if (was - height).abs() <= px(0.5) {
+            return;
+        }
+        window.defer(cx, move |_, cx| {
+            self.heads.update(cx, |heads, cx| {
+                heads.resize(heads.len().max(self.at + 1), px(0.0));
+                heads[self.at] = height;
+                cx.notify();
+            })
+        });
+    }
+}
+
+/// A field's words over its control as tall as the tallest beside it, and the control, where it
+/// stands in lined up [`Columns`]; the two as they are elsewhere.
+pub(crate) fn lined_up(head: Div, control: Div, cx: &App) -> (AnyElement, AnyElement) {
+    let Some(slot) = innermost::<Option<FieldSlot>>(cx).flatten() else {
+        return (head.into_any_element(), control.into_any_element());
+    };
+    let level = slot.tallest(cx);
+    let ruler = gpui::canvas(
+        move |bounds, window, cx| slot.tell(bounds.size.height, window, cx),
+        |_, _, _, _| {},
+    );
+    let head = div()
+        .min_h(level)
+        .child(head.relative().child(ruler.absolute().inset_0()));
+    // a field inside the control is none of the row's
+    let control = within(None::<FieldSlot>, control);
+    (head.into_any_element(), control.into_any_element())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_column_is_never_narrower_than_it_may_be() {
+        let of = |room: f32| count(px(room), px(160.0), px(12.0), 3);
+        assert_eq!(of(504.0), 3);
+        assert_eq!(of(503.0), 2);
+        assert_eq!(of(331.0), 1);
+        assert_eq!(of(40.0), 1);
+        assert_eq!(of(4000.0), 3);
     }
 }

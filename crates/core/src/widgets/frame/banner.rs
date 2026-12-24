@@ -50,10 +50,16 @@ pub struct Banner {
 impl Banner {
     pub fn new(id: impl Into<ElementId>, message: impl Into<SharedString>) -> Self {
         let words = message.into();
+        Self::element(id, words.clone(), div().child(words))
+    }
+
+    /// One whose message is a part of its own, such as a sentence with links; `words` is what a
+    /// screen reader is told as it appears.
+    pub fn element(id: impl Into<ElementId>, words: impl Into<SharedString>, message: impl IntoElement) -> Self {
         Self {
             id: id.into(),
-            message: div().child(words.clone()).into_any_element(),
-            words,
+            message: message.into_any_element(),
+            words: words.into(),
             tone: BannerTone::default(),
             icon: None,
             actions: Vec::new(),

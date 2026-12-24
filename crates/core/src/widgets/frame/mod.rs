@@ -2,8 +2,12 @@
 
 mod banner;
 mod detail_pane;
+mod detail_sheet;
 mod document_tabs;
+mod folding_rail;
+mod form_bar;
 mod group_label;
+mod inspector;
 mod kicker;
 mod no_access;
 mod notification_inbox;
@@ -38,8 +42,12 @@ mod tour;
 
 pub use banner::*;
 pub use detail_pane::*;
+pub use detail_sheet::*;
 pub use document_tabs::*;
+pub use folding_rail::*;
+pub use form_bar::*;
 pub use group_label::*;
+pub use inspector::*;
 pub use kicker::*;
 pub use no_access::*;
 pub use notification_inbox::*;

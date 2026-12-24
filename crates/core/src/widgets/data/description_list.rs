@@ -3,13 +3,14 @@
 
 use gpui::{AnyElement, App, Div, Pixels, SharedString, Window, div, prelude::*, px, relative};
 
-use crate::{PaintExt, TextExt, TextRole, Tokens, col, row, text_width, tokens};
+use crate::{PaintExt, TextExt, TextRole, Tokens, code_width, col, row, text_width, tokens};
 
 /// One fact: its term and what is known.
 pub struct Fact {
     term: SharedString,
     value: Option<FactValue>,
     code: bool,
+    code_term: bool,
     numeric: bool,
     wide: bool,
 }
@@ -46,6 +47,7 @@ impl Fact {
             term: term.into(),
             value,
             code: false,
+            code_term: false,
             numeric: false,
             wide: false,
         }
@@ -53,6 +55,12 @@ impl Fact {
 
     pub fn code(mut self) -> Self {
         self.code = true;
+        self
+    }
+
+    /// Its term in the code face, as a parameter's name is.
+    pub fn code_term(mut self) -> Self {
+        self.code_term = true;
         self
     }
 
@@ -142,7 +150,10 @@ impl RenderOnce for DescriptionList {
             TermWidth::Fixed(width) => width,
             TermWidth::Auto => {
                 let terms = self.facts.iter().filter(|fact| !fact.wide);
-                let widths = terms.map(|fact| text_width(&fact.term, TextRole::Xs, &t, window).ceil());
+                let widths = terms.map(|fact| {
+                    let measure = if fact.code_term { code_width } else { text_width };
+                    measure(&fact.term, TextRole::Xs, &t, window).ceil()
+                });
                 widths.fold(px(0.0), Pixels::max)
             }
         };
@@ -162,6 +173,7 @@ impl RenderOnce for DescriptionList {
                     el.w(widest)
                         .when(self.term == TermWidth::Auto, |el| el.max_w(relative(0.4)))
                 })
+                .when(fact.code_term, |el| el.code_role(&t, TextRole::Xs))
                 .child(fact.term.clone());
             let value = value(fact, text, &t);
             match (self.layout, side) {

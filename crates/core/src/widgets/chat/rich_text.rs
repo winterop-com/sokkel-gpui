@@ -35,7 +35,8 @@ pub(crate) struct Face {
     pub family: SharedString,
     pub ink: Hsla,
     pub italic: bool,
-    pub underline: bool,
+    /// The line under the words, in the ink it is drawn in.
+    pub underline: Option<Hsla>,
     pub strike: bool,
 }
 
@@ -45,7 +46,7 @@ impl Face {
             family,
             ink,
             italic: false,
-            underline: false,
+            underline: None,
             strike: false,
         }
     }
@@ -62,7 +63,7 @@ pub(crate) struct Wash {
     pub scale: f32,
 }
 
-type Press = Rc<dyn Fn(&mut Window, &mut App)>;
+pub(crate) type Press = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// Words that answer a press.
 #[derive(Clone)]
@@ -190,9 +191,9 @@ impl RichText {
             font,
             color: face.ink,
             background_color: None,
-            underline: face.underline.then_some(UnderlineStyle {
+            underline: face.underline.map(|ink| UnderlineStyle {
                 thickness: px(1.0),
-                color: Some(face.ink),
+                color: Some(ink),
                 wavy: false,
             }),
             strikethrough: face.strike.then_some(StrikethroughStyle {
@@ -350,7 +351,7 @@ impl RichText {
                 if let Some(press) = link.press.clone() {
                     hit = hit
                         .cursor_pointer()
-                        .on_click(move |_: &ClickEvent, window, cx| press(window, cx));
+                        .on_click(move |event, window, cx| press(event, window, cx));
                     if k == 0 {
                         hit = hit.track_focus(&focus.handle.clone().tab_stop(true));
                     }

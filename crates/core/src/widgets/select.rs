@@ -1195,6 +1195,12 @@ impl SelectField {
         self
     }
 
+    /// What puts the focus on it, as a form's issue count does.
+    pub fn focus(mut self, handle: FocusHandle) -> Self {
+        self.select.focus = Some(handle);
+        self
+    }
+
     /// As [`Select::search`].
     pub fn search(
         mut self,
@@ -1224,7 +1230,8 @@ impl SelectField {
 impl RenderOnce for SelectField {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self { field, select } = self;
-        let focus = focus((field.id.clone(), "control"), window, cx).handle;
+        let own = select.focus.clone();
+        let focus = own.unwrap_or_else(|| focus((field.id.clone(), "control"), window, cx).handle);
         let control = div().relative().w_full().child(select.held_by(&field, focus.clone()));
         field.frame(control, Some(focus), window, cx)
     }

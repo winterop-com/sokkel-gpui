@@ -4,14 +4,17 @@
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{App, ClipboardItem, ElementId, Entity, FocusHandle, Hsla, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    App, ClickEvent, ClipboardItem, ElementId, Entity, FocusHandle, Hsla, Role, SharedString, Window, div, prelude::*,
+    px,
+};
 
 use super::code::{CodeLanguage, CodeTag, CodeToken};
 use super::code_editor::LARGE_DOCUMENT;
 use super::rich_text::{Face, RichText};
 use crate::{
-    ControlSize, IconButton, PaintExt, TextExt, TextRole, TextSpec, Tokens, Weight, col, focus, icons, row,
-    scroll_state, scrollbar_across, spoken, tokens, word,
+    Button, ControlSize, Icon, IconButton, PaintExt, TextExt, TextRole, TextSpec, Tokens, Weight, col, focus, icons,
+    row, scroll_state, scrollbar_across, spoken, tokens, word,
 };
 
 /// How long a copy says it is done.
@@ -138,6 +141,7 @@ pub struct CopyButton {
     text: SharedString,
     size: ControlSize,
     words: Option<(SharedString, SharedString)>,
+    labeled: Option<Icon>,
     focus: Option<FocusHandle>,
 }
 
@@ -148,6 +152,7 @@ impl CopyButton {
             text: text.into(),
             size: ControlSize::Xs,
             words: None,
+            labeled: None,
             focus: None,
         }
     }
@@ -165,6 +170,12 @@ impl CopyButton {
 }
 
 impl CopyButton {
+    /// Says its words beside `icon`, among other buttons with words.
+    pub fn labeled(mut self, icon: Icon) -> Self {
+        self.labeled = Some(icon);
+        self
+    }
+
     fn focus(mut self, focus: FocusHandle) -> Self {
         self.focus = Some(focus);
         self
@@ -187,25 +198,35 @@ impl RenderOnce for CopyButton {
         };
         let text = self.text;
         let told = if done { label.clone() } else { SharedString::default() };
-        let button = IconButton::new(self.id, if done { icons::CHECK } else { icons::COPY }, label)
-            .size(self.size)
-            .when_some(self.focus, |button, focus| button.focus(focus))
-            .on_click(move |_, _, cx| {
-                cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));
+        let copy = move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
+            cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));
+            state.update(cx, |presses, cx| {
+                *presses += 1;
+                cx.notify();
+            });
+            let state = state.clone();
+            cx.spawn(async move |cx| {
+                cx.background_executor().timer(COPIED).await;
                 state.update(cx, |presses, cx| {
-                    *presses += 1;
+                    *presses = presses.saturating_sub(1);
                     cx.notify();
                 });
-                let state = state.clone();
-                cx.spawn(async move |cx| {
-                    cx.background_executor().timer(COPIED).await;
-                    state.update(cx, |presses, cx| {
-                        *presses = presses.saturating_sub(1);
-                        cx.notify();
-                    });
-                })
-                .detach();
-            });
+            })
+            .detach();
+        };
+        let button = match self.labeled {
+            Some(icon) => Button::new(self.id, label)
+                .ghost()
+                .size(ControlSize::Sm)
+                .icon(if done { icons::CHECK } else { icon })
+                .on_click(copy)
+                .into_any_element(),
+            None => IconButton::new(self.id, if done { icons::CHECK } else { icons::COPY }, label)
+                .size(self.size)
+                .when_some(self.focus, |button, focus| button.focus(focus))
+                .on_click(copy)
+                .into_any_element(),
+        };
         div().flex_none().child(button).child(spoken(said, told))
     }
 }

@@ -206,7 +206,9 @@ impl RenderOnce for Unfoldable {
                     .child(summary)
             }))
             .when(open, |c| {
-                c.child(col().min_w_0().pl(px(INDENT)).children(self.children))
+                // parts of the same id in two of them keep their states apart
+                let inside = col().id((self.id, "inside")).min_w_0().pl(px(INDENT));
+                c.child(inside.children(self.children))
             })
     }
 }

@@ -88,7 +88,7 @@ impl Breakpoint {
 
 /// Makes `bar` what a window without a title bar is dragged by, and zoomed with a double click.
 /// What stands in it and is pressed must `occlude()`.
-fn drags_window(bar: Div, window: &mut Window, cx: &mut App) -> Div {
+pub(crate) fn drags_window(bar: Div, window: &mut Window, cx: &mut App) -> Div {
     let taken = window.use_keyed_state("drags-window", cx, |_, _| false);
     let (moves, ends) = (taken.clone(), taken.clone());
     bar.on_mouse_down(MouseButton::Left, move |event, window, cx| {

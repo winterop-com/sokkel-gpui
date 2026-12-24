@@ -1,9 +1,9 @@
 //! The rail as a strip: each place its icon over a short label, or its icon alone.
 
-use gpui::{AnyElement, App, Div, ElementId, Pixels, Role, Stateful, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Div, ElementId, Pixels, Role, Stateful, Window, div, prelude::*, px, transparent_black};
 
 use super::{
-    Rail, RailEntry, RailFoot,
+    Rail, RailEntry, RailFoot, edge_under_buttons,
     rows::{Look, Rows},
 };
 use crate::{
@@ -142,8 +142,12 @@ impl Rail {
             .flex_none()
             .h_full()
             .w(width)
+            .relative()
             .border_r_1()
             .paint(t.paint("rail.base.rest.frame"))
+            .when(self.lights, |r| {
+                r.border_color(transparent_black()).child(edge_under_buttons(&t))
+            })
             .text_role(&t, TextRole::Body)
             .children(head)
             .child(fading("places", groups, window, cx))

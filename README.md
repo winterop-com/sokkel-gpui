@@ -41,8 +41,8 @@ Button::new("run", "Run now")
     }))
 ```
 
-[`crates/core/examples/hello.rs`](crates/core/examples/hello.rs) is the least an app needs: `sokkel_gpui::init`, a window
-and `root` around its view.
+[`crates/core/examples/hello.rs`](crates/core/examples/hello.rs) is the least an app needs: `sokkel_gpui::init`
+and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a page up to the window's top edge.
 
 `make storybook` opens every part in its states. Whole apps, ported one to one from sokkel-ui's, stand beside it:
 `make app NAME=runs` opens [the jobs console](examples/runs) and `make app NAME=tasks` [the lists of
@@ -58,6 +58,7 @@ message, and a message's plural knows only `=n`, `one` and `other`, which is too
 ## Working on it
 
 ```sh
+make apps       # every example as a macOS app with an icon, in dist/apps; NAME=tasks makes one
 make check      # format, clippy with warnings denied, unit tests, every picture
 make snap ONLY=button            # some pictures; a difference leaves .new.png and .diff.png beside the saved one
 make snap ONLY=button UPDATE=1   # save them, once each has been looked at

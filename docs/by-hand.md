@@ -20,6 +20,7 @@ named here. Write what is wrong beside the line.
 - [ ] Export a chart from a panel's head on the overview: SVG and PNG, the save dialog, cancel, and the files opened afterwards.
 - [ ] Dark and light following macOS while the app is open; moving the window between a Retina and a plain screen.
 - [ ] The app in the background for ten minutes: no work done, and right again when it is back.
+- [ ] The window: dragged by the rail's head and the top bar, zoomed by a double click there, the buttons clear of the page with the rail wide, folded and in full screen. Cmd+Q, Cmd+W, Cmd+H, Cmd+M, the red button, and Cmd+C and Cmd+V in a field.
 - [ ] The presenter's second window on a second screen.
 - [ ] Map tiles from a real server (`--features http`).
 

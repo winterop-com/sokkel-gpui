@@ -11,6 +11,7 @@ mod assets;
 mod clock;
 pub mod dates;
 mod day;
+pub mod desktop;
 pub mod detections;
 pub mod emoji;
 pub mod files;

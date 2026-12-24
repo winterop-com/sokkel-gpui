@@ -37,7 +37,7 @@ leave the shortcut to one, as on the web. An item of a list, such as a `ToolbarI
 gpui leaves the focus on a thing that is drawn no more, and the keys then reach nothing. Inside a `Shell` such a focus
 goes to the start of the page; a part whose own things go away (tabs, tags, rows) calls `parts::keep_focus`.
 
-With `Shell::traffic_lights` the rail's head and the top bar move the window and a double click on them zooms it.
+In a window without a title bar ([desktop.md](../desktop.md)) the rail's head and the top bar make room for the window's buttons, move the window, and zoom it on a double click.
 
 ## Saying things as they happen
 

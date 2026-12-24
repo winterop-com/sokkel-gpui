@@ -1,6 +1,7 @@
 //! The storybook app: `make storybook`.
 
-use gpui::{App, WindowOptions, prelude::*};
+use gpui::{App, prelude::*};
+use sokkel_gpui::desktop;
 use storybook::gallery::Gallery;
 
 fn main() {
@@ -8,13 +9,10 @@ fn main() {
         .with_assets(sokkel_gpui::Assets::new())
         .run(|cx: &mut App| {
             sokkel_gpui::init(cx);
-            let window = cx.open_window(WindowOptions::default(), |window, cx| {
+            desktop::start("Storybook", cx);
+            desktop::open_window("Storybook", cx, |window, cx| {
                 let gallery = Gallery::new(window, cx);
-                let gallery = cx.new(|_| gallery);
-                sokkel_gpui::root(gallery, window, cx)
+                cx.new(|_| gallery)
             });
-            cx.spawn(async move |_| window.await.map(|_| ()).expect("a window opens"))
-                .detach();
-            cx.activate(true);
         });
 }

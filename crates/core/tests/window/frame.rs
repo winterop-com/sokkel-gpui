@@ -1,11 +1,11 @@
 use std::time::Duration;
 
-use gpui::{SharedString, div, prelude::*, px};
+use gpui::{Context, Render, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{
     Banner, BannerTone, Button, CommandPalette, DialogClose, Moved, Notice, NotificationInbox, PageState,
     PaletteCommand, PaletteGroup, PaneTab, PaneTabs, Rail, RailBody, RailEntry, RailGroup, RefreshControl, Setting,
     SettingsDialog, SettingsGroup, SettingsSection, Shell, SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col,
-    scroll_area, tour_target,
+    desktop, scroll_area, tour_target,
 };
 
 use crate::{
@@ -14,6 +14,7 @@ use crate::{
 };
 
 pub const TESTS: &[Test] = &[
+    ("the window's key closes the one in front", window_closed_by_key),
     ("a screen reader is told as it happens", told_as_it_happens),
     ("Enter runs the best match", best_match),
     ("Escape closes the settings from their search", settings_escape),
@@ -485,4 +486,28 @@ fn focus_home() {
     play.set(|held| held.clear());
     play.stage.keys("cmd-k");
     assert!(play.stage.has("Runs"), "{:?}", play.stage.names());
+}
+
+fn window_closed_by_key() {
+    let mut play = Play::new((400.0, 300.0), (), |_, _, _| {
+        Button::new("first", "First").into_any_element()
+    });
+    play.stage.update(|_, cx| {
+        desktop::start("Tidevann", cx);
+        desktop::open_window("Tidevann", cx, |_, cx| cx.new(|_| Second));
+    });
+    play.stage.other_window();
+    play.stage.activate();
+    assert!(play.stage.has("Second"), "{:?}", play.stage.names());
+    play.stage
+        .keys(if cfg!(target_os = "macos") { "cmd-w" } else { "ctrl-w" });
+    assert!(play.stage.has("First"), "{:?}", play.stage.names());
+}
+
+struct Second;
+
+impl Render for Second {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        Button::new("second", "Second")
+    }
 }

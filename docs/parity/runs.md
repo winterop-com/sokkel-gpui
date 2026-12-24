@@ -6,7 +6,7 @@ values, checked in the unit tests. The pictures in `examples/runs/tests/snapshot
 
 ```sh
 make runs                    # the app in a window
-make snap ONLY=runs_         # its pictures
+make snap NAME=runs          # its pictures
 ```
 
 ## What differs

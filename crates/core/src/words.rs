@@ -207,7 +207,7 @@ fn argument(body: &str, args: &[(&str, Arg)]) -> String {
             "MMMMyyyy" => format!("{} {}", day.long().split(' ').next().unwrap_or(""), day.ymd().0),
             "EEEE" => day.full().split(',').next().unwrap_or("").to_owned(),
             "d" => day.ymd().2.to_string(),
-            "yMMMd" => day.medium(),
+            "yMMMd" | "MMMdyyyy" => day.medium(),
             _ => day.short(),
         },
         _ => arg.write(),
@@ -312,6 +312,7 @@ mod tests {
             "Thursday, December 3, 2026"
         );
         assert_eq!(fill("{day, date, ::MMMMyyyy}", &[("day", day.into())]), "December 2026");
+        assert_eq!(fill("{day, date, ::MMMdyyyy}", &[("day", day.into())]), "Dec 3, 2026");
     }
 
     #[test]

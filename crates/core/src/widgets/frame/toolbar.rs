@@ -186,7 +186,12 @@ pub struct Toolbar {
     words_only: bool,
     variant: ButtonVariant,
     end: bool,
+    search: Option<AnyElement>,
+    tail: Option<AnyElement>,
 }
+
+/// Narrower than this, a toolbar's search takes a line of its own.
+const NARROW: Pixels = px(448.0);
 
 impl Toolbar {
     pub fn new(id: impl Into<ElementId>, items: impl IntoIterator<Item = ToolbarItem>) -> Self {
@@ -198,12 +203,27 @@ impl Toolbar {
             words_only: false,
             variant: ButtonVariant::Ghost,
             end: false,
+            search: None,
+            tail: None,
         }
     }
 
     /// A part before the items that never folds, and the room kept for it.
     pub fn lead(mut self, lead: impl IntoElement, width: Pixels) -> Self {
         self.lead = Some((lead.into_any_element(), width));
+        self
+    }
+
+    /// The field the row begins with, a search or a quick add, sized by the toolbar.
+    pub fn search(mut self, field: impl IntoElement) -> Self {
+        self.search = Some(field.into_any_element());
+        self
+    }
+
+    /// What stands at the row's right end, such as a view switch; it goes to a line of its own
+    /// where the row has no room for it.
+    pub fn end(mut self, tools: impl IntoElement) -> Self {
+        self.tail = Some(tools.into_any_element());
         self
     }
 
@@ -233,7 +253,38 @@ impl Toolbar {
 }
 
 impl RenderOnce for Toolbar {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let (search, tail) = (self.search.take(), self.tail.take());
+        if search.is_none() && tail.is_none() {
+            return self.tools(window, cx).into_any_element();
+        }
+        let id = ElementId::from((self.id.clone(), "row"));
+        let (width, ruler) = own_width(id.clone(), window, cx);
+        let narrow = width.map_or(tokens(window, cx).phone, |width| width < NARROW);
+        let some = self.lead.is_some() || self.primary.is_some() || !self.items.is_empty();
+        let field = div().flex_none().map(|field| match narrow {
+            true => field.w_full(),
+            false => field.w(px(256.0)),
+        });
+        row()
+            .id(id)
+            .relative()
+            .w_full()
+            .flex_none()
+            .flex_wrap()
+            .gap_x(px(12.0))
+            .gap_y(px(8.0))
+            .child(ruler)
+            .children(search.map(|search| field.child(search)))
+            .children(some.then(|| self.tools(window, cx)))
+            .children(tail.map(|tail| row().ml_auto().min_w_0().flex_wrap().gap(px(GAP)).child(tail)))
+            .into_any_element()
+    }
+}
+
+impl Toolbar {
+    /// The items, those that do not fit folded into More.
+    fn tools(self, window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         let t = tokens(window, cx);
         let (width, ruler) = own_width(self.id.clone(), window, cx);
         let icons = !self.words_only;

@@ -6,6 +6,7 @@ use sokkel_gpui::{
     ControlField, Dialog, DialogConfirm, Fielded, InputEvent, InputState, Segment, Segmented, SelectField,
     SelectOption, TextField, TextareaState, TimeField, Toast, ToastKind, Typed, col,
 };
+use tidevann_shared::Demo as _;
 
 use crate::backend::{NewJob, STARTERS, Starter};
 use crate::console::{Console, Hand};

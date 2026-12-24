@@ -283,7 +283,7 @@ mod tests {
             (10.0, 0.0),
         ];
         let (_, lon) = MapFeature::area("shoe", shoe).anchor().unwrap();
-        assert!(!(2.0..=8.0).contains(&lon), "{lon}");
+        assert!(!(2.0..=8.0).contains(&lon));
         let square = MapFeature::area("square", [(0.0, 0.0), (0.0, 4.0), (4.0, 4.0), (4.0, 0.0)]);
         assert_eq!(square.anchor(), Some((2.0, 2.0)));
     }

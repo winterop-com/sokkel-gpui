@@ -1,5 +1,9 @@
 # sokkel-gpui
 
+[![CI](https://github.com/winterop-com/sokkel-gpui/actions/workflows/ci.yml/badge.svg)](https://github.com/winterop-com/sokkel-gpui/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/winterop-com/sokkel-gpui/actions/workflows/codeql.yml/badge.svg)](https://github.com/winterop-com/sokkel-gpui/actions/workflows/codeql.yml)
+[![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)](LICENSE)
+
 [sokkel-ui](https://github.com/winterop-com/sokkel-ui)'s design system drawn with [gpui](https://gpui.rs): the
 same tokens, themes, parts and words, native in Rust. The contract is
 [sokkel-design](https://winterop-com.github.io/sokkel-design/), which every renderer reads, so a theme or a density
@@ -57,6 +61,8 @@ make snap ONLY=button            # some pictures; a difference leaves .new.png a
 make snap ONLY=button UPDATE=1   # save them, once each has been looked at
 make tokens     # copy sokkel-design's tokens and words from a checkout beside this one
 ```
+
+GitHub runs no pictures, so run `make check` before a merge: green there says nothing about how a part looks.
 
 Pictures need a GPU (Metal or Vulkan) but no screen. [`CLAUDE.md`](CLAUDE.md) holds the project's rules.
 

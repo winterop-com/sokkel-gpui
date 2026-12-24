@@ -20,7 +20,7 @@ reaches the web and the desktop alike.
 | [`sokkel-gpui-dhis2`](crates/dhis2) | DHIS2's expression languages for the code editor, and a server's health checks as data. |
 | [`sokkel-gpui-dock`](crates/dock) | Panels docked around a center: dragged, folded, closed and brought back. |
 | [`sokkel-gpui-fhir`](crates/fhir) | FHIRPath and CQL for the code editor. |
-| [`sokkel-gpui-maps`](crates/maps) | A small raster map and what stands on it. |
+| [`sokkel-gpui-maps`](crates/maps) | A small map, flat or a globe, and what stands on it. |
 | [`sokkel-gpui-graph`](crates/graph) | A pipeline, its editor and a run of it as graphs, a network of linked things, and the canvas any graph stands on. |
 | [`sokkel-gpui-media`](crates/media) | Playback and clip timelines, camera walls and detections. |
 | [`sokkel-gpui-presentation`](crates/presentation) | Slides, decks and titles over a picture. |

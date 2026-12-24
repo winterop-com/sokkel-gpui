@@ -461,21 +461,20 @@ impl MapPart for MapArea {
             return drawn;
         };
         let near = shown.center.1;
-        let ring: Vec<Point<Pixels>> = shown.positions.iter().map(|at| map.at_near(*at, near)).collect();
+        let (ring, edges) = (map.ring(&shown.positions, near), map.line(&shown.positions, near));
         let t = frame.t.clone();
         let look = t.paint("map-area.base.rest.area");
         let casing = t.color_at("card", 0.8);
-        drawn = drawn.paint(move |window, _| {
+        drawn = drawn.ink(move |brush| {
             let view = map.bounds;
-            let ring = [ring.as_slice()];
-            let edge = |width: f32| lines(ring, Stroke::new(width).round(), view);
+            let edge = |width: f32| lines(edges.iter().map(Vec::as_slice), Stroke::new(width).round(), view);
             for (path, color) in [
-                (shape(ring, view), look.ground),
+                (shape([ring.as_slice()], view), look.ground),
                 (edge(4.0), Some(casing)),
                 (edge(2.0), look.edge),
             ] {
                 if let (Some(path), Some(color)) = (path, color) {
-                    window.paint_path(path, color);
+                    brush.sketch(path, color);
                 }
             }
         });
@@ -484,7 +483,7 @@ impl MapPart for MapArea {
         };
         for (handle, at) in shown.handles() {
             let place = map.at_near(at, near);
-            if map.bounds.dilate(px(HANDLE)).contains(&place) {
+            if map.sees(at) && map.bounds.dilate(px(HANDLE)).contains(&place) {
                 drawn = drawn.child(HandleDot {
                     handle,
                     at,

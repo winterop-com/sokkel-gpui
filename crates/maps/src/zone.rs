@@ -2,11 +2,11 @@
 
 use std::rc::Rc;
 
-use gpui::{App, Bounds, Hsla, Path, Pixels, Point, SharedString, Window, point, px};
+use gpui::{App, Bounds, Hsla, Pixels, Point, SharedString, Window, point, px};
 use sokkel_gpui::{TextRole, TextSpec, Tokens};
 
 use crate::geodesy::{joined_bounds, shape_bounds, unbroken, wrap_longitude};
-use crate::paint::{Stroke, Tag, closed, distance_to, holds, lines, shape};
+use crate::paint::{Sketch, Stroke, Tag, closed, distance_to, holds, lines, shape};
 use crate::tone::ToneColors;
 use crate::{Drawn, LabelRank, MapBounds, MapFrame, MapHit, MapPart, MapStop, MapTone, Position};
 
@@ -149,7 +149,7 @@ impl Zone {
 
 /// A ring's area in square degrees and its centroid, by the shoelace formula; the mean of its
 /// positions when it has no area.
-fn centroid(ring: &[Position]) -> (f64, Position) {
+pub(crate) fn centroid(ring: &[Position]) -> (f64, Position) {
     let n = ring.len();
     let (mut twice, mut x, mut y) = (0.0, 0.0, 0.0);
     for i in 0..n {
@@ -249,9 +249,12 @@ impl ZoneLayer {
     }
 }
 
-/// A zone's rings on the screen, the outline first, one polygon after another.
+/// A zone's rings on the screen, the outline first, one polygon after another, and its edges.
 struct Laid {
     polygons: Vec<Vec<Ring>>,
+    edges: Vec<Ring>,
+    /// Whether its middle shows.
+    shows: bool,
     middle: Point<Pixels>,
 }
 
@@ -269,19 +272,31 @@ impl MapPart for ZoneLayer {
             .iter()
             .filter_map(|zone| {
                 let near = zone.center()?;
-                let lay = |ring: Vec<Position>| ring.into_iter().map(|at| frame.map.at_near(at, near.1)).collect();
-                let polygons = zone
-                    .readable()
-                    .into_iter()
-                    .map(|rings| rings.into_iter().map(lay).collect())
+                let readable = zone.readable();
+                let polygons: Vec<Vec<Ring>> = readable
+                    .iter()
+                    .map(|rings| rings.iter().map(|ring| frame.map.ring(ring, near.1)).collect())
+                    .filter(|rings: &Vec<Ring>| !rings[0].is_empty())
                     .collect();
-                let middle = frame.map.at_near(near, near.1);
-                Some((zone.clone(), Laid { polygons, middle }))
+                if polygons.is_empty() {
+                    return None;
+                }
+                let edges = readable.into_iter().flatten().flat_map(|mut ring| {
+                    ring.extend(ring.first().copied());
+                    frame.map.line(&ring, near.1)
+                });
+                let laid = Laid {
+                    polygons,
+                    edges: edges.collect(),
+                    middle: frame.map.at_near(near, near.1),
+                    shows: frame.map.sees(near),
+                };
+                Some((zone.clone(), laid))
             })
             .collect();
 
-        let mut paths: Vec<(Path, Hsla)> = Vec::new();
-        let mut add = |path: Option<Path>, color: Hsla| paths.extend(path.map(|path| (path, color)));
+        let mut paths: Vec<(Sketch, Hsla)> = Vec::new();
+        let mut add = |path: Option<Sketch>, color: Hsla| paths.extend(path.map(|path| (path, color)));
         let state = |zone: &Zone| {
             if frame.is_selected(&zone.id, zone.group.as_ref()) {
                 2
@@ -336,8 +351,7 @@ impl MapPart for ZoneLayer {
             } else {
                 self.colors.color(&t, zone.tone)
             };
-            let rings: Vec<Ring> = at.polygons.iter().flatten().map(|ring| closed(ring)).collect();
-            let edge = |stroke| lines(rings.iter().map(Vec::as_slice), stroke, view);
+            let edge = |stroke| lines(at.edges.iter().map(Vec::as_slice), stroke, view);
             if state == 2 {
                 add(edge(Stroke::new(5.0).round()), t.color("card").opacity(self.opacity));
             }
@@ -356,6 +370,7 @@ impl MapPart for ZoneLayer {
             let chosen = |zone: &Zone| frame.is_selected(&zone.id, zone.group.as_ref());
             let mut named: Vec<(SharedString, Point<Pixels>, bool)> = laid
                 .iter()
+                .filter(|(_, at)| at.shows)
                 .filter_map(|(zone, at)| Some((zone.label.clone()?, at.middle, chosen(zone))))
                 .filter(|(label, middle, _)| !label.is_empty() && view.contains(middle))
                 .collect();
@@ -376,9 +391,9 @@ impl MapPart for ZoneLayer {
 
         let opacity = self.opacity;
         let drawn = Drawn::new()
-            .paint(move |window, _| {
+            .ink(move |brush| {
                 for (path, color) in paths {
-                    window.paint_path(path, color);
+                    brush.sketch(path, color);
                 }
             })
             .over(move |window, cx| {
@@ -391,6 +406,7 @@ impl MapPart for ZoneLayer {
         }
         let stops: Vec<_> = laid
             .iter()
+            .filter(|(_, at)| at.shows)
             .map(|(zone, at)| MapStop {
                 id: zone.id.clone(),
                 name: zone.label.clone().unwrap_or_else(|| zone.id.clone()),
@@ -427,7 +443,7 @@ pub(crate) fn small(t: &Tokens) -> TextSpec {
 
 /// Lines 6 apart rising to the right inside some rings. They hang from the outline's first point, so
 /// they move with the map.
-fn hatch(rings: &[Ring], view: Bounds<Pixels>) -> Vec<Ring> {
+pub(crate) fn hatch(rings: &[Ring], view: Bounds<Pixels>) -> Vec<Ring> {
     const APART: f32 = 6.0 * std::f32::consts::SQRT_2;
     let Some(anchor) = rings.first().and_then(|ring| ring.first()) else {
         return Vec::new();

@@ -3,13 +3,13 @@
 
 use std::rc::Rc;
 
-use gpui::{App, Bounds, Hsla, Path, Pixels, Point, SharedString, Window, point, px};
+use gpui::{App, Bounds, Hsla, Pixels, Point, SharedString, Window, point, px};
 use sokkel_gpui::{TextRole, phrase};
 
 use crate::coverage::readable;
 use crate::geodesy::{joined_bounds, run_on, shape_bounds};
 use crate::layer::id_phase;
-use crate::paint::{Stroke, Tag, distance_to, fading, lengths, lines};
+use crate::paint::{Sketch, Stroke, Tag, distance_to, fading, lengths, lines};
 use crate::tone::{ToneColors, mix_white};
 use crate::{
     DistanceUnit, Drawn, LabelRank, MapBounds, MapFrame, MapHit, MapPart, MapStop, MapTone, Position, bearing,
@@ -337,7 +337,8 @@ impl LinkLayer {
 /// A link as it lies on the screen.
 struct Laid {
     link: MapLink,
-    line: Vec<Point<Pixels>>,
+    /// The parts of it that show, one but for a globe that hides its middle.
+    lines: Vec<Vec<Point<Pixels>>>,
     selected: bool,
     hovered: bool,
     measure: Option<(SharedString, Point<Pixels>)>,
@@ -371,9 +372,10 @@ impl MapPart for LinkLayer {
                 let near = link.from.1;
                 let measure = self
                     .measured(link, &line, cx)
+                    .filter(|(_, at)| frame.map.sees(*at))
                     .map(|(words, at)| (words, frame.map.at_near(at, near)));
                 Laid {
-                    line: line.into_iter().map(|at| frame.map.at_near(at, near)).collect(),
+                    lines: frame.map.line(&line, near),
                     selected: frame.is_selected(&link.id, link.group.as_ref()),
                     hovered: self.interactive && frame.is_hovered(&link.id),
                     measure,
@@ -382,13 +384,18 @@ impl MapPart for LinkLayer {
             })
             .filter(|laid| {
                 let corner = |at: Point<Pixels>| Bounds::from_corners(at, at);
-                let around = laid.line.iter().map(|at| corner(*at)).reduce(|a, b| a.union(&b));
+                let around = laid
+                    .lines
+                    .iter()
+                    .flatten()
+                    .map(|at| corner(*at))
+                    .reduce(|a, b| a.union(&b));
                 around.is_some_and(|around| around.dilate(px(1.0)).intersects(&reach))
             })
             .collect();
 
         let casing = t.paint("link-layer.base.rest.line").edge.unwrap_or(t.color("card"));
-        let mut paths: Vec<(Path, Hsla)> = Vec::new();
+        let mut paths: Vec<(Sketch, Hsla)> = Vec::new();
         for one in laid.iter() {
             let back = if self.flow && !one.selected && !one.hovered {
                 FLOW_LINE
@@ -407,14 +414,15 @@ impl MapPart for LinkLayer {
             };
             let thick = self.width + more;
             let stroke = Stroke::new(thick).round();
-            let line = [one.line.as_slice()];
-            paths.extend(lines(line, Stroke::new(thick + 2.5).round(), view).map(|path| (path, casing.opacity(back))));
+            let line = || one.lines.iter().map(Vec::as_slice);
+            paths
+                .extend(lines(line(), Stroke::new(thick + 2.5).round(), view).map(|path| (path, casing.opacity(back))));
             let stroke = if one.link.dashed.unwrap_or(self.dashed) {
                 Stroke::new(thick).dash([3.0, 2.0])
             } else {
                 stroke
             };
-            paths.extend(lines(line, stroke, view).map(|path| (path, ink.opacity(back))));
+            paths.extend(lines(line(), stroke, view).map(|path| (path, ink.opacity(back))));
         }
 
         // the selected link's chip first, and always
@@ -450,13 +458,14 @@ impl MapPart for LinkLayer {
         let colors = self.colors;
         let hits = laid.clone();
         let drawn = Drawn::new()
-            .paint(move |window, _| {
+            .ink(move |brush| {
                 for (path, color) in paths {
-                    window.paint_path(path, color);
+                    brush.sketch(path, color);
                 }
-                for one in laid.iter().filter(|_| flow) {
+                let each = laid.iter().filter(|_| flow);
+                for (one, line) in each.flat_map(|one| one.lines.iter().map(move |line| (one, line))) {
                     let color = colors.color(&t, one.link.tone);
-                    let along = lengths(&one.line);
+                    let along = lengths(line);
                     let total = along[along.len() - 1];
                     let rate = if one.link.rate.is_nan() {
                         0.0
@@ -471,15 +480,7 @@ impl MapPart for LinkLayer {
                                 let white = if t.dark { 0.7 * glow.powi(3) } else { 0.0 };
                                 mix_white(color, white).opacity(glow * (0.45 + 0.55 * rate) * opacity * part)
                             };
-                            fading(
-                                &one.line,
-                                &along,
-                                (tail * total, head * total),
-                                (wide, 14),
-                                lit,
-                                view,
-                                window,
-                            );
+                            fading(line, &along, (tail * total, head * total), (wide, 14), lit, view, brush);
                         }
                     }
                 }
@@ -497,13 +498,16 @@ impl MapPart for LinkLayer {
             Some(MapStop {
                 name: id.clone(),
                 id,
-                at: *one.line.get(one.line.len() / 2)?,
+                at: one.lines.first().map(|line| line[line.len() / 2])?,
             })
         });
         drawn.stops(stops.collect::<Vec<_>>()).hit(move |at| {
             let near = hits
                 .iter()
-                .map(|one| (one, distance_to(&one.line, at)))
+                .map(|one| {
+                    let away = one.lines.iter().map(|line| distance_to(line, at));
+                    (one, away.fold(f32::INFINITY, f32::min))
+                })
                 .filter(|(_, away)| *away <= width / 2.0 + 0.75 + TOLERANCE)
                 // the top one, drawn last, when they tie
                 .rev()

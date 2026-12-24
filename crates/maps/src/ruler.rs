@@ -6,7 +6,7 @@ use gpui::{App, Context, Entity, Window, point, px};
 use sokkel_gpui::{TextRole, icons, phrase, word};
 
 use crate::control::Heard;
-use crate::paint::{Stroke, Tag, disc, lines};
+use crate::paint::{Brush, Stroke, Tag, disc, lines};
 use crate::{
     DistanceUnit, Drawn, MapButton, MapCorner, MapFrame, MapPart, Position, bearing, distance, format_bearing,
     format_distance, great_circle,
@@ -211,7 +211,12 @@ impl MapPart for MapRuler {
         let Some(from) = now.from else {
             return drawn;
         };
-        let to = now.to.or_else(|| frame.pointer.map(|at| frame.map.position(at)));
+        let to = now.to.or_else(|| {
+            frame
+                .pointer
+                .filter(|at| frame.map.on_earth(*at))
+                .map(|at| frame.map.position(at))
+        });
         if now.to.is_none() {
             drawn = drawn.watches();
         }
@@ -222,12 +227,16 @@ impl MapPart for MapRuler {
         let (ink, casing) = (look.ink.unwrap_or_default(), look.edge.unwrap_or_default());
         let card = t.color("card");
         let near = from.1;
-        let on_screen = |at: Position| frame.map.at_near(at, near);
-        let line: Vec<_> = match to {
-            Some(to) => great_circle(from, to, 48).into_iter().map(on_screen).collect(),
-            None => vec![on_screen(from)],
-        };
-        let chip = to.map(|to| {
+        let way = to.map(|to| great_circle(from, to, 48));
+        let ends: Vec<_> = [Some(from), to]
+            .into_iter()
+            .flatten()
+            .filter(|at| frame.map.sees(*at))
+            .map(|at| frame.map.at_near(at, near))
+            .collect();
+        let line = way.as_ref().map_or_else(Vec::new, |way| frame.map.line(way, near));
+        let middle = line.first().map(|part| part[part.len() / 2]);
+        let chip = to.zip(middle).map(|(to, middle)| {
             let measured = Measurement::between(from, to);
             let words = phrase(
                 cx,
@@ -247,23 +256,21 @@ impl MapPart for MapRuler {
             .pad(6.0, 2.0)
             .radius(t.radius("control"))
             .raised(&t);
-            let middle = line[line.len() / 2];
             let place = tag.centered(middle - point(px(0.0), px(8.0) + tag.size().height / 2.0));
             (tag, place)
         });
         drawn.over(move |window, cx| {
-            if to.is_some() {
-                let whole = [line.as_slice()];
-                if let Some(path) = lines(whole, Stroke::new(4.0).round(), view) {
-                    window.paint_path(path, casing);
-                }
-                if let Some(path) = lines(whole, Stroke::new(1.75).dash([3.0, 2.0]), view) {
-                    window.paint_path(path, ink);
-                }
+            let mut brush = Brush::new(window);
+            let whole = || line.iter().map(Vec::as_slice);
+            if let Some(path) = lines(whole(), Stroke::new(4.0).round(), view) {
+                brush.sketch(path, casing);
             }
-            for end in [line[0], line[line.len() - 1]] {
-                disc(end, 5.0, card, window);
-                disc(end, 3.5, ink, window);
+            if let Some(path) = lines(whole(), Stroke::new(1.75).dash([3.0, 2.0]), view) {
+                brush.sketch(path, ink);
+            }
+            for end in ends {
+                disc(end, 5.0, card, &mut brush);
+                disc(end, 3.5, ink, &mut brush);
             }
             if let Some((tag, place)) = chip {
                 tag.paint(place, 1.0, window, cx);

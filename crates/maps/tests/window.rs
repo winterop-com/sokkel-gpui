@@ -11,9 +11,9 @@ use gpui::{App, AppContext as _, Context, Entity, Pixels, SharedString, Task, di
 use image::RgbaImage;
 use sokkel_gpui::{Button, TrackAffiliation, TrackKind};
 use sokkel_gpui_maps::{
-    Basemap, Camera, CoverageLayer, CoverageSweep, Credit, DrawnArea, LinkLayer, MapArea, MapControls, MapEvent,
-    MapFollow, MapLink, MapState, MapView, Position, RangeRings, SensorCone, TileError, TileId, TileSource, Track,
-    TrackLayer, Zone, ZoneLayer,
+    Basemap, BoundaryLayer, Camera, ColorScale, CoverageLayer, CoverageSweep, Credit, DrawnArea, LinkLayer, MapArea,
+    MapControls, MapEvent, MapFeature, MapFollow, MapLegend, MapLink, MapPopup, MapState, MapView, PointLayer,
+    Position, RangeRings, SensorCone, TileError, TileId, TileSource, Track, TrackCluster, TrackLayer, Zone, ZoneLayer,
 };
 use sokkel_gpui_testkit::{Held, Stage, Test, run, stage};
 
@@ -47,6 +47,20 @@ const TESTS: &[Test] = &[
     ("tiles_of_another_source_are_new", tiles_of_another_source_are_new),
     ("tiles_lie_under_a_turned_map", tiles_lie_under_a_turned_map),
     ("the_keyboard_chooses_a_track", the_keyboard_chooses_a_track),
+    ("a_press_chooses_an_area", a_press_chooses_an_area),
+    ("a_press_on_a_count_comes_in", a_press_on_a_count_comes_in),
+    ("a_popup_closes_on_escape", a_popup_closes_on_escape),
+    ("a_narrow_map_folds_its_legend", a_narrow_map_folds_its_legend),
+    ("a_map_becomes_a_globe_and_back", a_map_becomes_a_globe_and_back),
+    ("a_place_out_of_view_is_brought_in", a_place_out_of_view_is_brought_in),
+    (
+        "a_picture_holds_the_ground_and_its_layers",
+        a_picture_holds_the_ground_and_its_layers,
+    ),
+    (
+        "tiles_that_fail_leave_the_other_ground",
+        tiles_that_fail_leave_the_other_ground,
+    ),
 ];
 
 fn main() {
@@ -70,6 +84,192 @@ fn the_keyboard_chooses_a_track() {
     assert_eq!(chosen(&mut stage).as_deref(), Some("grace"));
     stage.keys("left left enter");
     assert_eq!(chosen(&mut stage).as_deref(), Some("linus"));
+}
+
+fn chosen(stage: &mut Stage, map: &Entity<MapState>) -> Option<SharedString> {
+    stage.update(|_, cx| map.read(cx).selected().cloned())
+}
+
+fn middle(stage: &mut Stage, map: &Entity<MapState>) -> gpui::Point<Pixels> {
+    stage.update(|_, cx| map.read(cx).projection().expect("a size").bounds.center())
+}
+
+/// Squares two degrees wide side by side, the first round the harbor.
+fn squares() -> Vec<MapFeature> {
+    let square = |(id, west): (&'static str, f64)| {
+        let corners = [(59.4, west), (59.4, west + 2.0), (61.4, west + 2.0), (61.4, west)];
+        MapFeature::area(id, corners).label(id)
+    };
+    [("near", 4.27), ("far", 6.27)].map(square).into()
+}
+
+fn a_press_chooses_an_area() {
+    let (mut stage, state, _) = map(MapState::at(HARBOR, 7.0), |map, _| {
+        let broken = MapFeature::area("broken", [(f64::NAN, 1.0), (2.0, 2.0)]);
+        map.controls(MapControls::none())
+            .with(BoundaryLayer::new([squares(), vec![broken]].concat()))
+    });
+    let at = middle(&mut stage, &state);
+    stage.press_at(at, 1);
+    assert_eq!(chosen(&mut stage, &state).as_deref(), Some("near"));
+    stage.press_at(at + point(px(230.0), px(0.0)), 1);
+    assert_eq!(chosen(&mut stage, &state).as_deref(), Some("far"));
+}
+
+fn a_press_on_a_count_comes_in() {
+    let (mut stage, state, _) = map(MapState::at(HARBOR, 7.0), |map, _| {
+        let stop = |nth: i32| MapFeature::point(format!("stop-{nth}"), (HARBOR.0, HARBOR.1 + f64::from(nth) * 0.02));
+        map.controls(MapControls::none())
+            .with(PointLayer::new((-3..=3).map(stop).collect::<Vec<_>>()).cluster(TrackCluster::default()))
+    });
+    let at = middle(&mut stage, &state);
+    stage.press_at(at, 1);
+    settled(&mut stage);
+    assert!(camera(&mut stage, &state).zoom > 9.0);
+    assert_eq!(chosen(&mut stage, &state), None);
+}
+
+fn a_popup_closes_on_escape() {
+    let (mut stage, state, _) = map(MapState::at(HARBOR, 7.0), |map, cx| {
+        let state = map.state().clone();
+        let map = map.with(BoundaryLayer::new(squares()));
+        if state.read(cx).selected().is_none() {
+            return map;
+        }
+        let close = move |_: &mut gpui::Window, cx: &mut App| state.update(cx, |state, cx| state.select(None, cx));
+        map.with(
+            MapPopup::new("Near waters", HARBOR)
+                .row("Depth", "40 m")
+                .on_close(close),
+        )
+    });
+    let at = middle(&mut stage, &state);
+    stage.press_at(at + point(px(0.0), px(40.0)), 1);
+    assert!(stage.has("Near waters"));
+    // it is not looked through
+    let card = stage.find("Near waters").center();
+    stage.press_at(card, 1);
+    assert!(stage.has("Near waters"));
+    stage.keys("escape");
+    assert!(!stage.has("Near waters"));
+    stage.press_at(at + point(px(0.0), px(40.0)), 1);
+    stage.click("Close");
+    assert!(!stage.has("Near waters"));
+}
+
+fn a_narrow_map_folds_its_legend() {
+    let legend = || {
+        MapLegend::new()
+            .title("Depots")
+            .scale(ColorScale::plain_categories([("open", "Open")]))
+    };
+    let (mut stage, _, _) = map(MapState::at(HARBOR, 7.0), move |map, _| map.with(legend()));
+    assert!(stage.has("Open"));
+    let (mut stage, _) = stage_of_width(300.0, move |map| map.with(legend()));
+    assert!(!stage.has("Open"));
+    stage.click("Depots");
+    assert!(stage.has("Open"));
+    stage.click("Hide the legend");
+    assert!(!stage.has("Open"));
+}
+
+/// A map so wide.
+fn stage_of_width(width: f32, build: impl Fn(MapView) -> MapView + 'static) -> (Stage, Entity<MapState>) {
+    let made: Rc<RefCell<Option<Entity<MapState>>>> = Rc::default();
+    let held = made.clone();
+    let (stage, _) = stage((), move |_, _, cx: &mut Context<Held<()>>| {
+        let map = held
+            .borrow_mut()
+            .get_or_insert_with(|| cx.new(|_| MapState::at(HARBOR, 7.0)))
+            .clone();
+        div()
+            .w(px(width))
+            .h(px(400.0))
+            .child(build(MapView::new(&map, "Harbor watch")))
+    });
+    let map = made.borrow().clone().expect("a map");
+    (stage, map)
+}
+
+fn a_map_becomes_a_globe_and_back() {
+    let (mut stage, state, _) = map(MapState::at(HARBOR, 6.0), |map, _| {
+        map.controls(MapControls {
+            globe: true,
+            ..MapControls::default()
+        })
+    });
+    let globe = |stage: &mut Stage| stage.update(|_, cx| state.read(cx).is_globe());
+    assert!(!globe(&mut stage));
+    stage.click("View as a globe");
+    settled(&mut stage);
+    assert!(globe(&mut stage));
+    assert!(camera(&mut stage, &state).zoom < 3.0, "the whole of it");
+    stage.click("View as a flat map");
+    settled(&mut stage);
+    assert!(!globe(&mut stage));
+    assert!((camera(&mut stage, &state).zoom - 6.0).abs() < 1e-6);
+}
+
+fn a_place_out_of_view_is_brought_in() {
+    let (mut stage, state, _) = map(MapState::at(HARBOR, 7.0), |map, _| map);
+    let reveal = |stage: &mut Stage, at: Position, least: f64| {
+        stage.update(|_, cx| state.update(cx, |state, cx| state.reveal(at, least, cx)));
+        settled(stage);
+        camera(stage, &state)
+    };
+    assert_eq!(reveal(&mut stage, (60.5, 5.4), 5.0).center, HARBOR, "in view already");
+    assert_eq!(reveal(&mut stage, (57.0, 9.9), 5.0).zoom, 7.0);
+    let near = reveal(&mut stage, (57.0, 9.9), 9.0);
+    assert!((near.center.0 - 57.0).abs() < 1e-6 && near.zoom == 9.0);
+}
+
+fn a_picture_holds_the_ground_and_its_layers() {
+    let service = Rc::new(Service::default());
+    let source = service.clone();
+    let (mut stage, state, _) = map(MapState::at(HARBOR, 7.0), move |map, _| {
+        let red = gpui::rgb(0xff_00_00).into();
+        let own = |color: gpui::Hsla| ColorScale::categories([("a", "A", color)]);
+        let near = squares().remove(0).value("a");
+        map.basemap(chart(&source, "one", usize::MAX))
+            .with(BoundaryLayer::new(vec![near]).scale(own(red)))
+    });
+    stage.settle();
+    let mut asked = stage.update(|_, cx| state.update(cx, |state, cx| state.picture(cx)));
+    stage.settle();
+    let made = smol::block_on(smol::future::poll_once(&mut asked))
+        .expect("drawn")
+        .expect("a picture");
+    let png = stage.update(|_, cx| made.png(cx)).expect("a PNG");
+    if let Ok(path) = std::env::var("MAP_PICTURE") {
+        std::fs::write(path, &png).unwrap();
+    }
+    let image = image::load_from_memory(&png).expect("a PNG").to_rgba8();
+    let at = |x: f32, y: f32| {
+        let place = |share: f32, side: u32| ((side as f32 * share) as u32).min(side - 1);
+        image.get_pixel(place(x, image.width()), place(y, image.height())).0
+    };
+    let [r, _, b, a] = at(0.5, 0.5);
+    assert!(r > 200 && b < 80 && a == 255, "the area over the ground");
+    assert_eq!(at(0.05, 0.1), [90, 120, 200, 255], "the tiles");
+    assert!(at(0.99, 0.985)[0] > 150, "who they come from, on the card");
+}
+
+fn tiles_that_fail_leave_the_other_ground() {
+    let service = Rc::new(Service::default());
+    *service.fails.borrow_mut() = Some(|| anyhow::anyhow!("no way out"));
+    let source = service.clone();
+    let (mut stage, _, _) = map(MapState::at(HARBOR, 7.0), move |map, _| {
+        map.basemap(chart(&source, "one", usize::MAX))
+            .fallback(Basemap::world())
+    });
+    for _ in 0..10 {
+        stage.advance(Duration::from_secs(61));
+    }
+    assert!(!stage.has("Try again") && !stage.has("Tidevann Charts"));
+    *service.fails.borrow_mut() = None;
+    stage.advance(Duration::from_secs(61));
+    stage.settle();
+    assert!(stage.has("Tidevann Charts"), "the tiles are back");
 }
 
 type Shown = (Stage, Entity<MapState>, Rc<Cell<usize>>);

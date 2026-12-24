@@ -103,6 +103,7 @@ pub struct Button {
     menu: Option<bool>,
     invalid: bool,
     full: bool,
+    leading: bool,
     tall: bool,
     tab_stop: bool,
     grabs: bool,
@@ -141,6 +142,7 @@ impl Button {
             menu: None,
             invalid: false,
             full: false,
+            leading: false,
             tall: false,
             tab_stop: true,
             grabs: false,
@@ -306,6 +308,12 @@ impl Button {
         self
     }
 
+    /// As wide as its container, its words at the start, as the action under a card's rows.
+    pub fn leading(mut self) -> Self {
+        self.leading = true;
+        self.full()
+    }
+
     /// Whether Tab reaches it; not one that a row's own keys stand for.
     pub fn tab_stop(mut self, stop: bool) -> Self {
         self.tab_stop = stop;
@@ -424,7 +432,7 @@ impl RenderOnce for Button {
             .flex_none()
             .flex()
             .items_center()
-            .justify_center()
+            .when(!self.leading, |b| b.justify_center())
             .h(height)
             .when(self.square, |b| b.w(height))
             .when(!self.square, |b| {

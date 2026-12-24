@@ -30,7 +30,7 @@ impl TrackKind {
     ];
 
     /// The kind's outline pointing north, as the points of a polygon in a 48 square. A sensor has none; it is a ring around a dot.
-    fn outline(self) -> &'static [[f32; 2]] {
+    pub fn outline(self) -> &'static [[f32; 2]] {
         match self {
             // a hull: a pointed bow, straight sides and a narrower stern
             Self::Vessel => &[

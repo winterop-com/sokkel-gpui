@@ -74,7 +74,7 @@ impl MapPart for MapCoordinates {
     fn draw(self: Box<Self>, frame: &mut MapFrame, _: &mut Window, cx: &mut App) -> Drawn {
         let t = &frame.t;
         let paint = |piece: &str| t.paint(&format!("map-coordinates.base.{piece}"));
-        let (text, look) = match frame.pointer {
+        let (text, look) = match frame.pointer.filter(|at| frame.map.on_earth(*at)) {
             Some(at) => {
                 let at = frame.map.position(at);
                 let text = match &self.write {

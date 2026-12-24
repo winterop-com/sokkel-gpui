@@ -1,7 +1,12 @@
-//! How numbers are written in `en-US`, as the web writes them in sokkel-ui's parts: grouped by
-//! commas (`toLocaleString`), short (`Intl.NumberFormat` with `notation: 'compact'`: `48.2K`) and to
+//! How numbers are written, as the web writes them in sokkel-ui's parts: grouped (`toLocaleString`)
+//! in the app's locale or in `en-US`, short (`Intl.NumberFormat` with `notation: 'compact'`: `48.2K`) and to
 //! a few places (`toFixed`), each rounded from the number's exact or shortest decimal as the browser
 //! rounds it, so a count reads the same here as on the web.
+
+use gpui::App;
+
+use crate::locale;
+use crate::tongue::tongue;
 
 /// The number as `String(number)` writes it, for what is not finite.
 fn not_finite(value: f64) -> String {
@@ -145,6 +150,51 @@ pub fn locale_number(value: f64) -> String {
     }
 }
 
+/// A number as the app's locale writes it (`toLocaleString`): `1,234.5`, `1 234,5` in nb-NO.
+pub fn number(value: f64, cx: &App) -> String {
+    number_in(value, locale(cx))
+}
+
+pub(crate) fn number_in(value: f64, tag: &str) -> String {
+    if value.is_finite() {
+        tongue(tag).number(&plain(value))
+    } else {
+        locale_number(value)
+    }
+}
+
+/// A share of 1 in whole percent as the app's locale writes it: `42%`, `42 %` in nb-NO.
+pub fn percent(share: f64, cx: &App) -> String {
+    percent_in(share, locale(cx))
+}
+
+pub(crate) fn percent_in(share: f64, tag: &str) -> String {
+    tongue(tag).percent(&number_in((share * 100.0).round(), tag))
+}
+
+/// [`compact_number`] in the marks of the app's locale, with the same letters: `52,4K` in nb-NO.
+pub fn compact(value: f64, cx: &App) -> String {
+    compact_in(value, locale(cx))
+}
+
+pub(crate) fn compact_in(value: f64, tag: &str) -> String {
+    let written = compact_number(value);
+    let end = written.trim_end_matches(|c: char| c.is_ascii_uppercase()).len();
+    let (number, unit) = written.split_at(end);
+    format!("{}{unit}", tongue(tag).number(number))
+}
+
+/// A number to three places with a point and no groups.
+pub(crate) fn plain(value: f64) -> String {
+    let (whole, fraction) = shifted(value, 0, 3);
+    let written = joined(&whole, &fraction);
+    if value < 0.0 && written != "0" {
+        format!("-{written}")
+    } else {
+        written
+    }
+}
+
 /// The compact units `en-US` writes, by the power of ten each stands for.
 const UNITS: [(usize, &str); 4] = [(3, "K"), (6, "M"), (9, "B"), (12, "T")];
 
@@ -194,6 +244,10 @@ mod tests {
         assert_eq!(compact_number(999_950.0), "1M");
         assert_eq!(compact_number(950.0), "950");
         assert_eq!(locale_number(1_234_567.891_2), "1,234,567.891");
+        assert_eq!(number_in(1_234_567.891_2, "nb-NO"), "1\u{a0}234\u{a0}567,891");
+        assert_eq!(number_in(-0.000_1, "en-US"), "0");
+        assert_eq!(compact_in(52_400.0, "nb-NO"), "52,4K");
+        assert_eq!(percent_in(0.42, "nb-NO"), "42\u{a0}%");
         assert_eq!(to_fixed(1.25, 1), "1.3");
         assert_eq!(to_fixed(0.35, 1), "0.3");
     }

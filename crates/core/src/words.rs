@@ -6,7 +6,8 @@ use std::sync::OnceLock;
 
 use gpui::{App, Global, SharedString};
 
-use crate::Day;
+use crate::tongue::tongue;
+use crate::{Day, numbers};
 
 pub(crate) fn english() -> &'static HashMap<String, SharedString> {
     static ENGLISH: OnceLock<HashMap<String, SharedString>> = OnceLock::new();
@@ -18,9 +19,8 @@ fn read(json: &str) -> Result<HashMap<String, SharedString>, serde_json::Error> 
     Ok(messages.into_iter().map(|(id, text)| (id, text.into())).collect())
 }
 
-/// An app's own messages by id, and the locale it writes sums and moments in. Numbers and the days
-/// inside a message are written as American English writes them, and a plural knows `=n`, `one` and
-/// `other`.
+/// An app's own messages by id, and the locale its numbers, days, moments, sums and plurals are
+/// written in.
 #[derive(Clone, Debug, Default)]
 pub struct Catalog {
     messages: HashMap<String, SharedString>,
@@ -136,11 +136,11 @@ impl From<Day> for Arg {
 }
 
 impl Arg {
-    fn write(&self) -> String {
+    fn write(&self, locale: &str) -> String {
         match self {
             Self::Text(text) => text.clone(),
-            Self::Number(n) => crate::numbers::locale_number(*n),
-            Self::Day(day) => day.short(),
+            Self::Number(n) => numbers::number_in(*n, locale),
+            Self::Day(day) => tongue(locale).day(*day, "MMMd"),
         }
     }
 }
@@ -148,16 +148,24 @@ impl Arg {
 /// The message under `id` with its arguments filled in: `phrase(cx, "issueCount.errors", &[("count", 2.into())])`.
 #[track_caller]
 pub fn phrase(cx: &App, id: &str, args: &[(&str, Arg)]) -> SharedString {
-    fill(&word(cx, id), args).into()
+    // the English a catalog has no message for is written as English is
+    let own = cx.try_global::<Catalog>().is_none_or(|c| c.messages.contains_key(id));
+    fill_in(&word(cx, id), args, if own { locale(cx) } else { "en-US" }).into()
 }
 
 /// Fills a message as ICU writes one: `{name}`, `{count, plural, one {..} other {.. # ..}}`,
-/// `{kind, select, a {..} other {..}}`, `{n, number}` and `{day, date, ::MMMd}`.
+/// `{kind, select, a {..} other {..}}`, `{n, number}` and `{day, date, ::MMMd}`; its numbers, days
+/// and plurals in American English.
 pub fn fill(message: &str, args: &[(&str, Arg)]) -> String {
-    filled(message, args, None)
+    fill_in(message, args, "en-US")
 }
 
-fn filled(message: &str, args: &[(&str, Arg)], count: Option<&str>) -> String {
+/// [`fill`] in the locale a BCP 47 tag names.
+pub fn fill_in(message: &str, args: &[(&str, Arg)], locale: &str) -> String {
+    filled(message, args, None, locale)
+}
+
+fn filled(message: &str, args: &[(&str, Arg)], count: Option<&str>, locale: &str) -> String {
     let mut out = String::new();
     let mut rest = message;
     while let Some(at) = rest.find(['{', '#']) {
@@ -168,13 +176,13 @@ fn filled(message: &str, args: &[(&str, Arg)], count: Option<&str>) -> String {
             continue;
         }
         let end = closing(rest, at);
-        out.push_str(&argument(&rest[at + 1..end], args));
+        out.push_str(&argument(&rest[at + 1..end], args, locale));
         rest = rest.get(end + 1..).unwrap_or("");
     }
     out + rest
 }
 
-fn argument(body: &str, args: &[(&str, Arg)]) -> String {
+fn argument(body: &str, args: &[(&str, Arg)], locale: &str) -> String {
     let mut parts = body.splitn(3, ',');
     let name = parts.next().unwrap_or("").trim();
     let kind = parts.next().map(str::trim);
@@ -183,70 +191,26 @@ fn argument(body: &str, args: &[(&str, Arg)]) -> String {
         return format!("{{{body}}}");
     };
     match (kind, arg) {
-        (Some("plural"), Arg::Number(n)) => {
-            let exact = form(forms, &format!("={n}"));
-            let named = exact
-                .or_else(|| form(forms, "one").filter(|_| *n == 1.0))
+        (Some(kind @ ("plural" | "selectordinal")), Arg::Number(n)) => {
+            let own = tongue(locale).plural(&numbers::plain(*n), kind == "selectordinal");
+            let named = form(forms, &format!("={n}"))
+                .or_else(|| form(forms, own))
                 .or_else(|| form(forms, "other"));
-            filled(named.unwrap_or(""), args, Some(&arg.write()))
-        }
-        (Some("selectordinal"), Arg::Number(n)) => {
-            let named = form(forms, ordinal(*n as u64)).or_else(|| form(forms, "other"));
-            filled(named.unwrap_or(""), args, Some(&arg.write()))
+            filled(named.unwrap_or(""), args, Some(&arg.write(locale)), locale)
         }
         (Some("select"), _) => {
-            let picked = form(forms, &arg.write()).or_else(|| form(forms, "other"));
-            filled(picked.unwrap_or(""), args, None)
+            let picked = form(forms, &arg.write(locale)).or_else(|| form(forms, "other"));
+            filled(picked.unwrap_or(""), args, None, locale)
         }
         (Some("number"), Arg::Number(n)) => match forms.trim().trim_start_matches("::") {
             "group-off" => n.to_string(),
-            "integer" => crate::numbers::locale_number(n.trunc()),
-            "percent" => format!("{}%", crate::numbers::locale_number((n * 100.0).round())),
-            "compact-short .#" => crate::numbers::compact_number(*n),
-            _ => arg.write(),
+            "integer" => numbers::number_in(n.trunc(), locale),
+            "percent" => numbers::percent_in(*n, locale),
+            "compact-short .#" => numbers::compact_in(*n, locale),
+            _ => arg.write(locale),
         },
-        (Some("date"), Arg::Day(day)) => dated(*day, forms.trim().trim_start_matches("::")),
-        _ => arg.write(),
-    }
-}
-
-/// A day with the parts ICU's `skeleton` names, as English writes them: `EEEMMMd` is `Thu, Dec 3`.
-fn dated(day: Day, skeleton: &str) -> String {
-    let long = |letter: char| skeleton.matches(letter).count();
-    let first = |text: &str, letters: usize| text.chars().take(letters).collect::<String>();
-    let (year, _, date) = day.ymd();
-    let (full, named) = (day.full(), day.long());
-    let weekday = full.split(',').next().unwrap_or("");
-    let weekday = match long('E') {
-        0 => None,
-        4 => Some(weekday.to_owned()),
-        5 => Some(first(weekday, 1)),
-        _ => Some(first(weekday, 3)),
-    };
-    let month = named.split(' ').next().unwrap_or("");
-    let month = match long('M') {
-        0 => None,
-        4 => Some(month.to_owned()),
-        _ => Some(first(month, 3)),
-    };
-    let date = (long('d') > 0).then(|| date.to_string());
-    let comma = if date.is_some() { ", " } else { " " };
-    let within = month.into_iter().chain(date).collect::<Vec<_>>().join(" ");
-    let year = (long('y') > 0).then(|| year.to_string());
-    let of_year = Some(within).filter(|within| !within.is_empty());
-    let of_year = of_year.into_iter().chain(year).collect::<Vec<_>>().join(comma);
-    let of_year = Some(of_year).filter(|of_year| !of_year.is_empty());
-    weekday.into_iter().chain(of_year).collect::<Vec<_>>().join(", ")
-}
-
-/// English's ordinal form of a number: the `one` of 1st, 21st and 31st.
-fn ordinal(n: u64) -> &'static str {
-    match (n % 10, n % 100) {
-        (_, 11..=13) => "other",
-        (1, _) => "one",
-        (2, _) => "two",
-        (3, _) => "few",
-        _ => "other",
+        (Some("date"), Arg::Day(day)) => tongue(locale).day(*day, forms.trim().trim_start_matches("::")),
+        _ => arg.write(locale),
     }
 }
 
@@ -381,6 +345,38 @@ mod tests {
         assert_eq!(said("percent", 0.42), "42%");
         assert_eq!(said("group-off", 2026.0), "2026");
         assert_eq!(said("integer", 1200.4), "1,200");
+    }
+
+    #[test]
+    fn a_message_follows_its_locale() {
+        let files = "{count, plural, one {# plik} few {# pliki} many {# plik\u{f3}w} other {# pliku}}";
+        let said = |n: f64| fill_in(files, &[("count", n.into())], "pl-PL");
+        assert_eq!(
+            [1.0, 3.0, 5.0, 1200.0, 1.5].map(said),
+            ["1 plik", "3 pliki", "5 plik\u{f3}w", "1200 plik\u{f3}w", "1,5 pliku"]
+        );
+        let due = fill_in(
+            "Forfaller {day, date, ::EEEEMMMMdyyyy} ({share, number, ::percent})",
+            &[("day", Day::from_ymd(2026, 12, 3).into()), ("share", 0.4.into())],
+            "nb-NO",
+        );
+        assert_eq!(due, "Forfaller torsdag 3. desember 2026 (40\u{a0}%)");
+    }
+
+    #[gpui::test]
+    fn the_catalogs_words_follow_its_locale_and_the_english_ones_english(cx: &mut gpui::TestAppContext) {
+        let id = "issueCount.errors";
+        let args = [("count", 1200usize.into()), ("form", "Eksport".into())];
+        cx.update(|cx| {
+            let english = phrase(cx, id, &args);
+            assert!(english.contains("1,200"), "{english}");
+            let own = [(id, "{count, plural, one {# feil} other {# feil}} i {form}")];
+            Catalog::new(own).locale("nb-NO").install(cx);
+            assert_eq!(phrase(cx, id, &args), "1\u{a0}200 feil i Eksport");
+            assert_eq!(numbers::number(1200.5, cx), "1\u{a0}200,5");
+            Catalog::new([("a.b", "c")]).locale("nb-NO").install(cx);
+            assert_eq!(phrase(cx, id, &args), english);
+        });
     }
 
     #[test]

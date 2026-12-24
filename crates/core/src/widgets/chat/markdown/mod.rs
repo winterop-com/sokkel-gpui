@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, Div, ElementId, Hsla, Pixels, Role, ScrollHandle, SharedString, TextAlign,
-    Window, div, img, prelude::*, px,
+    Window, canvas, div, img, point, prelude::*, px,
 };
 
 use self::inline::{Reading, Run, RunLink};
@@ -23,7 +23,8 @@ use self::parse::{Block, Callout, CalloutHead, ColumnAlign, Lines, ListItem, Sou
 use self::table::Table;
 use super::code::CodeLanguage;
 use super::code_block::CodeBlock;
-use super::rich_text::{Face, RichLink, RichText, Wash};
+use super::formula::Formula;
+use super::rich_text::{Face, PAD_WIDTH, RichLink, RichText, Wash};
 use crate::links::open_link;
 use crate::mentions::MentionPerson;
 use crate::{
@@ -528,13 +529,14 @@ impl RenderOnce for MarkdownView {
             cell: false,
             pending: Vec::new(),
             caret: false,
+            arriving: false,
             t: t.clone(),
             md: self,
         };
         if let Some((role, ink)) = draw.md.inline {
             let ink = t.color(ink);
             return draw
-                .sentence(&flat(blocks), t.role(role), ink)
+                .sentence(&flat(blocks), t.role(role), ink, cx)
                 .role(Role::Label)
                 .into_any_element();
         }
@@ -667,6 +669,8 @@ struct Draw {
     pending: Vec<String>,
     /// The sentence being drawn is the text's last words, still coming.
     caret: bool,
+    /// The block being drawn is the last of a text still being written.
+    arriving: bool,
 }
 
 impl Draw {
@@ -755,6 +759,9 @@ impl Draw {
                 caret
             };
             self.caret = Some(index) == last && coming;
+            if outermost {
+                self.arriving = self.md.streaming && Some(index) == last;
+            }
             let mut drawn = self.block(block, ink, window, cx);
             self.caret = caret;
             if here {
@@ -839,7 +846,7 @@ impl Draw {
             ..self.body
         };
         match block {
-            Block::Heading(level, text) => self.heading_block(*level, text, ink),
+            Block::Heading(level, text) => self.heading_block(*level, text, ink, cx),
             Block::Paragraph(text) => self.paragraph(text, body, ink, window, cx),
             Block::List(start, items) => self.list(*start, items, ink, window, cx),
             Block::Quote(None, inner) => {
@@ -847,11 +854,14 @@ impl Draw {
                 quote(held, &self.t)
             }
             Block::Quote(Some(head), inner) => self.callout(head, inner, window, cx),
-            Block::Embed(note, heading) => self.embed(note, heading.as_deref(), ink),
+            Block::Embed(note, heading) => self.embed(note, heading.as_deref(), ink, cx),
             Block::Code(language, code) => self.code(language, code, true).into_any_element(),
-            Block::Math(formula, _) if self.md.math => self.code("", formula, false).into_any_element(),
+            Block::Math(formula, written) if self.md.math => {
+                let closed = written.len() > 2 && (written.ends_with("$$") || written.ends_with("\\]"));
+                self.formula(formula, self.arriving && !closed, ink, cx)
+            }
             Block::Math(formula, written) if written.is_empty() => self.code("math", formula, true).into_any_element(),
-            Block::Math(_, written) => self.sentence(written, body, ink).into_any_element(),
+            Block::Math(_, written) => self.sentence(written, body, ink, cx).into_any_element(),
             Block::Rule => rule(&self.t),
             Block::Table(aligns, head, rows) => self.table(aligns, head, rows, ink, window, cx),
             Block::Part(id) => match self.part(id) {
@@ -862,10 +872,10 @@ impl Draw {
         }
     }
 
-    fn heading_block(&mut self, level: u8, text: &str, ink: Hsla) -> AnyElement {
+    fn heading_block(&mut self, level: u8, text: &str, ink: Hsla, cx: &mut App) -> AnyElement {
         let level = self.level(level);
         let spec = self.heading(level).0;
-        let heading = self.sentence(text, spec, ink).heading(level);
+        let heading = self.sentence(text, spec, ink, cx).heading(level);
         let words = self.read.plain(text);
         let id = self.ids.take(heading_id(&words));
         let named = |r: &SharedString| heading_id(r) == id || *r == words;
@@ -898,7 +908,7 @@ impl Draw {
                 .children(runs.iter().filter_map(|run| self.picture(run, window, cx)))
                 .into_any_element();
         }
-        self.sentence(text, body, ink).into_any_element()
+        self.sentence(text, body, ink, cx).into_any_element()
     }
 
     /// An image that stands alone, at the size its text gives, a press where it is a link's words.
@@ -963,6 +973,38 @@ impl Draw {
         })
     }
 
+    /// A formula on lines of its own, moved sideways where it is wider than the pane; its source in
+    /// the ink of a failure when it is not LaTeX, and in the text's while it still arrives.
+    fn formula(&mut self, source: &str, arriving: bool, ink: Hsla, cx: &mut App) -> AnyElement {
+        let id = self.id("formula");
+        let read = (!arriving).then(|| Formula::read(source, true, self.body.size, cx));
+        let Some(formula) = read.flatten() else {
+            let ink = if arriving {
+                ink
+            } else {
+                self.t.color("status-failed-ink")
+            };
+            let mut words = RichText::new(id, self.body);
+            words = words.caret(self.caret);
+            words.push(source, &Face::new(self.t.mono_within(400.0, self.body.size), ink));
+            return div().py(px(4.0)).child(words).into_any_element();
+        };
+        let ((over, under), width) = (formula.reach(), formula.width());
+        let drawn = canvas(
+            |_, _, _| (),
+            move |bounds, _, window, _| formula.paint(bounds.origin + point(px(0.0), px(over)), ink, window),
+        );
+        div()
+            .id(id)
+            .role(Role::Math)
+            .aria_label(source.to_owned())
+            .flex()
+            .py(px(4.0))
+            .overflow_x_scroll()
+            .child(drawn.flex_none().mx_auto().w(px(width)).h(px(over + under)))
+            .into_any_element()
+    }
+
     fn code(&mut self, language: &str, code: &str, copy: bool) -> CodeBlock {
         CodeBlock::new(self.id("code"), code.to_owned())
             .language(CodeLanguage::named(language).unwrap_or_default())
@@ -1002,7 +1044,7 @@ impl Draw {
                     .enumerate()
                     .map(|(column, (text, align))| {
                         self.caret = caret && n == last - usize::from(!with_head) && column + 1 == row.len();
-                        self.sentence(text, spec, ink)
+                        self.sentence(text, spec, ink, cx)
                             .role(if is_head { Role::ColumnHeader } else { Role::Cell })
                             .align(match align {
                                 ColumnAlign::Start => TextAlign::Left,
@@ -1122,7 +1164,7 @@ impl Draw {
             ..self.body
         };
         let caret = std::mem::take(&mut self.caret);
-        let words = self.sentence(&title, spec, title_ink);
+        let words = self.sentence(&title, spec, title_ink, cx);
         self.caret = caret;
         let name = words.words();
         let title: AnyElement = match open {
@@ -1180,7 +1222,7 @@ impl Draw {
 
     /// `![[Note]]` on a line of its own: the note's text one level deep behind a rule, or, when the
     /// app has none, its link in a frame.
-    fn embed(&mut self, note: &str, heading: Option<&str>, ink: Hsla) -> AnyElement {
+    fn embed(&mut self, note: &str, heading: Option<&str>, ink: Hsla, cx: &mut App) -> AnyElement {
         let t = self.t.clone();
         let text = self
             .md
@@ -1230,7 +1272,7 @@ impl Draw {
                     .border_1()
                     .border_color(t.color("border"))
                     .rounded(t.radius("sm"))
-                    .child(self.sentence(&link, body, ink)),
+                    .child(self.sentence(&link, body, ink, cx)),
             )
             .into_any_element()
     }
@@ -1394,7 +1436,7 @@ impl Draw {
         out
     }
 
-    fn sentence(&mut self, text: &str, spec: TextSpec, ink: Hsla) -> RichText {
+    fn sentence(&mut self, text: &str, spec: TextSpec, ink: Hsla, cx: &mut App) -> RichText {
         let t = self.t.clone();
         let paint = |piece: &str| t.paint(&format!("markdown-view.base.rest.{piece}"));
         let mut out = RichText::new(self.id("text"), spec)
@@ -1436,6 +1478,13 @@ impl Draw {
                 );
                 face.italic = run.italic;
                 face.strike = run.strike;
+                let formula = run
+                    .math
+                    .then(|| Formula::read(&run.text, false, spec.size, cx))
+                    .flatten();
+                if run.math && formula.is_none() {
+                    face.ink = t.color("status-failed-ink");
+                }
                 let mut chip = None;
                 match &run.link {
                     Some(RunLink::Note { target, .. }) => {
@@ -1465,7 +1514,9 @@ impl Draw {
                         _ => {}
                     }
                 }
-                let range = if matches!(run.link, Some(RunLink::Footnote(_))) {
+                let range = if let Some(formula) = formula {
+                    out.push_formula(formula, run.text.clone(), &plain, face.ink)
+                } else if matches!(run.link, Some(RunLink::Footnote(_))) {
                     if after_note {
                         out.push_room(&plain);
                     }
@@ -1583,7 +1634,7 @@ impl Draw {
 
 /// The room a no-break space of the reading face gives a chip each side.
 fn out_room(size: f32) -> Pixels {
-    px(size * 0.236)
+    px(size * PAD_WIDTH)
 }
 
 fn quote(held: Vec<AnyElement>, t: &Tokens) -> AnyElement {

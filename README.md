@@ -52,9 +52,13 @@ how one is added.
 
 ### In another language
 
-`Catalog::from_json(..).locale("nb-NO").install(cx)` puts an app's own messages in every part. Sums of money and moments
-follow the locale. Not yet: other numbers are written as in American English, so are the months and weekdays inside a
-message, and a message's plural knows only `=n`, `one` and `other`, which is too little for Polish, Russian or Arabic.
+`Catalog::from_json(..).locale("nb-NO").install(cx)` puts an app's own messages in every part. Numbers, days, moments,
+sums of money and the forms of a plural follow the locale, from CLDR through [ICU4X](https://github.com/unicode-org/icu4x),
+which adds about 1.2 MB to a program; an app writes its own with `numbers::number`, `numbers::percent`,
+`dates::short_day` and `words::fill_in`. A message the catalog lacks is English, its numbers and days too.
+
+A few things still read as in American English: a short count keeps its `K`, `M` and `B` (`52,4K`), and the ticks of
+charts, the scale of a map and the media bar's readout write their figures and days so.
 
 ## Working on it
 

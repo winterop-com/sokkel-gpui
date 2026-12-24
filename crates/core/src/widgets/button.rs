@@ -9,7 +9,7 @@ use gpui::{App, ClickEvent, ElementId, FocusHandle, Pixels, Role, SharedString, 
 use crate::within::is_round;
 use crate::{
     Focus, Icon, Paint, PaintExt, Side, TextExt, TextRole, Tokens, Tooltip, Weight, dot, focus, focus_outline, icons,
-    live, noted, probe, ring, spinner, tokens,
+    live, noted, open_link, probe, ring, spinner, tokens,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -116,6 +116,7 @@ pub struct Button {
     dot: Option<(gpui::Hsla, bool)>,
     on_picture: bool,
     focus: Option<FocusHandle>,
+    href: Option<SharedString>,
     click: Option<Click>,
 }
 
@@ -154,6 +155,7 @@ impl Button {
             dot: None,
             on_picture: false,
             focus: None,
+            href: None,
             click: None,
         }
     }
@@ -331,6 +333,13 @@ impl Button {
         self
     }
 
+    /// Makes it a link drawn as a button: a press follows the address, after what
+    /// [`Button::on_click`] does. Shut or busy it is a plain button.
+    pub fn href(mut self, href: impl Into<Option<SharedString>>) -> Self {
+        self.href = href.into();
+        self
+    }
+
     pub fn on_click(mut self, click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.click = Some(Rc::new(click));
         self
@@ -417,13 +426,23 @@ impl RenderOnce for Button {
         let name = self.name.clone().unwrap_or_else(|| self.label.clone());
         let sinks = takes && self.menu.is_none();
 
-        let click = self.click.clone().filter(|_| takes);
+        let link_to = self.href.clone().filter(|_| takes);
+        let click = match (self.click.clone(), link_to.clone()) {
+            (click, Some(href)) => Some(Rc::new(move |event: &ClickEvent, window: &mut Window, cx: &mut App| {
+                if let Some(click) = &click {
+                    click(event, window, cx);
+                }
+                open_link(&href, window, cx);
+            }) as Click),
+            (click, None) => click,
+        };
+        let click = click.filter(|_| takes);
         let reach = click.clone().filter(|_| t.phone && !grows);
         let outline = self.paint(&t, "focus").outline.unwrap_or_else(|| focus_outline(&t));
 
         let button = div()
             .id(self.id.clone())
-            .role(Role::Button)
+            .role(if link_to.is_some() { Role::Link } else { Role::Button })
             .aria_label(name.clone())
             .when_some(self.reason.clone(), |b, reason| b.aria_description(reason))
             .when_some(self.pressed, |b, on| b.aria_toggled(on.into()))

@@ -94,6 +94,8 @@ fn departures() -> Vec<Departure> {
         Departure::new("12:00", "Riverside")
             .line(line("R10"))
             .track("1")
+            .operator("Larkspur Rail")
+            .operator_mark(px(20.0), |_, _| icons::SAILBOAT.size(px(20.0)))
             .via(["Juniper", "Mill bridge"]),
         Departure::new("12:05", "Airport")
             .line(line("H2"))

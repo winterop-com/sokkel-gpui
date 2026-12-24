@@ -806,8 +806,8 @@ impl<'a> Reader<'a> {
                 Some(close + ticks)
             }
             '&' => {
-                let (c, len) = entity(chars[at..].iter().copied())?;
-                self.current.push(c);
+                let (named, len) = entity(chars[at..].iter().copied())?;
+                self.current.push_str(&named);
                 Some(at + len)
             }
             '!' if next == Some('[') => {

@@ -101,7 +101,13 @@ pub type StartRename = Rc<dyn Fn(&mut Window, &mut App)>;
 
 type Act = Rc<dyn Fn(&mut Window, &mut App)>;
 type Select = Rc<dyn Fn(&[SharedString], &mut Window, &mut App)>;
-type Rename = Rc<dyn Fn(&TreeRename, &mut Window, &mut App) -> Option<SharedString>>;
+type Rename = Rc<dyn Fn(&TreeRename, &mut Window, &mut App) -> Answer>;
+
+/// What the app says of a new name: why it is refused, at once or once it knows.
+enum Answer {
+    Now(Option<SharedString>),
+    Later(Task<Result<(), SharedString>>),
+}
 type Moved = Rc<dyn Fn(&TreeMove, &mut Window, &mut App)>;
 type Dropped = Rc<dyn Fn(&TreeDrop, &mut Window, &mut App)>;
 
@@ -257,7 +263,17 @@ impl Tree {
         mut self,
         rename: impl Fn(&TreeRename, &mut Window, &mut App) -> Option<SharedString> + 'static,
     ) -> Self {
-        self.rename = Some(Rc::new(rename));
+        self.rename = Some(Rc::new(move |to, window, cx| Answer::Now(rename(to, window, cx))));
+        self
+    }
+
+    /// [`Tree::on_rename`] for an app that knows later, as from a server: the field stays open until
+    /// the task is done. A name typed on, or left by Escape, drops the task, which stops it.
+    pub fn on_rename_later(
+        mut self,
+        rename: impl Fn(&TreeRename, &mut Window, &mut App) -> Task<Result<(), SharedString>> + 'static,
+    ) -> Self {
+        self.rename = Some(Rc::new(move |to, window, cx| Answer::Later(rename(to, window, cx))));
         self
     }
 
@@ -393,6 +409,8 @@ struct Renaming {
     node: TreeNode,
     input: Entity<InputState>,
     refusal: Option<SharedString>,
+    /// The app has the name and has not answered yet.
+    asked: Option<Task<()>>,
     _heard: Subscription,
 }
 
@@ -570,6 +588,7 @@ impl Shown {
                 InputEvent::Change => shown.state.update(cx, |state, cx| {
                     if let Some(renaming) = &mut state.renaming {
                         renaming.refusal = None;
+                        renaming.asked = None;
                     }
                     cx.notify();
                 }),
@@ -589,6 +608,7 @@ impl Shown {
                 node: row.node.clone(),
                 input,
                 refusal: None,
+                asked: None,
                 _heard: heard,
             });
             cx.notify();
@@ -609,32 +629,61 @@ impl Shown {
     }
 
     fn keep_name(&self, window: &mut Window, cx: &mut App) {
-        let Some(Renaming { node, input, .. }) = &self.state.read(cx).renaming else {
+        let Some(Renaming {
+            node,
+            input,
+            asked: None,
+            ..
+        }) = &self.state.read(cx).renaming
+        else {
             return;
         };
         let (id, was, typed) = (node.id.clone(), node.label.clone(), input.read(cx).value());
         let name = typed.trim();
-        if !name.is_empty()
-            && name != was.as_ref()
-            && let Some(rename) = self.tree.rename.clone()
-            && let Some(refusal) = rename(
-                &TreeRename {
-                    id,
-                    name: name.to_owned().into(),
-                },
-                window,
-                cx,
-            )
-        {
-            self.state.update(cx, |state, cx| {
-                if let Some(renaming) = &mut state.renaming {
-                    renaming.refusal = Some(refusal);
-                }
-                cx.notify();
-            });
-            return;
+        let rename = self.tree.rename.clone();
+        let answer = match rename.filter(|_| !name.is_empty() && name != was.as_ref()) {
+            Some(rename) => {
+                let name = name.to_owned().into();
+                rename(&TreeRename { id, name }, window, cx)
+            }
+            None => Answer::Now(None),
+        };
+        match answer {
+            Answer::Now(None) => self.end_rename(window, cx),
+            Answer::Now(Some(refusal)) => self.refuse_name(refusal, cx),
+            Answer::Later(answer) => {
+                let (state, focus) = (self.state.downgrade(), self.focus.clone());
+                let waits = window.spawn(cx, async move |cx| {
+                    let answer = answer.await;
+                    cx.update(|window, cx| {
+                        let Some(shown) = Shown::live(&state, &focus, cx) else {
+                            return;
+                        };
+                        match answer {
+                            Ok(()) => shown.end_rename(window, cx),
+                            Err(refusal) => shown.refuse_name(refusal, cx),
+                        }
+                    })
+                    .ok();
+                });
+                self.state.update(cx, |state, _| {
+                    if let Some(renaming) = &mut state.renaming {
+                        renaming.asked = Some(waits);
+                    }
+                });
+            }
         }
-        self.end_rename(window, cx);
+    }
+
+    /// Says why under the field, which stays open.
+    fn refuse_name(&self, refusal: SharedString, cx: &mut App) {
+        self.state.update(cx, |state, cx| {
+            if let Some(renaming) = &mut state.renaming {
+                renaming.refusal = Some(refusal);
+                renaming.asked = None;
+            }
+            cx.notify();
+        });
     }
 
     fn end_rename(&self, window: &mut Window, cx: &mut App) {

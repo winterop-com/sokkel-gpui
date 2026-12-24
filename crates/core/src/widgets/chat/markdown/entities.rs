@@ -1,88 +1,25 @@
-//! The characters HTML's entities name: those writers of Markdown use, and any by its number.
+//! The characters HTML's entities name, and any by its number.
+
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::sync::LazyLock;
 
 use super::parse::foreign;
 
-const NAMED: &[(&str, char)] = &[
-    ("AElig", '\u{c6}'),
-    ("Aring", '\u{c5}'),
-    ("Auml", '\u{c4}'),
-    ("Eacute", '\u{c9}'),
-    ("Oslash", '\u{d8}'),
-    ("Ouml", '\u{d6}'),
-    ("Uuml", '\u{dc}'),
-    ("aacute", '\u{e1}'),
-    ("aelig", '\u{e6}'),
-    ("agrave", '\u{e0}'),
-    ("amp", '&'),
-    ("apos", '\''),
-    ("aring", '\u{e5}'),
-    ("ast", '*'),
-    ("auml", '\u{e4}'),
-    ("bull", '\u{2022}'),
-    ("ccedil", '\u{e7}'),
-    ("cent", '\u{a2}'),
-    ("copy", '\u{a9}'),
-    ("darr", '\u{2193}'),
-    ("deg", '\u{b0}'),
-    ("divide", '\u{f7}'),
-    ("eacute", '\u{e9}'),
-    ("egrave", '\u{e8}'),
-    ("emsp", '\u{2003}'),
-    ("ensp", '\u{2002}'),
-    ("euro", '\u{20ac}'),
-    ("frac12", '\u{bd}'),
-    ("ge", '\u{2265}'),
-    ("gt", '>'),
-    ("harr", '\u{2194}'),
-    ("hellip", '\u{2026}'),
-    ("iexcl", '\u{a1}'),
-    ("infin", '\u{221e}'),
-    ("iquest", '\u{bf}'),
-    ("laquo", '\u{ab}'),
-    ("larr", '\u{2190}'),
-    ("ldquo", '\u{201c}'),
-    ("le", '\u{2264}'),
-    ("lowbar", '_'),
-    ("lsquo", '\u{2018}'),
-    ("lt", '<'),
-    ("mdash", '\u{2014}'),
-    ("micro", '\u{b5}'),
-    ("middot", '\u{b7}'),
-    ("minus", '\u{2212}'),
-    ("nbsp", '\u{a0}'),
-    ("ndash", '\u{2013}'),
-    ("ne", '\u{2260}'),
-    ("ntilde", '\u{f1}'),
-    ("num", '#'),
-    ("oslash", '\u{f8}'),
-    ("ouml", '\u{f6}'),
-    ("para", '\u{b6}'),
-    ("plusmn", '\u{b1}'),
-    ("pound", '\u{a3}'),
-    ("quot", '"'),
-    ("raquo", '\u{bb}'),
-    ("rarr", '\u{2192}'),
-    ("rdquo", '\u{201d}'),
-    ("reg", '\u{ae}'),
-    ("rsquo", '\u{2019}'),
-    ("sect", '\u{a7}'),
-    ("shy", '\u{ad}'),
-    ("szlig", '\u{df}'),
-    ("thinsp", '\u{2009}'),
-    ("times", '\u{d7}'),
-    ("trade", '\u{2122}'),
-    ("uarr", '\u{2191}'),
-    ("uuml", '\u{fc}'),
-    ("vert", '|'),
-    ("yen", '\u{a5}'),
-    ("zwj", '\u{200d}'),
-    ("zwnj", '\u{200c}'),
-];
+static NAMED: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
+    let named = entities::ENTITIES.iter();
+    named
+        .filter_map(|one| Some((one.entity.strip_prefix('&')?.strip_suffix(';')?, one.characters)))
+        .collect()
+});
 
-/// The character an entity at the start of `rest` names, `&lt;`, `&#60;` or `&#x3c;`, and how many
-/// characters the entity takes, each of one byte.
-pub(super) fn entity(rest: impl Iterator<Item = char>) -> Option<(char, usize)> {
-    let mut rest = rest.take(12);
+/// `&CounterClockwiseContourIntegral;`, the longest.
+const LONGEST: usize = 33;
+
+/// What an entity at the start of `rest` names, `&lt;`, `&#60;` or `&#x3c;`, and how many characters
+/// the entity takes, each of one byte.
+pub(super) fn entity(rest: impl Iterator<Item = char>) -> Option<(Cow<'static, str>, usize)> {
+    let mut rest = rest.take(LONGEST);
     if rest.next() != Some('&') {
         return None;
     }
@@ -94,7 +31,7 @@ pub(super) fn entity(rest: impl Iterator<Item = char>) -> Option<(char, usize)> 
             _ => return None,
         }
     }
-    let c = match name.strip_prefix('#') {
+    let named = match name.strip_prefix('#') {
         Some(number) => {
             let code = match number.strip_prefix(['x', 'X']) {
                 Some(hex) => u32::from_str_radix(hex, 16).ok()?,
@@ -102,11 +39,11 @@ pub(super) fn entity(rest: impl Iterator<Item = char>) -> Option<(char, usize)> 
             };
             let c = char::from_u32(code).filter(|c| *c != '\0').unwrap_or('\u{fffd}');
             // the reader's own marks are never the text's
-            foreign(c.encode_utf8(&mut [0; 4])).chars().next()?
+            Cow::Owned(foreign(c.encode_utf8(&mut [0; 4])).into_owned())
         }
-        None => NAMED[NAMED.binary_search_by_key(&name.as_str(), |one| one.0).ok()?].1,
+        None => Cow::Borrowed(*NAMED.get(name.as_str())?),
     };
-    Some((c, name.len() + 2))
+    Some((named, name.len() + 2))
 }
 
 /// A text with its entities as the characters they name.
@@ -116,8 +53,8 @@ pub(super) fn decoded(text: &str) -> String {
     while let Some(at) = rest.find('&') {
         out.push_str(&rest[..at]);
         rest = &rest[at..];
-        let (c, len) = entity(rest.chars()).unwrap_or(('&', 1));
-        out.push(c);
+        let (named, len) = entity(rest.chars()).unwrap_or(("&".into(), 1));
+        out.push_str(&named);
         rest = &rest[len..];
     }
     out + rest
@@ -129,7 +66,11 @@ mod tests {
 
     #[test]
     fn entities_are_named_and_numbered() {
-        assert!(NAMED.is_sorted_by_key(|one| one.0));
+        assert_eq!(NAMED.keys().map(|name| name.len() + 2).max(), Some(LONGEST));
+        assert_eq!(
+            decoded("&CounterClockwiseContourIntegral;&NotEqualTilde;"),
+            "\u{2233}\u{2242}\u{338}"
+        );
         assert_eq!(
             decoded("&lt;b&gt; &#229;pen &#xe5;pen &amp;lt;"),
             "<b> \u{e5}pen \u{e5}pen &lt;"

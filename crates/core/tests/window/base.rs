@@ -1,6 +1,6 @@
 //! The clock, the tokens and the parts the others stand on.
 
-use gpui::{SharedString, prelude::*, px};
+use gpui::{SharedString, div, prelude::*, px};
 use sokkel_gpui::{
     Button, ColorField, ConfirmDialog, Day, Dialog, DialogConfirm, InputState, Menu, MenuItem, Popover, Select,
     SelectField, SelectOption, TextField, TextareaState, Tooltip, Typed as _, Zone, col, focus, probe, set_today,
@@ -52,6 +52,14 @@ pub const TESTS: &[Test] = &[
         a_dialog_keeps_the_focus_of_what_goes_away,
     ),
     ("joined letters are not tracked", joined_letters_are_not_tracked),
+    (
+        "a pressed select lies over its trigger",
+        a_pressed_select_lies_over_its_trigger,
+    ),
+    (
+        "a button with an address is followed",
+        a_button_with_an_address_is_followed,
+    ),
 ];
 
 fn today_is_the_zones_day() {
@@ -403,4 +411,52 @@ fn joined_letters_are_not_tracked() {
     let mut wide = |name| stage.find(name).size.width;
     assert_eq!(wide("joined"), wide("joined plain"));
     assert!((wide("marked") - wide("whole")).abs() < px(1.0));
+}
+
+fn a_pressed_select_lies_over_its_trigger() {
+    let (mut stage, _) = stage(px(0.0), |down, _, _| {
+        div().pt(*down).child(
+            Select::new("person", "Person", ["Ada", "Grace", "Linus", "Margaret"]).value(SharedString::from("Linus")),
+        )
+    });
+    let place = |stage: &mut sokkel_gpui_testkit::Stage| {
+        let trigger = stage.find("Person");
+        (trigger, stage.find("Linus"))
+    };
+    // at the window's top there is no room over it
+    stage.click("Person");
+    let (trigger, row) = place(&mut stage);
+    assert!(row.top() > trigger.bottom());
+    stage.keys("escape");
+    let (mut stage, _) = crate::stage((), |_, _, _| {
+        div().pt(px(150.0)).child(
+            Select::new("person", "Person", ["Ada", "Grace", "Linus", "Margaret"]).value(SharedString::from("Linus")),
+        )
+    });
+    stage.click("Person");
+    let (trigger, row) = place(&mut stage);
+    assert!(
+        (row.center().y - trigger.center().y).abs() <= px(1.0),
+        "{row:?} on {trigger:?}"
+    );
+    stage.keys("escape");
+    // the keyboard opens it under
+    stage.keys("enter");
+    let (trigger, row) = place(&mut stage);
+    assert!(row.top() > trigger.bottom());
+}
+
+fn a_button_with_an_address_is_followed() {
+    let (mut stage, view) = stage(Vec::<String>::new(), |_, _, _| {
+        Button::new("docs", "Read more").href(SharedString::from("/docs/pipelines"))
+    });
+    stage.update(|_, cx| {
+        let view = view.clone();
+        sokkel_gpui::set_link_opener(cx, move |href, _, cx| {
+            view.update(cx, |view, _| view.state.push(href.to_owned()))
+        });
+    });
+    stage.click("Read more");
+    stage.keys("tab enter");
+    stage.update(|_, cx| assert_eq!(view.read(cx).state, ["/docs/pipelines"; 2]));
 }

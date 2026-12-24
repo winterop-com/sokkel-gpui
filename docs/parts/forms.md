@@ -7,8 +7,8 @@
 - component-section: built.
 - date-field: built.
 - time-field: built. Its placeholders, `hh:mm` and `h:mm`, have no message in sokkel-design.
-- time-range-picker: built.
-- period-picker: built. A field's help stands between the select and the typed input.
+- time-range-picker: built. The calendar is in the crate, so only an app that waits for something itself sets `loading`.
+- period-picker: built.
 - repeat-field: built. The weekdays in the rule's line are joined with an English "and": sokkel-design has no message for
   a list. It has no label of its own to give, the select is always "Repeats".
 - tree-select: built.

@@ -14,7 +14,7 @@ use super::{
 };
 use crate::{
     Button, ControlSize, Icon, InputState, PaintExt, SearchField, TextExt, TextRole, Tokens, col, focus, icons,
-    numbers::locale_number, phrase, pressable, ring, row, scrollbar, scrollbar_across, tokens, word,
+    numbers, phrase, pressable, ring, row, scrollbar, scrollbar_across, tokens, word,
 };
 
 const LINE: f32 = 20.0;
@@ -344,7 +344,7 @@ impl LogView {
                 let (icon, ink) = level.toggle();
                 let (hidden, change) = (self.hidden.clone(), change.clone());
                 let name = word(cx, &format!("logView.level.{}", level.key()));
-                let toggle = Button::new(level.key(), locale_number(count as f64))
+                let toggle = Button::new(level.key(), numbers::number(count as f64, cx))
                     .named(name)
                     .ghost()
                     .size(ControlSize::Xs)
@@ -508,7 +508,7 @@ impl Lines {
                 .rounded_full()
                 .bg(ink("terminal-bar"))
                 .text_color(ink("terminal-muted"))
-                .child(locale_number(count as f64))
+                .child(numbers::number(count as f64, cx))
         });
         let told = div()
             .flex()

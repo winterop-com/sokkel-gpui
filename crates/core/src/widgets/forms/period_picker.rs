@@ -3,11 +3,11 @@
 
 use std::rc::Rc;
 
-use gpui::{App, Context, ElementId, Entity, SharedString, Subscription, Window, div, prelude::*, px};
+use gpui::{App, Context, ElementId, Entity, SharedString, Subscription, Window, prelude::*, px};
 
 use crate::periods::{PeriodType, PeriodWords, parse_period, recent_periods};
 use crate::widgets::values::{Change, Follow};
-use crate::{Day, Field, Fielded, InputEvent, InputState, Issue, Select, SelectOption, TextField, focus, word};
+use crate::{Day, Field, Fielded, InputEvent, InputState, Issue, Select, SelectOption, TextField, col, focus, word};
 
 /// The typed id, kept while a listed period stands in its place.
 struct Typing {
@@ -183,6 +183,7 @@ impl RenderOnce for PeriodPicker {
         let picks = typing.clone();
         let select = Select::new((field.id.clone(), "select"), field.label.clone(), options)
             .full()
+            .under()
             .codes()
             .placeholder(word(cx, "periodPicker.placeholder"))
             .value(if on { Some(OTHER.into()) } else { self.value })
@@ -230,8 +231,10 @@ impl RenderOnce for PeriodPicker {
                 .disabled(field.shut())
                 .error(issue)
         });
-        let control = div().relative().w_full().child(select);
-        let framed = field.clone().frame(control, Some(handle), window, cx).gap(px(6.0));
-        field.explain(framed.children(typed), window, cx)
+        let mut framed = field.clone();
+        framed.mark_first |= on;
+        let control = col().relative().w_full().gap(px(6.0)).child(select).children(typed);
+        let framed = framed.frame(control, Some(handle), window, cx).gap(px(6.0));
+        field.explain(framed, window, cx)
     }
 }

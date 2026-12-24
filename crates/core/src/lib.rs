@@ -18,8 +18,10 @@ pub mod files;
 mod icon;
 pub mod icons;
 mod links;
+pub mod memory;
 pub mod mentions;
 pub mod money;
+mod motion;
 pub mod numbers;
 pub mod overlay;
 #[doc(hidden)]
@@ -36,6 +38,7 @@ mod text;
 mod theme;
 mod time_axis;
 mod tokens;
+mod tongue;
 mod widgets;
 mod within;
 pub mod words;
@@ -48,7 +51,9 @@ pub use detections::{Detection, DetectionSample, TrackAffiliation};
 pub use files::{BroughtFile, FileKind};
 pub use icon::{Icon, IconElement, dot, progress_ring, spinner};
 pub use links::{open_link, set_link_opener};
+pub use memory::set_memory;
 pub use money::{MoneyDisplay, MoneyFormat, MoneySign};
+pub use motion::eased;
 pub use overlay::{
     Align, Attach, Layer, Place, Popover, PopoverHandle, Room, Side, Tooltip, attach, fade_in, focus_inside,
     held_focus, over_window, popover_state,

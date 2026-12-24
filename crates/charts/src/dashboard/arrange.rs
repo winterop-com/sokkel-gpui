@@ -1,11 +1,13 @@
 //! Dashboard arrange (sokkel-design `parts/dashboard-arrange`): a dashboard whose panels the reader
 //! moves by a grip, sizes, removes and adds from a palette, by pointer and by keyboard.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, Div, DragMoveEvent, ElementId, Entity, Hsla, IntoElement, KeyDownEvent, Pixels, Point,
-    Render, Role, SharedString, Stateful, Window, div, prelude::*, px,
+    AnyElement, App, Bounds, Context, Div, DragMoveEvent, ElementId, Entity, Hsla, IntoElement, KeyDownEvent, Pixels,
+    Point, Render, Role, SharedString, Size, Stateful, Window, canvas, div, point, prelude::*, px,
 };
 use sokkel_gpui::parts::pressable;
 use sokkel_gpui::{
@@ -138,9 +140,13 @@ struct Carrying {
     aim: Option<Aim>,
     /// What the keyboard picked up, and the place it stands at.
     picked: Option<(What, usize)>,
+    /// Where each panel stands, for the card that follows the pointer in its size.
+    boxes: Boxes,
     /// The last move, for a screen reader.
     said: SharedString,
 }
+
+type Boxes = Rc<RefCell<HashMap<SharedString, Bounds<Pixels>>>>;
 
 type Draws = Rc<dyn Fn(&DashboardItem, &mut Window, &mut App) -> AnyElement>;
 type Names = Rc<dyn Fn(&DashboardItem) -> SharedString>;
@@ -395,34 +401,44 @@ impl Desk {
     fn dragged(&self, el: Stateful<Div>, carried: Carried) -> Stateful<Div> {
         let state = self.state.clone();
         let (desk, what) = (self.clone(), carried.what.clone());
-        el.on_drag(carried, move |carried, offset, _, cx| {
-            state.update(cx, |state, cx| {
+        el.on_drag(carried, move |carried, offset, window, cx| {
+            let place = state.update(cx, |state, cx| {
                 state.dragged = Some(carried.what.clone());
                 state.picked = None;
                 state.aim = None;
                 cx.notify();
+                let id = carried.what.moved()?;
+                state.boxes.borrow().get(id).copied()
             });
+            // gpui draws it where the grip was: a panel's card goes back to the panel's corner
+            let (shift, size) = match place {
+                Some(place) => (place.origin - (window.mouse_position() - offset), Some(place.size)),
+                None => (offset + point(px(12.0), px(12.0)), None),
+            };
             let label = carried.label.clone();
-            cx.new(|_| Preview { label, offset })
+            cx.new(|_| Preview { label, shift, size })
         })
         .capture_key_down(move |event, window, cx| desk.key(&what, event, window, cx))
     }
 }
 
-/// The card under the pointer while a panel is dragged: its name.
+/// The card that follows the pointer: a panel's name in its size, a widget's beside the pointer.
 struct Preview {
     label: SharedString,
-    offset: Point<Pixels>,
+    shift: Point<Pixels>,
+    size: Option<Size<Pixels>>,
 }
 
 impl Render for Preview {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = tokens(window, cx);
-        // gpui draws it where the grip was; from there to 12 beside the pointer
-        div().pl(self.offset.x + px(12.0)).pt(self.offset.y + px(12.0)).child(
+        div().relative().left(self.shift.x).top(self.shift.y).child(
             div()
                 .min_h(px(40.0))
-                .max_w(px(320.0))
+                .map(|el| match self.size {
+                    Some(size) => el.w(size.width).h(size.height),
+                    None => el.max_w(px(320.0)),
+                })
                 .px(px(12.0))
                 .py(px(10.0))
                 .border_1()
@@ -661,11 +677,19 @@ impl RenderOnce for DashboardArrange {
                     panel,
                 )
                 .into_any_element();
+                let (boxes, key) = (desk.state.read(cx).boxes.clone(), item.id.clone());
+                let stands = canvas(
+                    move |bounds, _, _| {
+                        boxes.borrow_mut().insert(key, bounds);
+                    },
+                    |_, _, _, _| {},
+                );
                 let (follows, id) = (desk.clone(), item.id.clone());
                 let lost = carried.as_ref().and_then(What::moved) == Some(&item.id);
                 let line = aim.as_ref().filter(|aim| aim.beside.as_ref() == Some(&item.id));
                 let outline = paint("arranging", "place").outline;
                 place = place
+                    .child(stands.absolute().inset_0())
                     .on_drag_move(move |event, _, cx| follows.follow(Some(id.clone()), event, cx))
                     .when(lost, |el| el.opacity(0.4))
                     .when_some(outline, |el, outline| {

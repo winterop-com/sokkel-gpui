@@ -1,14 +1,100 @@
 //! Messages and code, whose text comes from someone else.
 
-use gpui::{SharedString, prelude::*};
-use sokkel_gpui::{MarkdownView, col};
+use gpui::{Entity, Focusable as _, SharedString, prelude::*};
+use sokkel_gpui::{CodeEditor, CodeEditorState, MarkPlace, MarkdownView, SharedDocument, col};
 
 use crate::{Test, stage};
 
-pub const TESTS: &[Test] = &[(
-    "a message nested deep is drawn in a small stack",
-    a_message_nested_deep_is_drawn,
-)];
+pub const TESTS: &[Test] = &[
+    (
+        "a message nested deep is drawn in a small stack",
+        a_message_nested_deep_is_drawn,
+    ),
+    ("code editor: two edit one document", two_edit_one_document),
+    ("code editor: a line is gone to", a_line_is_gone_to),
+];
+
+const MAC: bool = cfg!(target_os = "macos");
+const UNDO: &str = if MAC { "cmd-z" } else { "ctrl-z" };
+const REDO: &str = if MAC { "cmd-shift-z" } else { "ctrl-y" };
+const LINE: &str = if MAC { "cmd-alt-g" } else { "ctrl-alt-g" };
+
+/// Two editors of one document, one over the other.
+fn a_shared_document(
+    text: &'static str,
+) -> (
+    sokkel_gpui_testkit::Stage,
+    Entity<SharedDocument>,
+    [Entity<CodeEditorState>; 2],
+) {
+    let mut made = None;
+    let (mut stage, view) = stage(None::<[Entity<CodeEditorState>; 2]>, |states, _, _| {
+        let editors = states.iter().flatten().zip(["Pane", "Window"]);
+        col().children(editors.map(|(state, name)| {
+            CodeEditor::new(state, name)
+                .search(true)
+                .phrases([("Go to line", "Gå til linje")])
+        }))
+    });
+    stage.update(|window, cx| {
+        let doc = cx.new(|_| SharedDocument::new(text));
+        let states = [0, 1].map(|_| cx.new(|cx| CodeEditorState::shared(&doc, window, cx)));
+        view.update(cx, |view, cx| {
+            view.state = Some(states.clone());
+            cx.notify();
+        });
+        made = Some((doc, states));
+    });
+    stage.settle();
+    let (doc, states) = made.expect("made above");
+    (stage, doc, states)
+}
+
+fn two_edit_one_document() {
+    let (mut stage, doc, [pane, window]) = a_shared_document("port: 80\nhost: harbor\n");
+    let texts = |stage: &mut sokkel_gpui_testkit::Stage| {
+        stage.update(|_, cx| [doc.read(cx).text(), pane.read(cx).text(cx), window.read(cx).text(cx)])
+    };
+    stage.update(|win, cx| {
+        window.update(cx, |state, cx| state.reveal(&MarkPlace::Line(2), win, cx));
+        pane.update(cx, |state, cx| state.reveal(&MarkPlace::Line(1), win, cx));
+    });
+    stage.keys("end");
+    let before = stage.update(|_, cx| window.read(cx).selected_range(cx));
+    stage.type_text("80");
+    assert_eq!(texts(&mut stage), ["port: 8080\nhost: harbor\n"; 3]);
+    let after = stage.update(|_, cx| window.read(cx).selected_range(cx));
+    assert_eq!(after, before.start + 2..before.end + 2, "its own place moved along");
+
+    // what one typed the other takes back
+    stage.update(|win, cx| window.update(cx, |state, cx| win.focus(&state.focus_handle(cx), cx)));
+    stage.keys(UNDO);
+    assert_eq!(texts(&mut stage), ["port: 80\nhost: harbor\n"; 3]);
+    stage.update(|_, cx| assert_eq!(window.read(cx).selected_range(cx), 8..8));
+    stage.keys(REDO);
+    assert_eq!(texts(&mut stage), ["port: 8080\nhost: harbor\n"; 3]);
+
+    stage.update(|_, cx| doc.update(cx, |doc, cx| doc.set_text("port: 1", cx)));
+    stage.keys(UNDO);
+    assert_eq!(texts(&mut stage), ["port: 1"; 3]);
+}
+
+fn a_line_is_gone_to() {
+    let (mut stage, _, [pane, _]) = a_shared_document("one\ntwo\nthree\nfour");
+    stage.update(|win, cx| win.focus(&pane.focus_handle(cx), cx));
+    stage.keys(LINE);
+    assert!(stage.has("Gå til linje"), "the bar in the app's words");
+    stage.type_text("3:2");
+    stage.keys("enter");
+    assert!(!stage.has("Gå til linje"));
+    stage.update(|win, cx| {
+        assert_eq!(pane.read(cx).selected_range(cx), 10..10);
+        assert!(pane.focus_handle(cx).is_focused(win));
+    });
+    stage.keys(LINE);
+    stage.keys("escape");
+    assert!(!stage.has("Gå til linje"));
+}
 
 fn a_message_nested_deep_is_drawn() {
     // the main thread has 8 MB on a Mac and on Linux, and an app has views of its own around the message
@@ -18,6 +104,7 @@ fn a_message_nested_deep_is_drawn() {
             "- ".repeat(400) + "juniper",
             "> - ".repeat(200) + "larkspur",
             "<blockquote>".repeat(400) + "nightly-export",
+            format!("${}x{}$", "{\\sqrt".repeat(400), "}".repeat(400)),
             "*a **b ".repeat(400),
         ];
         let (mut stage, _) = stage(deep, |deep, _, _| {

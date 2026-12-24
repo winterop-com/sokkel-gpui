@@ -5,11 +5,14 @@
 //! The app keeps a [`CodeEditorState`] and hears [`CodeEditorEvent`]s from it.
 
 mod find;
+mod line;
 mod offers;
 mod paint;
 mod popup;
+mod shared;
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 use std::time::Duration;
@@ -22,12 +25,13 @@ use gpui::{
 use gpui_base::input::{
     Editor, EditorState, Enter, Escape, GutterColumn, IndentInline, InputAccessibility, InputEditorStyle, InputEvent,
     InputHitArea, LineDecorationCollection, MoveDown, MovePageDown, MovePageUp, MoveUp, OutdentInline, RangeDecoration,
-    RangeDecorationCollection, RangeDecorationStyle, RopeExt as _, Search, TextDecoration, TextDecorationCollection,
-    ToggleCodeActions,
+    RangeDecorationCollection, RangeDecorationStyle, Redo, RopeExt as _, Search, TextDecoration,
+    TextDecorationCollection, ToggleCodeActions, Undo,
 };
 use serde_json::Value;
 
 pub use offers::{CodeCompletion, CompletionKind};
+pub use shared::{SharedDocument, SharedDocumentChange};
 
 use super::code::check::{self, Rules};
 use super::code::document::{self, ReadDocument};
@@ -38,9 +42,11 @@ use crate::{
     word,
 };
 use find::Find;
+use line::GoTo;
 use offers::{Complete, Item, Sources};
 use paint::{Highlighter, Inks, Numbers, Reading, Washes};
 use popup::Tip;
+use shared::Edit;
 
 /// A document longer than this many bytes is neither colored nor folded, nor read and checked.
 pub(in crate::widgets::chat) const LARGE_DOCUMENT: usize = 1_000_000;
@@ -181,6 +187,7 @@ struct Config {
     indent_guides: bool,
     max_height: Option<Pixels>,
     invalid: bool,
+    phrases: Rc<HashMap<SharedString, SharedString>>,
 }
 
 impl Default for Config {
@@ -211,6 +218,7 @@ impl Default for Config {
             indent_guides: false,
             max_height: None,
             invalid: false,
+            phrases: Rc::default(),
         }
     }
 }
@@ -331,7 +339,11 @@ pub struct CodeEditorState {
     open: Option<Open>,
     snippet: Option<Snippet>,
     find: Option<Find>,
+    line: Option<GoTo>,
     said: Option<Said>,
+    /// The document it edits together with others, and whether it was the last to be typed in.
+    shared: Option<Entity<SharedDocument>>,
+    focused: bool,
     /// What was selected as Escape was pressed with nothing open: the next Tab moves on instead of
     /// indenting, unless the caret moves first.
     leaving: Option<Range<usize>>,
@@ -343,7 +355,7 @@ pub struct CodeEditorState {
     /// The text's laid-out height.
     height: Rc<Cell<Pixels>>,
     drawn: Drawn,
-    _heard: [Subscription; 2],
+    _heard: Vec<Subscription>,
 }
 
 impl EventEmitter<CodeEditorEvent> for CodeEditorState {}
@@ -382,7 +394,7 @@ impl CodeEditorState {
             ),
             ground: None,
         });
-        let heard = [
+        let heard = vec![
             cx.subscribe_in(&editor, window, Self::heard),
             cx.observe(&editor, |this, _, cx| this.moved(cx)),
         ];
@@ -399,7 +411,10 @@ impl CodeEditorState {
             open: None,
             snippet: None,
             find: None,
+            line: None,
             said: None,
+            shared: None,
+            focused: false,
             leaving: None,
             quieted: false,
             held: false,
@@ -410,13 +425,73 @@ impl CodeEditorState {
         }
     }
 
+    /// An editor of a document other editors edit too, opened at the caret the last one left.
+    pub fn shared(doc: &Entity<SharedDocument>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let (text, selection) = {
+            let doc = doc.read(cx);
+            (doc.text(), doc.selection())
+        };
+        let mut this = Self::new(text, window, cx);
+        this.select(selection, cx);
+        this._heard.push(
+            cx.subscribe_in(doc, window, |this, _, _: &SharedDocumentChange, window, cx| {
+                this.follow_shared(window, cx)
+            }),
+        );
+        this.shared = Some(doc.clone());
+        this
+    }
+
+    /// Takes over what the document was made into elsewhere: only the span that differs, so the
+    /// caret, the folds and the scroll stay.
+    fn follow_shared(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(doc) = &self.shared else { return };
+        let text = doc.read(cx).text();
+        let Some(edit) = Edit::between(&self.editor.read(cx).value(), &text) else {
+            return;
+        };
+        self.quiet(cx);
+        self.editor.update(cx, |editor, cx| {
+            let scroll = editor.scroll_offset();
+            let kept = editor.selections().into_iter();
+            let kept = kept
+                .map(|(range, reversed)| (edit.moved(range.start)..edit.moved(range.end), reversed))
+                .collect();
+            editor.set_selected_range(edit.range(), cx);
+            editor.replace(edit.come.clone(), window, cx);
+            editor.set_selections(kept, cx);
+            editor.set_scroll_offset(scroll, cx);
+        });
+    }
+
+    /// Undoes or does again in the document's one history, the caret where it then was.
+    fn step_shared(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(doc) = self.shared.clone().filter(|_| !self.config.read_only) else {
+            return;
+        };
+        let stepped = doc.update(cx, |doc, cx| if back { doc.undo(cx) } else { doc.redo(cx) });
+        if stepped {
+            self.follow_shared(window, cx);
+            self.select(doc.read(cx).selection(), cx);
+        }
+    }
+
+    /// One of the editor's own words, in the app's.
+    fn phrase(&self, words: &'static str) -> SharedString {
+        self.config.phrases.get(words).cloned().unwrap_or(words.into())
+    }
+
     pub fn text(&self, cx: &App) -> SharedString {
         self.editor.read(cx).value()
     }
 
-    /// Puts another text in, forgetting what was undone.
+    /// Puts another text in, forgetting what was undone; in every editor of a shared document.
     pub fn set_text(&mut self, text: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>) {
         let text: SharedString = text.into();
+        if let Some(doc) = &self.shared {
+            doc.update(cx, |doc, cx| doc.set_text(text, cx));
+            return;
+        }
         self.editor
             .update(cx, |editor, cx| editor.set_value(text.clone(), window, cx));
         self.reading.borrow_mut().read(text.to_string());
@@ -578,6 +653,10 @@ impl CodeEditorState {
                     return;
                 }
                 self.reading.borrow_mut().read(text.to_string());
+                if let Some(doc) = &self.shared {
+                    let selected = self.editor.read(cx).selected_range();
+                    doc.update(cx, |doc, cx| doc.edited(&text, selected, cx));
+                }
                 if let Some(snippet) = &mut self.snippet {
                     let grown = text.len() as isize - snippet.length as isize;
                     snippet.length = text.len();
@@ -596,8 +675,12 @@ impl CodeEditorState {
                 cx.emit(CodeEditorEvent::Change);
                 cx.notify();
             }
-            InputEvent::Focus => cx.emit(CodeEditorEvent::Focus),
+            InputEvent::Focus => {
+                self.focused = true;
+                cx.emit(CodeEditorEvent::Focus);
+            }
             InputEvent::Blur => {
+                self.focused = false;
                 self.open = None;
                 self.leaving = None;
                 cx.emit(CodeEditorEvent::Blur);
@@ -622,6 +705,14 @@ impl CodeEditorState {
                 self.open = None;
             }
             self.leave_snippet(cx);
+        }
+        if let Some(doc) = self.shared.as_ref().filter(|_| self.focused) {
+            let editor = self.editor.read(cx);
+            let selected = editor.selected_range();
+            // after an edit the document hears of that first
+            if *editor.text() == *doc.read(cx).text().as_ref() {
+                doc.update(cx, |doc, _| doc.select(selected));
+            }
         }
         cx.notify();
     }
@@ -808,6 +899,7 @@ impl CodeEditorState {
             (true, true, true) if point && self.config.folding => self.fold_all(false, cx),
             (false, shift, false) if key == "f3" && self.find.is_some() => self.go(!shift, cx),
             (true, shift, false) if key == "g" && self.find.is_some() => self.go(!shift, cx),
+            (true, false, true) if key == "g" && self.config.search => self.open_line(window, cx),
             (false, false, false) if key == "escape" && self.finding() => self.close_search(window, cx),
             _ => return false,
         }
@@ -1377,7 +1469,7 @@ impl CodeEditor {
         language_words: bool;
         /// As which version of YAML a plain `yes` or `010` is read.
         yaml_version: YamlVersion;
-        /// Mod+F opens a bar to find and replace.
+        /// Mod+F opens a bar to find and replace, and Mod+Alt+G one that goes to a line.
         search: bool;
         folding: bool;
         /// Brackets colored by how deep they stand.
@@ -1388,6 +1480,17 @@ impl CodeEditor {
 
     pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
         self.config.placeholder = words.into();
+        self
+    }
+
+    /// The words of the editor's own bars by their English text, `Find` or `replace all`, as the
+    /// app says them.
+    pub fn phrases<A: Into<SharedString>, B: Into<SharedString>>(
+        mut self,
+        words: impl IntoIterator<Item = (A, B)>,
+    ) -> Self {
+        let words = words.into_iter().map(|(english, own)| (english.into(), own.into()));
+        self.config.phrases = Rc::new(words.collect());
         self
     }
 
@@ -1561,6 +1664,7 @@ impl RenderOnce for CodeEditor {
             Vec::new()
         };
         let bar = find::bar(&state, &t, window, cx);
+        let line_bar = line::bar(&state, &t, window, cx);
         let fold_ink = ["rest", "hover"].map(|state| {
             let paint = t.paint(&format!("code-editor.base.{state}.foldGutter"));
             paint.ink.unwrap_or(t.color("muted-foreground"))
@@ -1654,6 +1758,7 @@ impl RenderOnce for CodeEditor {
             )
             .children(bar)
             .child(area)
+            .children(line_bar)
             .when_some(paint.ring.filter(|_| !pane), |el, (color, width)| {
                 el.child(ring(
                     crate::Outline {
@@ -1722,7 +1827,10 @@ impl RenderOnce for CodeEditor {
                 let state = state.clone();
                 move |_: &Escape, window, cx| {
                     let typing = state.focus_handle(cx).is_focused(window);
-                    if typing && state.update(cx, |state, cx| state.escape(cx)) {
+                    let taken = state.update(cx, |state, cx| {
+                        (typing && state.escape(cx)) || state.close_line(window, cx)
+                    });
+                    if taken {
                         cx.stop_propagation();
                     } else if state.read(cx).finding() {
                         cx.stop_propagation();
@@ -1745,6 +1853,24 @@ impl RenderOnce for CodeEditor {
                     let typing = state.focus_handle(cx).is_focused(window);
                     if typing && state.update(cx, |state, cx| state.tab(true, window, cx)) {
                         cx.stop_propagation();
+                    }
+                }
+            })
+            .capture_action({
+                let state = state.clone();
+                move |_: &Undo, window, cx| {
+                    if state.focus_handle(cx).is_focused(window) && state.read(cx).shared.is_some() {
+                        cx.stop_propagation();
+                        state.update(cx, |state, cx| state.step_shared(true, window, cx));
+                    }
+                }
+            })
+            .capture_action({
+                let state = state.clone();
+                move |_: &Redo, window, cx| {
+                    if state.focus_handle(cx).is_focused(window) && state.read(cx).shared.is_some() {
+                        cx.stop_propagation();
+                        state.update(cx, |state, cx| state.step_shared(false, window, cx));
                     }
                 }
             })

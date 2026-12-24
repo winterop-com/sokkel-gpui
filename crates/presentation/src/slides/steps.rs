@@ -6,7 +6,8 @@ use sokkel_gpui::{PaintExt, TextRole, Weight, col, noted, row, tokens};
 use super::{Header, ROOM, slide_frame};
 use crate::SlideView;
 use crate::lines::Lines;
-use crate::motion::{eased, mixed};
+use crate::motion::mixed;
+use sokkel_gpui::eased;
 
 /// How the steps after the current one are drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

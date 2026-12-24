@@ -7,11 +7,12 @@ use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
 use super::clock_format;
 use super::{DayPicker, TimeField};
-use crate::dates::format_time;
+use crate::dates::{format_time, medium_day, short_day};
 use crate::widgets::values::Change;
 use crate::{
     Align, Button, ControlSize, Day, Fielded, PaintExt, Place, Popover, RequiredMark, Side, TextExt, TextRole,
-    TimeFormat, Typed, Weight, col, focus, icons, phrase, popup_surface, probe, ring, row, tokens, word,
+    TimeFormat, Typed, Weight, col, focus, icons, locale, phrase, popup_surface, probe, ring, row, spinner, tokens,
+    word,
 };
 
 /// A day at a time of day, `HH:mm`.
@@ -176,14 +177,19 @@ fn span_label(from: &DayTime, to: &DayTime, format: &TimeFormat, cx: &App) -> Sh
         |from: String, to: String| phrase(cx, "timeRange.between", &[("from", from.into()), ("to", to.into())]);
     let time = |moment: &DayTime| format_time(&moment.time, format);
     if from.time == "00:00" && to.time == "00:00" {
-        return between(from.day.short(), to.day.medium());
+        return between(short_day(from.day, locale(cx)), medium_day(to.day, locale(cx)));
     }
     if from.day == to.day {
-        return format!("{}, {}", from.day.medium(), between(time(from), time(to))).into();
+        return format!(
+            "{}, {}",
+            medium_day(from.day, locale(cx)),
+            between(time(from), time(to))
+        )
+        .into();
     }
     between(
-        format!("{}, {}", from.day.short(), time(from)),
-        format!("{}, {}", to.day.medium(), time(to)),
+        format!("{}, {}", short_day(from.day, locale(cx)), time(from)),
+        format!("{}, {}", medium_day(to.day, locale(cx)), time(to)),
     )
 }
 
@@ -218,6 +224,7 @@ pub struct TimeRangePicker {
     value: TimeRange,
     presets: Vec<RangePreset>,
     month: Option<Day>,
+    loading: bool,
     today: Option<Day>,
     limits: Limits,
     times: bool,
@@ -235,6 +242,7 @@ impl TimeRangePicker {
             value: TimeRange::preset("24h"),
             presets: RangePreset::defaults(),
             month: None,
+            loading: false,
             today: None,
             limits: Limits::default(),
             times: false,
@@ -254,6 +262,12 @@ impl TimeRangePicker {
 
     pub fn presets(mut self, presets: impl IntoIterator<Item = RangePreset>) -> Self {
         self.presets = presets.into_iter().collect();
+        self
+    }
+
+    /// The calendar is not to be had yet: a spinner stands in its place.
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.loading = loading;
         self
     }
 
@@ -335,7 +349,7 @@ impl RenderOnce for TimeRangePicker {
         };
         let today = self.today.unwrap_or_else(|| crate::today(cx));
         let (limits, month, value, presets) = (self.limits, self.month, self.value, self.presets);
-        let (times, twelve) = (self.times, self.twelve);
+        let (times, twelve, loading) = (self.times, self.twelve, self.loading);
         let change = self.change.unwrap_or_else(|| Rc::new(|_, _, _| {}));
         let button = ElementId::from((self.id.clone(), "trigger"));
         Popover::new(self.id)
@@ -443,6 +457,14 @@ impl RenderOnce for TimeRangePicker {
                                 .map(|most| phrase(cx, "timeRange.longest", &[("count", most.into())])),
                         );
                     let spans = draft.clone();
+                    let spinner = loading.then(|| {
+                        row()
+                            .w(px(424.0))
+                            .h(px(288.0))
+                            .justify_center()
+                            .text_color(t.color("muted-foreground"))
+                            .child(spinner("spinner", px(16.0)))
+                    });
                     let calendar = DayPicker::new("days", today, move |day, _, cx| {
                         spans.update(cx, |draft, cx| {
                             draft.span = limits.press(draft.span, *day);
@@ -492,7 +514,14 @@ impl RenderOnce for TimeRangePicker {
                                 }
                             }),
                     );
-                    col().child(heading).child(calendar).children(ends).child(foot)
+                    col()
+                        .child(heading)
+                        .map(|el| match spinner {
+                            Some(spinner) => el.child(spinner),
+                            None => el.child(calendar),
+                        })
+                        .children(ends)
+                        .child(foot)
                 });
                 popup_surface(&t)
                     .flex_row()

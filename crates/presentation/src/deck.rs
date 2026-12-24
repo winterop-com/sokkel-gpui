@@ -14,11 +14,11 @@ use sokkel_gpui::{
     icons, phrase, probe, ring, row, seconds::format_length, spoken, tokens, tracked, within, word,
 };
 
-use crate::motion::eased;
 use crate::presenter_window;
 use crate::stage::{SLIDE_HEIGHT, SLIDE_WIDTH};
 use crate::stops::{DeckAct, DrawSlide, Stops, caption_at, cue_at, cue_seek, drawn, keyed};
 use crate::{DeckCaption, DeckCue, DeckSlide, DeckStop, SlideView, Stage};
+use sokkel_gpui::eased;
 
 /// From this width the presenter's notes stand beside the slide, not under it.
 const WIDE: Pixels = px(768.0);

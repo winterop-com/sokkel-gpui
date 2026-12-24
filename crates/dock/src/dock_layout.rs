@@ -8,6 +8,7 @@ use gpui::{
     MouseUpEvent, Orientation, Pixels, Point, Role, SharedString, Size, Stateful, Subscription, WeakEntity, Window,
     canvas, container_query, div, point, prelude::*, px,
 };
+use sokkel_gpui::memory::{keep, kept};
 use sokkel_gpui::parts::keep_focus;
 use sokkel_gpui::{
     ControlSize, DragData, DragPreview, Icon, IconButton, MenuAction, MenuItem, Paint, PaintExt, PaneTab, PaneTabs,
@@ -87,6 +88,7 @@ pub struct DockLayout {
     default_value: Option<DockLayoutInput>,
     change: Option<Change>,
     span: DockBottomSpan,
+    remember: Option<String>,
     documents: Vec<AnyElement>,
 }
 
@@ -99,6 +101,7 @@ impl DockLayout {
             default_value: None,
             change: None,
             span: DockBottomSpan::default(),
+            remember: None,
             documents: Vec::new(),
         }
     }
@@ -106,6 +109,14 @@ impl DockLayout {
     /// The layout, held by the app; without it the part holds its own.
     pub fn value(mut self, value: impl Into<DockLayoutInput>) -> Self {
         self.value = Some(value.into());
+        self
+    }
+
+    /// Remembers the layout under a name while the app holds none, over the one it starts with:
+    /// every dock layout of the name shows it, and the app's
+    /// [`set_memory`](sokkel_gpui::set_memory) keeps it between runs.
+    pub fn remember(mut self, name: impl std::fmt::Display) -> Self {
+        self.remember = Some(format!("dock-layout.{name}"));
         self
     }
 
@@ -241,7 +252,12 @@ impl RenderOnce for DockLayout {
         let t = tokens(window, cx);
         let state = window.use_keyed_state((self.id.clone(), "dock"), cx, DockState::new);
         let ids: Vec<&str> = self.panels.iter().map(|panel| panel.id.as_ref()).collect();
-        let own = state.read(cx).own.as_ref().map(DockLayoutInput::from);
+        let remember = self.remember.filter(|_| self.value.is_none());
+        let kept = remember.as_ref().and_then(|name| kept(name, cx));
+        let own = match kept.and_then(|kept| serde_json::from_str(&kept).ok()) {
+            Some(kept) => Some(kept),
+            None => state.read(cx).own.as_ref().map(DockLayoutInput::from),
+        };
         let layout = dock_layout(
             self.value.as_ref().or(own.as_ref()).or(self.default_value.as_ref()),
             &ids,
@@ -265,6 +281,11 @@ impl RenderOnce for DockLayout {
                 }
                 cx.notify();
             });
+            if let Some(name) = &remember
+                && let Ok(layout) = serde_json::to_string(&next)
+            {
+                keep(name, layout, cx);
+            }
             if let Some(change) = &change {
                 change(&next, window, cx);
             }

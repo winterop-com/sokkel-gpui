@@ -191,6 +191,10 @@ pub fn stories() -> Vec<Story> {
                 s.press_at(point(px(200.0), px(140.0)), 1);
                 s.keys("cmd-.");
             })
+            .act("line", |s| {
+                s.press_at(point(px(200.0), px(140.0)), 1);
+                s.keys("cmd-alt-g");
+            })
             .act("find", |s| {
                 s.press_at(point(px(200.0), px(140.0)), 1);
                 s.keys("cmd-f");

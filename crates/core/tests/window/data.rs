@@ -83,6 +83,10 @@ pub const TESTS: &[Test] = &[
         "task: its question goes with its action",
         a_question_goes_with_its_action,
     ),
+    (
+        "tree: a name refused later is kept open",
+        a_name_refused_later_is_kept_open,
+    ),
 ];
 
 /// What an app keeps of a list: its keys, and the moves it was told of.
@@ -847,4 +851,38 @@ fn a_title_holds_a_line_break() {
     });
     // measured once the width is known, where gpui panics on a break
     stage.settle();
+}
+
+fn a_name_refused_later_is_kept_open() {
+    let (mut stage, view) = stage(0, |_, _, cx| {
+        let view = cx.entity();
+        Tree::new("tree", "Jobs", vec![TreeNode::new("intake", "Intake")]).on_rename_later(move |to, _, cx| {
+            view.update(cx, |view, _| view.state += 1);
+            let taken = to.name.as_ref() == "Harbor";
+            cx.spawn(async move |cx| {
+                cx.background_executor().timer(std::time::Duration::from_secs(1)).await;
+                if taken {
+                    Err("That name is taken.".into())
+                } else {
+                    Ok(())
+                }
+            })
+        })
+    });
+    stage.keys("tab f2");
+    stage.type_text("Harbor");
+    stage.keys("enter enter");
+    stage.update(|_, cx| assert_eq!(view.read(cx).state, 1, "asked once"));
+    stage.advance(std::time::Duration::from_secs(1));
+    assert!(
+        stage.heard().iter().any(|said| said == "That name is taken."),
+        "{:?}",
+        stage.heard()
+    );
+    stage.type_text("s");
+    stage.keys("enter");
+    stage.advance(std::time::Duration::from_secs(1));
+    stage.keys("f2");
+    stage.keys("escape");
+    stage.update(|_, cx| assert_eq!(view.read(cx).state, 2));
 }

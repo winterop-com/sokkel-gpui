@@ -22,9 +22,9 @@ The parts an app stands in. Built unless a line says what is missing.
 - notification-inbox: built.
 - tour: built; a step's target is a part marked with `tour_target`. One out of sight is scrolled to in every `scroll_area` around it;
   a scrolling box of the app's own is named with `scrolls_in`.
-- refresh-control: built; it refreshes by itself on its interval, also in a window that is hidden, which gpui does not tell of.
+- refresh-control: built. A window of which nothing is to be seen does not refresh by itself; one that fell due runs as the window is seen again.
 - detail-pane: built. `DetailPane` takes no id: it holds nothing itself.
-- no-access: built.
+- no-access: built. The web's `desktop` is the window's own to say ([desktop.md](../desktop.md)).
 - service-notice: built.
 
 Beside the parts: `Shell` with its phone layout (drawer, sheet, panel strip, place tabs), `ShellPage`,

@@ -1,7 +1,7 @@
 use gpui::{AnyView, App, Context, Render, Window, prelude::*, px};
 use sokkel_gpui::{Day, DayTime, RangePreset, TimeRange, TimeRangePicker, row};
 
-use crate::{Story, page};
+use crate::{Story, page, still};
 
 fn day(text: &str) -> Day {
     Day::parse(text).expect("a day")
@@ -93,6 +93,17 @@ pub fn stories() -> Vec<Story> {
             })
             .into()
         }),
+        Story::new("Time range picker", "Loading", (760.0, 480.0), |_, cx| {
+            still(cx, |_, _| {
+                row().w_full().justify_end().child(
+                    TimeRangePicker::new("range")
+                        .value(TimeRange::preset("7d"))
+                        .loading(true)
+                        .default_open(true),
+                )
+            })
+        })
+        .light_only(),
         Story::new("Time range picker", "Limits", (760.0, 480.0), |_, cx| {
             ranges(TimeRange::preset("24h"), false, true, cx)
         })

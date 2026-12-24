@@ -6,8 +6,9 @@ use std::rc::Rc;
 
 use gpui::{App, SharedString};
 
-use crate::numbers::locale_number;
-use crate::{Day, Icon, SelectOption, phrase, word};
+use crate::dates::short_day;
+use crate::numbers::number;
+use crate::{Day, Icon, SelectOption, locale, phrase, word};
 
 /// What a field holds, which decides the operators it offers and the editor it opens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -338,9 +339,9 @@ pub(super) fn said_options(labels: &[SharedString], more: &str, cx: &App) -> Opt
     }
 }
 
-fn said_number(value: &str, unit: Option<&SharedString>) -> SharedString {
+fn said_number(value: &str, unit: Option<&SharedString>, cx: &App) -> SharedString {
     let said = value.trim().parse::<f64>().ok().filter(|number| number.is_finite());
-    let said = said.map_or_else(|| value.to_owned(), locale_number);
+    let said = said.map_or_else(|| value.to_owned(), |said| number(said, cx));
     match unit {
         Some(unit) => format!("{said} {unit}").into(),
         None => said.into(),
@@ -357,8 +358,10 @@ pub(super) fn said_filter<R>(
     use FilterOperator::*;
     let one = |value: &str| match (&field.format, field.kind) {
         (Some(format), _) => format(value),
-        (_, FilterType::Date) => Day::parse(value).map_or_else(|| value.to_owned().into(), |day| day.short().into()),
-        (_, FilterType::Number) => said_number(value, field.unit.as_ref()),
+        (_, FilterType::Date) => {
+            Day::parse(value).map_or_else(|| value.to_owned().into(), |day| short_day(day, locale(cx)).into())
+        }
+        (_, FilterType::Number) => said_number(value, field.unit.as_ref(), cx),
         _ => value.to_owned().into(),
     };
     match filter.operator {
@@ -393,7 +396,7 @@ pub(super) fn said_filter<R>(
                 (from, to) => {
                     // a range of numbers says its unit once, at its end
                     let start = match field.kind {
-                        FilterType::Number if field.format.is_none() => said_number(from, None),
+                        FilterType::Number if field.format.is_none() => said_number(from, None, cx),
                         _ => one(from),
                     };
                     let ends = [("from", start.into()), ("to", one(to).into())];

@@ -6,7 +6,7 @@ use sokkel_gpui::{PaintExt, TextRole, Weight, col, icons, row, tokens, word};
 use super::{Header, ROOM, slide_frame};
 use crate::SlideView;
 use crate::lines::Lines;
-use crate::motion::eased;
+use sokkel_gpui::eased;
 
 const ARROW: f32 = 48.0;
 const GAP: f32 = 24.0;

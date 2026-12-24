@@ -323,10 +323,8 @@ impl MapPart for PointLayer {
                     room.origin - point(px(NAME_ROOM.0 - NAME_ROOM.1), px(0.0)),
                     room.bottom_right() + point(px(NAME_ROOM.0 - NAME_ROOM.1), px(0.0)),
                 );
-                if must || ends_on_earth {
-                    if frame.take(room, must) {
-                        tags.push((tag, place));
-                    }
+                if (must || ends_on_earth) && frame.take(room, must) {
+                    tags.push((tag, place));
                 }
             }
         }

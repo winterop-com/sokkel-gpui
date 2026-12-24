@@ -137,6 +137,11 @@ impl<V: Demo> Hand<V> {
         move |_, window, cx| act(window, cx)
     }
 
+    /// Reads something off the app where only the handler's room is at hand, as in a search.
+    pub fn read<T>(&self, cx: &App, read: impl FnOnce(&V) -> T) -> Option<T> {
+        self.0.upgrade().map(|app| read(app.read(cx)))
+    }
+
     /// Goes to an address of the app.
     pub fn go(&self, path: impl Into<String>) -> impl Fn(&mut Window, &mut App) + Clone + 'static {
         let path = path.into();

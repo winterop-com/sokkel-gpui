@@ -25,6 +25,7 @@ reaches the web and the desktop alike.
 | [`sokkel-gpui-media`](crates/media) | Playback and clip timelines, camera walls and detections. |
 | [`sokkel-gpui-presentation`](crates/presentation) | Slides, decks and titles over a picture. |
 | [`sokkel-gpui-scene`](crates/scene) | A 3D scene with its camera, gizmos and tools. |
+| [`sokkel-gpui-tracking`](crates/tracking) | What a tracking console follows, read from its feeds: aircraft, vessels, satellites, network flows, incidents and server checks, live or simulated. |
 | [`sokkel-gpui-testkit`](crates/testkit) | Draws a view without a window and compares pictures. |
 
 An add-on depends on the core only, never on another add-on. [`docs/parts`](docs/parts) says of every part whether it

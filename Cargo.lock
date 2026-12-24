@@ -675,6 +675,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "chrono"
+version = "0.4.46"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
+dependencies = [
+ "num-traits",
+ "serde",
+]
+
+[[package]]
 name = "ciborium"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4812,6 +4822,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sgp4"
+version = "2.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9467b9a7be8485ed8be0f336d399c8f32c0fcd60686e7dd2ed3dab75c9a73eb3"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "sha1_smol"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5080,6 +5101,21 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "image",
+ "sokkel-gpui",
+]
+
+[[package]]
+name = "sokkel-gpui-tracking"
+version = "0.46.0"
+dependencies = [
+ "anyhow",
+ "futures-lite",
+ "gpui",
+ "jiff 1.1.1",
+ "regex",
+ "serde_json",
+ "sgp4",
+ "smol",
  "sokkel-gpui",
 ]
 

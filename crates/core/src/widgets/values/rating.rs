@@ -179,7 +179,7 @@ impl RenderOnce for Rating {
                 .child(probe(name))
         });
         let stars = stars.collect::<Vec<_>>();
-        let id = self.id.clone();
+        let (id, label) = (self.id.clone(), self.label.clone());
         let group = row()
             .id(self.id)
             .role(Role::RadioGroup)
@@ -191,6 +191,6 @@ impl RenderOnce for Rating {
             .when(shut, |g| g.opacity(t.number("disabled-opacity")))
             .when(!shut, |g| g.on_key_down(keys))
             .children(stars);
-        explain(&id, self.reason, div().max_w_full().child(group), window, cx)
+        explain((&id, &label), self.reason, div().max_w_full().child(group), window, cx)
     }
 }

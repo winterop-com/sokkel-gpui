@@ -13,7 +13,7 @@ The parts an app stands in. Built unless a line says what is missing.
 - rail: built.
 - top-bar: built.
 - status-line: built.
-- sub-nav: built; a fold is not said by a live region.
+- sub-nav: built.
 - shell-panel: built.
 - command-palette: built. `PaletteSearch` puts what the app finds under the commands; a `Shell` takes it through `palette(|palette| palette.search(..))`. A command that answers later is a `Task`, which the palette drops when it lets it go.
 - toast: built. It is swiped away with the pointer, down or toward the end; gpui tells of no finger apart from it.
@@ -38,3 +38,11 @@ gpui leaves the focus on a thing that is drawn no more, and the keys then reach 
 goes to the start of the page; a part whose own things go away (tabs, tags, rows) calls `parts::keep_focus`.
 
 With `Shell::traffic_lights` the rail's head and the top bar move the window and a double click on them zooms it.
+
+## Saying things as they happen
+
+gpui names no live region, but its elements write their own AccessKit node, and AccessKit announces a live one.
+`spoken(id, words)` is that: words said as they appear and as they change, `.urgent(true)` over what is being read,
+`.changes()` for a line that is always there, `.around(el)` for words that are drawn. A part gives it what the web's
+live region says; `Stage::heard` tells a test what was said. `noted(el, |node| ..)` writes what else gpui has no
+method for, such as that a list is read only.

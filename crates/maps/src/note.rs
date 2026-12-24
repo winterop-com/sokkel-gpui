@@ -1,7 +1,7 @@
 //! A short instruction or state over a map (sokkel-design `parts/map-note`).
 
 use gpui::{App, Role, SharedString, Window, div, prelude::*, px};
-use sokkel_gpui::{Icon, TextExt, TextRole};
+use sokkel_gpui::{Icon, TextExt, TextRole, spoken};
 
 use crate::control::plate;
 use crate::{Drawn, MapCorner, MapFrame, MapPart};
@@ -42,7 +42,6 @@ impl MapPart for MapNote {
         let note = plate(t.paint("map-note.base.rest.note"), t.radius("control"), t)
             .id("note")
             .role(Role::Status)
-            .aria_label(self.text.clone())
             .flex()
             .items_center()
             .gap(px(6.0))
@@ -56,7 +55,11 @@ impl MapPart for MapNote {
                     None => icon,
                 })
             })
-            .child(div().min_w_0().child(self.text));
+            .child(
+                div()
+                    .min_w_0()
+                    .child(spoken("said", self.text.clone()).around(self.text)),
+            );
         Drawn::new().corner(self.corner, note)
     }
 }

@@ -21,7 +21,7 @@
 - agenda: built.
 - series-scope-dialog: built.
 - departure-board: built. The operator is a text, not a mark of the app's.
-- run-timeline: built. A shift by the keys is not said to a screen reader, as gpui has no live region, and a finger drags at once.
+- run-timeline: built. A finger drags at once.
 - countdown: built.
 - alert-ticker: built.
 - asset-grid: built. A field that takes an asset goes by the asset's own kind (`DragData::what`).

@@ -12,7 +12,7 @@ use sokkel_gpui::parts::{nearest_toward, pressable};
 use sokkel_gpui::{
     Align, Button, ControlSize, Layer, Lead, Menu, MenuItem, PaintExt, Side, TextExt, TextRole, Tokens, col, focus,
     focus_inside, focus_outline, held_focus, icons, in_the_dark, open_link, over_window, phrase, probe, ring, row,
-    spinner, tokens, word,
+    spinner, spoken, tokens, word,
 };
 
 use crate::control::Joined;
@@ -532,10 +532,7 @@ fn waiting(standing: Standing, state: &Entity<MapState>, t: &Tokens, cx: &App) -
         Standing::Shown => None,
         Standing::Waiting => Some(
             middle()
-                .id("loading")
-                .role(Role::Status)
-                .aria_label(word(cx, "map.loading"))
-                .child(spinner("spinner", px(16.0)))
+                .child(spoken("loading", word(cx, "map.loading")).around(spinner("spinner", px(16.0))))
                 .into_any_element(),
         ),
         Standing::Failed => {

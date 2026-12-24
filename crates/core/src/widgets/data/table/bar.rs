@@ -3,13 +3,13 @@
 
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, Div, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Div, Role, SharedString, Text, Window, div, prelude::*, px};
 
 use super::{Mode, Sort, TablePage, TableView, View, ordered};
 use crate::{
     Align, Button, CheckboxField, ControlSize, IconButton, Menu, MenuItem, PaintExt, Place, Popover, SearchField,
     Segment, Segmented, Select, Side, TextExt, TextRole, Tokens, Weight, icons, phrase, popup_surface, row,
-    scroll_area, word,
+    scroll_area, spoken, word,
 };
 
 impl<R: 'static> View<R> {
@@ -31,7 +31,7 @@ impl<R: 'static> View<R> {
         t: &Tokens,
         window: &mut Window,
         cx: &mut App,
-    ) -> Option<Div> {
+    ) -> Option<AnyElement> {
         let table = &self.table;
         let state = self.state.read(cx);
         let (grid, stacked) = (self.is_grid(cx), state.stacked);
@@ -53,7 +53,12 @@ impl<R: 'static> View<R> {
                 .border_color(t.color("border"))
         };
         if table.selectable && !self.selected.is_empty() {
-            return Some(bar().children(self.draw_selection(window, cx)));
+            let chosen = bar()
+                .id("selection")
+                .role(Role::Group)
+                .aria_label(word(cx, "dataTable.selection"))
+                .children(self.draw_selection(window, cx));
+            return Some(chosen.into_any_element());
         }
         let own = self.search.as_ref().map(|search| {
             let field = SearchField::new(search);
@@ -92,12 +97,13 @@ impl<R: 'static> View<R> {
                     div()
                         .code_role(t, TextRole::Help)
                         .text_color(t.color("muted-foreground"))
-                        .child(count)
+                        .child(Text::new("count".into(), count))
                 }))
                 .when(sorts, |el| el.child(self.draw_sort(cx)))
                 .when(switch, |el| el.child(self.draw_switch(grid, cx)))
                 .when(hides, |el| el.child(self.draw_columns(cx)))
-                .children(under.map(|tools| row().w_full().child(tools))),
+                .children(under.map(|tools| row().w_full().child(tools)))
+                .into_any_element(),
         )
     }
 
@@ -126,7 +132,8 @@ impl<R: 'static> View<R> {
             phrase(cx, "dataTable.selected", &[("count", chosen.len().into())])
         };
         let t = crate::tokens(window, cx);
-        let mut inside = vec![div().weight(&t, Weight::Medium).child(said).into_any_element()];
+        let count = spoken("chosen", said.clone()).around(said);
+        let mut inside = vec![div().weight(&t, Weight::Medium).child(count).into_any_element()];
         if offers && (ours || table.select_pages.is_some()) {
             inside.push(
                 Button::new("every", phrase(cx, "dataTable.selectEvery", &[("count", every.into())]))

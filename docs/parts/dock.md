@@ -9,4 +9,3 @@
   - `DockLayoutValue` serializes in the web's shape. gpui has no store of its own, so the part does not remember a layout
     by its id: the app saves what `on_change` hands it and gives it back to `default_value` or `value`.
   - A finger does not pick a tab up by holding it; the pane's menu moves a panel there.
-  - gpui has no live region: where a carried panel stands is on an element of role `Status` that draws nothing.

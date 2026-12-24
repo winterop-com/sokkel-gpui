@@ -195,7 +195,7 @@ impl RenderOnce for VectorField {
                     .child(div().flex_1().min_w_0().child(number)),
             );
         }
-        let id = self.id.clone();
+        let (id, label) = (self.id.clone(), self.label.clone());
         let group = div()
             .id(self.id)
             .role(Role::Group)
@@ -206,6 +206,12 @@ impl RenderOnce for VectorField {
             .min_w_0()
             .gap(px(4.0))
             .children(axes);
-        explain(&id, self.reason, div().w_full().min_w_0().child(group), window, cx)
+        explain(
+            (&id, &label),
+            self.reason,
+            div().w_full().min_w_0().child(group),
+            window,
+            cx,
+        )
     }
 }

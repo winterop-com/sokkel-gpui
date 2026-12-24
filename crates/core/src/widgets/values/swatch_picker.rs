@@ -171,7 +171,7 @@ impl RenderOnce for SwatchPicker {
                 .child(probe(option.label))
         });
         let tiles = tiles.collect::<Vec<_>>();
-        let id = self.id.clone();
+        let (id, label) = (self.id.clone(), self.label.clone());
         let group = div().w_full().min_w_0().child(
             div()
                 .id(self.id)
@@ -185,6 +185,6 @@ impl RenderOnce for SwatchPicker {
                 .children(tiles)
                 .children((1..count).map(|_| cell().h_0())),
         );
-        explain(&id, self.reason, group, window, cx)
+        explain((&id, &label), self.reason, group, window, cx)
     }
 }

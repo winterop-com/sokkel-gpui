@@ -3,8 +3,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, Div, Entity, ExternalPaths, Hsla, KeyDownEvent, MouseButton, Pixels, Role,
-    SharedString, Window, div, prelude::*, px,
+    AnyElement, App, ClickEvent, Div, Entity, ExternalPaths, Hsla, KeyDownEvent, MouseButton, Pixels, SharedString,
+    Window, div, prelude::*, px,
 };
 
 use super::composer_files::ComposerAttachment;
@@ -14,7 +14,8 @@ use super::writing::{
 use crate::within::{Round, within};
 use crate::{
     BroughtFile, ButtonVariant, Chip, ChipSize, ChipTone, ControlSize, Dialog, DialogWidth, Icon, IconButton, Outline,
-    PaintExt, TextExt, TextRole, Tokens, Weight, col, dot, icons, live, own_width, ring, row, spinner, tokens, word,
+    PaintExt, TextExt, TextRole, Tokens, Weight, col, dot, icons, live, own_width, ring, row, spinner, spoken, tokens,
+    word,
 };
 
 /// How a composer lays out.
@@ -628,8 +629,6 @@ fn drop_overlay(wide: Option<(Hsla, Pixels)>, radius: Pixels, t: &Tokens, cx: &A
 fn strip(dictation: &Dictation, t: &Tokens, cx: &App) -> AnyElement {
     let muted = t.color("muted-foreground");
     let frame = row()
-        .id("strip")
-        .role(Role::Status)
         .flex_1()
         .min_w_0()
         .h(px(32.0))
@@ -639,9 +638,13 @@ fn strip(dictation: &Dictation, t: &Tokens, cx: &App) -> AnyElement {
     let Dictation::Recording { seconds, heard, levels } = dictation else {
         let words = word(cx, "composerDictation.transcribing");
         return frame
-            .aria_label(words.clone())
             .child(spinner("transcribing", px(16.0)))
-            .child(div().min_w_0().truncate().child(words))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .child(spoken("strip", words.clone()).around(words)),
+            )
             .into_any_element();
     };
     let listening = word(cx, "composerDictation.recording");
@@ -661,7 +664,7 @@ fn strip(dictation: &Dictation, t: &Tokens, cx: &App) -> AnyElement {
     let xs = t.role(TextRole::Xs).size;
     let seconds = seconds.max(0.0) as u64;
     frame
-        .aria_label(listening)
+        .child(spoken("strip", listening))
         .child(live("hearing", dot(px(8.0), t.color("critical"))))
         .child(voice)
         .child(
@@ -718,10 +721,7 @@ fn failure(problem: DictationProblem, t: &Tokens, cx: &App) -> Div {
         .child(div().pt(px(3.0)).child(icons::CIRCLE_ALERT.size(px(14.0))))
         .child(
             div()
-                .id("failure")
-                .role(Role::Alert)
-                .aria_label(words.clone())
                 .min_w_0()
-                .child(words),
+                .child(spoken("failure", words.clone()).urgent(true).around(words)),
         )
 }

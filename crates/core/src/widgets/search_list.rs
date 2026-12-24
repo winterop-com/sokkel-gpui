@@ -15,7 +15,7 @@ use super::menu::Highlight;
 use super::select::{RowLook, letters, list_rows, option_row};
 use crate::{
     Button, ControlSize, SelectOption, TextExt, TextRole, Tokens, col, icons, phrase, row, scroll_area, scroll_state,
-    spinner, style_input, tokens, word,
+    spinner, spoken, style_input, tokens, word,
 };
 
 /// Typing rests this long before the app is asked.
@@ -642,8 +642,6 @@ fn line<T: Searched>(
     let search = search.clone();
     row()
         .id((id.clone(), "line"))
-        .role(Role::Status)
-        .aria_label(words.clone())
         .flex_none()
         .min_h(px(36.0))
         .px(px(12.0))
@@ -655,7 +653,12 @@ fn line<T: Searched>(
         .when(note == Note::LoadingMore, |line| {
             line.child(spinner((id.clone(), "more"), px(14.0)))
         })
-        .child(div().when(failed, |words| words.flex_1()).min_w_0().child(words))
+        .child(
+            div()
+                .when(failed, |words| words.flex_1())
+                .min_w_0()
+                .child(spoken("said", words.clone()).around(words)),
+        )
         .when(failed, |line| {
             line.child(
                 Button::new((id.clone(), "again"), word(cx, "asyncSelect.retry"))

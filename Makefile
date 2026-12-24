@@ -1,4 +1,4 @@
-.PHONY: check fmt lint test snap coverage storybook runs tokens clean
+.PHONY: check fmt lint test snap coverage storybook runs tokens tokens-check clean
 
 export CARGO_BUILD_JOBS ?= 4
 
@@ -32,10 +32,12 @@ storybook:
 runs:
 	cargo run -p runs
 
-# the resolved tokens and the English words, from a sokkel-design checkout beside this one
+# the resolved tokens and the English words, from sokkel-design's main on GitHub
 tokens:
-	cp ../sokkel-design/tokens/tokens.resolved.json crates/core/tokens/
-	cp ../sokkel-design/messages/en.json crates/core/tokens/messages-en.json
+	bun scripts/design.ts
+
+tokens-check:
+	bun scripts/design.ts --check
 
 clean:
 	cargo clean

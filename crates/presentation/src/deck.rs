@@ -11,7 +11,7 @@ use gpui::{
 use sokkel_gpui::parts::own_width;
 use sokkel_gpui::{
     CaptionStyle, Captions, Focus, IconButton, PaintExt, TextExt, TextRole, Tokens, Weight, col, focus, focus_outline,
-    icons, phrase, probe, ring, row, seconds::format_length, tokens, tracked, within, word,
+    icons, phrase, probe, ring, row, seconds::format_length, spoken, tokens, tracked, within, word,
 };
 
 use crate::motion::eased;
@@ -617,7 +617,7 @@ impl Deck {
                 }
             })
             .child(probe(name))
-            .child(div().id("said").absolute().size_0().role(Role::Status).aria_label(said))
+            .child(spoken("said", said).changes())
     }
 
     /// The presenter's view in a box this wide, as tall as it needs or filling its room.

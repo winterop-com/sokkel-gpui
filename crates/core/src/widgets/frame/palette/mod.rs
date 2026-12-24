@@ -23,7 +23,7 @@ use super::{Breakpoint, key_caps, scroll_fade, shortcut_caps};
 use crate::{
     Button, ControlSize, DialogClose, DialogWidth, Icon, InputEvent, InputState, Layer, PaintExt, ProblemLine,
     StatusColor, TextExt, TextRole, Tokens, col, icons, marked_text, over_window, phrase, probe, row, scroll_area,
-    scroll_state, spinner, style_input, tokens,
+    scroll_state, spinner, spoken, style_input, tokens,
     widgets::dialog::{Act, Close, DialogState, backdrop, closing},
     word,
 };
@@ -360,11 +360,8 @@ impl CommandPalette {
                     };
                     Some(
                         row()
-                            .id("running")
-                            .role(Role::Status)
-                            .aria_label(running.clone())
                             .when_some(ink.ink, |s, ink| s.text_color(ink))
-                            .child(spinner("spin", px(16.0)))
+                            .child(spoken("running", running.clone()).around(spinner("spin", px(16.0))))
                             .into_any_element(),
                     )
                 } else {
@@ -403,20 +400,22 @@ impl CommandPalette {
                 list.push(rule());
             }
             let line = row()
-                .id("searching")
-                .role(Role::Status)
                 .flex_none()
                 .gap(px(8.0))
                 .px(inset + across)
                 .py(down)
                 .text_role(&t, TextRole::Body);
             list.push(if failed {
-                line.child(ProblemLine::new(word(cx, "paletteSearch.failed")))
+                let words = word(cx, "paletteSearch.failed");
+                line.child(spoken("searching", words.clone()).around(ProblemLine::new(words)))
                     .into_any_element()
             } else {
                 line.text_color(t.color("faint"))
                     .child(spinner("search", px(16.0)))
-                    .child(word(cx, "paletteSearch.searching"))
+                    .child(
+                        spoken("searching", word(cx, "paletteSearch.searching"))
+                            .around(word(cx, "paletteSearch.searching")),
+                    )
                     .into_any_element()
             });
         }

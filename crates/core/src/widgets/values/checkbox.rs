@@ -8,7 +8,8 @@ use gpui::{App, Div, ElementId, Hsla, Role, SharedString, Stateful, Toggled, Win
 use super::entry::Change;
 use crate::widgets::field::halo;
 use crate::{
-    Focus, PaintExt, TextExt, TextRole, Tokens, Tooltip, Weight, col, dot, focus, icons, probe, ring, row, tokens,
+    Focus, PaintExt, TextExt, TextRole, Tokens, Tooltip, Weight, col, dot, focus, icons, noted, probe, ring, row,
+    tokens,
 };
 
 /// The box alone, named by `label`, for a row or a cell that says what it is.
@@ -132,6 +133,7 @@ impl RenderOnce for Checkbox {
             .role(Role::CheckBox)
             .aria_label(self.label.clone())
             .aria_toggled(toggled)
+            .when_some(self.reason.clone(), |b, reason| b.aria_description(reason))
             .relative()
             .flex()
             .items_center()
@@ -159,6 +161,11 @@ impl RenderOnce for Checkbox {
                 b.child(ring(outline, radius, px(1.0)))
             })
             .when(!in_row, |b| b.child(probe(self.label)));
+        let square = noted(square, move |node| {
+            if shut {
+                node.set_disabled();
+            }
+        });
         match self.reason.filter(|_| !in_row) {
             Some(reason) => Tooltip::new(reason)
                 .on((self.id, "why"), own.visible, square, window, cx)

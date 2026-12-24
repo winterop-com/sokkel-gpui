@@ -359,7 +359,16 @@ impl Scene {
                     .on_drop(move |data: &sokkel_gpui::DragData, window, cx| {
                         let visitor = lands.held.update(cx, |held, _| held.visitor.take());
                         let landing = visitor.and_then(|(_, at)| lands.arriving(data, at));
+                        if landing.as_ref().is_some_and(|landing| !landing.fits) {
+                            lands.say_blocked(&data.label, cx);
+                        }
                         if let (Some(landing), Some(hear)) = (landing.filter(|l| l.fits), &lands.model.hears_drop) {
+                            let args = [
+                                ("item", (&data.label).into()),
+                                ("track", lands.track_name(&landing.track).into()),
+                                ("at", lands.timecode(landing.start).into()),
+                            ];
+                            lands.say(phrase(cx, "clipTimeline.dropped", &args), cx);
                             let drop = ClipDrop {
                                 data: data.clone(),
                                 track: landing.track,

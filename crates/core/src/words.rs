@@ -356,7 +356,10 @@ mod tests {
             ("MMMMdyyyy", "December 3, 2026"),
             ("MMMMyyyy", "December 2026"),
         ] {
-            assert_eq!(fill(&format!("{{day, date, ::{skeleton}}}"), &[("day", day.into())]), said);
+            assert_eq!(
+                fill(&format!("{{day, date, ::{skeleton}}}"), &[("day", day.into())]),
+                said
+            );
         }
         let moved = fill(
             english()["calendar.changed"].as_ref(),

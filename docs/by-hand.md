@@ -26,4 +26,4 @@ named here. Write what is wrong beside the line.
 ## Without a mouse, without a screen
 - [ ] Tab through a form, a dialog, a menu with a submenu, a table: the ring is always visible and Escape closes one thing at a time.
 - [ ] VoiceOver: a field says its name, value and mistake; a table, a tree and a menu say where you are.
-  Messages that appear by themselves (toasts, new chat lines) are silent: gpui has no live regions.
+- [ ] VoiceOver says a toast, a failed page and a row moved by the keys as they happen, once each.

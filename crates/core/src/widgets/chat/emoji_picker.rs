@@ -14,7 +14,7 @@ use crate::emoji::{EmojiGroup, EmojiItem, emoji_list, search_emoji};
 use crate::{
     Align, Icon, InputState, Paint, PaintExt, Place, Popover, PopoverHandle, RowHeights, SearchField, Side, TextExt,
     TextRole, Tokens, Tooltip, col, icons, popup_surface, probe, ring, row, rows_in_view, scroll_area, scroll_state,
-    tokens, word,
+    spoken, tokens, word,
 };
 
 const COLUMNS: usize = 8;
@@ -503,7 +503,7 @@ impl EmojiPicker {
                     .justify_center()
                     .p(px(16.0))
                     .paint(t.paint("emoji-picker.base.rest.empty"))
-                    .child(word(cx, "emojiPicker.empty"))
+                    .child(spoken("empty", word(cx, "emojiPicker.empty")).around(word(cx, "emojiPicker.empty")))
                     .into_any_element()
             } else {
                 let covered = Covered {

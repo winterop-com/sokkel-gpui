@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{cell::Cell, rc::Rc, time::Duration};
 
 use gpui::{Context, Render, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{
@@ -15,6 +15,7 @@ use crate::{
 
 pub const TESTS: &[Test] = &[
     ("the window's key closes the one in front", window_closed_by_key),
+    ("a window that asks before it closes stays", window_asks_first),
     ("a screen reader is told as it happens", told_as_it_happens),
     ("Enter runs the best match", best_match),
     ("Escape closes the settings from their search", settings_escape),
@@ -501,6 +502,32 @@ fn window_closed_by_key() {
     assert!(play.stage.has("Second"), "{:?}", play.stage.names());
     play.stage
         .keys(if cfg!(target_os = "macos") { "cmd-w" } else { "ctrl-w" });
+    assert!(play.stage.has("First"), "{:?}", play.stage.names());
+}
+
+fn window_asks_first() {
+    let mut play = Play::new((500.0, 300.0), (), |_, _, _| {
+        Button::new("first", "First").into_any_element()
+    });
+    let asked = Rc::new(Cell::new(0));
+    let hears = asked.clone();
+    play.stage.update(|_, cx| {
+        desktop::start("Tidevann", cx);
+        desktop::open_window("Tidevann", cx, |window, cx| {
+            desktop::before_closing(window, cx, move |_, _| {
+                hears.set(hears.get() + 1);
+                hears.get() > 1
+            });
+            cx.new(|_| Second)
+        });
+    });
+    play.stage.other_window();
+    play.stage.activate();
+    let close = if cfg!(target_os = "macos") { "cmd-w" } else { "ctrl-w" };
+    play.stage.keys(close);
+    assert_eq!(asked.get(), 1);
+    assert!(play.stage.has("Second"), "{:?}", play.stage.names());
+    play.stage.keys(close);
     assert!(play.stage.has("First"), "{:?}", play.stage.names());
 }
 

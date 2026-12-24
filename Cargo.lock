@@ -5459,6 +5459,7 @@ version = "0.46.0"
 dependencies = [
  "anyhow",
  "gpui",
+ "gpui-base",
  "gpui_platform",
  "image",
  "sokkel-gpui",
@@ -5614,6 +5615,21 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "studio"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "jiff 1.1.1",
+ "serde",
+ "serde_json",
+ "sokkel-gpui",
+ "sokkel-gpui-graph",
+ "sokkel-gpui-testkit",
+ "tidevann-shared",
+ "url",
 ]
 
 [[package]]

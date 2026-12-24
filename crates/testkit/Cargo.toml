@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 sokkel-gpui.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
+gpui-base.workspace = true
 gpui_platform = { workspace = true, features = ["test-support"] }
 anyhow.workspace = true
 image.workspace = true

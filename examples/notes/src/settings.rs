@@ -9,7 +9,7 @@ use tidevann_shared::{Demo as _, appearance_section, settings_dialog};
 
 use crate::app::{Hand, Notes};
 use crate::model::{FontSize, Order, Prefs, View};
-use crate::order::locale_compare;
+use tidevann_shared::order::locale_compare;
 
 /// One of a few, side by side: each value and its label, and what it sets.
 fn choose<T: Copy + PartialEq + 'static, const N: usize>(

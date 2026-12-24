@@ -115,7 +115,7 @@ fn units(text: &str, numeric: bool) -> Vec<Unit> {
 }
 
 /// Two texts in the order `localeCompare(b, 'en', { numeric })` gives them, as ICU's root order
-/// has it for the characters the vault holds: spaces and marks, then digits (with `numeric` a run
+/// has it for the characters the demos hold: spaces and marks, then digits (with `numeric` a run
 /// of them by its value), then letters; a letter's mark after it, and lower case before upper.
 pub fn locale_compare(a: &str, b: &str, numeric: bool) -> Ordering {
     let (left, right) = (units(a, numeric), units(b, numeric));

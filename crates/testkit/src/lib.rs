@@ -16,6 +16,7 @@ use gpui::{
     Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput,
     PlatformTextSystem, Point, ScrollDelta, ScrollEvent, Window, point, px, size,
 };
+use gpui_base::ScrollbarMotion;
 pub use image::RgbaImage;
 use sokkel_gpui::{Appearance, Day, Heard, Motion, Probe, Zone};
 
@@ -58,6 +59,10 @@ impl Stage {
         let mut cx = HeadlessAppContext::with_platform(text, assets, gpui_platform::current_headless_renderer);
         cx.update(|cx| {
             sokkel_gpui::init(cx);
+            // a scrollbar goes by the machine's own clock: once shown it stays, however slow the test
+            let base = gpui_base::Theme::global_mut(cx);
+            let motion = ScrollbarMotion::default().with_idle(Duration::from_secs(86_400));
+            base.scrollbar = base.scrollbar.clone().with_motion(motion);
             sokkel_gpui::set_appearance(
                 Appearance {
                     motion: Motion::Off,

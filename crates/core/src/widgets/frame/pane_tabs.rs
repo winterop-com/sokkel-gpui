@@ -521,7 +521,8 @@ impl RenderOnce for PaneTabs {
         });
         let scroll = scroll_state((self.id.clone(), "strip"), window, cx);
         let rule = paint("rest", "strip").rule;
-        let has_end = !actions.is_empty() || add.is_some() || more.is_some() || !self.end.is_empty();
+        let own = !actions.is_empty() || add.is_some() || more.is_some();
+        let has_end = own || !self.end.is_empty();
         let strip = row()
             .min_w_0()
             .gap(px(4.0))
@@ -556,10 +557,16 @@ impl RenderOnce for PaneTabs {
                     row()
                         .flex_none()
                         .gap(px(2.0))
-                        .when_some(quiet, |e, ink| e.text_color(ink))
-                        .children(actions)
-                        .children(add)
-                        .children(more)
+                        .when(own, |end| {
+                            end.child(
+                                row()
+                                    .gap(px(2.0))
+                                    .when_some(quiet, |e, ink| e.text_color(ink))
+                                    .children(actions)
+                                    .children(add)
+                                    .children(more),
+                            )
+                        })
                         .children(self.end),
                 )
             });

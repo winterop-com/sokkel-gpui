@@ -395,10 +395,14 @@ impl Dialog {
         let foot = verbs.any() || self.note.is_some() || self.count.is_some();
         let body = (!self.children.is_empty()).then(|| {
             let children = self.children;
-            // the scrollbar stands in the box's own padding
-            scroll_area("body", window, cx, |area| area.px(pad).gap(pad).children(children))
-                .when(fills, |b| b.flex_1())
-                .mx(-pad)
+            // the scrollbar stands in the box's own padding, and so does the ring of the first and last field
+            let ring = px(4.0);
+            scroll_area("body", window, cx, |area| {
+                area.px(pad).py(ring).gap(pad).children(children)
+            })
+            .when(fills, |b| b.flex_1())
+            .mx(-pad)
+            .my(-ring)
         });
         let footer = paint("rest", "footer");
         let radius = if fills { px(0.0) } else { t.radius("surface") };

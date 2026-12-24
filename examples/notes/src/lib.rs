@@ -5,7 +5,6 @@ mod app;
 pub mod backend;
 mod dialogs;
 pub mod model;
-mod order;
 mod pages;
 mod palette;
 pub mod search;

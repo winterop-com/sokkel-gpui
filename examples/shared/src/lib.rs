@@ -5,6 +5,7 @@
 pub mod backend;
 pub mod clips;
 mod frame;
+pub mod order;
 #[cfg(feature = "shots")]
 pub mod shots;
 mod store;

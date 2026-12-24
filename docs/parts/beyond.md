@@ -47,6 +47,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `EditPreview` | `EditPreview` | |
 | `DocumentTabs` | `DocumentTabs` | |
 | `PaneHeader` | `PaneHeader` | |
+| `WindowedPane`, `WindowedPaneButton` | `WindowedPane`, `WindowedPaneButton` | The content is made for the place it is drawn in, so two editors over one `SharedDocument` stand in the pane and in its window. No full screen, no button that sticks and no inset frame. |
 | `BarList` | `BarList` | Its bars are `BarItem`s. |
 | `MiniMonth` | `MiniMonth` | |
 | `ConsequenceList` | `ConsequenceList` | |

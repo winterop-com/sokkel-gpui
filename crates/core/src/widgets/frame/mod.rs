@@ -42,6 +42,7 @@ mod toast;
 mod toolbar;
 mod top_bar;
 mod tour;
+mod windowed_pane;
 
 pub use banner::*;
 pub use callout::*;
@@ -86,6 +87,7 @@ pub use toast::*;
 pub use toolbar::*;
 pub use top_bar::*;
 pub use tour::*;
+pub use windowed_pane::*;
 
 use gpui::{App, Div, Hsla, MouseButton, Pixels, ScrollHandle, Window, div, prelude::*, px};
 

@@ -65,6 +65,15 @@ const AFTER_GUTTER: Pixels = px(12.0);
 const DRAFT_2020: &str = "https://json-schema.org/draft/2020-12/schema";
 const META_SCHEMA: &str = include_str!("../../../../tokens/json-schema-2020-12.json");
 
+/// JSON Schema's own schema, draft 2020-12: what an editor of a schema is given to check it by, where
+/// the text may name none itself.
+pub fn json_schema_2020_12() -> Rc<Value> {
+    thread_local! {
+        static SCHEMA: Rc<Value> = Rc::new(serde_json::from_str(META_SCHEMA).unwrap_or_default());
+    }
+    SCHEMA.with(Rc::clone)
+}
+
 /// The frame the text stands in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CodeVariant {
@@ -519,6 +528,15 @@ impl CodeEditorState {
     /// Selects a place in the text, brings it into sight and puts the focus there; false where there
     /// is no such place.
     pub fn reveal(&mut self, place: &MarkPlace, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let shown = self.show(place, cx);
+        if shown {
+            self.editor.update(cx, |editor, cx| editor.focus(window, cx));
+        }
+        shown
+    }
+
+    /// The same, the focus staying where it is: for a place chosen in a part beside the editor.
+    pub fn show(&mut self, place: &MarkPlace, cx: &mut Context<Self>) -> bool {
         self.check(cx);
         let range = {
             let text = &self.reading.borrow().text;
@@ -526,7 +544,6 @@ impl CodeEditorState {
         };
         let Some(range) = range else { return false };
         self.select(range, cx);
-        self.editor.update(cx, |editor, cx| editor.focus(window, cx));
         true
     }
 
@@ -947,7 +964,7 @@ impl CodeEditorState {
             };
             let found = found.or_else(|| {
                 let own = address.trim_end_matches('#') == DRAFT_2020;
-                own.then(|| serde_json::from_str(META_SCHEMA).ok().map(Rc::new))?
+                own.then(json_schema_2020_12)
             });
             this.update(cx, |this, cx| {
                 this.named.found = found;

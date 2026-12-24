@@ -55,6 +55,7 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 - [records](examples/records): survey records and their forms
 - [runs](examples/runs): a console for jobs
 - [status](examples/status): a live board of services, and the page the public sees
+- [studio](examples/studio): a workspace of pipelines, schemas and queries
 - [tasks](examples/tasks): lists of tasks
 
 [`docs/parity`](docs/parity) says what differs in each, [`docs/examples.md`](docs/examples.md) how one is added.

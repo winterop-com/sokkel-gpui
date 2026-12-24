@@ -47,7 +47,8 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 
 `make storybook` opens every part in its states. Whole apps, ported one to one from sokkel-ui's, stand beside it:
 `make app NAME=runs` opens [the jobs console](examples/runs), `make app NAME=tasks` [the lists of
-tasks](examples/tasks) and `make app NAME=notes` [the vault of linked notes](examples/notes).
+tasks](examples/tasks), `make app NAME=notes` [the vault of linked notes](examples/notes) and
+`make app NAME=records` [the survey records](examples/records).
 [`docs/parity`](docs/parity) says what differs in each, [`docs/examples.md`](docs/examples.md) how one is added.
 
 ### In another language

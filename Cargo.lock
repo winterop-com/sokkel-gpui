@@ -4740,6 +4740,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "records"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "serde",
+ "serde_json",
+ "sokkel-gpui",
+ "sokkel-gpui-maps",
+ "tidevann-shared",
+]
+
+[[package]]
 name = "redox_syscall"
 version = "0.5.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"

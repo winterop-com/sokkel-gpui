@@ -20,3 +20,6 @@ gpui.workspace = true
 gpui_platform.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+image.workspace = true
+tiny-skia.workspace = true
+ttf-parser.workspace = true

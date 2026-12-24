@@ -25,11 +25,13 @@ mod queue;
 mod sleep_timer;
 mod sound;
 mod sound_visualizer;
+mod speak_button;
 mod tiles;
 mod track_list;
 mod transcript;
 mod up_next;
 mod video_follow;
+mod video_player;
 mod video_stats_overlay;
 mod watch_layout;
 
@@ -59,10 +61,12 @@ pub use queue::{Queue, QueueEntry, QueueOptions, QueueWhere, RepeatMode, Seed, S
 pub use sleep_timer::{SLEEP_MINUTES, SleepState, SleepTimer, SleepTimerMenu};
 pub use sound::{MUSIC_RANGE, SoundKind, SoundMeter, SoundRange, VOICE_RANGE, band_levels, frequency_bytes};
 pub use sound_visualizer::{SoundEffect, SoundRamp, SoundRampBy, SoundVisualizer};
+pub use speak_button::{SpeakButton, SpeakPress, SpeakState};
 pub use track_list::{Track, TrackList, TrackProgress};
 pub use transcript::{Transcript, TranscriptLine, transcript_line_at};
 pub use up_next::UpNext;
 pub use video_follow::{VideoFollow, follow_region};
+pub use video_player::{VideoChange, VideoPlayer, VideoQuality, VideoTrouble};
 pub use video_stats_overlay::{VideoStats, VideoStatsOverlay, VideoStatsTone, format_bitrate, format_resolution};
 pub use watch_layout::WatchLayout;
 // what a deck needs too stands in the core

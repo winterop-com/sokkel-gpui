@@ -8,7 +8,7 @@ use gpui::{
     AnyElement, App, Bounds, Canvas, ElementId, ImageSource, ImgResourceLoader, Pixels, RenderImage, Size, Window,
     canvas, div, fill, point, prelude::*, px, size,
 };
-use sokkel_gpui::{PaintExt, col, row, tokens};
+use sokkel_gpui::{col, row, tokens};
 
 use crate::VideoFollow;
 
@@ -103,6 +103,9 @@ pub(crate) fn contained(room: Bounds<Pixels>, aspect: f32) -> Bounds<Pixels> {
 /// region's middle in the room's middle, held so that no edge the picture covered is left bare, and
 /// centered on an axis it does not fill.
 fn viewed(room: Size<Pixels>, aspect: f32, region: PictureRegion) -> Bounds<Pixels> {
+    if room.width <= px(0.0) || room.height <= px(0.0) {
+        return Bounds::default();
+    }
     let picture = contained(Bounds::new(point(px(0.0), px(0.0)), room), aspect);
     let scale = (room.width / (picture.size.width * region.w))
         .min(room.height / (picture.size.height * region.h))
@@ -140,6 +143,7 @@ pub struct VideoPicture {
     view: Option<PictureRegion>,
     follow: Option<VideoFollow>,
     fills: bool,
+    square: bool,
 }
 
 impl VideoPicture {
@@ -152,6 +156,7 @@ impl VideoPicture {
             view: None,
             follow: None,
             fills: false,
+            square: false,
         }
     }
 
@@ -184,6 +189,12 @@ impl VideoPicture {
     /// shape as wide as its room.
     pub fn fill(mut self) -> Self {
         self.fills = true;
+        self
+    }
+
+    /// Without round corners, as over the whole window.
+    pub(crate) fn square(mut self, square: bool) -> Self {
+        self.square = square;
         self
     }
 }
@@ -220,7 +231,7 @@ impl RenderOnce for VideoPicture {
             }
             now
         });
-        let radius = t.radius("surface");
+        let radius = if self.square { px(0.0) } else { t.radius("surface") };
         let layers = self.layers;
         let inside = gpui::container_query(move |room, _, _| {
             let at = viewed(room, aspect, shown);
@@ -248,7 +259,7 @@ impl RenderOnce for VideoPicture {
             .relative()
             .w_full()
             .map(|b| if self.fills { b.h_full() } else { b.aspect_ratio(aspect) })
-            .corner(&t, "surface")
+            .rounded(radius)
             .bg(t.color("terminal"))
             .child(inside)
             .children(self.overlay.map(|overlay| {
@@ -298,6 +309,11 @@ mod tests {
         let at = contained(Bounds::new(point(px(0.0), px(0.0)), ROOM), 1.0);
         assert_eq!(at, Bounds::new(point(px(100.0), px(0.0)), size(px(200.0), px(200.0))));
         assert_eq!(viewed(ROOM, 1.0, PictureRegion::WHOLE), at);
+        // a box with no room yet
+        assert_eq!(
+            viewed(size(px(400.0), px(0.0)), 1.0, PictureRegion::WHOLE),
+            Bounds::default()
+        );
     }
 
     #[test]

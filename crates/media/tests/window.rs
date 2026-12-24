@@ -1,16 +1,18 @@
 //! What the parts for sound and video do in a window when what a hand holds goes away under it.
 //! `cargo test -p sokkel-gpui-media --test window -- camera` runs those whose name holds "camera".
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
     Entity, KeyDownEvent, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput,
-    Point, SharedString, div, point, prelude::*, px,
+    Point, RenderImage, SharedString, div, point, prelude::*, px,
 };
+use image::{Frame, RgbaImage};
 use sokkel_gpui::{MenuItem, ToolbarItem};
 use sokkel_gpui_media::{
     CameraControl, CameraMove, ClipChange, ClipTimeline, ClipTrackKind, MediaActions, MediaRating, MediaSlider,
-    TimelineClip, TimelineTrack, Transcript, TranscriptLine, UpNext,
+    TimelineClip, TimelineTrack, Transcript, TranscriptLine, UpNext, VideoChange, VideoPicture, VideoPlayer,
 };
 use sokkel_gpui_testkit::{Held, Stage, Test, run, stage};
 
@@ -35,6 +37,8 @@ const TESTS: &[Test] = &[
     ("a_rating_pressed_again_is_taken_back", a_rating_is_taken_back),
     ("actions_fold_into_more_and_back", actions_fold_into_more),
     ("a_transcript_line_seeks_to_its_start", a_transcript_line_seeks),
+    ("a_video_is_played_by_presses_and_keys", a_video_is_played),
+    ("a_videos_controls_rest_while_it_plays", a_videos_controls_rest),
 ];
 
 fn main() {
@@ -287,4 +291,75 @@ fn a_transcript_line_seeks() {
     });
     stage.click("Play from 0:06: The tide is out.");
     assert_eq!(stage.update(|_, cx| view.read(cx).state), Some(6.5));
+}
+
+/// A player that does as it is asked, and what it was asked.
+#[derive(Default)]
+struct Played {
+    playing: bool,
+    at: f64,
+    asked: Vec<VideoChange>,
+}
+
+fn played() -> (Stage, Entity<Held<Played>>) {
+    stage(Played::default(), |played: &Played, _, cx| {
+        let change = cx.listener(|view: &mut Held<Played>, change: &VideoChange, _, cx| {
+            match change {
+                VideoChange::Playing(playing) => view.state.playing = *playing,
+                VideoChange::Seek(at) => view.state.at = *at,
+                _ => {}
+            }
+            view.state.asked.push(change.clone());
+            cx.notify();
+        });
+        let picture = Arc::new(RenderImage::new(vec![Frame::new(RgbaImage::new(16, 9))]));
+        let player = VideoPlayer::new("video", VideoPicture::new("frame", picture))
+            .title("Harbor quay")
+            .started(true)
+            .playing(played.playing)
+            .position(played.at, 60.0)
+            .on_change(change);
+        div().w(px(640.0)).child(player)
+    })
+}
+
+fn a_video_is_played() {
+    let (mut stage, view) = played();
+    let asked = |stage: &mut Stage| {
+        stage.settle();
+        stage.update(|_, cx| view.update(cx, |view, _| std::mem::take(&mut view.state.asked)))
+    };
+    let middle = point(px(320.0), px(120.0));
+    stage.press_at(middle, 1);
+    assert_eq!(asked(&mut stage), [VideoChange::Playing(true)]);
+    // a press between the buttons is not one on the picture
+    stage.press_at(point(px(200.0), px(338.0)), 1);
+    assert_eq!(asked(&mut stage), []);
+    stage.press_at(middle, 1);
+    asked(&mut stage);
+    for (key, change) in [
+        ("right", VideoChange::Seek(5.0)),
+        ("left", VideoChange::Seek(0.0)),
+        ("space", VideoChange::Playing(true)),
+        ("m", VideoChange::Muted(true)),
+        ("f", VideoChange::Fullscreen(true)),
+        ("escape", VideoChange::Fullscreen(false)),
+    ] {
+        stage.keys(key);
+        assert_eq!(asked(&mut stage), [change], "after {key}");
+    }
+    stage.press_at(middle, 2);
+    assert!(asked(&mut stage).contains(&VideoChange::Fullscreen(true)));
+}
+
+fn a_videos_controls_rest() {
+    let (mut stage, _) = played();
+    stage.press_at(point(px(320.0), px(120.0)), 1);
+    stage.advance(Duration::from_secs(3));
+    let resting = stage.image();
+    stage.move_to(point(px(300.0), px(100.0)));
+    stage.advance(Duration::from_secs(1));
+    assert!(stage.image() != resting, "a move brings them back");
+    stage.advance(Duration::from_secs(3));
+    assert!(stage.image() == resting, "they rest again");
 }

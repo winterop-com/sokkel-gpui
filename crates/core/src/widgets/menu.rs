@@ -35,6 +35,8 @@ pub enum MenuItem {
         lead: Lead,
         /// Stands in the label's place.
         row: Option<LeadPicture>,
+        /// Quiet words at its end.
+        note: Option<SharedString>,
         checked: bool,
         disabled: bool,
         act: Act,
@@ -46,6 +48,8 @@ pub enum MenuItem {
         lead: Lead,
         /// Stands in the label's place.
         row: Option<LeadPicture>,
+        /// Quiet words at its end.
+        note: Option<SharedString>,
         chosen: bool,
         disabled: bool,
         closes: bool,
@@ -175,6 +179,7 @@ impl MenuItem {
             label: label.into(),
             lead: Lead::None,
             row: None,
+            note: None,
             checked,
             disabled: false,
             act: Rc::new(act),
@@ -190,6 +195,7 @@ impl MenuItem {
             label: label.into(),
             lead: Lead::None,
             row: None,
+            note: None,
             chosen,
             disabled: false,
             closes: false,
@@ -209,6 +215,14 @@ impl MenuItem {
     pub fn lead(mut self, with: Lead) -> Self {
         if let Self::Check { lead, .. } | Self::Radio { lead, .. } = &mut self {
             *lead = with;
+        }
+        self
+    }
+
+    /// Quiet words at the end of a check or a radio row, such as what the choice comes to.
+    pub fn note(mut self, words: impl Into<Option<SharedString>>) -> Self {
+        if let Self::Check { note, .. } | Self::Radio { note, .. } = &mut self {
+            *note = words.into();
         }
         self
     }
@@ -756,6 +770,7 @@ fn draw_row(
             label,
             lead,
             row: drawn,
+            note,
             checked: on,
             disabled,
             ..
@@ -764,6 +779,7 @@ fn draw_row(
             label,
             lead,
             row: drawn,
+            note,
             chosen: on,
             disabled,
             ..
@@ -798,6 +814,14 @@ fn draw_row(
                     Some(LeadPicture(draw)) => row().flex_1().min_w_0().child(draw()),
                     None => div().flex_1().min_w_0().truncate().child(label),
                 })
+                .children(note.map(|words| {
+                    let ink = paint(if lit { "highlighted" } else { "rest" }, "shortcut").ink;
+                    div()
+                        .flex_none()
+                        .pl(px(16.0))
+                        .when_some(ink, |b, ink| b.text_color(ink))
+                        .child(words)
+                }))
                 .when(!disabled, |r| {
                     r.cursor_pointer()
                         .on_click(move |event, window, cx| take(&item, &close, event, window, cx))

@@ -3,7 +3,9 @@
 
 use std::rc::Rc;
 
-use crate::{Align, IconButton, Menu, MenuItem, PaintExt, Side, TextExt, TextRole, Tokens, icons, row, tokens, word};
+use crate::{
+    Align, ControlSize, IconButton, Menu, MenuItem, PaintExt, Side, TextExt, TextRole, Tokens, icons, row, tokens, word,
+};
 use gpui::{App, ElementId, Hsla, SharedString, Window, container_query, div, prelude::*, px};
 
 macro_rules! choices {
@@ -316,6 +318,7 @@ pub struct CaptionsMenu {
     style: CaptionStyle,
     choose: Option<Choose>,
     restyle: Option<Restyle>,
+    change: Option<Rc<dyn Fn(&bool, &mut Window, &mut App)>>,
 }
 
 impl CaptionsMenu {
@@ -327,6 +330,7 @@ impl CaptionsMenu {
             style: CaptionStyle::default(),
             choose: None,
             restyle: None,
+            change: None,
         }
     }
 
@@ -348,6 +352,12 @@ impl CaptionsMenu {
     /// Told the whole style, the one thing the viewer changed in it.
     pub fn on_style(mut self, restyle: impl Fn(&CaptionStyle, &mut Window, &mut App) + 'static) -> Self {
         self.restyle = Some(Rc::new(restyle));
+        self
+    }
+
+    /// Hears it open and close.
+    pub fn on_open_change(mut self, change: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
+        self.change = Some(Rc::new(change));
         self
     }
 
@@ -441,8 +451,12 @@ impl RenderOnce for CaptionsMenu {
             .side(Side::Top)
             .align(Align::End)
             .min_width(px(192.0))
+            .when_some(self.change, |menu, change| {
+                menu.on_open_change(move |open, window, cx| change(open, window, cx))
+            })
             .trigger(move |menu, _, cx| {
                 IconButton::new((id, "button"), icons::CAPTIONS, name)
+                    .size(ControlSize::Md)
                     .on_picture()
                     .ink(ink)
                     .menu(menu.is_open(cx))

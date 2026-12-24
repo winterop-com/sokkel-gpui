@@ -5358,6 +5358,7 @@ name = "sokkel-gpui-media"
 version = "0.46.0"
 dependencies = [
  "gpui",
+ "image",
  "serde",
  "sokkel-gpui",
  "sokkel-gpui-testkit",
@@ -5740,10 +5741,13 @@ version = "0.46.0"
 dependencies = [
  "gpui",
  "gpui_platform",
+ "image",
  "serde",
  "serde_json",
  "sokkel-gpui",
  "sokkel-gpui-testkit",
+ "tiny-skia",
+ "ttf-parser",
 ]
 
 [[package]]

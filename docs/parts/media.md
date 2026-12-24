@@ -23,6 +23,10 @@ Beyond the contract:
 - sleep timer: built; the minutes left are the app's to count, with `SleepState`.
 - media bar: built in its three layouts, on one line, in a narrow window and over the whole window, where the listener picks the visualizer's look from the names given as `looks`; the desktop's own now-playing panel and media keys are not told, as gpui has no way to.
 - sound visualizer: built, over the levels and samples an app gives or a `SoundMeter` that hears them; a glow is laid up in layers rather than blurred, and trails keep the last few frames' shapes.
+- video player: built; the app decodes and hands in the frame, and tries again itself, saying so as `VideoTrouble`. Full
+  screen is over the whole window. Picture in picture is not there, as gpui has no window of that kind. The controls keep
+  clear of nothing the app draws at the picture's foot.
+- speak button: built; the app fetches and plays the sound and gives the state.
 - channel row: built; its viewer's actions are a `MediaActions`.
 - media actions: built over the core's `Toolbar`; an action is always a button, so one drawn as the app likes, such as a download that shows how far it is, is not there.
 - up next: built.

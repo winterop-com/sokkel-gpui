@@ -8,6 +8,7 @@ mod players;
 mod sound;
 mod street;
 mod timelines;
+mod video;
 mod watch;
 
 pub fn stories() -> Vec<Story> {
@@ -20,6 +21,7 @@ pub fn stories() -> Vec<Story> {
         players::stories(),
         sound::stories(),
         watch::stories(),
+        video::stories(),
     ]
     .concat()
 }

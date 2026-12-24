@@ -15,6 +15,7 @@ gpui.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
+image.workspace = true
 sokkel-gpui-testkit.workspace = true
 
 [[test]]

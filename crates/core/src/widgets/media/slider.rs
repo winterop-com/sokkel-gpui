@@ -24,6 +24,7 @@ pub struct MediaSlider {
     loaded: Vec<(f64, f64)>,
     written: Rc<dyn Fn(f64) -> String>,
     disabled: bool,
+    on_picture: bool,
     reason: Option<SharedString>,
     change: Option<Told<f64>>,
     scrub: Option<Told<Option<f64>>>,
@@ -41,6 +42,7 @@ impl MediaSlider {
             loaded: Vec::new(),
             written: Rc::new(|value| value.round().to_string()),
             disabled: false,
+            on_picture: false,
             reason: None,
             change: None,
             scrub: None,
@@ -61,6 +63,12 @@ impl MediaSlider {
     /// How far the arrow keys move, and Page Up and Page Down.
     pub fn steps(mut self, step: f64, page: f64) -> Self {
         (self.step, self.page) = (step, page);
+        self
+    }
+
+    /// Over a picture's dark, whatever the page wears.
+    pub fn on_picture(mut self, on_picture: bool) -> Self {
+        self.on_picture = on_picture;
         self
     }
 
@@ -264,6 +272,18 @@ impl RenderOnce for MediaSlider {
             reason,
         } = slides(&self, THUMB / 2.0, window, cx);
         let share = |value: f64| (value / max.max(f64::MIN_POSITIVE)).clamp(0.0, 1.0) as f32;
+        let (track, buffer, edge, thumb) = match self.on_picture {
+            true => {
+                let ink = t.color("terminal-foreground");
+                (ink.opacity(0.25), ink.opacity(0.45), ink, ink)
+            }
+            false => (
+                t.color("muted"),
+                t.color("border-strong"),
+                t.color("primary"),
+                t.color("background"),
+            ),
+        };
         let loaded = self.loaded.iter().map(|(from, to)| {
             let (from, to) = (share(*from), share(*to));
             div()
@@ -273,7 +293,7 @@ impl RenderOnce for MediaSlider {
                 .left(relative(from))
                 .w(relative((to - from).max(0.0)))
                 .rounded(px(2.0))
-                .bg(t.color("border-strong"))
+                .bg(buffer)
         });
         let at = share(shown);
         let loaded: Vec<_> = loaded.collect();
@@ -290,7 +310,7 @@ impl RenderOnce for MediaSlider {
                     .w_full()
                     .h(px(4.0))
                     .rounded(px(2.0))
-                    .bg(t.color("muted"))
+                    .bg(track)
                     .children(loaded)
                     .child(
                         div()
@@ -313,8 +333,8 @@ impl RenderOnce for MediaSlider {
                     .size(THUMB)
                     .rounded_full()
                     .border_1()
-                    .border_color(t.color("primary"))
-                    .bg(t.color("background"))
+                    .border_color(edge)
+                    .bg(thumb)
                     .when(focused, |thumb| {
                         thumb.child(ring(focus_outline(&t), THUMB / 2.0, px(1.0)))
                     });

@@ -9,12 +9,13 @@ fmt:
 
 lint:
 	cargo clippy --workspace --all-targets -- -D warnings
-	cargo clippy -p sokkel-gpui-maps --features http -- -D warnings
+	cargo clippy -p sokkel-gpui-maps -p sokkel-gpui-tracking --features http -- -D warnings
 
 test:
 	cargo test --workspace --lib
 	cargo test -p sokkel-gpui -p sokkel-gpui-charts -p sokkel-gpui-dock -p sokkel-gpui-media --test window
 	cargo test -p sokkel-gpui-maps --features http --lib --test window
+	cargo test -p sokkel-gpui-tracking --features http --lib
 
 # every example that has pictures; each is a package named as its folder
 PICTURED := $(patsubst examples/%/tests/snapshots.rs,%,$(wildcard examples/*/tests/snapshots.rs))

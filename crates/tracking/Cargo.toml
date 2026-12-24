@@ -1,0 +1,29 @@
+[package]
+name = "sokkel-gpui-tracking"
+description = "Tracks read from flight, vessel, orbit and network data, incidents and server checks, for sokkel-gpui."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Live sources read through the app's own HTTP client.
+http = ["dep:futures-lite"]
+
+[dependencies]
+sokkel-gpui.workspace = true
+gpui.workspace = true
+anyhow.workspace = true
+jiff.workspace = true
+regex.workspace = true
+serde_json.workspace = true
+futures-lite = { version = "2", optional = true }
+# places a satellite by its elements, as sokkel-ui's satellite.js does
+sgp4 = "2.4"
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+smol = "2"

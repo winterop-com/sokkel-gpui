@@ -20,10 +20,11 @@ named here. Write what is wrong beside the line.
 - [ ] Export a chart from a panel's head on the overview: SVG and PNG, the save dialog, cancel, and the files opened afterwards.
 - [ ] Dark and light following macOS while the app is open; moving the window between a Retina and a plain screen.
 - [ ] The app in the background for ten minutes: no work done, and right again when it is back.
+- [ ] The window: dragged by the rail's head and the top bar, zoomed by a double click there, the buttons clear of the page with the rail wide, folded and in full screen. Cmd+Q, Cmd+W, Cmd+H, Cmd+M, the red button, and Cmd+C and Cmd+V in a field.
 - [ ] The presenter's second window on a second screen.
 - [ ] Map tiles from a real server (`--features http`).
 
 ## Without a mouse, without a screen
 - [ ] Tab through a form, a dialog, a menu with a submenu, a table: the ring is always visible and Escape closes one thing at a time.
 - [ ] VoiceOver: a field says its name, value and mistake; a table, a tree and a menu say where you are.
-  Messages that appear by themselves (toasts, new chat lines) are silent: gpui has no live regions.
+- [ ] VoiceOver says a toast, a failed page and a row moved by the keys as they happen, once each.

@@ -43,6 +43,11 @@ fn read(text: &str) -> (String, Vec<Range<usize>>) {
     (out, code)
 }
 
+/// The words alone, as they are read out.
+pub(crate) fn plain(text: &str) -> String {
+    read(text).0.replace(PAD, "")
+}
+
 impl RenderOnce for Prose {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);

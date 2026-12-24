@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use gpui::{AnyElement, App, ClickEvent, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
-use crate::{Icon, IconButton, PaintExt, TextExt, TextRole, icons, row, tokens, widgets::button::Click, word};
+use crate::{Icon, IconButton, PaintExt, TextExt, TextRole, icons, row, spoken, tokens, widgets::button::Click, word};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BannerTone {
@@ -40,6 +40,7 @@ impl BannerTone {
 pub struct Banner {
     id: ElementId,
     message: AnyElement,
+    words: SharedString,
     tone: BannerTone,
     icon: Option<Icon>,
     actions: Vec<AnyElement>,
@@ -48,9 +49,11 @@ pub struct Banner {
 
 impl Banner {
     pub fn new(id: impl Into<ElementId>, message: impl Into<SharedString>) -> Self {
+        let words = message.into();
         Self {
             id: id.into(),
-            message: div().child(message.into()).into_any_element(),
+            message: div().child(words.clone()).into_any_element(),
+            words,
             tone: BannerTone::default(),
             icon: None,
             actions: Vec::new(),
@@ -85,11 +88,8 @@ impl RenderOnce for Banner {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);
         let paint = t.paint(&format!("banner.{}.rest.container", self.tone.key()));
-        let role = if self.tone == BannerTone::Critical {
-            Role::Alert
-        } else {
-            Role::Status
-        };
+        let urgent = self.tone == BannerTone::Critical;
+        let role = if urgent { Role::Alert } else { Role::Status };
         let end = !self.actions.is_empty() || self.dismiss.is_some();
         row()
             .id(self.id)
@@ -113,7 +113,12 @@ impl RenderOnce for Banner {
                     .flex_basis(px(280.0))
                     .gap(px(8.0))
                     .child(self.icon.unwrap_or(self.tone.icon()).size(px(16.0)))
-                    .child(div().min_w_0().flex_1().child(self.message)),
+                    .child(
+                        div()
+                            .min_w_0()
+                            .flex_1()
+                            .child(spoken("said", self.words).urgent(urgent).around(self.message)),
+                    ),
             )
             .when(end, |b| {
                 b.child(

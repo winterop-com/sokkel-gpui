@@ -380,7 +380,7 @@ mod tests {
 
     #[track_caller]
     fn near(is: f64, wanted: f64, within: f64) {
-        assert!((is - wanted).abs() <= within, "{is} is not {wanted}");
+        assert!((is - wanted).abs() <= within, "too far off");
     }
 
     #[test]

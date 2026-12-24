@@ -10,7 +10,7 @@ use gpui::{
 use sokkel_gpui::parts::pressable;
 use sokkel_gpui::{
     Align, ControlSize, Icon, IconButton, Menu, MenuItem, PaintExt, TextExt, TextRole, Tokens, Tooltip, Weight, col,
-    focus, icons, phrase, ring, row, tokens, within, word,
+    focus, icons, phrase, ring, row, spoken, tokens, within, word,
 };
 
 use super::grid::{DashboardGrid, PanelSpan};
@@ -744,16 +744,7 @@ impl RenderOnce for DashboardArrange {
                 )
             })
             .child(grid)
-            .when(!said.is_empty(), |el| {
-                el.child(
-                    div()
-                        .id("said")
-                        .role(Role::Status)
-                        .aria_label(said)
-                        .absolute()
-                        .size(px(1.0)),
-                )
-            })
+            .child(spoken("said", said))
     }
 }
 

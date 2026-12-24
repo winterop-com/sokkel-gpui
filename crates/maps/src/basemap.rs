@@ -5,13 +5,14 @@ use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 use anyhow::{Context as _, Result};
-use gpui::{AnyElement, Hsla, Path, Pixels, RenderImage, SharedString, Window, canvas, div, fill, img, prelude::*, px};
+use gpui::{AnyElement, Hsla, Pixels, RenderImage, SharedString, canvas, div, img, prelude::*, px};
 use serde_json::Value;
 use sokkel_gpui::Tokens;
 
 use crate::camera::{mercator, unmercator};
 use crate::geodesy::joined_bounds;
-use crate::paint::{Stroke, lines, shape};
+use crate::globe::{paint_air, paint_space};
+use crate::paint::{Brush, Sketch, Stroke, disc, lines, shape};
 use crate::tiles::{Tiles, render_image};
 use crate::{Camera, Credit, MapBounds, Position, Projection, TileSource};
 
@@ -50,7 +51,34 @@ impl Outlines {
         }))
     }
 
-    fn drawn(&self, map: &Projection) -> (Option<Path>, Option<Path>) {
+    /// Its land and its borders as a globe shows them.
+    fn round(&self, map: &Projection) -> (Option<Sketch>, Option<Sketch>) {
+        let middle = (map.camera.center.1 + 180.0) / 360.0;
+        let (mut fills, mut edges) = (Vec::new(), Vec::new());
+        for shape in &self.shapes {
+            let (from, upto) = extent(&shape[0]);
+            let turn = (middle - (from.0 + upto.0) / 2.0).round();
+            for (nth, ring) in shape.iter().enumerate() {
+                let mut ring: Vec<_> = ring.iter().map(|&(x, y)| (x + turn, y)).collect();
+                let fill = map.world_ring(&ring);
+                if fill.is_empty() && nth == 0 {
+                    break;
+                }
+                fills.push(fill);
+                ring.extend(ring.first().copied());
+                edges.extend(map.seen_parts(&ring));
+            }
+        }
+        (
+            shape(fills.iter().map(Vec::as_slice), map.bounds),
+            lines(edges.iter().map(Vec::as_slice), Stroke::new(0.75), map.bounds),
+        )
+    }
+
+    fn drawn(&self, map: &Projection) -> (Option<Sketch>, Option<Sketch>) {
+        if map.roundness() > 0.0 {
+            return self.round(map);
+        }
         let [left, top, right, bottom] = map.world_box();
         let mut rings = Vec::new();
         for turn in left.floor() as i64..=right.floor() as i64 {
@@ -224,21 +252,27 @@ impl Basemap {
     }
 
     /// Draws it under a view.
-    pub(crate) fn paint(&self, map: &Projection, tiles: &mut Tiles, land: &Land, t: &Tokens, window: &mut Window) {
+    pub(crate) fn paint(&self, map: &Projection, tiles: &mut Tiles, land: &Land, t: &Tokens, brush: &mut Brush) {
+        paint_space(map, t, brush);
         match &self.ground {
             Ground::Blank => {}
-            Ground::Land(outlines) => land.paint(outlines, map, t, window),
+            Ground::Land(outlines) => land.paint(outlines, map, t, brush),
             Ground::Tiles(source) => {
-                tiles.paint(&self.id, map, source.max_zoom(), window);
+                tiles.paint(&self.id, map, source.max_zoom(), brush);
                 if t.dark && !self.dark {
                     // light tiles are too bright in the dark
-                    window.paint_quad(fill(map.bounds, t.color_at("card", 0.2)));
+                    let veil = t.color_at("card", 0.2);
+                    match map.globe() {
+                        Some(radius) => disc(map.bounds.center(), radius, veil, brush),
+                        None => brush.fill(map.bounds, 0.0, veil),
+                    }
                 }
             }
         }
         if self.graticule {
-            paint_graticule(map, t.color("border"), window);
+            paint_graticule(map, t.color("border"), brush);
         }
+        paint_air(map, t, brush);
     }
 
     /// The 44 by 32 look at it in the choice of basemaps.
@@ -274,9 +308,10 @@ impl Basemap {
                             None => Camera::new((50.0, 8.0), 0.2),
                         };
                         let look = Projection::new(view, bounds);
+                        let brush = &mut Brush::new(window);
                         match land {
-                            Some(land) => paint_land(&land.drawn(&look), colors, window),
-                            None => paint_graticule(&look, line, window),
+                            Some(land) => paint_land(&land.drawn(&look), colors, brush),
+                            None => paint_graticule(&look, line, brush),
                         }
                     },
                 )
@@ -293,30 +328,30 @@ fn land_colors(t: &Tokens) -> (Hsla, Hsla) {
     )
 }
 
-fn paint_land((land, borders): &(Option<Path>, Option<Path>), (fill, line): (Hsla, Hsla), window: &mut Window) {
+fn paint_land((land, borders): &(Option<Sketch>, Option<Sketch>), (fill, line): (Hsla, Hsla), brush: &mut Brush) {
     if let Some(land) = land {
-        window.paint_path(land.clone(), fill);
+        brush.sketch(land.clone(), fill);
     }
     if let Some(borders) = borders {
-        window.paint_path(borders.clone(), line);
+        brush.sketch(borders.clone(), line);
     }
 }
 
-type Drawn = (Projection, *const Outlines, (Option<Path>, Option<Path>));
+type Drawn = (Projection, *const Outlines, (Option<Sketch>, Option<Sketch>));
 
 /// The land as last drawn, kept while the view stands still.
 #[derive(Default)]
 pub(crate) struct Land(RefCell<Option<Drawn>>);
 
 impl Land {
-    fn paint(&self, outlines: &Rc<Outlines>, map: &Projection, t: &Tokens, window: &mut Window) {
+    fn paint(&self, outlines: &Rc<Outlines>, map: &Projection, t: &Tokens, brush: &mut Brush) {
         let mut held = self.0.borrow_mut();
         let of = Rc::as_ptr(outlines);
         if held.as_ref().is_none_or(|(at, one, _)| at != map || *one != of) {
             *held = Some((*map, of, outlines.drawn(map)));
         }
         if let Some((_, _, drawn)) = held.as_ref() {
-            paint_land(drawn, land_colors(t), window);
+            paint_land(drawn, land_colors(t), brush);
         }
     }
 }
@@ -330,10 +365,9 @@ fn graticule_step(degrees_per_pixel: f64) -> f64 {
         .unwrap_or(45.0)
 }
 
-fn paint_graticule(map: &Projection, color: Hsla, window: &mut Window) {
+fn paint_graticule(map: &Projection, color: Hsla, brush: &mut Brush) {
     let [left, top, right, bottom] = map.world_box();
-    let across = (right - left) * 360.0 / map.bounds.size.width.to_f64().max(1.0);
-    let step = graticule_step(across);
+    let step = graticule_step(map.degrees_per_pixel());
     let [west, south, east, north]: MapBounds = {
         let (north, west): Position = unmercator((left, top.max(0.0)));
         let (south, east) = unmercator((right, bottom.min(1.0)));
@@ -343,18 +377,19 @@ fn paint_graticule(map: &Projection, color: Hsla, window: &mut Window) {
         |from: f64, to: f64| ((from / step).ceil() as i64..=(to / step).floor() as i64).map(move |at| at as f64 * step);
     let across_at = |lat: f64| {
         let y = mercator((lat, 0.0)).1;
-        vec![map.world((left, y)), map.world((right, y))]
+        [(left, y), (right, y)]
     };
     let down_at = |lon: f64| {
         let x = mercator((0.0, lon)).0;
-        vec![map.world((x, top)), map.world((x, bottom))]
+        [(x, top.max(0.0)), (x, bottom.min(1.0))]
     };
     let all: Vec<Vec<gpui::Point<Pixels>>> = marks(south, north)
         .map(across_at)
         .chain(marks(west, east).map(down_at))
+        .flat_map(|line| map.seen_parts(&line))
         .collect();
     if let Some(path) = lines(all.iter().map(Vec::as_slice), Stroke::new(1.0), map.bounds) {
-        window.paint_path(path, color);
+        brush.sketch(path, color);
     }
 }
 

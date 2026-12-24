@@ -16,7 +16,7 @@ use crate::files::{pasted_files, pick_files, sort_files};
 use crate::mentions::{MentionPerson, insert_mention, match_people, mention_query, mentions_in};
 use crate::{
     Align, AvatarSize, BroughtFile, InputEvent, PersonAvatar, Place, Side, TextExt, TextRole, TextareaState, Tokens,
-    attach, col, popup_surface, probe, row, spinner, style_input, word,
+    attach, col, popup_surface, probe, row, spinner, spoken, style_input, word,
 };
 
 pub(super) type Act = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -480,15 +480,12 @@ fn list(state: &Entity<ComposerState>, width: Pixels, t: &Tokens, cx: &mut App) 
         );
         return list.p(px(4.0)).child(
             row()
-                .id("status")
-                .role(Role::Status)
-                .aria_label(words.clone())
                 .gap(px(8.0))
                 .px(px(8.0))
                 .py(px(6.0))
                 .text_color(t.color("muted-foreground"))
                 .when(searching, |el| el.child(spinner("searching", px(16.0))))
-                .child(words),
+                .child(spoken("status", words.clone()).around(words)),
         );
     }
     let rows: Vec<_> = people

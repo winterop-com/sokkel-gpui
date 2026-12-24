@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use gpui::{App, ElementId, Hsla, PathBuilder, Rgba, Role, Window, canvas, div, point, prelude::*, px};
 use sokkel_gpui::parts::pressable;
-use sokkel_gpui::{ControlSize, PaintExt, TextExt, TextRole, Weight, col, probe, tokens, word};
+use sokkel_gpui::{ControlSize, PaintExt, TextExt, TextRole, Weight, col, probe, spoken, tokens, word};
 
 use crate::context::{SceneContext, Tell, tell};
 use crate::view::{GizmoEnd, Orientation, SceneView, gizmo_ends, look_orientation};
@@ -191,9 +191,6 @@ impl RenderOnce for AxisGizmo {
                 let name = word_of(shown, cx);
                 b.child(
                     div()
-                        .id("view")
-                        .role(Role::Status)
-                        .aria_label(name.clone())
                         .relative()
                         .flex_none()
                         .occlude()
@@ -205,7 +202,7 @@ impl RenderOnce for AxisGizmo {
                         .line_height(px(16.0))
                         .whitespace_nowrap()
                         .child(probe("the view's name"))
-                        .child(name),
+                        .child(spoken("view", name.clone()).changes().around(name)),
                 )
             })
     }

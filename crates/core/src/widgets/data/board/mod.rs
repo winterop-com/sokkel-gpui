@@ -23,7 +23,7 @@ use crate::parts::keep_focus;
 use crate::widgets::surface::{Glide, bring_into_view};
 use crate::{
     Day, Focus, Icon, Moved, PaintExt, TextExt, TextRole, Tokens, Tooltip, Weight, col, icons, phrase, ring, row,
-    scroll_state, scrollbar, scrollbar_across, tokens, word,
+    scroll_state, scrollbar, scrollbar_across, spoken, tokens, word,
 };
 use places::{BoardSpot, Way, ZonePlace, column_lands, landing, steer};
 
@@ -874,14 +874,7 @@ impl RenderOnce for Board {
                     lands.let_go(window, cx);
                 }
             })
-            .child(
-                div()
-                    .id("said")
-                    .absolute()
-                    .size(px(1.0))
-                    .role(Role::Status)
-                    .aria_label(said),
-            );
+            .child(spoken("said", said));
         let body = if let Some(lanes) = self.lanes {
             draw_lanes(self.columns, lanes, &plan, load.as_ref(), &t, window, cx)
         } else {

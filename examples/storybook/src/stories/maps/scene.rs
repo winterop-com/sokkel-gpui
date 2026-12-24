@@ -52,17 +52,46 @@ pub fn coast() -> Basemap {
 /// An invented land, drawn a tile at a time, for pictures of tiles without a network.
 pub struct DrawnTiles {
     pub dark: bool,
+    /// How many waves its hills make across the world: many for a town, few for the whole earth.
+    pub fine: f64,
 }
 
 impl DrawnTiles {
     pub fn light_basemap() -> Basemap {
-        Basemap::tiles("light", "Light", Self { dark: false }).preview(MapPreview::Light)
+        Basemap::tiles(
+            "light",
+            "Light",
+            Self {
+                dark: false,
+                fine: 900.0,
+            },
+        )
+        .preview(MapPreview::Light)
     }
 
     pub fn dark_basemap() -> Basemap {
-        Basemap::tiles("dark", "Dark", Self { dark: true })
-            .preview(MapPreview::Dark)
-            .dark()
+        Basemap::tiles(
+            "dark",
+            "Dark",
+            Self {
+                dark: true,
+                fine: 900.0,
+            },
+        )
+        .preview(MapPreview::Dark)
+        .dark()
+    }
+
+    /// The same land as continents.
+    pub fn globe_basemap() -> Basemap {
+        Basemap::tiles(
+            "light",
+            "Light",
+            Self {
+                dark: false,
+                fine: 14.0,
+            },
+        )
     }
 
     fn color(&self, height: f64) -> [u8; 3] {
@@ -79,8 +108,8 @@ impl DrawnTiles {
 }
 
 /// How high the invented land stands at a point of the world's square.
-fn height(x: f64, y: f64) -> f64 {
-    let (x, y) = (x * 900.0, y * 900.0);
+fn height(x: f64, y: f64, fine: f64) -> f64 {
+    let (x, y) = (x * fine, y * fine);
     let wave = |a: f64, b: f64, at: f64| (x * a + y * b + at).sin();
     0.5 * wave(1.0, 0.35, 1.2) + 0.3 * wave(-0.7, 1.6, 0.4) + 0.2 * wave(3.1, 2.3, 2.0) + 0.08 * wave(9.0, -7.0, 0.0)
 }
@@ -90,7 +119,7 @@ impl TileSource for DrawnTiles {
         let side = 1.0 / f64::from(1u32 << id.z);
         let at = |tile: u32, pixel: u32| (f64::from(tile) + (f64::from(pixel) + 0.5) / 256.0) * side;
         let image = RgbaImage::from_fn(256, 256, |x, y| {
-            let [r, g, b] = self.color(height(at(id.x, x), at(id.y, y)));
+            let [r, g, b] = self.color(height(at(id.x, x), at(id.y, y), self.fine));
             Rgba([r, g, b, 255])
         });
         Task::ready(Ok(image))

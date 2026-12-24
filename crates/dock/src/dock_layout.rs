@@ -12,7 +12,7 @@ use sokkel_gpui::parts::keep_focus;
 use sokkel_gpui::{
     ControlSize, DragData, DragPreview, Icon, IconButton, MenuAction, MenuItem, Paint, PaintExt, PaneTab, PaneTabs,
     PaneTabsSize, ResizeEdge, Side, TextExt, TextRole, Tokens, Weight, col, dialogs_open, focus, focus_outline, icons,
-    phrase, probe, ring, row, scroll_area, sideways, tokens, tracked, word,
+    phrase, probe, ring, row, scroll_area, sideways, spoken, tokens, tracked, word,
 };
 
 use crate::{
@@ -589,14 +589,7 @@ impl Dock {
             }
             None => phrase(cx, "dragDrop.pickedUp", &[("item", (&item).into())]),
         };
-        Some(
-            div()
-                .id("carried")
-                .role(Role::Status)
-                .aria_label(words)
-                .absolute()
-                .size_0(),
-        )
+        Some(spoken("carried", words))
     }
 
     /// Takes the presses beside a pane open over the documents; the strips stay.

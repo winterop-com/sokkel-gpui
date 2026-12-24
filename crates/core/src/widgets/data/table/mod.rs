@@ -28,8 +28,8 @@ use gpui::{
 use super::RowHeights;
 use crate::parts::keep_focus;
 use crate::{
-    Day, InputState, Moved, PageState, PaintExt, TextExt, TextRole, Tokens, col, focus, scroll_state, text_width,
-    tokens,
+    Day, InputState, Moved, PageState, PaintExt, TextExt, TextRole, Tokens, col, focus, scroll_state, spoken,
+    text_width, tokens,
 };
 use column::{ColumnWidth, Inside, Track};
 use order::{Entry, Kept, Line, Rows};
@@ -878,6 +878,8 @@ struct TableState {
     /// How many rows there were when more were last asked for.
     asked: Option<usize>,
     said: SharedString,
+    /// How often a row was moved, so the same words are heard again.
+    moves: usize,
 }
 
 /// The view last drawn, for what is heard outside of drawing.
@@ -1003,6 +1005,7 @@ impl TableState {
             dragged: None,
             asked: None,
             said: SharedString::default(),
+            moves: 0,
         }
     }
 
@@ -1596,7 +1599,7 @@ impl<R: 'static> RenderOnce for Table<R> {
         };
         let bar = view.draw_bar(tools, &t, window, cx);
         let pager = view.draw_foot(&t, cx);
-        let said = state.read(cx).said.clone();
+        let (said, moves) = (state.read(cx).said.clone(), state.read(cx).moves);
         let keys = view.clone();
 
         // the bar and the pager are the table's too: two tables in one place share no popup
@@ -1623,7 +1626,7 @@ impl<R: 'static> RenderOnce for Table<R> {
                     .role(Role::Grid)
                     .aria_label(table.label.clone())
                     .aria_row_count(view.flat.len() + 1)
-                    .when(!said.is_empty(), |el| el.aria_description(said))
+                    .child(spoken("said", said).again(moves))
                     .relative()
                     .min_h_0()
                     .track_focus(&own.handle.clone().tab_stop(true))

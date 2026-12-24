@@ -3,8 +3,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Div, Entity, Focusable as _, MouseButton, Pixels, Role, SharedString, Stateful, Subscription,
-    TextAlign, Window, div, point, prelude::*, px,
+    AnyElement, App, Div, Entity, Focusable as _, MouseButton, Pixels, SharedString, Stateful, Subscription, TextAlign,
+    Window, div, point, prelude::*, px,
 };
 use gpui_base::input::{Input, InputBaseState, InputModeKind, Textarea};
 
@@ -16,7 +16,8 @@ use crate::widgets::forms::{TimeList, clock_format};
 use crate::widgets::text_field::style_input;
 use crate::{
     Align, ControlSize, DayPicker, InputEvent, InputState, Paint, Place, Popover, PopoverHandle, Select, SelectOption,
-    Side, TextExt, TextRole, TextareaState, TimeFormat, Tokens, attach, icons, popup_surface, row, spinner, word,
+    Side, TextExt, TextRole, TextareaState, TimeFormat, Tokens, attach, icons, popup_surface, row, spinner, spoken,
+    word,
 };
 
 /// How the active cell is marked while the table has the focus.
@@ -549,11 +550,7 @@ impl<R: 'static> View<R> {
                 let choices = column.edit.as_ref().and_then(|edit| edit.choices(data));
                 let mut choices = choices.into_iter().flatten();
                 let label = choices.find_map(|(each, label)| (each == value).then_some(label));
-                let on_its_way = div()
-                    .id("saving")
-                    .role(Role::Status)
-                    .aria_label(word(cx, "dataTable.saving"))
-                    .child(spinner("spinner", px(12.0)));
+                let on_its_way = spoken("saving", word(cx, "dataTable.saving")).around(spinner("spinner", px(12.0)));
                 let said = div().min_w_0().truncate().child(label.unwrap_or(value));
                 (row().min_w_0().gap(px(6.0)).child(said).child(on_its_way), None)
             }

@@ -12,7 +12,7 @@ use gpui::{
 
 use crate::{
     DragAt, Outline, PaintExt, TextExt, TextRole, Tokens, Weight, drag_area, focus, focus_outline, phrase, probe, ring,
-    row, tokens, word,
+    row, spoken, tokens, word,
 };
 
 /// A point of a picture, in shares of its width and height from its top left corner.
@@ -700,7 +700,7 @@ impl PictureZones {
                     .paint(t.paint("picture-zones.base.rest.name"))
                     .child(hint),
             )
-            .child(div().id("said").absolute().size_0().role(Role::Status).aria_label(said))
+            .child(spoken("said", said).changes())
             .when(own.visible, |layer| layer.child(ring(inset, px(0.0), px(0.0))))
     }
 }

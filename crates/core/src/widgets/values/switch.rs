@@ -7,7 +7,7 @@ use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
 use super::{checkbox::reach, entry::Change};
 use crate::widgets::field::halo;
-use crate::{PaintExt, TextExt, TextRole, Tooltip, col, focus, icons, probe, ring, row, tokens};
+use crate::{PaintExt, TextExt, TextRole, Tooltip, col, focus, icons, noted, probe, ring, row, tokens};
 
 /// The switch alone, named by `label`, for a row of properties or a toolbar.
 #[derive(IntoElement)]
@@ -18,6 +18,8 @@ pub struct Switch {
     small: bool,
     invalid: bool,
     disabled: bool,
+    /// What the row around it says it is shut for.
+    reason: Option<SharedString>,
     change: Option<Change<bool>>,
 }
 
@@ -30,6 +32,7 @@ impl Switch {
             small: false,
             invalid: false,
             disabled: false,
+            reason: None,
             change: None,
         }
     }
@@ -81,10 +84,12 @@ impl RenderOnce for Switch {
             let next = !self.checked;
             move |window: &mut Window, cx: &mut App| change(&next, window, cx)
         });
-        div()
+        let shut = self.disabled;
+        let switch = div()
             .id(self.id.clone())
             .role(Role::Switch)
             .aria_label(self.label.clone())
+            .when_some(self.reason, |s, reason| s.aria_description(reason))
             .aria_toggled(self.checked.into())
             .relative()
             .flex()
@@ -121,7 +126,12 @@ impl RenderOnce for Switch {
                 paint("focus", "switch").outline.filter(|_| own.visible),
                 |s, outline| s.child(ring(outline, radius, px(1.0))),
             )
-            .child(probe(self.label))
+            .child(probe(self.label));
+        noted(switch, move |node| {
+            if shut {
+                node.set_disabled();
+            }
+        })
     }
 }
 
@@ -183,6 +193,7 @@ impl RenderOnce for SwitchField {
         let t = tokens(window, cx);
         let mut switch = self.switch;
         switch.disabled |= self.reason.is_some();
+        switch.reason = self.reason.clone();
         let shut = switch.disabled;
         let (id, label) = (switch.id.clone(), switch.label.clone());
         let paint = |state: &str, piece: &str| t.paint(&format!("switch-field.base.{state}.{piece}"));

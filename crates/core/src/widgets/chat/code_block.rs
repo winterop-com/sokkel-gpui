@@ -11,7 +11,7 @@ use super::code_editor::LARGE_DOCUMENT;
 use super::rich_text::{Face, RichText};
 use crate::{
     ControlSize, IconButton, PaintExt, TextExt, TextRole, TextSpec, Tokens, Weight, col, focus, icons, row,
-    scroll_state, scrollbar_across, tokens, word,
+    scroll_state, scrollbar_across, spoken, tokens, word,
 };
 
 /// How long a copy says it is done.
@@ -179,13 +179,15 @@ impl RenderOnce for CopyButton {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let state = copied(&self.id, window, cx);
         let done = *state.read(cx) > 0;
+        let said = (self.id.clone(), "said");
         let label = match self.words {
             Some((_, copied)) if done => copied,
             Some((copy, _)) => copy,
             None => word(cx, if done { "codeBlock.copied" } else { "codeBlock.copy" }),
         };
         let text = self.text;
-        IconButton::new(self.id, if done { icons::CHECK } else { icons::COPY }, label)
+        let told = if done { label.clone() } else { SharedString::default() };
+        let button = IconButton::new(self.id, if done { icons::CHECK } else { icons::COPY }, label)
             .size(self.size)
             .when_some(self.focus, |button, focus| button.focus(focus))
             .on_click(move |_, _, cx| {
@@ -203,7 +205,8 @@ impl RenderOnce for CopyButton {
                     });
                 })
                 .detach();
-            })
+            });
+        div().flex_none().child(button).child(spoken(said, told))
     }
 }
 

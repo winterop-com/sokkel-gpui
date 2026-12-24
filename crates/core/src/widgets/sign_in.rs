@@ -9,10 +9,11 @@ use gpui::{
     SharedString, Task, Window, container_query, div, prelude::*, px,
 };
 
+use super::frame::drags_window;
 use crate::{
     Button, CheckboxField, ControlSize, Icon, IconButton, InputEvent, InputState, Problem, ResizeEdge, TextExt,
-    TextField, TextRole, Tokens, col, focus_outline, icons, in_the_dark, parts::pressable, probe, ring, row,
-    scroll_area, spinner, tokens, word,
+    TextField, TextRole, Tokens, col, desktop, focus_outline, icons, in_the_dark, parts::pressable, probe, ring, row,
+    scroll_area, spinner, spoken, tokens, word,
 };
 
 /// Narrower than this, the brand is a bar over the form.
@@ -405,13 +406,11 @@ impl SignIn {
         match self.server? {
             SignInServer::Looking => Some(
                 row()
-                    .id("looking")
-                    .role(Role::Status)
                     .gap(px(8.0))
                     .text_role(t, TextRole::Help)
                     .text_color(t.color("muted-foreground"))
                     .child(spinner("look", px(14.0)))
-                    .child(word(cx, "signIn.looking"))
+                    .child(spoken("looking", word(cx, "signIn.looking")).around(word(cx, "signIn.looking")))
                     .into_any_element(),
             ),
             SignInServer::Found if !self.state.read(cx).another => {
@@ -635,10 +634,16 @@ impl RenderOnce for Brand {
                     .child(mark.size(px(icon)))
             })
         };
+        let lights = desktop::buttons_over(window, cx);
         let ground = div()
             .size_full()
             .bg(t.color("brand-ground"))
             .text_color(t.color("foreground"));
+        let ground = if lights {
+            drags_window(ground, window, cx)
+        } else {
+            ground
+        };
         if self.bar {
             let (fact, answer) = match self.probe {
                 Some((server, answer)) => (Some(server), heard(answer, &t, cx)),
@@ -661,6 +666,7 @@ impl RenderOnce for Brand {
                 .gap(px(12.0))
                 .px(px(20.0))
                 .py(px(16.0))
+                .when(lights, |bar| bar.pl(t.length("spacing-traffic-lights")))
                 .border_b_1()
                 .border_color(t.color("border"))
                 .children(tile(40.0, 24.0))

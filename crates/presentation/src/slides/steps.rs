@@ -1,7 +1,7 @@
 //! Steps slide (sokkel-design `parts/steps-slide`): numbered steps told one by one.
 
-use gpui::{App, Role, SharedString, Window, div, prelude::*};
-use sokkel_gpui::{PaintExt, TextRole, Weight, col, row, tokens};
+use gpui::{App, Role, SharedString, Window, accesskit::AriaCurrent, div, prelude::*};
+use sokkel_gpui::{PaintExt, TextRole, Weight, col, noted, row, tokens};
 
 use super::{Header, ROOM, slide_frame};
 use crate::SlideView;
@@ -120,15 +120,17 @@ impl RenderOnce for StepsSlide {
                 .child(words.draw(&item, ROOM - tile - gap, view.scale, &t, cx))
                 .id(("step", index));
             let silent = view.preview || (hidden && state == StepState::Later);
-            rows.push(if silent {
-                line
-            } else {
+            let line = line.when(!silent, |line| {
                 line.role(Role::ListItem)
                     .aria_label(item)
                     .aria_position_in_set(index + 1)
                     .aria_size_of_set(count)
-                    .aria_selected(state == StepState::Current)
             });
+            rows.push(noted(line, move |node| {
+                if state == StepState::Current {
+                    node.set_aria_current(AriaCurrent::Step);
+                }
+            }));
         }
         // in the middle of the room under the header; one too tall for it starts at its top
         let list = div()

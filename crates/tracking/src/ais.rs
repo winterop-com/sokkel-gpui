@@ -562,7 +562,7 @@ mod tests {
             signed("AIABK,1,1,,B,177KQJ,0"),
             signed("AIVDM,1,2,,B,177KQJ,0"),
         ] {
-            assert_eq!(parse_ais_sentence(&line), None, "{line}");
+            assert!(parse_ais_sentence(&line).is_none(), "read a broken sentence");
         }
         for talker in ["AIVDO", "BSVDM", "ABVDM"] {
             let line = signed(&format!("{talker},1,1,,B,177KQJ,0"));

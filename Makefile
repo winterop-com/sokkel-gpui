@@ -1,4 +1,4 @@
-.PHONY: check fmt lint test snap coverage storybook app runs tokens clean
+.PHONY: check fmt lint test snap coverage storybook app runs apps tokens tokens-check clean
 
 export CARGO_BUILD_JOBS ?= 4
 
@@ -38,10 +38,16 @@ app:
 runs:
 	@$(MAKE) app NAME=runs
 
-# the resolved tokens and the English words, from a sokkel-design checkout beside this one
+# every example as an app to open from the Finder, in dist/apps; NAME=tasks makes one
+apps:
+	scripts/bundle.sh $(NAME)
+
+# the resolved tokens and the English words, from sokkel-design's main on GitHub
 tokens:
-	cp ../sokkel-design/tokens/tokens.resolved.json crates/core/tokens/
-	cp ../sokkel-design/messages/en.json crates/core/tokens/messages-en.json
+	bun scripts/design.ts
+
+tokens-check:
+	bun scripts/design.ts --check
 
 clean:
 	cargo clean

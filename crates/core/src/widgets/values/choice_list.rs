@@ -8,7 +8,7 @@ use gpui::{AnyElement, App, ElementId, Role, SharedString, Window, div, prelude:
 use super::entry::Change;
 use super::radio::{Radios, radio_mark};
 use crate::widgets::field::explain;
-use crate::{PaintExt, TextExt, TextRole, Weight, col, probe, row, tokens};
+use crate::{PaintExt, TextExt, TextRole, Weight, col, noted, probe, row, tokens};
 
 pub struct ChoiceOption {
     value: SharedString,
@@ -191,7 +191,7 @@ impl RenderOnce for ChoiceList {
                 .child(probe(choice.label))
         });
         let rows = rows.collect::<Vec<_>>();
-        let id = self.id.clone();
+        let (id, label, fixed) = (self.id.clone(), self.label.clone(), self.read_only);
         let list = col()
             .id(self.id)
             .role(Role::RadioGroup)
@@ -202,6 +202,12 @@ impl RenderOnce for ChoiceList {
             .when(shut, |l| l.opacity(t.number("disabled-opacity")))
             .on_key_down(keys)
             .children(rows);
-        explain(&id, self.reason, div().w_full().min_w_0().child(list), window, cx)
+        let list = noted(list, move |node| {
+            if fixed {
+                node.set_read_only();
+            }
+        });
+        let whole = div().w_full().min_w_0().child(list);
+        explain((&id, &label), self.reason, whole, window, cx)
     }
 }

@@ -57,8 +57,18 @@ impl Camera {
         Self::new(unmercator(((left + right) / 2.0, (top + bottom) / 2.0)), zoom)
     }
 
-    /// The nearest view that shows nothing beyond the world's top and bottom.
-    pub(crate) fn held(self, size: Size<Pixels>) -> Self {
+    /// The nearest view that shows nothing beyond the world's top and bottom, or of a globe one that is
+    /// not lost in space.
+    pub(crate) fn held(self, size: Size<Pixels>, round: bool) -> Self {
+        if round {
+            let lat = self.center.0.clamp(-EDGE, EDGE);
+            let least = zoom_of(SMALLEST_GLOBE * shorter(size), lat);
+            return Self {
+                center: (lat, run_on(0.0, self.center.1)),
+                zoom: self.zoom.clamp(least, MAX_ZOOM),
+                ..self
+            };
+        }
         let height = size.height.to_f64().max(1.0);
         let zoom = self.zoom.clamp((height / WORLD).log2().max(0.0), MAX_ZOOM);
         let half = (height / 2.0 / (WORLD * zoom.exp2())).min(0.5);
@@ -103,6 +113,101 @@ pub(crate) fn unmercator((x, y): (f64, f64)) -> Position {
     ((PI * (1.0 - 2.0 * y)).sinh().atan().to_degrees(), x * 360.0 - 180.0)
 }
 
+/// How much of the map's shorter side the radius of a globe shown whole takes, and of one as far out as
+/// it goes.
+const WHOLE_GLOBE: f64 = 0.36;
+const SMALLEST_GLOBE: f64 = 0.16;
+/// How far the eye stands from a globe's nearest point, in heights of the map: the web's field of view
+/// of 36.87 degrees.
+const EYE: f64 = 1.5;
+/// The zoom a globe is flat from, one zoom after it begins to flatten.
+const FLAT_FROM: f64 = 12.0;
+/// The longest stretch drawn straight on a globe, on the world's square: two degrees.
+const FACET: f64 = 1.0 / 180.0;
+
+fn shorter(size: Size<Pixels>) -> f64 {
+    size.width.min(size.height).to_f64().max(1.0)
+}
+
+/// The zoom at which the earth is a ball of this radius, in pixels, seen from over a latitude.
+fn zoom_of(radius: f64, lat: f64) -> f64 {
+    (radius * 2.0 * PI * lat.to_radians().cos() / WORLD).log2()
+}
+
+/// The zoom that shows the globe whole.
+pub(crate) fn whole_globe(size: Size<Pixels>, lat: f64) -> f64 {
+    let (rim, away) = (WHOLE_GLOBE * shorter(size), EYE * size.height.to_f64().max(1.0));
+    zoom_of((rim * rim + rim * rim.hypot(away)) / away, lat)
+}
+
+/// The earth as a ball under the eye.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Ball {
+    /// How far the flat map has rolled up into it, 0 to 1.
+    share: f64,
+    /// In pixels, as is how far the eye stands from its nearest point.
+    radius: f64,
+    away: f64,
+    /// The sine and the cosine of the latitude under the eye.
+    sin: f64,
+    cos: f64,
+    /// How far toward the eye its rim stands, in radii from the middle; what is further back is hidden.
+    rim: f64,
+}
+
+impl Ball {
+    /// Where a point stands from the middle of the map, and how far toward the eye, in radii: `turn` is
+    /// how far east of the middle it is, in radians, and `north` the sine of its latitude.
+    fn at(&self, turn: f64, north: f64) -> ((f64, f64), f64) {
+        let level = (1.0 - north * north).max(0.0).sqrt();
+        let (east, ahead) = (level * turn.sin(), level * turn.cos());
+        let (up, toward) = (self.cos * north - self.sin * ahead, self.sin * north + self.cos * ahead);
+        // what is behind the rim is pushed out to it, so a shape that goes behind ends there
+        let (east, up, near) = if toward < self.rim {
+            let out = (1.0 - self.rim * self.rim).sqrt() / east.hypot(up).max(1e-12);
+            (east * out, up * out, self.rim)
+        } else {
+            (east, up, toward)
+        };
+        let scale = self.radius * self.away / (self.away + self.radius * (1.0 - near));
+        ((east * scale, -up * scale), toward)
+    }
+
+    /// How far east of the middle, in radians, and the sine of the latitude of what lies under a point
+    /// `(dx, dy)` from the middle; what is nearest it on the rim when nothing does.
+    fn under(&self, dx: f64, dy: f64) -> (f64, f64) {
+        let (u, v) = (dx / self.away, -dy / self.away);
+        let (k, depth) = (u * u + v * v, 1.0 / self.rim);
+        let left = k * k * depth * depth - (k + 1.0) * (k * depth * depth - 1.0);
+        let (east, up, toward) = if left > 0.0 {
+            let toward = (k * depth + left.sqrt()) / (k + 1.0);
+            (u * (depth - toward), v * (depth - toward), toward)
+        } else {
+            let out = (1.0 - self.rim * self.rim).sqrt() / u.hypot(v).max(1e-12);
+            (u * out, v * out, self.rim)
+        };
+        let north = self.cos * up + self.sin * toward;
+        let ahead = self.cos * toward - self.sin * up;
+        (east.atan2(ahead), north.clamp(-1.0, 1.0))
+    }
+
+    /// The radius it is seen at.
+    fn seen(&self) -> f64 {
+        self.radius * self.away / (self.away + self.radius * (1.0 - self.rim)) * (1.0 - self.rim * self.rim).sqrt()
+    }
+
+    /// Whether what stands so far toward the eye shows. The back comes off as the map rolls up.
+    fn shows(&self, toward: f64) -> bool {
+        toward > self.rim * self.share - (1.0 - self.share)
+    }
+}
+
+/// The height on the world's square of a latitude given by its sine.
+fn height_of(north: f64) -> f64 {
+    let north = north.clamp(-0.999_999_9, 0.999_999_9);
+    0.5 - north.atanh() / (2.0 * PI)
+}
+
 /// A view laid on a place on the screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Projection {
@@ -113,6 +218,7 @@ pub struct Projection {
     middle: (f64, f64),
     sin: f64,
     cos: f64,
+    ball: Option<Ball>,
 }
 
 impl Projection {
@@ -125,7 +231,52 @@ impl Projection {
             middle: mercator(camera.center),
             sin,
             cos,
+            ball: None,
         }
+    }
+
+    /// The same view of the earth as a globe, `share` of the way there from the flat map. Close in it
+    /// is flat all the same.
+    pub fn round(mut self, share: f64) -> Self {
+        let share = share.clamp(0.0, 1.0) * (FLAT_FROM - self.camera.zoom).clamp(0.0, 1.0);
+        let (sin, cos) = self.camera.center.0.clamp(-EDGE, EDGE).to_radians().sin_cos();
+        let radius = self.scale / (2.0 * PI * cos);
+        let away = EYE * self.bounds.size.height.to_f64().max(1.0);
+        self.ball = (share > 0.0).then_some(Ball {
+            share,
+            radius,
+            away,
+            sin,
+            cos,
+            rim: radius / (away + radius),
+        });
+        self
+    }
+
+    /// How far the map is rolled up into a globe, from 0 to 1.
+    pub fn roundness(&self) -> f64 {
+        self.ball.map_or(0.0, |ball| ball.share)
+    }
+
+    /// The radius the globe is seen at round the middle of the map, when it is one.
+    pub(crate) fn globe(&self) -> Option<f32> {
+        self.ball.map(|ball| ball.seen() as f32)
+    }
+
+    /// Whether a point on the screen lies on the earth and not past a globe's rim.
+    pub(crate) fn on_earth(&self, at: Point<Pixels>) -> bool {
+        self.globe()
+            .is_none_or(|radius| (at - self.bounds.center()).magnitude() < f64::from(radius))
+    }
+
+    /// Whether a point of the world's square shows.
+    pub(crate) fn sees_world(&self, at: (f64, f64)) -> bool {
+        self.laid(at).1
+    }
+
+    /// Whether a position shows; the far side of a globe does not.
+    pub fn sees(&self, (lat, lon): Position) -> bool {
+        self.ball.is_none() || self.laid(mercator((lat, lon))).1
     }
 
     /// Where a position stands on the screen, on the turn of the world nearest the middle.
@@ -141,19 +292,159 @@ impl Projection {
     }
 
     /// Where a point of the world's square stands on the screen.
-    pub(crate) fn world(&self, (x, y): (f64, f64)) -> Point<Pixels> {
-        let (dx, dy) = ((x - self.middle.0) * self.scale, (y - self.middle.1) * self.scale);
+    pub(crate) fn world(&self, at: (f64, f64)) -> Point<Pixels> {
+        self.laid(at).0
+    }
+
+    /// As [`Self::world`], and whether it shows.
+    fn laid(&self, (x, y): (f64, f64)) -> (Point<Pixels>, bool) {
+        let (mut dx, mut dy) = ((x - self.middle.0) * self.scale, (y - self.middle.1) * self.scale);
+        let mut shows = true;
+        if let Some(ball) = &self.ball {
+            let ((bx, by), toward) = ball.at((x - self.middle.0) * 2.0 * PI, (PI * (1.0 - 2.0 * y)).tanh());
+            (dx, dy) = (dx + (bx - dx) * ball.share, dy + (by - dy) * ball.share);
+            shows = ball.shows(toward);
+        }
+        (self.placed(dx, dy), shows)
+    }
+
+    /// A step from the middle of a map with north up, on the screen.
+    fn placed(&self, dx: f64, dy: f64) -> Point<Pixels> {
         let turned = (dx * self.cos + dy * self.sin, dy * self.cos - dx * self.sin);
         self.bounds.center() + point(px(turned.0 as f32), px(turned.1 as f32))
     }
 
+    /// A step on the screen as one on a map with north up.
+    fn unturned(&self, by: Point<Pixels>) -> (f64, f64) {
+        let (dx, dy) = (by.x.to_f64(), by.y.to_f64());
+        (dx * self.cos - dy * self.sin, dx * self.sin + dy * self.cos)
+    }
+
+    /// The point of the world's square under one on the screen; past a globe's rim, the nearest on it.
     pub(crate) fn unworld(&self, at: Point<Pixels>) -> (f64, f64) {
-        let off = at - self.bounds.center();
-        let (dx, dy) = (off.x.to_f64(), off.y.to_f64());
-        (
-            self.middle.0 + (dx * self.cos - dy * self.sin) / self.scale,
-            self.middle.1 + (dx * self.sin + dy * self.cos) / self.scale,
-        )
+        let (dx, dy) = self.unturned(at - self.bounds.center());
+        let (x, y) = (self.middle.0 + dx / self.scale, self.middle.1 + dy / self.scale);
+        let Some(ball) = &self.ball else {
+            return (x, y);
+        };
+        let (turn, north) = ball.under(dx, dy);
+        let (bx, by) = (self.middle.0 + turn / (2.0 * PI), height_of(north));
+        (x + (bx - x) * ball.share, y + (by - y) * ball.share)
+    }
+
+    /// The view after the map is pulled `by` across the screen. A globe keeps its size as it rolls.
+    pub(crate) fn pulled(&self, by: Point<Pixels>) -> Camera {
+        let camera = self.camera;
+        let Some(ball) = &self.ball else {
+            let center = self.position(self.bounds.center() - by);
+            return Camera { center, ..camera };
+        };
+        let (dx, dy) = self.unturned(by);
+        let lat = (camera.center.0 + (dy / ball.radius).to_degrees()).clamp(-EDGE, EDGE);
+        // near a pole a whole turn is a short way
+        let level = lat.to_radians().cos().max(0.2);
+        let lon = camera.center.1 - (dx / ball.radius / level).to_degrees();
+        let size = lat.to_radians().cos() / ball.cos;
+        Camera {
+            center: (lat, run_on(0.0, lon)),
+            zoom: camera.zoom + size.log2() * ball.share,
+            ..camera
+        }
+    }
+
+    /// A line on the screen, in the parts of it that show: one across a globe bends with it and ends
+    /// at its rim. Its points are on the turn of the world that holds `near`.
+    pub(crate) fn line(&self, line: &[Position], near: f64) -> Vec<Vec<Point<Pixels>>> {
+        let near = run_on(self.camera.center.1, near);
+        let on_square = line.iter().map(|&(lat, lon)| mercator((lat, run_on(near, lon))));
+        if self.ball.is_none() {
+            return vec![on_square.map(|at| self.world(at)).collect()];
+        }
+        let on_square: Vec<_> = on_square.collect();
+        self.seen_parts(&on_square)
+    }
+
+    /// The parts of a line on the world's square that a globe shows.
+    pub(crate) fn seen_parts(&self, line: &[(f64, f64)]) -> Vec<Vec<Point<Pixels>>> {
+        let mut parts: Vec<Vec<Point<Pixels>>> = Vec::new();
+        let mut last: Option<((f64, f64), bool)> = None;
+        for at in faceted(line) {
+            let (place, shows) = self.laid(at);
+            match last {
+                Some((from, true)) if !shows => {
+                    if let Some(part) = parts.last_mut() {
+                        part.push(self.rim_between(from, at));
+                    }
+                }
+                Some((from, false)) if shows => parts.push(vec![self.rim_between(at, from), place]),
+                None if shows => parts.push(vec![place]),
+                _ if shows => parts.last_mut().expect("a part under way").push(place),
+                _ => {}
+            }
+            last = Some((at, shows));
+        }
+        parts.retain(|part| part.len() > 1);
+        parts
+    }
+
+    /// Where the way from a point that shows to one that does not leaves the globe.
+    fn rim_between(&self, shown: (f64, f64), hidden: (f64, f64)) -> Point<Pixels> {
+        let (mut near, mut far) = (shown, hidden);
+        for _ in 0..8 {
+            let middle = ((near.0 + far.0) / 2.0, (near.1 + far.1) / 2.0);
+            if self.laid(middle).1 {
+                near = middle;
+            } else {
+                far = middle;
+            }
+        }
+        self.world(near)
+    }
+
+    /// A ring on the screen, to be filled: one that goes behind a globe follows its rim there. Empty
+    /// when none of it shows.
+    pub(crate) fn ring(&self, ring: &[Position], near: f64) -> Vec<Point<Pixels>> {
+        let near = run_on(self.camera.center.1, near);
+        let on_square: Vec<_> = ring
+            .iter()
+            .map(|&(lat, lon)| mercator((lat, run_on(near, lon))))
+            .collect();
+        self.world_ring(&on_square)
+    }
+
+    /// As [`Self::ring`], for one on the world's square.
+    pub(crate) fn world_ring(&self, ring: &[(f64, f64)]) -> Vec<Point<Pixels>> {
+        let Some(ball) = &self.ball else {
+            return ring.iter().map(|&at| self.world(at)).collect();
+        };
+        let mut whole = ring.to_vec();
+        whole.extend(ring.first().copied());
+        let laid: Vec<_> = faceted(&whole).into_iter().map(|at| self.laid(at)).collect();
+        if !laid.iter().any(|(_, shows)| *shows) {
+            return Vec::new();
+        }
+        if ball.share < 1.0 {
+            return laid.into_iter().map(|(at, _)| at).collect();
+        }
+        let (middle, radius) = (self.bounds.center(), ball.seen());
+        let angle = |at: Point<Pixels>| (at.y - middle.y).to_f64().atan2((at.x - middle.x).to_f64());
+        let mut points = Vec::with_capacity(laid.len());
+        let mut last: Option<(Point<Pixels>, bool)> = None;
+        for (at, shows) in laid {
+            // two points behind it stand apart on the rim: the way between them is along it
+            if let (Some((from, false)), false) = (last, shows) {
+                let (start, turn) = (angle(from), angle(at) - angle(from));
+                let turn = turn - (turn / (2.0 * PI)).round() * 2.0 * PI;
+                let steps = (turn.abs() / 0.05).ceil() as usize;
+                points.extend((1..steps).map(|step| {
+                    let (sin, cos) = (start + turn * step as f64 / steps as f64).sin_cos();
+                    middle + point(px((cos * radius) as f32), px((sin * radius) as f32))
+                }));
+            }
+            points.push(at);
+            last = Some((at, shows));
+        }
+        points
     }
 
     /// The position under a point on the screen.
@@ -168,6 +459,11 @@ impl Projection {
         self.bounds.contains(&at)
     }
 
+    /// Degrees of longitude a pixel spans in the middle of the map.
+    pub(crate) fn degrees_per_pixel(&self) -> f64 {
+        360.0 / self.scale
+    }
+
     /// Meters a pixel spans in the middle of the map.
     pub fn meters_per_pixel(&self) -> f64 {
         2.0 * PI * EARTH_RADIUS * self.camera.center.0.to_radians().cos() / self.scale
@@ -175,6 +471,11 @@ impl Projection {
 
     /// Where another view's box lies in this one, were both turned alike.
     pub(crate) fn place_of(&self, other: &Self) -> Bounds<Pixels> {
+        if let (Some(here), Some(there)) = (self.globe(), other.globe()) {
+            // a globe rolls in its place
+            let size = other.bounds.size.map(|side| side * (here / there));
+            return Bounds::centered_at(self.bounds.center(), size);
+        }
         let (x, y) = other.unworld(other.bounds.center());
         let middle = self.world((x + (self.middle.0 - x).round(), y));
         let size = other.bounds.size.map(|side| side * (self.scale / other.scale) as f32);
@@ -184,12 +485,31 @@ impl Projection {
     /// The least part of the world's square that holds the view, however it is turned.
     pub(crate) fn world_box(&self) -> [f64; 4] {
         let b = self.bounds;
-        [b.origin, b.top_right(), b.bottom_left(), b.bottom_right()]
-            .into_iter()
-            .map(|corner| self.unworld(corner))
-            .fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |[l, t, r, u], (x, y)| {
-                [l.min(x), t.min(y), r.max(x), u.max(y)]
-            })
+        let corners = [b.origin, b.top_right(), b.bottom_right(), b.bottom_left()];
+        let around = |points: &mut dyn Iterator<Item = Point<Pixels>>| {
+            points
+                .map(|at| self.unworld(at))
+                .fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |[l, t, r, u], (x, y)| {
+                    [l.min(x), t.min(y), r.max(x), u.max(y)]
+                })
+        };
+        if self.ball.is_none() {
+            return around(&mut corners.into_iter());
+        }
+        // what a globe shows bends out between the corners, and round a pole it is every longitude
+        let sides = (0..4).flat_map(|side| {
+            let (from, to) = (corners[side], corners[(side + 1) % 4]);
+            (0..16).map(move |step| from + (to - from) * (step as f32 / 16.0))
+        });
+        let [mut left, mut top, mut right, mut bottom] = around(&mut sides.into_iter());
+        for (y, edge) in [(0.0, &mut top), (1.0, &mut bottom)] {
+            let (place, shows) = self.laid((self.middle.0, y));
+            if shows && b.contains(&place) {
+                *edge = y;
+                (left, right) = (self.middle.0 - 0.5, self.middle.0 + 0.5);
+            }
+        }
+        [left, top, right, bottom]
     }
 
     /// The bounds the view shows.
@@ -199,6 +519,22 @@ impl Projection {
         let (south, east) = unmercator((right, bottom.min(1.0)));
         [west, south, east, north]
     }
+}
+
+/// A line on the world's square with points added where two stand far apart, so it bends on a globe.
+fn faceted(line: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    let mut points: Vec<(f64, f64)> = line.first().copied().into_iter().collect();
+    for pair in line.windows(2) {
+        let (from, to) = (pair[0], pair[1]);
+        let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+        let steps = (dx.abs().max(dy.abs()) / FACET).ceil().max(1.0);
+        points.extend((1..steps as usize).map(|step| {
+            let share = step as f64 / steps;
+            (from.0 + dx * share, from.1 + dy * share)
+        }));
+        points.push(to);
+    }
+    points
 }
 
 /// How a move eases.
@@ -211,7 +547,7 @@ pub(crate) enum Ease {
 }
 
 impl Ease {
-    fn at(self, t: f64) -> f64 {
+    pub fn at(self, t: f64) -> f64 {
         match self {
             Ease::InOut => t * t * (3.0 - 2.0 * t),
             Ease::Out => 1.0 - (1.0 - t) * (1.0 - t),
@@ -304,17 +640,92 @@ mod tests {
 
     #[test]
     fn bounds_across_the_date_line_are_framed_there() {
-        let fiji = Camera::framing([177.0, -20.0, -178.0, -12.0], room().size, 24.0, 22.0).held(room().size);
+        let fiji = Camera::framing([177.0, -20.0, -178.0, -12.0], room().size, 24.0, 22.0).held(room().size, false);
         assert!((fiji.center.1 - 179.5).abs() < 1e-9 && fiji.zoom > 5.0);
     }
 
     #[test]
     fn the_world_fills_the_view_from_top_to_bottom() {
-        let held = Camera::new((89.0, 190.0), 0.0).held(room().size);
+        let held = Camera::new((89.0, 190.0), 0.0).held(room().size, false);
         let map = Projection::new(held, room());
         let [_, top, _, bottom] = map.world_box();
         assert!(top >= -1e-9 && bottom <= 1.0 + 1e-9);
         assert!((held.center.1 + 170.0).abs() < 1e-9);
+    }
+
+    fn globe(center: Position, zoom: f64) -> Projection {
+        Projection::new(Camera::new(center, zoom), room()).round(1.0)
+    }
+
+    #[test]
+    fn a_globe_shows_one_side_of_the_earth() {
+        let map = globe((20.0, 10.0), 1.0);
+        assert!(near(map.at((20.0, 10.0)), room().center()));
+        assert!(map.sees((50.0, 30.0)) && !map.sees((-20.0, -170.0)) && !map.sees((20.0, 110.0)));
+        for at in [(55.0, 30.0), (-30.0, -20.0), (20.0, 60.0)] {
+            let (lat, lon) = map.position(map.at(at));
+            assert!(
+                (lat - at.0).abs() < 1e-3 && (lon - at.1).abs() < 1e-3,
+                "{at:?}: {lat} {lon}"
+            );
+        }
+        let radius = map.globe().unwrap();
+        let away = |at: Point<Pixels>| (at - room().center()).magnitude() as f32;
+        assert!(
+            (away(map.at((-20.0, -100.0))) - radius).abs() < 0.01,
+            "pushed to the rim"
+        );
+        assert!(map.on_earth(room().center()) && !map.on_earth(room().origin));
+    }
+
+    #[test]
+    fn a_globe_is_whole_at_its_own_zoom_and_flat_close_in() {
+        let zoom = whole_globe(room().size, 50.0);
+        assert!((globe((50.0, 0.0), zoom).globe().unwrap() - 216.0).abs() < 0.01);
+        assert_eq!(globe(HARBOR, 13.0).globe(), None);
+        let (round, flat) = (globe(HARBOR, 9.0), Projection::new(Camera::new(HARBOR, 9.0), room()));
+        let beside = (HARBOR.0 + 0.2, HARBOR.1 + 0.3);
+        assert!((round.at(beside) - flat.at(beside)).magnitude() < 3.0);
+    }
+
+    #[test]
+    fn a_line_over_the_rim_ends_there() {
+        let map = globe((0.0, 0.0), 1.0);
+        let parts = map.line(&[(0.0, -10.0), (0.0, 120.0)], 0.0);
+        assert_eq!(parts.len(), 1);
+        let end = *parts[0].last().unwrap();
+        let out = (end.x - room().center().x).as_f32();
+        assert!((out - map.globe().unwrap()).abs() < 1.0);
+        assert!(map.line(&[(0.0, 170.0), (0.0, 190.0)], 180.0).is_empty());
+    }
+
+    #[test]
+    fn a_ring_behind_the_globe_follows_the_rim() {
+        let map = globe((0.0, 0.0), 1.0);
+        let ring = map.ring(&[(-40.0, 40.0), (40.0, 40.0), (40.0, 120.0), (-40.0, 120.0)], 80.0);
+        let (middle, radius) = (room().center(), f64::from(map.globe().unwrap()));
+        // between two points no further apart than a facet the way is never through the globe
+        for pair in ring.windows(2) {
+            assert!((pair[1] - pair[0]).magnitude() < radius * 0.12);
+        }
+        assert!(ring.iter().all(|at| (*at - middle).magnitude() <= radius + 0.01));
+        assert!(map.ring(&[(-5.0, 175.0), (5.0, 175.0), (5.0, 185.0)], 180.0).is_empty());
+    }
+
+    #[test]
+    fn a_globe_rolls_under_the_hand_and_keeps_its_size() {
+        let map = globe((10.0, 0.0), 1.0);
+        let next = Projection::new(map.pulled(point(px(30.0), px(40.0))), room()).round(1.0);
+        assert!(next.camera.center.0 > 10.0 && next.camera.center.1 < 0.0);
+        assert!((next.globe().unwrap() - map.globe().unwrap()).abs() < 0.01);
+        let there = next.at((10.0, 0.0)) - room().center();
+        assert!((there.x - px(30.0)).abs() < px(3.0) && (there.y - px(40.0)).abs() < px(3.0));
+    }
+
+    #[test]
+    fn a_globe_over_a_pole_shows_every_longitude() {
+        let [left, top, right, _] = globe((80.0, 20.0), 1.0).world_box();
+        assert_eq!((right - left, top), (1.0, 0.0));
     }
 
     #[test]

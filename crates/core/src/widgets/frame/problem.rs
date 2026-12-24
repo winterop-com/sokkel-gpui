@@ -3,7 +3,8 @@
 
 use gpui::{AnyElement, App, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
-use crate::{PaintExt, TextExt, TextRole, Unfoldable, col, icons, prose, row, tokens, word};
+use super::prose::plain;
+use crate::{PaintExt, TextExt, TextRole, Unfoldable, col, icons, prose, row, spoken, tokens, word};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ProblemTone {
@@ -32,6 +33,7 @@ impl ProblemTone {
 pub struct Problem {
     id: ElementId,
     title: SharedString,
+    said: Option<SharedString>,
     detail: Option<AnyElement>,
     technical: Option<SharedString>,
     actions: Vec<AnyElement>,
@@ -43,6 +45,7 @@ impl Problem {
         Self {
             id: id.into(),
             title: title.into(),
+            said: None,
             detail: None,
             technical: None,
             actions: Vec::new(),
@@ -52,7 +55,11 @@ impl Problem {
 
     /// Where it is and what a right value looks like; what stands between backticks is code.
     pub fn detail(self, words: impl Into<SharedString>) -> Self {
-        self.detail_element(prose(words))
+        let words = words.into();
+        let said = plain(&words).into();
+        let mut problem = self.detail_element(prose(words));
+        problem.said = Some(said);
+        problem
     }
 
     pub fn detail_element(mut self, detail: impl IntoElement) -> Self {
@@ -101,10 +108,14 @@ impl RenderOnce for Problem {
                 ),
             )
         });
+        let said = match &self.said {
+            Some(detail) => format!("{}. {detail}", self.title).into(),
+            None => self.title.clone(),
+        };
+        let urgent = self.tone == ProblemTone::Error;
         col()
             .id(self.id)
             .role(self.tone.role())
-            .aria_label(self.title.clone())
             .px(px(12.0))
             .py(px(10.0))
             .gap(px(6.0))
@@ -122,7 +133,12 @@ impl RenderOnce for Problem {
                             .pt(px(2.0))
                             .child(self.tone.icon().size(px(16.0)).ink(paint(state, "mark").ink)),
                     )
-                    .child(div().min_w_0().text_role(&t, TextRole::Action).child(self.title)),
+                    .child(
+                        div()
+                            .min_w_0()
+                            .text_role(&t, TextRole::Action)
+                            .child(spoken("said", said).urgent(urgent).around(self.title)),
+                    ),
             )
             .children(
                 self.detail

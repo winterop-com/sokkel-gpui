@@ -9,7 +9,7 @@ use gpui::{
 };
 use sokkel_gpui::{
     Align, GroupLabel, Icon, InputEvent, InputState, PaintExt, Place, SearchField, Side, TextExt, TextRole, Tokens,
-    attach, col, marked_text, phrase, popup_surface, probe, row, scroll_area, scroll_state, tokens, word,
+    attach, col, marked_text, phrase, popup_surface, probe, row, scroll_area, scroll_state, spoken, tokens, word,
 };
 
 use crate::control::{Heard, plate};
@@ -384,14 +384,11 @@ fn list(search: &Entity<Search>, listed: Listed, t: &Tokens, window: &mut Window
     let now = search.read(cx);
     let said = |words: SharedString| {
         div()
-            .id("said")
-            .role(Role::Status)
-            .aria_label(words.clone())
             .px(px(12.0))
             .py(px(10.0))
             .text_role(t, TextRole::Body)
             .text_color(t.color("muted-foreground"))
-            .child(words)
+            .child(spoken("said", words.clone()).around(words))
     };
     let query = now.query.clone();
     match listed {

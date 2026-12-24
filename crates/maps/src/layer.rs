@@ -7,6 +7,7 @@ use std::rc::Rc;
 use gpui::{AnyElement, App, Bounds, Entity, Modifiers, Pixels, Point, SharedString, Window, prelude::*};
 use sokkel_gpui::Tokens;
 
+use crate::paint::Brush;
 use crate::{MapBounds, MapState, Position, Projection};
 
 /// A corner of the map, where overlays stack.
@@ -167,14 +168,17 @@ pub struct MapPress {
 }
 
 type Paint = Box<dyn FnOnce(&mut Window, &mut App)>;
+type Ink = Box<dyn FnOnce(&mut Brush)>;
 
 /// What a part draws on a frame, and what it answers.
 #[derive(Default)]
 pub struct Drawn {
+    pub(crate) ink: Option<Ink>,
     pub(crate) paint: Option<Paint>,
     pub(crate) over: Option<Paint>,
     pub(crate) elements: Vec<AnyElement>,
     pub(crate) corners: Vec<(MapCorner, AnyElement)>,
+    pub(crate) top: Vec<AnyElement>,
     pub(crate) hit: Option<Rc<dyn Fn(Point<Pixels>) -> Option<MapHit>>>,
     pub(crate) stops: Vec<MapStop>,
     pub(crate) press: Option<Rc<dyn Fn(&MapPress, &mut Window, &mut App)>>,
@@ -188,7 +192,14 @@ impl Drawn {
         Self::default()
     }
 
-    /// Painted over the ground and the layers given before it.
+    /// As [`Self::paint`], and in a picture of the map.
+    pub(crate) fn ink(mut self, ink: impl FnOnce(&mut Brush) + 'static) -> Self {
+        self.ink = Some(Box::new(ink));
+        self
+    }
+
+    /// Painted over the ground and the layers given before it, on the screen: a picture of the map
+    /// has the crate's own layers alone.
     pub fn paint(mut self, paint: impl FnOnce(&mut Window, &mut App) + 'static) -> Self {
         self.paint = Some(Box::new(paint));
         self
@@ -197,6 +208,12 @@ impl Drawn {
     /// Painted over every layer, as labels are.
     pub fn over(mut self, paint: impl FnOnce(&mut Window, &mut App) + 'static) -> Self {
         self.over = Some(Box::new(paint));
+        self
+    }
+
+    /// An element over all else on the map, its corners too, placed `absolute()` as a child is.
+    pub fn top(mut self, child: impl IntoElement) -> Self {
+        self.top.push(child.into_any_element());
         self
     }
 
@@ -260,6 +277,11 @@ pub trait MapPart: 'static {
     /// What the map frames when it fits.
     fn bounds(&self) -> Option<MapBounds> {
         None
+    }
+
+    /// How many of the things it was given cannot be read and are not drawn, said under the map.
+    fn unreadable(&self) -> usize {
+        0
     }
 
     /// Which labels its own keep clear of.

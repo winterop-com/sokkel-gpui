@@ -12,7 +12,7 @@ use gpui::{
     SharedString, WeakEntity, Window, canvas, div, prelude::*, px,
 };
 use sokkel_gpui::{
-    Button, ControlSize, PaintExt, TextExt, TextRole, col, focus, probe, ring, spinner, tokens, within, word,
+    Button, ControlSize, PaintExt, TextExt, TextRole, col, focus, probe, ring, spinner, spoken, tokens, within, word,
 };
 
 use crate::context::{SceneContext, Tell, Tells, tell};
@@ -772,23 +772,11 @@ impl RenderOnce for SceneCanvas {
                         .items_center()
                         .justify_center()
                         .paint(t.paint("scene-canvas.base.rest.message"))
-                        .child(
-                            div()
-                                .id("loading")
-                                .role(Role::Status)
-                                .aria_label(word(cx, "sceneCanvas.loading"))
-                                .child(spinner("spinner", px(16.0))),
-                        ),
+                        .child(spoken("loading", word(cx, "sceneCanvas.loading")).around(spinner("spinner", px(16.0)))),
                 )
             })
             .child(within(context, div().absolute().inset_0().children(self.children)))
-            .child(
-                div()
-                    .id("said")
-                    .absolute()
-                    .role(Role::Status)
-                    .aria_label(state.read(cx).said.clone()),
-            )
+            .child(spoken("said", state.read(cx).said.clone()))
             .children(
                 outline
                     .filter(|_| focus.visible)

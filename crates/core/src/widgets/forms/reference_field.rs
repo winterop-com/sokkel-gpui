@@ -264,7 +264,8 @@ impl RenderOnce for ReferenceField {
         let pick = FrameButton::new((id.clone(), "pick"), icons::CROSSHAIR, word(cx, "referenceField.pick")).size(size);
         if shut {
             let field = field.child(pick.shut(true));
-            return explain(&id, self.reason, div().w_full().min_w_0().child(field), window, cx);
+            let whole = div().w_full().min_w_0().child(field);
+            return explain((&id, &self.label), self.reason, whole, window, cx);
         }
 
         let field = {

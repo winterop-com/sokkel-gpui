@@ -2,7 +2,7 @@ use gpui::{AnyView, App, Context, Render, SharedString, Window, div, prelude::*,
 use sokkel_gpui::{
     Banner, Button, Crumb, IconButton, InputState, PageHeader, PaneTab, PanelSection, Rail, RailMode, SearchField,
     Shell, ShellHead, ShellPage, ShellPanel, SidePanel, StatusItem, StatusLine, StatusTone, TextExt, TextRole,
-    ToolbarItem, TopBar, TrailEnds, col, icons, place_commands, row, tokens,
+    ToolbarItem, TopBar, TrailEnds, col, desktop, icons, place_commands, row, tokens,
 };
 
 use super::rails::{account, places};
@@ -16,6 +16,18 @@ struct Frame {
     strip: bool,
     hidden: bool,
     bare: bool,
+    window: bool,
+}
+
+/// Where macOS draws a window's own buttons when its title bar is hidden: a picture has none.
+pub fn window_buttons() -> impl IntoElement {
+    let inks = [0xff5f57, 0xfebc2e, 0x28c840];
+    row()
+        .absolute()
+        .left(px(12.0))
+        .top(px(16.0))
+        .gap(px(9.0))
+        .children(inks.map(|ink| div().size(px(14.0)).rounded_full().bg(gpui::rgb(ink))))
 }
 
 struct Framed {
@@ -114,7 +126,7 @@ impl Render for Framed {
                 )
             })
             .when(frame.strip, |s| s.panel_strip());
-        shell
+        let shell = shell
             .when(frame.head, |s| s.child(ShellHead::new().child(header())))
             .when(frame.own_panel, |s| {
                 s.child(
@@ -125,7 +137,12 @@ impl Render for Framed {
                     .words("Show the run", "Hide the run"),
                 )
             })
-            .child(page)
+            .child(page);
+        div()
+            .relative()
+            .size_full()
+            .child(desktop::buttons(frame.window, shell))
+            .when(frame.window, |page| page.child(window_buttons()))
     }
 }
 
@@ -217,6 +234,14 @@ pub fn stories() -> Vec<Story> {
         })
         .light_only()
         .act("drawer", |s| s.click("Open the navigation")),
+        Story::new("shell", "in a window", (1360.0, 480.0), |_, cx| {
+            let frame = Frame {
+                window: true,
+                ..Default::default()
+            };
+            framed(frame, cx)
+        })
+        .act("collapsed", |s| s.click("Collapse the navigation")),
         phone("phone", |_, cx| framed(Frame::default(), cx))
             .act("drawer", |s| s.click("Open the navigation"))
             .act("sheet", |s| s.click("Show the panel"))

@@ -10,12 +10,12 @@ use std::rc::Rc;
 
 use gpui::{
     App, Bounds, ElementId, FocusHandle, Global, Hsla, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput, Point, Role, SharedString, Subscription, Window, WindowId,
-    canvas, div, point, prelude::*, px,
+    MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput, Point, SharedString, Subscription, Window, WindowId, canvas,
+    div, point, prelude::*, px,
 };
 
 use super::{DragData, DragPreview};
-use crate::{ControlSize, IconButton, focus, icons, phrase};
+use crate::{ControlSize, IconButton, focus, icons, phrase, spoken};
 
 /// A place on the page and its name.
 type Named = (Bounds<Pixels>, SharedString);
@@ -402,9 +402,7 @@ impl RenderOnce for DragGrip {
             })
             .child(ruler.absolute().inset_0())
             .child(button)
-            .when(!said.is_empty(), |el| {
-                el.child(div().id("said").absolute().size_0().role(Role::Status).aria_label(said))
-            })
+            .child(spoken("said", said))
     }
 }
 

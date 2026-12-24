@@ -12,16 +12,18 @@ use sokkel_gpui::parts::{nearest_toward, pressable};
 use sokkel_gpui::{
     Align, Button, ControlSize, Layer, Lead, Menu, MenuItem, PaintExt, Side, TextExt, TextRole, Tokens, col, focus,
     focus_inside, focus_outline, held_focus, icons, in_the_dark, open_link, over_window, phrase, probe, ring, row,
-    spinner, tokens, word,
+    spinner, spoken, tokens, word,
 };
 
 use crate::control::Joined;
 use crate::geodesy::joined_bounds;
 use crate::layer::{Crowd, Drawn, MapFrame, MapPress};
+use crate::paint::Brush;
 use crate::state::{Press, is_drag};
 use crate::tiles::Standing;
 use crate::{
-    Basemap, Credit, MapButton, MapCorner, MapHit, MapPart, MapState, MapStop, Position, PressPhase, Projection,
+    Basemap, Credit, MapButton, MapCorner, MapHit, MapImage, MapPart, MapState, MapStop, Position, PressPhase,
+    Projection,
 };
 
 /// Which of its own controls a map shows.
@@ -30,6 +32,10 @@ pub struct MapControls {
     pub zoom: bool,
     pub fit: bool,
     pub full_screen: bool,
+    /// Turns the flat map into a globe and back.
+    pub globe: bool,
+    /// Saves a picture of the map, under the name [`MapView::file`] gives.
+    pub export: bool,
 }
 
 impl Default for MapControls {
@@ -38,6 +44,8 @@ impl Default for MapControls {
             zoom: true,
             fit: true,
             full_screen: true,
+            globe: false,
+            export: false,
         }
     }
 }
@@ -48,6 +56,8 @@ impl MapControls {
             zoom: false,
             fit: false,
             full_screen: false,
+            globe: false,
+            export: false,
         }
     }
 }
@@ -59,6 +69,7 @@ pub struct MapView {
     state: Entity<MapState>,
     label: SharedString,
     basemaps: Vec<Basemap>,
+    fallback: Option<Basemap>,
     parts: Vec<Box<dyn MapPart>>,
     controls: MapControls,
     notes: Vec<SharedString>,
@@ -67,6 +78,7 @@ pub struct MapView {
     framed: bool,
     interactive: bool,
     turns: bool,
+    file: SharedString,
 }
 
 impl MapView {
@@ -76,6 +88,7 @@ impl MapView {
             state: state.clone(),
             label: label.into(),
             basemaps: Vec::new(),
+            fallback: None,
             parts: Vec::new(),
             controls: MapControls::default(),
             notes: Vec::new(),
@@ -84,13 +97,25 @@ impl MapView {
             framed: true,
             interactive: true,
             turns: true,
+            file: "map".into(),
         }
+    }
+
+    pub fn state(&self) -> &Entity<MapState> {
+        &self.state
     }
 
     /// One more ground to choose; the first is drawn until another is chosen. Without any it is
     /// the world's countries.
     pub fn basemap(mut self, basemap: Basemap) -> Self {
         self.basemaps.push(basemap);
+        self
+    }
+
+    /// The ground drawn in place of the chosen one while no tile of it can be had, such as
+    /// [`Basemap::world`], which needs no network.
+    pub fn fallback(mut self, basemap: Basemap) -> Self {
+        self.fallback = Some(basemap);
         self
     }
 
@@ -110,7 +135,7 @@ impl MapView {
         self
     }
 
-    /// How many things could not be read and are not drawn, said under the map.
+    /// How many things the app could not read, said under the map with what its layers could not.
     pub fn unreadable(mut self, count: usize) -> Self {
         self.unreadable = count;
         self
@@ -134,6 +159,12 @@ impl MapView {
         self
     }
 
+    /// What a picture of it is saved as, without the ending; "map" without one.
+    pub fn file(mut self, name: impl Into<SharedString>) -> Self {
+        self.file = name.into();
+        self
+    }
+
     /// Whether a drag with the right button, or with Control held, turns it.
     pub fn turns(mut self, turns: bool) -> Self {
         self.turns = turns;
@@ -152,15 +183,24 @@ impl RenderOnce for MapView {
         let shown = chosen
             .and_then(|id| self.basemaps.iter().position(|one| one.id == id))
             .unwrap_or(0);
-        let dark = self.basemaps[shown].is_dark();
+        // the chosen ground is still asked for, and comes back when a tile of it does
+        let gone = |state: &MapState| {
+            let (one, map) = (&self.basemaps[shown], state.projection()?);
+            Some(state.tiles.standing(&one.id, &map, one.source()?.max_zoom()) == Standing::Failed)
+        };
+        if gone(state.read(cx)) != Some(true) {
+            self.fallback = None;
+        }
+        let dark = self.fallback.as_ref().unwrap_or(&self.basemaps[shown]).is_dark();
         let full = state.read(cx).is_full();
         let height = self.height;
         let radius = t.radius("surface");
         let framed = self.framed && !full;
 
         let mut lines = self.notes.clone();
-        if self.unreadable > 0 {
-            lines.push(phrase(cx, "map.unreadable", &[("count", self.unreadable.into())]));
+        let unreadable = self.unreadable + self.parts.iter().map(|part| part.unreadable()).sum::<usize>();
+        if unreadable > 0 {
+            lines.push(phrase(cx, "map.unreadable", &[("count", unreadable.into())]));
         }
         let id = ElementId::from(("map", state.entity_id()));
         let label = self.label.clone();
@@ -275,13 +315,15 @@ impl MapView {
         let state = self.state;
         let still = cx.reduce_motion();
         let data = joined_bounds(self.parts.iter().filter_map(|part| part.bounds()));
-        let basemap = self.basemaps[shown].clone();
+        let chosen = self.basemaps[shown].clone();
+        let basemap = self.fallback.clone().unwrap_or_else(|| chosen.clone());
         let (moving, now) = state.update(cx, |state, cx| {
             let moving = state.step(bounds, data, still, cx);
-            state.ask(&basemap, window, cx);
+            state.ask(&chosen, window, cx);
             (moving, state.now(cx))
         });
-        let map = Projection::new(state.read(cx).camera(), bounds);
+        let map = state.read(cx).projection();
+        let map = map.unwrap_or_else(|| Projection::new(state.read(cx).camera(), bounds));
         let mut frame = MapFrame {
             map,
             t: t.clone(),
@@ -315,6 +357,7 @@ impl MapView {
         let mut under = Vec::new();
         let mut over = Vec::new();
         let mut elements = Vec::new();
+        let mut top = Vec::new();
         let mut hits = Vec::new();
         let mut stops = Vec::new();
         let mut takes = None;
@@ -322,17 +365,18 @@ impl MapView {
         let mut heard = Vec::new();
         let mut watches = false;
         let mut corners: [Vec<AnyElement>; 4] = Default::default();
-        if let Some(controls) = controls(&state, self.controls, cx) {
+        if let Some(controls) = controls(&state, self.controls, &self.file, cx) {
             corners[MapCorner::TopRight as usize].extend(controls);
         }
         if self.basemaps.len() > 1 {
-            let switcher = switcher(&state, &self.basemaps, &basemap.id, cx);
+            let switcher = switcher(&state, &self.basemaps, &chosen.id, cx);
             corners[MapCorner::TopRight as usize].push(switcher.into_any_element());
         }
         for (_, part) in drawn {
-            under.extend(part.paint);
+            under.push((part.ink, part.paint));
             over.extend(part.over);
             elements.extend(part.elements);
+            top.extend(part.top);
             hits.extend(part.hit);
             stops.extend(part.stops);
             takes = part.press.or(takes);
@@ -381,12 +425,30 @@ impl MapView {
             |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
             {
                 let (state, t) = (state.clone(), t.clone());
+                let said: Vec<_> = credits.iter().map(|credit| credit.label.clone()).collect();
                 move |_, hitbox, window, cx| {
                     let (mut tiles, land) =
                         state.update(cx, |state, _| (std::mem::take(&mut state.tiles), state.land.clone()));
-                    basemap.paint(&map, &mut tiles, &land, &t, window);
+                    let asked = state.update(cx, |state, _| std::mem::take(&mut state.asked_for));
+                    let mut brush = Brush::new(window);
+                    brush.kept = (!asked.is_empty()).then(Vec::new);
+                    basemap.paint(&map, &mut tiles, &land, &t, &mut brush);
                     state.update(cx, |state, _| state.tiles = tiles);
-                    for paint in under.into_iter().chain(over) {
+                    for (ink, paint) in under {
+                        if let Some(ink) = ink {
+                            ink(&mut brush);
+                        }
+                        if let Some(paint) = paint {
+                            paint(brush.window, cx);
+                        }
+                    }
+                    if let Some(marks) = brush.kept.take() {
+                        let image = MapImage::new(&marks, map.bounds, &said, &t, window);
+                        for one in asked {
+                            one.send(image.clone()).ok();
+                        }
+                    }
+                    for paint in over {
                         paint(window, cx);
                     }
                     listen(reach, hitbox, interactive, window, cx);
@@ -479,6 +541,7 @@ impl MapView {
                         .children(credits),
                 )
             })
+            .children(top)
             .when(focus.visible, |map| {
                 // drawn inside, since the map cuts what lies past its edge
                 let mut outline = focus_outline(&t);
@@ -532,10 +595,7 @@ fn waiting(standing: Standing, state: &Entity<MapState>, t: &Tokens, cx: &App) -
         Standing::Shown => None,
         Standing::Waiting => Some(
             middle()
-                .id("loading")
-                .role(Role::Status)
-                .aria_label(word(cx, "map.loading"))
-                .child(spinner("spinner", px(16.0)))
+                .child(spoken("loading", word(cx, "map.loading")).around(spinner("spinner", px(16.0))))
                 .into_any_element(),
         ),
         Standing::Failed => {
@@ -563,7 +623,7 @@ fn waiting(standing: Standing, state: &Entity<MapState>, t: &Tokens, cx: &App) -
 
 type Do = fn(&mut MapState, &mut gpui::Context<MapState>);
 
-fn controls(state: &Entity<MapState>, shown: MapControls, cx: &App) -> Option<Vec<AnyElement>> {
+fn controls(state: &Entity<MapState>, shown: MapControls, file: &SharedString, cx: &App) -> Option<Vec<AnyElement>> {
     let t_of = state.clone();
     let button = |id: &'static str, label: SharedString, icon, act: Do| {
         let state = t_of.clone();
@@ -608,6 +668,19 @@ fn controls(state: &Entity<MapState>, shown: MapControls, cx: &App) -> Option<Ve
     } else {
         all.extend(group.into_iter().map(IntoElement::into_any_element));
     }
+    if shown.globe {
+        let (label, icon) = if state.read(cx).is_globe() {
+            ("map.flat", icons::MAP)
+        } else {
+            ("map.globe", icons::GLOBE)
+        };
+        all.push(
+            button("globe", word(cx, label), icon, |state, cx| {
+                state.set_globe(!state.is_globe(), cx)
+            })
+            .into_any_element(),
+        );
+    }
     if shown.full_screen {
         let (label, icon) = if state.read(cx).is_full() {
             ("map.exitFullscreen", icons::SHRINK)
@@ -620,6 +693,23 @@ fn controls(state: &Entity<MapState>, shown: MapControls, cx: &App) -> Option<Ve
             })
             .into_any_element(),
         );
+    }
+    if shown.export {
+        let (state, file) = (state.clone(), file.clone());
+        let save = MapButton::new("export", word(cx, "map.export"), icons::DOWNLOAD).on_click(move |_, _, cx| {
+            let (picture, file) = (state.update(cx, |state, cx| state.picture(cx)), file.clone());
+            cx.spawn(async move |cx| {
+                let saved = match picture.await {
+                    Ok(picture) => cx.update(|cx| picture.save(&file, cx)).await,
+                    Err(error) => Err(error),
+                };
+                if let Err(error) = saved {
+                    log::warn!("the picture of the map was not saved: {error:#}");
+                }
+            })
+            .detach();
+        });
+        all.push(save.into_any_element());
     }
     (!all.is_empty()).then_some(all)
 }

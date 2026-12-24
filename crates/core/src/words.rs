@@ -198,20 +198,45 @@ fn argument(body: &str, args: &[(&str, Arg)]) -> String {
             let picked = form(forms, &arg.write()).or_else(|| form(forms, "other"));
             filled(picked.unwrap_or(""), args, None)
         }
-        (Some("number"), Arg::Number(n)) if forms.contains("group-off") => n.to_string(),
-        (Some("date"), Arg::Day(day)) => match forms.rsplit("::").next().unwrap_or("").trim() {
-            "EEEEMMMMd" => day.full(),
-            "MMMMd" => day.long(),
-            "MMMMdyyyy" => format!("{}, {}", day.long(), day.ymd().0),
-            "EEEEMMMMdyyyy" => format!("{}, {}", day.full(), day.ymd().0),
-            "MMMMyyyy" => format!("{} {}", day.long().split(' ').next().unwrap_or(""), day.ymd().0),
-            "EEEE" => day.full().split(',').next().unwrap_or("").to_owned(),
-            "d" => day.ymd().2.to_string(),
-            "yMMMd" | "MMMdyyyy" => day.medium(),
-            _ => day.short(),
+        (Some("number"), Arg::Number(n)) => match forms.trim().trim_start_matches("::") {
+            "group-off" => n.to_string(),
+            "integer" => crate::numbers::locale_number(n.trunc()),
+            "percent" => format!("{}%", crate::numbers::locale_number((n * 100.0).round())),
+            "compact-short .#" => crate::numbers::compact_number(*n),
+            _ => arg.write(),
         },
+        (Some("date"), Arg::Day(day)) => dated(*day, forms.trim().trim_start_matches("::")),
         _ => arg.write(),
     }
+}
+
+/// A day with the parts ICU's `skeleton` names, as English writes them: `EEEMMMd` is `Thu, Dec 3`.
+fn dated(day: Day, skeleton: &str) -> String {
+    let long = |letter: char| skeleton.matches(letter).count();
+    let first = |text: &str, letters: usize| text.chars().take(letters).collect::<String>();
+    let (year, _, date) = day.ymd();
+    let (full, named) = (day.full(), day.long());
+    let weekday = full.split(',').next().unwrap_or("");
+    let weekday = match long('E') {
+        0 => None,
+        4 => Some(weekday.to_owned()),
+        5 => Some(first(weekday, 1)),
+        _ => Some(first(weekday, 3)),
+    };
+    let month = named.split(' ').next().unwrap_or("");
+    let month = match long('M') {
+        0 => None,
+        4 => Some(month.to_owned()),
+        _ => Some(first(month, 3)),
+    };
+    let date = (long('d') > 0).then(|| date.to_string());
+    let comma = if date.is_some() { ", " } else { " " };
+    let within = month.into_iter().chain(date).collect::<Vec<_>>().join(" ");
+    let year = (long('y') > 0).then(|| year.to_string());
+    let of_year = Some(within).filter(|within| !within.is_empty());
+    let of_year = of_year.into_iter().chain(year).collect::<Vec<_>>().join(comma);
+    let of_year = Some(of_year).filter(|of_year| !of_year.is_empty());
+    weekday.into_iter().chain(of_year).collect::<Vec<_>>().join(", ")
 }
 
 /// English's ordinal form of a number: the `one` of 1st, 21st and 31st.
@@ -313,6 +338,49 @@ mod tests {
         );
         assert_eq!(fill("{day, date, ::MMMMyyyy}", &[("day", day.into())]), "December 2026");
         assert_eq!(fill("{day, date, ::MMMdyyyy}", &[("day", day.into())]), "Dec 3, 2026");
+    }
+
+    #[test]
+    fn a_day_is_written_with_the_parts_a_message_asks_for() {
+        let day = Day::from_ymd(2026, 12, 3);
+        for (skeleton, said) in [
+            ("d", "3"),
+            ("EEE", "Thu"),
+            ("EEEE", "Thursday"),
+            ("EEEEE", "T"),
+            ("EEEEMMMMd", "Thursday, December 3"),
+            ("EEEEMMMMdyyyy", "Thursday, December 3, 2026"),
+            ("EEEMMMd", "Thu, Dec 3"),
+            ("MMMd", "Dec 3"),
+            ("MMMdyyyy", "Dec 3, 2026"),
+            ("MMMMd", "December 3"),
+            ("MMMMdyyyy", "December 3, 2026"),
+            ("MMMMyyyy", "December 2026"),
+        ] {
+            assert_eq!(
+                fill(&format!("{{day, date, ::{skeleton}}}"), &[("day", day.into())]),
+                said
+            );
+        }
+        let moved = fill(
+            english()["calendar.changed"].as_ref(),
+            &[
+                ("allDay", "false".into()),
+                ("title", "Low water".into()),
+                ("start", day.into()),
+                ("end", day.into()),
+            ],
+        );
+        assert!(moved.starts_with("Low water: Thu, Dec 3, "), "{moved}");
+    }
+
+    #[test]
+    fn a_number_is_written_as_a_message_asks_for_it() {
+        let said = |style: &str, n: f64| fill(&format!("{{n, number, ::{style}}}"), &[("n", n.into())]);
+        assert_eq!(said("compact-short .#", 52_400.0), "52.4K");
+        assert_eq!(said("percent", 0.42), "42%");
+        assert_eq!(said("group-off", 2026.0), "2026");
+        assert_eq!(said("integer", 1200.4), "1,200");
     }
 
     #[test]

@@ -393,7 +393,7 @@ impl RenderOnce for SliderField {
                 .gap(px(if self.editable { 8.0 } else { 12.0 }))
                 .child(div().flex_1().min_w(px(80.0)).child(slider))
                 .child(written);
-            return explain(&id, self.reason, line, window, cx);
+            return explain((&id, &label), self.reason, line, window, cx);
         }
         let field = col()
             .w_full()
@@ -404,7 +404,7 @@ impl RenderOnce for SliderField {
                     .justify_between()
                     .gap(px(12.0))
                     .when(!self.editable, |l| l.items_baseline())
-                    .child(title(&t, label).min_w_0())
+                    .child(title(&t, label.clone()).min_w_0())
                     .child(written),
             )
             .child(slider)
@@ -414,7 +414,7 @@ impl RenderOnce for SliderField {
                     .text_color(t.color("muted-foreground"))
                     .child(words)
             }));
-        explain(&id, self.reason, field, window, cx)
+        explain((&id, &label), self.reason, field, window, cx)
     }
 }
 

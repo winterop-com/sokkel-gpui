@@ -334,7 +334,7 @@ mod tests {
 
     #[track_caller]
     fn near(is: f64, wanted: f64, within: f64) {
-        assert!((is - wanted).abs() <= within, "{is} is not {wanted}");
+        assert!((is - wanted).abs() <= within, "too far off");
     }
 
     /// A net of points over the grid.
@@ -436,14 +436,14 @@ mod tests {
     fn references_are_written_and_read() {
         for (point, reference) in REFERENCES {
             assert_eq!(to_mgrs(point, 5).as_deref(), Some(reference));
-            assert!(distance(parse_mgrs(reference).expect(reference), point) < 1.5);
+            assert!(distance(parse_mgrs(reference).expect("a reference"), point) < 1.5);
             // a corner on a zone's edge may fall in the zone beside it, the center does not
-            let center = parse_mgrs_center(reference).expect(reference);
+            let center = parse_mgrs_center(reference).expect("a reference");
             assert_eq!(to_mgrs(center, 5).as_deref(), Some(reference));
         }
         for point in net(4.9, 9.1) {
             let reference = to_mgrs(point, 5).expect("within the grid");
-            assert!(distance(parse_mgrs(&reference).expect(&reference), point) < 1.5);
+            assert!(distance(parse_mgrs(&reference).expect("a reference"), point) < 1.5);
         }
     }
 
@@ -472,7 +472,7 @@ mod tests {
             "32V NO 979 431",
             "32V AM 979 431",
         ] {
-            assert_eq!(parse_mgrs(text), None, "{text}");
+            assert!(parse_mgrs(text).is_none(), "read what is no reference");
         }
     }
 }

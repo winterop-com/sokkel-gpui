@@ -7,7 +7,8 @@ use gpui::{AnyElement, App, ElementId, Pixels, Role, SharedString, Window, div, 
 
 use super::{Breakpoint, GroupLabel, ResizeEdge, held_size};
 use crate::{
-    PaintExt, Side, TextExt, TextRole, Tokens, col, focus, row, scroll_area, tokens, widgets::values::Change, word,
+    PaintExt, Side, TextExt, TextRole, Tokens, col, focus, row, scroll_area, spoken, tokens, widgets::values::Change,
+    word,
 };
 
 /// The window's width a column is drawn from.
@@ -185,9 +186,13 @@ impl RenderOnce for SubNav {
         );
 
         let folds = self.opens.is_some();
+        // what the edge last did, and how often, so the same words are said again
+        let said = window.use_keyed_state((self.id.clone(), "said"), cx, |_, _| (SharedString::default(), 0));
         let turn = {
-            let (opens, held) = (self.opens.clone(), self.open.is_some());
+            let (opens, held, said) = (self.opens.clone(), self.open.is_some(), said.clone());
             move |to: bool, window: &mut Window, cx: &mut App| {
+                let words = word(cx, if to { "subNav.unfolded" } else { "subNav.folded" });
+                said.update(cx, |said, _| *said = (words, said.1 + 1));
                 if !held {
                     own_open.update(cx, |open, cx| {
                         *open = to;
@@ -228,6 +233,7 @@ impl RenderOnce for SubNav {
             }
         });
 
+        let said_id = (self.id.clone(), "said");
         let name = self.label.or(self.title.clone()).unwrap_or_default();
         let top = self.title.is_some() || self.search.is_some() || !self.actions.is_empty();
         let top = top.then(|| {
@@ -284,6 +290,7 @@ impl RenderOnce for SubNav {
             .w(width * share)
             .child(div().size_full().overflow_hidden().child(column))
             .children(edge)
+            .child(spoken(said_id, said.read(cx).0.clone()).again(said.read(cx).1))
             .into_any_element()
     }
 }

@@ -183,5 +183,10 @@ fn a_clip_moved_faster_than_a_frame_lands() {
     });
     let changes = stage.update(|_, cx| view.read(cx).state.clone());
     assert_eq!(changes.len(), 1);
+    let heard = stage.heard();
+    assert!(
+        heard.len() == 1 && heard[0].starts_with("Dawn moved to 00:00:"),
+        "{heard:?}"
+    );
     assert!(changes[0].start.is_some_and(|start| start > 1.0));
 }

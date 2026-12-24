@@ -4,7 +4,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{App, ClickEvent, Role, SharedString, Window, div, prelude::*, px};
-use sokkel_gpui::{ControlSize, IconButton, TextExt, TextRole, Weight, icons, phrase, word};
+use sokkel_gpui::{ControlSize, IconButton, TextExt, TextRole, Weight, icons, phrase, spoken, word};
 
 use crate::control::{Heard, plate};
 use crate::{Drawn, MapCorner, MapFrame, MapPart, Position};
@@ -92,7 +92,6 @@ impl MapPart for MapFollow {
         let banner = plate(look, t.radius("control"), t)
             .id("follow")
             .role(Role::Status)
-            .aria_label(words.clone())
             .flex()
             .items_center()
             .gap(px(6.0))
@@ -104,7 +103,13 @@ impl MapPart for MapFollow {
                 Some(mark) => icon.ink(mark),
                 None => icon,
             })
-            .child(div().min_w_0().truncate().weight(t, Weight::Medium).child(words))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .weight(t, Weight::Medium)
+                    .child(spoken("said", words.clone()).around(words)),
+            )
             .child(
                 IconButton::new("release", icons::X, word(cx, "mapFollow.release"))
                     .size(ControlSize::Xs)

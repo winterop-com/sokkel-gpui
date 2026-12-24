@@ -15,7 +15,7 @@ use super::{SearchField, SettingLayout, SettingRow, pressable};
 use crate::widgets::dialog::{Close, DialogState, backdrop, closing, on_top};
 use crate::{
     Button, ConfirmDialog, DialogClose, DialogConfirm, Icon, IconButton, InputState, Layer, Outline, PaintExt, TextExt,
-    TextRole, Tokens, col, icons, over_window, phrase, ring, row, scroll_area, tokens, word,
+    TextRole, Tokens, col, icons, over_window, phrase, ring, row, scroll_area, spoken, tokens, word,
 };
 
 /// One setting: its words, which the search reads, and its control.
@@ -404,6 +404,7 @@ impl SettingsDialog {
         };
         let ask = own.clone();
         let footer = paint("rest", "footer");
+        let saved = self.footer.unwrap_or_else(|| word(cx, "settings.saved"));
         let foot = row()
             .flex_none()
             .gap(px(8.0))
@@ -425,13 +426,11 @@ impl SettingsDialog {
             })
             .child(
                 div()
-                    .id("saved")
-                    .role(Role::Status)
                     .flex_1()
                     .min_w_0()
                     .text_role(&t, TextRole::Help)
                     .paint(paint("rest", "saved"))
-                    .child(self.footer.unwrap_or_else(|| word(cx, "settings.saved"))),
+                    .child(spoken("saved", saved.clone()).changes().around(saved)),
             )
             .child(Button::new("done", word(cx, "settings.done")).on_click(move |_, window, cx| done(window, cx)));
 

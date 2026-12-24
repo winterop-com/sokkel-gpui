@@ -20,7 +20,7 @@ reaches the web and the desktop alike.
 | [`sokkel-gpui-dhis2`](crates/dhis2) | DHIS2's expression languages for the code editor, and a server's health checks as data. |
 | [`sokkel-gpui-dock`](crates/dock) | Panels docked around a center: dragged, folded, closed and brought back. |
 | [`sokkel-gpui-fhir`](crates/fhir) | FHIRPath and CQL for the code editor. |
-| [`sokkel-gpui-maps`](crates/maps) | A small raster map and what stands on it. |
+| [`sokkel-gpui-maps`](crates/maps) | A small map, flat or a globe, and what stands on it. |
 | [`sokkel-gpui-graph`](crates/graph) | A pipeline, its editor and a run of it as graphs, a network of linked things, and the canvas any graph stands on. |
 | [`sokkel-gpui-media`](crates/media) | Playback and clip timelines, camera walls and detections. |
 | [`sokkel-gpui-presentation`](crates/presentation) | Slides, decks and titles over a picture. |
@@ -42,8 +42,8 @@ Button::new("run", "Run now")
     }))
 ```
 
-[`crates/core/examples/hello.rs`](crates/core/examples/hello.rs) is the least an app needs: `sokkel_gpui::init`, a window
-and `root` around its view.
+[`crates/core/examples/hello.rs`](crates/core/examples/hello.rs) is the least an app needs: `sokkel_gpui::init`
+and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a page up to the window's top edge.
 
 `make storybook` opens every part in its states. Whole apps, ported one to one from sokkel-ui's, stand beside it:
 `make app NAME=runs` opens [the jobs console](examples/runs) and `make app NAME=tasks` [the lists of
@@ -59,10 +59,11 @@ message, and a message's plural knows only `=n`, `one` and `other`, which is too
 ## Working on it
 
 ```sh
+make apps       # every example as a macOS app with an icon, in dist/apps; NAME=tasks makes one
 make check      # format, clippy with warnings denied, unit tests, every picture
 make snap ONLY=button            # some pictures; a difference leaves .new.png and .diff.png beside the saved one
 make snap ONLY=button UPDATE=1   # save them, once each has been looked at
-make tokens     # copy sokkel-design's tokens and words from a checkout beside this one
+make tokens     # copy the tokens and words of sokkel-design's main; make tokens-check compares them
 ```
 
 GitHub runs no pictures, so run `make check` before a merge: green there says nothing about how a part looks.

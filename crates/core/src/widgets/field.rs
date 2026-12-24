@@ -406,14 +406,14 @@ impl Field {
 
     /// A shut field's reason, said by a tooltip over the whole field.
     pub fn explain(&self, field: Div, window: &mut Window, cx: &mut App) -> gpui::AnyElement {
-        explain(&self.id, self.reason.clone(), field, window, cx)
+        explain((&self.id, &self.label), self.reason.clone(), field, window, cx)
     }
 }
 
 /// `part` as it is, or with the `reason` it is shut for: a tooltip over the whole of it, and a tab
 /// stop where the keyboard reads it.
 pub(crate) fn explain(
-    id: &ElementId,
+    (id, label): (&ElementId, &SharedString),
     reason: Option<SharedString>,
     part: Div,
     window: &mut Window,
@@ -423,7 +423,12 @@ pub(crate) fn explain(
         return part.into_any_element();
     };
     let focus = focus((id.clone(), "reason"), window, cx);
-    let part = part.id((id.clone(), "field")).track_focus(&focus.handle.tab_stop(true));
+    let part = part
+        .id((id.clone(), "field"))
+        .role(Role::Group)
+        .aria_label(label.clone())
+        .aria_description(reason.clone())
+        .track_focus(&focus.handle.tab_stop(true));
     Tooltip::new(reason)
         .on((id.clone(), "why"), focus.visible, part, window, cx)
         .into_any_element()

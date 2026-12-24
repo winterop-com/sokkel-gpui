@@ -3,14 +3,18 @@
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use gpui::{App, Bounds, Context, EventEmitter, FocusHandle, Pixels, Point, SharedString, Window, point, px};
+use futures_channel::oneshot;
+use gpui::{
+    App, AppContext as _, Bounds, Context, EventEmitter, FocusHandle, Pixels, Point, SharedString, Task, Window, point,
+    px,
+};
 
 use crate::basemap::{Basemap, Land};
-use crate::camera::{Ease, Flight, MAX_ZOOM};
+use crate::camera::{Ease, Flight, MAX_ZOOM, whole_globe};
 use crate::coverage::readable;
 use crate::geodesy::normalize_bearing;
 use crate::tiles::Tiles;
-use crate::{Camera, MapBounds, Position, Projection};
+use crate::{Camera, MapBounds, MapImage, Position, Projection};
 
 /// The room a fit leaves around what it frames.
 pub(crate) const FIT_PAD: f32 = 24.0;
@@ -27,6 +31,18 @@ pub enum MapEvent {
     /// Something on the map was pressed, or nothing was.
     Selected(Option<SharedString>),
     Basemap(SharedString),
+    /// It became a globe, or flat again.
+    Globe(bool),
+}
+
+/// How long the flat map takes to roll up into a globe, in seconds.
+const ROLL: f64 = 1.1;
+
+/// The map on its way between flat and a globe.
+#[derive(Clone, Copy, Debug)]
+struct Roll {
+    from: f64,
+    began: f64,
 }
 
 /// A map let go of while it was moving, slowing down.
@@ -103,6 +119,13 @@ pub struct MapState {
     data: Option<MapBounds>,
     /// Whether the reader, or a flight, has moved it from what it frames by itself.
     moved: bool,
+    fit_zoom: f64,
+    globe: bool,
+    /// How far it is rolled up into a globe now, 0 to 1.
+    roundness: f64,
+    roll: Option<Roll>,
+    /// The flat map's zoom, to go back to, and the reader's own moves when it was left.
+    flat: Option<(f64, usize)>,
     wish: Option<Wish>,
     flight: Option<Flight>,
     /// The point on the screen that stays over one place of the world while the map zooms.
@@ -121,6 +144,8 @@ pub struct MapState {
     pub(crate) press: Option<Press>,
     /// The thing the keyboard is at.
     pub(crate) stop: Option<SharedString>,
+    /// Who waits for a picture of the map.
+    pub(crate) asked_for: Vec<oneshot::Sender<MapImage>>,
     pub(crate) tiles: Tiles,
     pub(crate) land: Rc<Land>,
 }
@@ -144,6 +169,11 @@ impl MapState {
             asked: None,
             data: None,
             moved: false,
+            fit_zoom: FIT_ZOOM,
+            globe: false,
+            roundness: 0.0,
+            roll: None,
+            flat: None,
             wish: None,
             flight: None,
             around: None,
@@ -158,6 +188,7 @@ impl MapState {
             held: None,
             press: None,
             stop: None,
+            asked_for: Vec::new(),
             tiles: Tiles::default(),
             land: Rc::default(),
         }
@@ -193,14 +224,31 @@ impl MapState {
         self
     }
 
+    /// Starts as a globe.
+    pub fn as_globe(mut self) -> Self {
+        self.globe = true;
+        self.roundness = 1.0;
+        self
+    }
+
+    /// The deepest it goes to frame what it shows by itself: 14 without one.
+    pub fn fit_zoom(mut self, most: f64) -> Self {
+        self.fit_zoom = most;
+        self
+    }
+
     pub fn camera(&self) -> Camera {
         self.camera
     }
 
     /// The view as it was last drawn; none before it has had room.
     pub fn projection(&self) -> Option<Projection> {
-        (self.bounds.size.width > px(0.0) && self.bounds.size.height > px(0.0))
-            .then(|| Projection::new(self.camera, self.bounds))
+        (self.bounds.size.width > px(0.0) && self.bounds.size.height > px(0.0)).then(|| self.look(self.camera))
+    }
+
+    /// A view in the map's box, as round as the map is now.
+    fn look(&self, camera: Camera) -> Projection {
+        Projection::new(camera, self.bounds).round(self.roundness)
     }
 
     pub fn selected(&self) -> Option<&SharedString> {
@@ -239,6 +287,54 @@ impl MapState {
         cx.notify();
     }
 
+    /// A picture of the map as it is next drawn, for the app's own menu; the map's own button does the
+    /// same. It never comes while the map is not on the screen.
+    pub fn picture(&mut self, cx: &mut Context<Self>) -> Task<gpui::Result<MapImage>> {
+        let (tell, told) = oneshot::channel();
+        self.asked_for.push(tell);
+        cx.notify();
+        cx.background_spawn(async move { Ok(told.await?) })
+    }
+
+    /// Whether it is a globe, or on its way to one.
+    pub fn is_globe(&self) -> bool {
+        self.globe
+    }
+
+    /// Rolls the map up into a globe, shown whole, or lays it flat again as near as it was.
+    pub fn set_globe(&mut self, globe: bool, cx: &mut Context<Self>) {
+        if self.globe == globe {
+            return;
+        }
+        self.globe = globe;
+        let began = self.now(cx);
+        self.roll = Some(Roll {
+            from: self.roundness,
+            began,
+        });
+        let (camera, moved) = (self.bound_for(), self.moved);
+        let zoom = if globe {
+            self.flat = Some((camera.zoom, self.hands));
+            let whole = whole_globe(self.bounds.size, camera.center.0);
+            // one that nearly fits stays as large as it is
+            if (whole - camera.zoom).abs() > 0.4 {
+                whole
+            } else {
+                camera.zoom
+            }
+        } else {
+            let kept = self.flat.take().filter(|(_, hands)| *hands == self.hands);
+            kept.map_or(camera.zoom, |(zoom, _)| zoom)
+        };
+        if self.projection().is_some() {
+            let to = Camera { zoom, ..camera }.held(self.bounds.size, globe);
+            self.fly(to, ROLL, Ease::InOut, cx);
+            self.moved = moved;
+        }
+        cx.emit(MapEvent::Globe(globe));
+        cx.notify();
+    }
+
     /// Seconds on the map's own clock.
     pub(crate) fn now(&mut self, cx: &App) -> f64 {
         let now = cx.background_executor().now();
@@ -253,6 +349,18 @@ impl MapState {
             ..self.bound_for()
         };
         self.fly(to, 0.9, Ease::InOut, cx);
+    }
+
+    /// Brings a place into view, as an app does with what was picked in a list beside the map: goes to
+    /// it where it is out of view or the map is further out than `least`, and else stays where it is.
+    pub fn reveal(&mut self, at: Position, least: f64, cx: &mut Context<Self>) {
+        const EDGE: f32 = 24.0;
+        let map = self.look(self.bound_for());
+        let inside = self.bounds.dilate(px(-EDGE)).contains(&map.at(at));
+        let near = map.camera.zoom >= least;
+        if !(near && inside && map.sees(at)) {
+            self.fly_to(at, Some(map.camera.zoom.max(least)), cx);
+        }
     }
 
     /// Goes to where `bounds` fill the map, and stays; no deeper than `most`.
@@ -304,7 +412,7 @@ impl MapState {
             return self.camera;
         };
         match self.around {
-            Some((at, place)) => kept_under(flight.to, self.bounds, at, place),
+            Some((at, place)) => kept_under(self.look(flight.to), at, place),
             None => flight.to,
         }
     }
@@ -314,9 +422,10 @@ impl MapState {
         self.by_hand(cx);
         let from = self.bound_for();
         let to = Camera {
-            zoom: (from.zoom + steps).clamp(0.0, MAX_ZOOM),
+            zoom: (from.zoom + steps).min(MAX_ZOOM),
             ..from
-        };
+        }
+        .held(self.bounds.size, self.is_round());
         self.fly(to, 0.3, Ease::InOut, cx);
     }
 
@@ -407,11 +516,20 @@ impl MapState {
     }
 
     fn home(&self) -> Camera {
-        match (self.asked.or(self.data), self.start) {
-            (Some(bounds), _) => Camera::framing(bounds, self.bounds.size, FIT_PAD, FIT_ZOOM),
-            (None, Some(start)) => start,
-            (None, None) => Camera::framing(WORLD, self.bounds.size, 0.0, FIT_ZOOM),
+        let home = match (self.asked.or(self.data), self.start) {
+            (Some(bounds), _) => Camera::framing(bounds, self.bounds.size, FIT_PAD, self.fit_zoom),
+            (None, Some(start)) => return start,
+            (None, None) => Camera::framing(WORLD, self.bounds.size, 0.0, self.fit_zoom),
+        };
+        if self.globe {
+            // what is wider than one side of the earth shows no more from further out
+            let whole = whole_globe(self.bounds.size, home.center.0);
+            return Camera {
+                zoom: home.zoom.max(whole),
+                ..home
+            };
         }
+        home
     }
 
     /// The reader has taken the map: whatever moved it stops.
@@ -450,11 +568,23 @@ impl MapState {
             self.flight = None;
             self.camera = self.home();
         }
+        if let Some(roll) = self.roll {
+            let share = if still {
+                1.0
+            } else {
+                ((now - roll.began) / ROLL).clamp(0.0, 1.0)
+            };
+            let to = if self.globe { 1.0 } else { 0.0 };
+            self.roundness = roll.from + (to - roll.from) * Ease::InOut.at(share);
+            if share >= 1.0 {
+                self.roll = None;
+            }
+        }
         if let Some(flight) = self.flight {
             let (camera, landed) = flight.at(now, still);
             self.camera = camera;
             if let Some((at, place)) = self.around {
-                self.camera = kept_under(camera, bounds, at, place);
+                self.camera = kept_under(self.look(camera), at, place);
             }
             if landed {
                 self.flight = None;
@@ -463,16 +593,21 @@ impl MapState {
         }
         if let Some(glide) = self.glide {
             let (gone, stopped) = glide.at(now);
-            self.camera = shifted(glide.from, bounds, gone);
+            self.camera = self.look(glide.from).pulled(gone);
             if stopped || still {
                 self.glide = None;
             }
         }
-        self.camera = self.camera.held(bounds.size);
+        self.camera = self.camera.held(bounds.size, self.is_round());
         if self.camera != before {
             cx.emit(MapEvent::Moved { by_hand: false });
         }
-        self.flight.is_some() || self.glide.is_some()
+        self.flight.is_some() || self.glide.is_some() || self.roll.is_some()
+    }
+
+    /// Whether any of a globe is left to see.
+    fn is_round(&self) -> bool {
+        self.globe || self.roundness > 0.0
     }
 
     pub(crate) fn stop(&mut self) {
@@ -493,7 +628,8 @@ impl MapState {
 
     /// Moves the map with a drag; true once the press is one.
     pub(crate) fn drag(&mut self, to: Point<Pixels>, now: Instant, cx: &mut Context<Self>) {
-        let bounds = self.bounds;
+        let (size, round) = (self.bounds.size, self.is_round());
+        let (bounds, roundness) = (self.bounds, self.roundness);
         match &mut self.press {
             Some(Press::Pan {
                 at,
@@ -507,7 +643,8 @@ impl MapState {
                 let first = !std::mem::replace(dragged, true);
                 trail.retain(|(then, _)| now.duration_since(*then) < Duration::from_millis(100));
                 trail.push((now, to));
-                self.camera = shifted(*from, bounds, to - *at).held(bounds.size);
+                let map = Projection::new(*from, bounds).round(roundness);
+                self.camera = map.pulled(to - *at).held(size, round);
                 if first {
                     self.pointer = None;
                     self.hovered = None;
@@ -553,21 +690,22 @@ impl MapState {
     /// Zooms with the place under `at` standing still, over `seconds`.
     pub(crate) fn zoom_at(&mut self, at: Point<Pixels>, steps: f64, seconds: f64, cx: &mut Context<Self>) {
         self.by_hand(cx);
-        let map = Projection::new(self.camera, self.bounds);
+        let map = self.look(self.camera);
         let place = map.unworld(at);
         let to = Camera {
-            zoom: (self.bound_for().zoom + steps).clamp(0.0, MAX_ZOOM),
+            zoom: self.bound_for().zoom + steps,
             ..self.camera
         };
-        self.fly(to, seconds, Ease::Out, cx);
-        self.around = Some((at, place));
+        self.fly(to.held(self.bounds.size, self.is_round()), seconds, Ease::Out, cx);
+        // past a globe's rim there is nothing to keep under the pointer
+        self.around = map.on_earth(at).then_some((at, place));
     }
 
     /// Moves the view by a part of itself, as the arrow keys do.
     pub(crate) fn nudge(&mut self, by: Point<Pixels>, cx: &mut Context<Self>) {
         self.by_hand(cx);
         let from = self.bound_for();
-        let to = shifted(from, self.bounds, by);
+        let to = self.look(from).pulled(by);
         self.fly(to, 0.3, Ease::Out, cx);
     }
 
@@ -589,7 +727,7 @@ impl MapState {
     /// passes.
     pub(crate) fn ask(&mut self, basemap: &Basemap, window: &mut Window, cx: &mut Context<Self>) {
         if let (Some(source), Some(map)) = (basemap.source(), self.projection()) {
-            let there = Projection::new(self.bound_for().held(self.bounds.size), self.bounds);
+            let there = self.look(self.bound_for().held(self.bounds.size, self.is_round()));
             let mut tiles = std::mem::take(&mut self.tiles);
             tiles.ask(&basemap.id, source, &there, window, cx, |state| &mut state.tiles);
             tiles.turn(&basemap.id, &map, source.max_zoom(), cx, |state| &mut state.tiles);
@@ -604,19 +742,15 @@ pub(crate) fn is_drag(from: Point<Pixels>, to: Point<Pixels>) -> bool {
     off.x.as_f32().hypot(off.y.as_f32()) > 3.0
 }
 
-/// The view after the map is pulled `by` across the screen.
-fn shifted(camera: Camera, bounds: Bounds<Pixels>, by: Point<Pixels>) -> Camera {
-    let map = Projection::new(camera, bounds);
-    Camera {
-        center: map.position(bounds.center() - by),
-        ..camera
-    }
-}
-
 /// The view moved so that `place` lies under `at`.
-fn kept_under(camera: Camera, bounds: Bounds<Pixels>, at: Point<Pixels>, place: (f64, f64)) -> Camera {
-    let there = Projection::new(camera, bounds).world(place);
-    shifted(camera, bounds, at - there)
+fn kept_under(map: Projection, at: Point<Pixels>, place: (f64, f64)) -> Camera {
+    let mut map = map;
+    // on a globe a pull brings it near, and another nearer
+    for _ in 0..if map.roundness() > 0.0 { 3 } else { 1 } {
+        let next = map.pulled(at - map.world(place));
+        map = Projection::new(next, map.bounds).round(map.roundness());
+    }
+    map.camera
 }
 
 #[cfg(test)]
@@ -643,7 +777,7 @@ mod tests {
         let camera = Camera::new((60.0, 5.0), 6.0).bearing(30.0);
         let at = point(px(120.0), px(300.0));
         let place = Projection::new(camera, bounds).unworld(at);
-        let closer = kept_under(Camera { zoom: 7.3, ..camera }, bounds, at, place);
+        let closer = kept_under(Projection::new(Camera { zoom: 7.3, ..camera }, bounds), at, place);
         let there = Projection::new(closer, bounds).world(place);
         assert!((there.x - at.x).abs() < px(0.05) && (there.y - at.y).abs() < px(0.05));
     }

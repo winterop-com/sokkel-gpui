@@ -13,7 +13,7 @@ use crate::widgets::data::{DragData, DragPreview, RangePress, drop_place, press}
 use crate::widgets::text_field::style_input;
 use crate::{
     Align, ControlSize, Icon, IconButton, IconElement, Menu, Paint, PaintExt, Place, Side, TextExt, TextRole, Tokens,
-    Tooltip, Weight, attach, context_menu, dot, focus, icons, marked_text, phrase, probe, ring, row, spinner,
+    Tooltip, Weight, attach, context_menu, dot, focus, icons, marked_text, phrase, probe, ring, row, spinner, spoken,
     text_width, word,
 };
 
@@ -274,8 +274,6 @@ impl Shown {
             })
             .when_some(renaming.and_then(|(_, refusal)| refusal), |el, refusal| {
                 let says = div()
-                    .id("refusal")
-                    .role(Role::Alert)
                     .px(px(6.0))
                     .py(px(4.0))
                     .border_1()
@@ -283,7 +281,7 @@ impl Shown {
                     .elevation(t, "pop")
                     .text_role(t, TextRole::Help)
                     .paint(paint("rest.refusal"))
-                    .child(refusal);
+                    .child(spoken("refusal", refusal.clone()).urgent(true).around(refusal));
                 // over the rows under it, as wide as the row's own words may go
                 let foot = div().absolute().top(px(ROW - 2.0)).left(indent).right(px(4.0));
                 let place = Place::new(Side::Bottom, Align::Start).gap(px(0.0));

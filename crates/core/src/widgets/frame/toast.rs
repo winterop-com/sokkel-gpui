@@ -17,7 +17,7 @@ use gpui_base::motion::{Transition, TransitionState, transition};
 use super::{Breakpoint, Shortcut, listen};
 use crate::{
     Button, ControlSize, IconButton, Layer, PaintExt, TextExt, TextRole, Tokens, Weight, col, focus_outline, icons,
-    over_window, probe, ring, row, spinner, tokens,
+    over_window, probe, ring, row, spinner, spoken, tokens,
     widgets::{button::Click, values::Change},
     word,
 };
@@ -629,6 +629,7 @@ fn card(
             shown.height.clone(),
         )
     };
+    let told = description.clone();
     let ink = |kind: &str| t.paint(&format!("toast.{kind}.rest.container")).mark;
     let mark = match kind {
         ToastKind::Plain => None,
@@ -713,6 +714,10 @@ fn card(
             .on_click(move |_, window, cx| shut(window, cx))
             .into_any_element()));
     let taken = queue.clone();
+    let mut said = title.to_string();
+    if let Some(words) = &told {
+        said = format!("{said}. {words}");
+    }
     frame(t)
         .id(("toast", id.0))
         .role(if high { Role::AlertDialog } else { Role::Dialog })
@@ -735,4 +740,5 @@ fn card(
         .child(div().size_full().overflow_hidden().child(content))
         .when(visible, |c| c.child(ring(focus_outline(t), radius, px(1.0))))
         .child(probe(title))
+        .child(spoken("said", said).urgent(high))
 }

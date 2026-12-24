@@ -3,7 +3,7 @@
 
 use gpui::{App, Context, ElementId, Pixels, Point, Render, SharedString, Window, div, prelude::*, px};
 
-use crate::{Icon, PaintExt, TextExt, TextRole, row, tokens};
+use crate::{Icon, PaintExt, TextExt, TextRole, row, text_width, tokens};
 
 /// A thing being dragged.
 #[derive(Clone, Debug, PartialEq)]
@@ -14,6 +14,9 @@ pub struct DragData {
     /// Its name, which the copy under the pointer shows.
     pub label: SharedString,
     pub icon: Option<Icon>,
+    /// What the thing itself is, where its kind says only where it comes from: an asset's own kind,
+    /// by which a reference field knows whether it takes it.
+    pub what: Option<SharedString>,
     /// The part it was picked up from.
     pub from: Option<ElementId>,
 }
@@ -25,12 +28,18 @@ impl DragData {
             id: id.into(),
             label: label.into(),
             icon: None,
+            what: None,
             from: None,
         }
     }
 
     pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
         self.icon = icon.into();
+        self
+    }
+
+    pub fn what(mut self, what: impl Into<SharedString>) -> Self {
+        self.what = Some(what.into());
         self
     }
 
@@ -58,23 +67,35 @@ impl DragPreview {
 impl Render for DragPreview {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = tokens(window, cx);
-        // gpui draws it where the thing was picked up; from there to 12 beside the pointer
-        div().pl(self.offset.x + px(12.0)).pt(self.offset.y + px(12.0)).child(
-            row()
-                .h(px(32.0))
-                .max_w(px(320.0))
-                .px(px(10.0))
-                .gap(px(6.0))
-                .corner(&t, "surface")
-                .elevation(&t, "pop")
-                .bg(t.color("card"))
-                .text_color(t.color("card-foreground"))
-                .text_role(&t, TextRole::Body)
-                .children(
-                    self.icon
-                        .map(|icon| icon.size(px(16.0)).ink(t.color("muted-foreground"))),
-                )
-                .child(div().min_w_0().truncate().child(self.label.clone())),
-        )
+        // at the window's end it stands before the pointer
+        let icon = if self.icon.is_some() { px(22.0) } else { px(0.0) };
+        let width = text_width(&self.label, TextRole::Body, &t, window).ceil() + icon + px(20.0);
+        let width = width.min(px(320.0));
+        let beside = match window.mouse_position().x + px(12.0) + width > window.viewport_size().width {
+            true => -px(12.0) - width,
+            false => px(12.0),
+        };
+        // gpui draws it where the thing was picked up; from there to beside the pointer
+        div()
+            .relative()
+            .left(self.offset.x + beside)
+            .pt(self.offset.y + px(12.0))
+            .child(
+                row()
+                    .max_w(px(320.0))
+                    .h(px(32.0))
+                    .px(px(10.0))
+                    .gap(px(6.0))
+                    .corner(&t, "surface")
+                    .elevation(&t, "pop")
+                    .bg(t.color("card"))
+                    .text_color(t.color("card-foreground"))
+                    .text_role(&t, TextRole::Body)
+                    .children(
+                        self.icon
+                            .map(|icon| icon.size(px(16.0)).ink(t.color("muted-foreground"))),
+                    )
+                    .child(div().min_w_0().truncate().child(self.label.clone())),
+            )
     }
 }

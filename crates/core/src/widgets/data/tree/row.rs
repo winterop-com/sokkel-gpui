@@ -9,7 +9,7 @@ use gpui_base::input::Input;
 
 use super::nodes::{TreeDropPart, tail_starts};
 use super::{Act, ROW, Renaming, Shown, TreeMode, TreeRow, TreeStatus, TreeToggled};
-use crate::widgets::data::{DragData, DragPreview, RangePress, press};
+use crate::widgets::data::{DragData, DragPreview, RangePress, drop_place, press};
 use crate::widgets::text_field::style_input;
 use crate::{
     Align, ControlSize, Icon, IconButton, IconElement, Menu, Paint, PaintExt, Place, Side, TextExt, TextRole, Tokens,
@@ -318,7 +318,14 @@ impl Shown {
                         .border_color(color),
                 )
             })
-            .child(probe(node.label.clone()));
+            .child(probe(node.label.clone()))
+            .when(
+                (tree.moved.is_some() || tree.dropped.is_some()) && each.trail.is_none(),
+                |el| {
+                    let tree = self.clone();
+                    el.child(drop_place(node.label.clone(), move |drag| tree.takes(drag)))
+                },
+            );
 
         if tree.moved.is_some() && each.trail.is_none() && self.state.read(cx).renaming.is_none() {
             let drag = DragData::new(tree.drag_kind.clone(), id.clone(), node.label.clone())

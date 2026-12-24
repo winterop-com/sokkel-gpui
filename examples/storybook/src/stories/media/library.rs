@@ -390,12 +390,21 @@ pub fn stories() -> Vec<Story> {
         Story::new("Artwork", "covers", (740.0, 260.0), |_, cx| still(cx, artwork)),
         Story::new("Media card", "albums", (760.0, 270.0), |_, cx| still(cx, albums))
             .act("hover", |s| s.hover("Tides"))
-            .act("focus", |s| s.keys("tab")),
+            .act("focus", |s| s.keys("tab"))
+            .act("drags", |s| s.hover("Juniper")),
         Story::new("Media card", "videos", (700.0, 350.0), |_, cx| still(cx, videos)).act("menu", |s| {
             s.click("More actions: Harbor gate, the week the storm took the outer pier")
         }),
         Story::new("Track list", "looks", (760.0, 620.0), |_, cx| still(cx, lists))
             .act("hover", |s| s.hover("Play Juniper")),
+        Story::new("Track list", "dragged out", (520.0, 190.0), |_, cx| {
+            still(cx, |_, _| {
+                let few: Vec<_> = album().into_iter().take(3).collect();
+                TrackList::new("few", few).on_play(|_, _, _| {}).drag("track")
+            })
+        })
+        .light_only()
+        .act("carried", |s| s.keys("tab tab space")),
         Story::new("Track list", "library", (480.0, 320.0), |_, cx| still(cx, library)).light_only(),
         Story::new("Queue", "in the listener's order", (620.0, 300.0), |_, cx| up_next(cx))
             .act("dragged", |s| {

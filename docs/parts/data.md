@@ -16,7 +16,7 @@
 - task-card: built.
 - board: built. A finger drags a card at once, as gpui has no drag after a hold.
 - board-item-panel: built; the activity is the app's own element.
-- sortable-grid: built; the others move aside at once, without a glide.
+- sortable-grid: built.
 - status-wall: built.
 - agenda: built.
 - series-scope-dialog: built.
@@ -24,7 +24,15 @@
 - run-timeline: built. A shift by the keys is not said to a screen reader, as gpui has no live region, and a finger drags at once.
 - countdown: built.
 - alert-ticker: built.
-- asset-grid: built. A tile is dragged out by the pointer; picking one up from the keyboard by its grip is missing.
+- asset-grid: built. A field that takes an asset goes by the asset's own kind (`DragData::what`).
 - json-tree: built. A long string wraps at its words, not at any character.
 - code-readout: built.
 - api-link: built.
+
+## Carrying from the keyboard
+
+gpui drags with the pointer alone. `DragGrip` is a thing's grip for both: Space or Enter picks the thing up, the arrows
+carry it to the nearest place that way which takes it, Space or Enter lets it go and Escape puts it back. The carry
+moves a pointer of its own, so whatever hears `on_drop::<DragData>` hears it too. A place of an app's own draws a
+`drop_place` in its box, which is how the arrows find it; the tree's rows, the rail's entries and the reference field do.
+Only the places in view are reached, as a tree or a table draws no others.

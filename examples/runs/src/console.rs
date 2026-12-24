@@ -4,26 +4,21 @@
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{
-    AnyElement, App, ClickEvent, Context, Entity, Pixels, Render, SharedString, WeakEntity, Window, prelude::*, px,
-};
+use gpui::{AnyElement, App, Context, Entity, Pixels, Render, SharedString, Window, prelude::*, px};
+use serde::{Deserialize, Serialize};
 use sokkel_gpui::{
-    AccountMenu, Button, ControlSize, Crumb, Empty, InputEvent, InputState, PaletteCommand, PaletteGroup, Rail,
-    RailEntry, RailGroup, Shell, ShellCommands, ShellPage, StatusItem, StatusLine, StatusTone, TopBar,
-    appearance_commands, icons, now_ms, place_commands,
+    Button, ControlSize, Crumb, Empty, InputState, PaletteCommand, PaletteGroup, Rail, RailEntry, RailGroup, Shell,
+    ShellCommands, ShellPage, StatusColor, StatusItem, StatusLine, StatusLook, StatusTone, TopBar, icons,
+    place_commands,
 };
 use sokkel_gpui_charts::DashboardEdit;
+use tidevann_shared::{Demo, Frame, MARK, account_menu, demo_commands};
 
-use crate::MARK;
-use crate::backend::{Backend, TICK};
+use crate::backend::Backend;
 use crate::model::{Person, Prefs, Run, Status, clock, day_of};
 use crate::pages::{self, new_job::NewJobForm};
 use crate::schedule::next_fire;
-use crate::store::Kept;
 use crate::timeline::{RunAt, is_live, run_at};
-
-/// The themes the console offers, as the web's carries the styles of.
-pub const THEMES: [&str; 4] = ["tidevann", "paper", "contrast", "ocean"];
 
 /// A run with where it stands now.
 #[derive(Clone, Debug)]
@@ -42,66 +37,22 @@ impl LiveRun {
 const LATER: i64 = 9_007_199_254_740_991;
 
 /// What a part's handler reaches the console with.
-#[derive(Clone)]
-pub struct Hand(WeakEntity<Console>);
+pub type Hand = tidevann_shared::Hand<Console>;
 
-impl Hand {
-    pub fn act(
-        &self,
-        act: impl Fn(&mut Console, &mut Window, &mut Context<Console>) + 'static,
-    ) -> impl Fn(&mut Window, &mut App) + Clone + 'static {
-        let (console, act) = (self.0.clone(), Rc::new(act));
-        move |window, cx| {
-            let changed = console.update(cx, |console, cx| {
-                act(console, window, cx);
-                cx.notify();
-            });
-            changed.ok();
-        }
-    }
-
-    pub fn press(
-        &self,
-        act: impl Fn(&mut Console, &mut Window, &mut Context<Console>) + 'static,
-    ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
-        let act = self.act(act);
-        move |_, window, cx| act(window, cx)
-    }
-
-    /// Goes to an address of the console.
-    pub fn go(&self, path: impl Into<String>) -> impl Fn(&mut Window, &mut App) + Clone + 'static {
-        let path = path.into();
-        self.act(move |console, _, _| console.go(&path))
-    }
-
-    /// Hears a value a part gives.
-    pub fn hear<T: ToOwned + ?Sized>(
-        &self,
-        hear: impl Fn(&mut Console, &T, &mut Window, &mut Context<Console>) + 'static,
-    ) -> impl Fn(&T, &mut Window, &mut App) + 'static
-    where
-        T::Owned: 'static,
-    {
-        let console = self.0.clone();
-        move |value, window, cx| {
-            let changed = console.update(cx, |console, cx| {
-                hear(console, value, window, cx);
-                cx.notify();
-            });
-            changed.ok();
-        }
-    }
+/// What is kept for the next start, beside the look and the rail.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Kept {
+    prefs: Prefs,
+    user: Option<String>,
+    brand_width: Option<f32>,
 }
 
 pub struct Console {
     pub backend: Backend,
     /// Every run as it stands now, newest first.
     pub runs: Rc<Vec<LiveRun>>,
-    /// The address, split at its slashes.
-    pub path: Vec<String>,
-    /// The settings' section, while they are open over the page.
-    pub settings: Option<SharedString>,
-    pub settings_search: Entity<InputState>,
+    pub frame: Frame,
     /// The run the panel holds, whether the panel shows, and its tab.
     pub held: Option<String>,
     pub panel_shown: bool,
@@ -109,9 +60,6 @@ pub struct Console {
     /// The runs and the job asked about, while the question stands.
     pub cancelling: Vec<String>,
     pub deleting: Option<String>,
-    pub resetting: bool,
-    pub keys: bool,
-    pub rail_collapsed: bool,
     pub overview: DashboardEdit,
     pub every: Duration,
     pub updated: i64,
@@ -130,34 +78,6 @@ pub struct Console {
 }
 
 impl Console {
-    /// The console on the wall clock, its settings as they were left.
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut console = Self::at(now_ms(), window, cx);
-        let mut kept = Kept::load();
-        if let Some(kept) = kept.clone() {
-            console.restore(kept, window, cx);
-        }
-        cx.spawn_in(window, async move |console, cx| {
-            loop {
-                cx.background_executor().timer(Duration::from_millis(TICK as u64)).await;
-                let told = console.update_in(cx, |console, window, cx| {
-                    console.tick(now_ms(), window, cx);
-                    let stands = console.kept(cx);
-                    if kept.as_ref() != Some(&stands) {
-                        stands.save();
-                        kept = Some(stands);
-                    }
-                    cx.notify();
-                });
-                if told.is_err() {
-                    break;
-                }
-            }
-        })
-        .detach();
-        console
-    }
-
     /// The console at a moment, its clock held there.
     pub fn at(now: i64, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut backend = Backend::seeded(now);
@@ -165,26 +85,21 @@ impl Console {
         let mut console = Self {
             backend,
             runs: Rc::default(),
-            path: Vec::new(),
-            settings: None,
-            settings_search: input(window, cx),
+            frame: Frame::new("general", window, cx),
             held: None,
             panel_shown: true,
             panel_tab: "details".into(),
             cancelling: Vec::new(),
             deleting: None,
-            resetting: false,
-            keys: false,
-            rail_collapsed: false,
             overview: DashboardEdit::default(),
             every: Duration::ZERO,
             updated: now,
-            list: pages::runs::Listing::new(input(window, cx)),
-            jobs: pages::jobs::Listing::new(input(window, cx)),
+            list: pages::runs::Listing::new(Frame::input(window, cx)),
+            jobs: pages::jobs::Listing::new(Frame::input(window, cx)),
             schedules: Default::default(),
             new_job: None,
             step: None,
-            log_search: input(window, cx),
+            log_search: Frame::input(window, cx),
             door: pages::sign_in::Door::new(None, window, cx),
             kept_user: None,
             brand_width: None,
@@ -192,26 +107,6 @@ impl Console {
         };
         console.stand();
         console
-    }
-
-    fn restore(&mut self, kept: Kept, window: &mut Window, cx: &mut Context<Self>) {
-        self.set_prefs(|prefs| *prefs = kept.prefs);
-        self.rail_collapsed = kept.rail_collapsed;
-        self.kept_user = kept.user.map(Into::into);
-        self.brand_width = kept.brand_width.map(px);
-        self.door = pages::sign_in::Door::new(self.kept_user.clone(), window, cx);
-        sokkel_gpui::set_appearance(kept.look, cx);
-    }
-
-    /// What is kept for the next start.
-    fn kept(&self, cx: &App) -> Kept {
-        Kept {
-            prefs: self.prefs(),
-            look: sokkel_gpui::appearance(cx).clone(),
-            rail_collapsed: self.rail_collapsed,
-            user: self.kept_user.as_ref().map(ToString::to_string),
-            brand_width: self.brand_width.map(f32::from),
-        }
     }
 
     pub fn now(&self) -> i64 {
@@ -238,7 +133,7 @@ impl Console {
     }
 
     /// Moves the clock and the engine on to `now`, saying what the person wants to hear of.
-    pub fn tick(&mut self, now: i64, window: &mut Window, cx: &mut App) {
+    fn move_on(&mut self, now: i64, window: &mut Window, cx: &mut App) {
         self.now = now;
         for settled in self.backend.tick(now) {
             self.tell(&settled.run, window, cx);
@@ -258,35 +153,11 @@ impl Console {
         self.runs = Rc::new(runs.collect());
     }
 
-    /// Goes to an address such as `jobs/nightly-export`; `settings` opens over the page shown.
-    pub fn go(&mut self, path: &str) {
-        let mut parts = path.split('/').filter(|part| !part.is_empty()).map(str::to_owned);
-        let first = parts.next();
-        if first.as_deref() == Some("settings") {
-            self.settings = Some(parts.next().unwrap_or_else(|| "general".to_owned()).into());
-            return;
-        }
-        self.path = first.into_iter().chain(parts).collect();
-        self.settings = None;
-        self.step = None;
-        // a run shown on its own page is not shown beside it as well
-        if self.path.first().is_some_and(|page| page == "runs") && self.path.get(1) == self.held.as_ref() {
-            self.held = None;
-        }
-    }
-
-    /// Everything as the demo started; the look and the clock stay.
-    pub fn reset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let fresh = Self::at(self.now, window, cx);
-        let was = std::mem::replace(self, fresh);
-        self.rail_collapsed = was.rail_collapsed;
-        self.kept_user = was.kept_user;
-        self.brand_width = was.brand_width;
-        self.door = was.door;
-    }
-
     fn page(&self) -> &str {
-        self.path.first().map_or("overview", String::as_str)
+        match self.frame.page() {
+            "" => "overview",
+            page => page,
+        }
     }
 
     fn places(&self, hand: &Hand) -> Vec<RailGroup> {
@@ -333,10 +204,7 @@ impl Console {
         let mut groups: Vec<PaletteGroup> = place_commands(places, cx).into_iter().collect();
         groups.push(PaletteGroup::new("Jobs", jobs).rank(5));
         groups.push(PaletteGroup::new("Run a job", starts).rank(6));
-        groups.extend(appearance_commands(&THEMES, cx).into_iter().map(|group| group.rank(20)));
-        let reset = hand.act(|console, _, _| console.resetting = true);
-        let reset = PaletteCommand::new("demo-reset", "Reset demo data", reset).icon(icons::ROTATE_CCW);
-        groups.push(PaletteGroup::new("Demo", [reset]).rank(30));
+        groups.extend(demo_commands(hand, cx));
         let out = PaletteCommand::new("sign-out", "Sign out", hand.act(|console, _, _| console.sign_out()));
         groups.push(PaletteGroup::new("Account", [out.icon(icons::LOG_OUT)]).rank(40));
         groups
@@ -352,7 +220,7 @@ impl Console {
         };
         let home = hand.go("");
         let mut trail = vec![Crumb::new("Tidevann").on_click(move |_, window, cx| home(window, cx))];
-        match (self.page(), self.path.get(1)) {
+        match (self.page(), self.frame.path.get(1)) {
             (page @ ("runs" | "jobs"), Some(id)) => {
                 let up = hand.go(page);
                 trail.push(Crumb::new(label).on_click(move |_, window, cx| up(window, cx)));
@@ -395,7 +263,7 @@ impl Console {
 
     fn content(&self, hand: &Hand, cx: &App) -> AnyElement {
         let page = ShellPage::new();
-        let page = match (self.page(), self.path.get(1)) {
+        let page = match (self.page(), self.frame.path.get(1)) {
             ("overview", _) => page.children(pages::overview::draw(self, hand)),
             ("runs", None) => page.fill().children(pages::runs::draw(self, hand, cx)),
             ("runs", Some(id)) => page
@@ -414,7 +282,7 @@ impl Console {
                     .on_click(move |_, window, cx| home(window, cx));
                 page.child(
                     Empty::new("missing", "Nothing at this address")
-                        .description(format!("The console has no page at #/{}.", self.path.join("/")))
+                        .description(format!("The console has no page at #/{}.", self.frame.path.join("/")))
                         .action(back),
                 )
             }
@@ -423,21 +291,79 @@ impl Console {
     }
 }
 
-/// An input the console hears, so it draws again as its words change.
-fn input(window: &mut Window, cx: &mut Context<Console>) -> Entity<InputState> {
-    let input = cx.new(|cx| InputState::new(window, cx));
-    cx.subscribe(&input, |_, _, event: &InputEvent, cx| {
-        if matches!(event, InputEvent::Change) {
-            cx.notify();
+impl Demo for Console {
+    const NAME: &'static str = "runs";
+    const THEMES: &'static [&'static str] = &["tidevann", "paper", "contrast", "ocean"];
+    type Kept = Kept;
+
+    /// A job's paused schedule is named over the library's own states, and times are told in UTC.
+    fn init(cx: &mut App) {
+        sokkel_gpui::set_zone(sokkel_gpui::Zone::utc(), cx);
+        sokkel_gpui::set_statuses(cx, [("paused", StatusLook::new("paused", StatusColor::Warning))]);
+    }
+
+    fn start(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::at(sokkel_gpui::now(cx), window, cx)
+    }
+
+    fn frame(&self) -> &Frame {
+        &self.frame
+    }
+
+    fn frame_mut(&mut self) -> &mut Frame {
+        &mut self.frame
+    }
+
+    fn kept(&self) -> Kept {
+        Kept {
+            prefs: self.prefs(),
+            user: self.kept_user.as_ref().map(ToString::to_string),
+            brand_width: self.brand_width.map(f32::from),
         }
-    })
-    .detach();
-    input
+    }
+
+    fn restore(&mut self, kept: Kept, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_prefs(|prefs| *prefs = kept.prefs);
+        self.kept_user = kept.user.map(Into::into);
+        self.brand_width = kept.brand_width.map(px);
+        self.door = pages::sign_in::Door::new(self.kept_user.clone(), window, cx);
+    }
+
+    fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.move_on(sokkel_gpui::now(cx), window, cx);
+        cx.notify();
+    }
+
+    fn go(&mut self, path: &str) {
+        self.frame.go(path);
+        if self.frame.settings.is_some() {
+            return;
+        }
+        self.step = None;
+        // a run shown on its own page is not shown beside it as well
+        if self.frame.page() == "runs" && self.frame.path.get(1) == self.held.as_ref() {
+            self.held = None;
+        }
+    }
+
+    /// Everything as the demo started, on the overview; the clock and what the door keeps stay.
+    fn reset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let fresh = Self::at(self.now, window, cx);
+        let was = std::mem::replace(self, fresh);
+        self.frame.rail_collapsed = was.frame.rail_collapsed;
+        self.kept_user = was.kept_user;
+        self.brand_width = was.brand_width;
+        self.door = was.door;
+    }
+
+    fn reset_section(&mut self, section: &str, _: &mut Context<Self>) {
+        pages::settings::reset(self, section);
+    }
 }
 
 impl Render for Console {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let hand = Hand(cx.weak_entity());
+        let hand = Hand::new(cx);
         let prefs = self.prefs();
         if prefs.user.is_none() {
             return pages::sign_in::draw(self, &hand);
@@ -451,23 +377,20 @@ impl Render for Console {
         let rail = Rail::new("rail", "Tidevann", places)
             .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
-            .collapsed(self.rail_collapsed)
-            .on_collapsed_change(hand.hear(|console, to: &bool, _, _| console.rail_collapsed = *to))
+            .collapsed(self.frame.rail_collapsed)
+            .on_collapsed_change(hand.hear(|console, to: &bool, _, _| console.frame.rail_collapsed = *to))
             .foot(move |room, _, _| {
-                AccountMenu::new("account", room, me)
-                    .location("tidevann.example.org")
-                    .on_settings(account.go("settings"))
-                    .on_appearance(account.go("settings/appearance"))
-                    .on_shortcuts(account.act(|console, _, _| console.keys = true))
+                account_menu(room, me, &account)
+                    .on_shortcuts(account.act(|console, _, _| console.frame.shortcuts = true))
                     .on_sign_out(account.act(|console, _, _| console.sign_out()))
             });
         let mut shell = Shell::new("console")
             .rail(rail)
             .top(TopBar::new("top").trail(self.trail(&hand)))
             .foot(self.status_line(prefs.scheduler))
-            .route(self.path.join("/"))
-            .shortcuts_open(self.keys)
-            .on_shortcuts_open_change(hand.hear(|console, open: &bool, _, _| console.keys = *open))
+            .route(self.frame.path.join("/"))
+            .shortcuts_open(self.frame.shortcuts)
+            .on_shortcuts_open_change(hand.hear(|console, open: &bool, _, _| console.frame.shortcuts = *open))
             .commands(commands)
             .child(content);
         if let Some(run) = self.held.as_ref().and_then(|id| self.run(id)) {
@@ -480,7 +403,8 @@ impl Render for Console {
             .size_full()
             .child(shell)
             .children(
-                self.settings
+                self.frame
+                    .settings
                     .clone()
                     .map(|section| pages::settings::draw(self, section, &hand, cx)),
             )

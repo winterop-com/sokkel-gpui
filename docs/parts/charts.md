@@ -12,5 +12,5 @@ A crate of its own, `crates/charts` (`sokkel-gpui-charts`), charts and dashboard
 - dashboard-panel: built.
 - dashboard-grid: built.
 - dashboard-row: built.
-- dashboard-arrange: built (`DashboardArrange`, `DashboardEdit`, `DashboardEditActions`; `PanelTools` puts the grip, sizes and remove in a head the app draws itself). What follows the pointer is a card of the panel's name, not of its size. A move is told by an element of the status role: gpui has no live region.
+- dashboard-arrange: built (`DashboardArrange`, `DashboardEdit`, `DashboardEditActions`; `PanelTools` puts the grip, sizes and remove in a head the app draws itself). What follows the pointer is a card of the panel's name, not of its size.
 - variables-bar: built.

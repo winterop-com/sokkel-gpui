@@ -11,15 +11,15 @@ workspace = true
 
 [dependencies]
 sokkel-gpui.workspace = true
+tidevann-shared.workspace = true
 sokkel-gpui-graph.workspace = true
 sokkel-gpui-charts.workspace = true
 gpui.workspace = true
-gpui_platform.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-sokkel-gpui-testkit.workspace = true
+tidevann-shared = { workspace = true, features = ["shots"] }
 
 [[test]]
 name = "snapshots"

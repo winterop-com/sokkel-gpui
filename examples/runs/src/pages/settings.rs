@@ -1,12 +1,10 @@
 //! The person's settings, in a dialog over the page they were opened from.
 
 use gpui::{App, SharedString, prelude::*};
-use sokkel_gpui::{
-    Appearance, Button, ControlSize, DialogClose, Segment, Segmented, Setting, SettingsDialog, SettingsGroup,
-    SettingsSection, Switch, ThemePicker, icons, set_appearance,
-};
+use sokkel_gpui::{Button, ControlSize, Segment, Segmented, Setting, SettingsGroup, SettingsSection, Switch, icons};
+use tidevann_shared::{appearance_section, demo_section, settings_dialog};
 
-use crate::console::{Console, Hand, THEMES};
+use crate::console::{Console, Hand};
 use crate::model::{OpenRuns, Prefs, Times};
 
 fn toggle(
@@ -42,7 +40,7 @@ fn choice(
 }
 
 /// Puts a section's settings back as they came.
-fn reset(console: &mut Console, section: &str, cx: &mut App) {
+pub fn reset(console: &mut Console, section: &str) {
     let fresh = Prefs::default();
     console.set_prefs(|prefs| match section {
         "general" => {
@@ -61,9 +59,6 @@ fn reset(console: &mut Console, section: &str, cx: &mut App) {
         "scheduler" => prefs.scheduler = fresh.scheduler,
         _ => {}
     });
-    if section == "appearance" {
-        set_appearance(Appearance::default(), cx);
-    }
 }
 
 pub fn draw(console: &Console, section: SharedString, hand: &Hand, cx: &App) -> impl IntoElement + use<> {
@@ -140,14 +135,13 @@ pub fn draw(console: &Console, section: SharedString, hand: &Hand, cx: &App) -> 
         |prefs, on| prefs.scheduler = on,
         hand,
     )];
-    let button = |id: &'static str, label: &'static str| Button::new(id, label).size(ControlSize::Sm).outline();
-    let out = button("sign-out", "Sign out").on_click(hand.press(|console, _, _| console.sign_out()));
+    let out = Button::new("sign-out", "Sign out")
+        .size(ControlSize::Sm)
+        .outline()
+        .on_click(hand.press(|console, _, _| console.sign_out()));
     let account = [Setting::new(format!("Signed in as {}", console.me().word()), out)
         .description("On tidevann.example.org. Signing out goes back to the sign-in page.")];
-    let back = button("reset", "Reset").on_click(hand.press(|console, _, _| console.resetting = true));
-    let demo = [Setting::new("Reset demo data", back)
-        .description("Puts back the jobs, two days of runs, the views and these settings, as the demo started.")];
-    let look = ThemePicker::new("look").themes(THEMES).system().settings(cx);
+    let demo = "Puts back the jobs, two days of runs, the views and these settings, as the demo started.";
 
     let groups = [
         SettingsGroup::new(
@@ -156,7 +150,7 @@ pub fn draw(console: &Console, section: SharedString, hand: &Hand, cx: &App) -> 
                 SettingsSection::new("general", "General", general).icon(icons::SETTINGS_2),
                 SettingsSection::new("notifications", "Notifications", notifications).icon(icons::BELL),
                 SettingsSection::new("logs", "Logs", logs).icon(icons::SCROLL_TEXT),
-                SettingsSection::new("appearance", "Appearance", look).icon(icons::PALETTE),
+                appearance_section::<Console>(cx),
             ],
         ),
         SettingsGroup::new(
@@ -166,20 +160,9 @@ pub fn draw(console: &Console, section: SharedString, hand: &Hand, cx: &App) -> 
                 SettingsSection::new("account", "Account", account)
                     .icon(icons::USER_ROUND)
                     .no_reset(),
-                SettingsSection::new("demo", "Demo data", demo)
-                    .icon(icons::DATABASE)
-                    .no_reset(),
+                demo_section(demo, hand),
             ],
         ),
     ];
-    let resets = hand.clone();
-    SettingsDialog::new("settings", groups)
-        .on_close(hand.hear(|console, _: &DialogClose, _, _| console.settings = None))
-        .value(section)
-        .on_change(hand.hear(|console, to: &SharedString, _, _| console.settings = Some(to.clone())))
-        .search(&console.settings_search)
-        .on_reset(move |section, window, cx| {
-            let section = section.clone().unwrap_or_default();
-            resets.act(move |console, _, cx| reset(console, &section, cx))(window, cx);
-        })
+    settings_dialog(&console.frame, section, groups, hand)
 }

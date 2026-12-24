@@ -220,6 +220,12 @@ impl PaletteGroup {
         }
     }
 
+    /// Another heading, such as "Lists" over the places [`place_commands`] gives.
+    pub fn title(mut self, title: impl Into<SharedString>) -> Self {
+        self.title = title.into();
+        self
+    }
+
     /// Where it stands among the others, lower first.
     pub fn rank(mut self, rank: i32) -> Self {
         self.rank = rank;

@@ -27,4 +27,7 @@ spec moves to its family's page. Their stories stand in `examples/storybook/src/
 | `Columns` | `Columns` | |
 | `ControlField` | `Field` | For a control without a field of its own, such as `Segmented`. |
 | `Sparkline` | `Sparkline` | In `sokkel-gpui-charts`; the stat panel draws its own with it. |
+| `DueText` | `DueText` | Always in the muted ink where it is not toned. |
+| `QuickAdd` | `QuickAdd` | The app holds the text in an `InputState`, and says `adding` and `refused` itself where the web awaits a promise. |
+| `NotFound` | `NotFound` | |
 | `appearance_commands` | `appearanceCommands` | The look's commands for the palette. |

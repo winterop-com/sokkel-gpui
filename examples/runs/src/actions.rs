@@ -3,6 +3,7 @@
 
 use gpui::{AnyElement, App, Window, prelude::*};
 use sokkel_gpui::{ConfirmDialog, DialogConfirm, Toast, ToastKind};
+use tidevann_shared::{Demo as _, reset_question};
 
 use crate::console::{Console, Hand};
 use crate::model::{By, OpenRuns, Run, Status};
@@ -109,7 +110,7 @@ impl Console {
     }
 
     pub fn sign_out(&mut self) {
-        self.settings = None;
+        self.frame.settings = None;
         self.set_prefs(|prefs| prefs.user = None);
     }
 
@@ -161,13 +162,6 @@ impl Console {
                 .on_close(hand.hear(|console, _, _, _| console.deleting = None));
             return Some(dialog.into_any_element());
         }
-        self.resetting.then(|| {
-            let reset = hand.press(|console, window, cx| console.reset(window, cx));
-            let confirm = DialogConfirm::new("Reset", reset).destructive();
-            ConfirmDialog::new("reset-demo", "Reset the demo data?", confirm)
-                .detail("Everything changed since the demo started is put back, and the page loads again.")
-                .on_close(hand.hear(|console, _, _, _| console.resetting = false))
-                .into_any_element()
-        })
+        reset_question(&self.frame, hand).map(IntoElement::into_any_element)
     }
 }

@@ -44,8 +44,10 @@ Button::new("run", "Run now")
 [`crates/core/examples/hello.rs`](crates/core/examples/hello.rs) is the least an app needs: `sokkel_gpui::init`, a window
 and `root` around its view.
 
-`make storybook` opens every part in its states. `make runs` opens a whole app, [the jobs console](examples/runs)
-ported one to one from sokkel-ui's; [`docs/parity/runs.md`](docs/parity/runs.md) says what differs.
+`make storybook` opens every part in its states. Whole apps, ported one to one from sokkel-ui's, stand beside it:
+`make app NAME=runs` opens [the jobs console](examples/runs) and `make app NAME=tasks` [the lists of
+tasks](examples/tasks). [`docs/parity`](docs/parity) says what differs in each, [`docs/examples.md`](docs/examples.md)
+how one is added.
 
 ### In another language
 

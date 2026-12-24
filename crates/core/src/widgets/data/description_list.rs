@@ -225,7 +225,7 @@ fn value(fact: Fact, role: TextRole, t: &Tokens) -> Div {
         None => el
             .paint(t.paint("description-list.base.missing.value"))
             .child("\u{2013}"),
-        Some(FactValue::Element(element)) => el.flex().child(element),
+        Some(FactValue::Element(element)) => el.flex().when(fact.code, |el| el.code_role(t, role)).child(element),
         Some(FactValue::Edit(element)) => el.flex().ml(px(-11.0)).child(element),
         Some(FactValue::Text(text)) => el
             .when(fact.code, |el| el.code_role(t, role))

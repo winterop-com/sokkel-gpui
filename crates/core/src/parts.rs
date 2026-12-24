@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use gpui::{
     App, Div, ElementId, FocusHandle, ImageSource, ImgResourceLoader, Pixels, Point, RenderImage, Role, SharedString,
-    Stateful, Subscription, Window, div, prelude::*, px,
+    Stateful, Subscription, Window, div, img, prelude::*, px,
 };
 
 use crate::{Focus, focus, probe};
@@ -85,6 +85,16 @@ pub fn loaded_image(source: &ImageSource, window: &mut Window, cx: &mut App) -> 
         ImageSource::Resource(resource) => window.use_asset::<ImgResourceLoader>(resource, cx)?.ok(),
         ImageSource::Custom(load) => load(window, cx)?.ok(),
     }
+}
+
+/// A picture as wide as its container, whose height follows once it is loaded.
+pub fn wide_picture(source: ImageSource, radius: Pixels, window: &mut Window, cx: &mut App) -> Div {
+    let own = loaded_image(&source, window, cx).map(|image| image.size(0).map(|side| side.0 as f32));
+    div()
+        .relative()
+        .w_full()
+        .when_some(own, |el, own| el.aspect_ratio(own.width / own.height.max(1.0)))
+        .child(img(source).size_full().rounded(radius))
 }
 
 struct Keeper {

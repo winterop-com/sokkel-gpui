@@ -137,7 +137,7 @@ impl<T: Into<SortValue>> From<Option<T>> for SortValue {
 
 impl SortValue {
     /// As it is compared: a text's case is nothing to its order.
-    pub(super) fn lower(self) -> Self {
+    pub(in crate::widgets::data) fn lower(self) -> Self {
         match self {
             Self::Text(text) => Self::Text(text.to_lowercase().into()),
             other => other,
@@ -145,7 +145,7 @@ impl SortValue {
     }
 
     /// The order of two values made [`SortValue::lower`].
-    pub(super) fn order(&self, other: &Self, ascending: bool) -> Ordering {
+    pub(in crate::widgets::data) fn order(&self, other: &Self, ascending: bool) -> Ordering {
         let along = |order: Ordering| if ascending { order } else { order.reverse() };
         match (self, other) {
             (Self::Missing, Self::Missing) => Ordering::Equal,

@@ -2,7 +2,8 @@
 
 use std::path::PathBuf;
 
-use gpui::{App, DevicePixels, Pixels, SharedString, Size, SvgSize, Task, Window, prelude::*, size};
+use gpui::{App, DevicePixels, Pixels, SharedString, Size, SvgSize, Task, Window, size};
+use sokkel_gpui::files::save_file;
 use sokkel_gpui::{TextRole, Weight, tokens};
 
 use crate::chart::draw;
@@ -159,14 +160,6 @@ impl ChartExport {
             ChartFormat::Svg => "svg",
             ChartFormat::Png => "png",
         };
-        let home = std::env::home_dir().unwrap_or_default();
-        let asked = cx.prompt_for_new_path(&home, Some(&format!("{name}.{ending}")));
-        cx.background_spawn(async move {
-            let Some(path) = asked.await?? else {
-                return Ok(None);
-            };
-            std::fs::write(&path, bytes)?;
-            Ok(Some(path))
-        })
+        save_file(&format!("{name}.{ending}"), bytes, cx)
     }
 }

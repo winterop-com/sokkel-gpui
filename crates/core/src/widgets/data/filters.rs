@@ -19,7 +19,9 @@ pub enum FilterType {
     Date,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// Kept by its [`FilterOperator::key`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum FilterOperator {
     Is,
     IsNot,
@@ -78,7 +80,7 @@ impl FilterType {
 
 /// One filter: the field it is on, how it compares, and what with, as text: a number in plain
 /// decimals, a day as `YYYY-MM-DD`. `Between` holds its two ends, either empty for an open one.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Filter {
     pub field: SharedString,
     pub operator: FilterOperator,
@@ -418,6 +420,17 @@ mod tests {
 
     fn passes(value: FilterValue, operator: FilterOperator, values: &[&'static str], kind: FilterType) -> bool {
         matches_filter(&value, &Filter::new("f", operator, values.iter().copied()), kind)
+    }
+
+    #[test]
+    fn a_filter_is_kept_by_its_operators_key() {
+        let after = Filter::new("started", FilterOperator::NoneOf, ["queued", "running"]);
+        let kept = serde_json::to_value(&after).expect("a filter is written");
+        let written = serde_json::json!({
+            "field": "started", "operator": after.operator.key(), "values": ["queued", "running"],
+        });
+        assert_eq!(kept, written);
+        assert_eq!(serde_json::from_value::<Filter>(kept).ok(), Some(after));
     }
 
     #[test]

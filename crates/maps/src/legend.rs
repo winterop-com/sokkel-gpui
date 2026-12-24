@@ -4,7 +4,7 @@ use gpui::{App, Hsla, Pixels, Role, SharedString, Window, canvas, div, fill, pat
 use sokkel_gpui::numbers::locale_number;
 use sokkel_gpui::{
     Button, ButtonVariant, ControlSize, IconButton, Paint, PaintExt, TextExt, TextRole, Tokens, TrackAffiliation,
-    Weight, affiliation_name, col, icons, mix_oklab, probe, row, tokens, word,
+    Weight, affiliation_name, col, icons, mix_oklab, probe, row, text_width, tokens, word,
 };
 
 use crate::control::plate;
@@ -340,7 +340,7 @@ impl MapLegend {
     }
 
     /// Its card, with `hide` in its corner.
-    fn card(self, hide: Option<IconButton>, t: &Tokens, cx: &App) -> gpui::AnyElement {
+    fn card(self, hide: Option<IconButton>, t: &Tokens, window: &Window, cx: &App) -> gpui::AnyElement {
         let name = self.title.clone().or_else(|| self.description.clone());
         let headed = name.is_some();
         let labels = self.scale.as_ref().map(|scale| scale.labels(cx)).unwrap_or_default();
@@ -356,6 +356,15 @@ impl MapLegend {
             let classes = colors.len() as f32;
             let last = colors.len() - 1;
             let mini = t.length("radius-mini");
+            // in a card, breaks too long to stand beside each other are written every other one, or fewer
+            let class = (self.width - px(24.0)) / classes;
+            let widest = marks.iter().map(|mark| text_width(mark, TextRole::TwoXs, t, window));
+            let widest = widest.fold(px(0.0), Pixels::max) + px(4.0);
+            let every = if self.framed {
+                (widest / class).ceil().max(1.0) as usize
+            } else {
+                1
+            };
             col()
                 .child(
                     row()
@@ -389,7 +398,7 @@ impl MapLegend {
                         .text_role(t, TextRole::TwoXs)
                         .text_color(muted)
                         .tabular()
-                        .children(marks.into_iter().enumerate().map(|(nth, mark)| {
+                        .children(marks.into_iter().enumerate().step_by(every).map(|(nth, mark)| {
                             // a box as wide as two classes, its middle at the break
                             row()
                                 .absolute()
@@ -514,7 +523,7 @@ impl MapLegend {
 impl RenderOnce for MapLegend {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);
-        self.card(None, &t, cx)
+        self.card(None, &t, window, cx)
     }
 }
 
@@ -523,7 +532,7 @@ impl MapPart for MapLegend {
         let corner = self.corner;
         let narrow = self.framed && self.collapses && frame.map.bounds.size.width < px(NARROW);
         if !narrow {
-            return Drawn::new().corner(corner, self.card(None, &frame.t, cx));
+            return Drawn::new().corner(corner, self.card(None, &frame.t, window, cx));
         }
         let opened = window.use_keyed_state("legend", cx, |_, _| false);
         let open = *opened.read(cx);
@@ -539,7 +548,7 @@ impl MapPart for MapLegend {
                 .size(ControlSize::Xs)
                 .no_tooltip()
                 .on_click(turn);
-            return Drawn::new().corner(corner, self.card(Some(hide), &frame.t, cx));
+            return Drawn::new().corner(corner, self.card(Some(hide), &frame.t, window, cx));
         }
         let name = self.title.unwrap_or_else(|| word(cx, "mapLegend.legend"));
         let button = Button::new("show", name)

@@ -11,7 +11,7 @@
 - progress-cell: built.
 - description-list: built. Values and terms wrap; a value cut to one line is the app's own element.
 - filter-chip: built. An option leads with an icon or a dot, or is drawn whole by the app (`SelectOption::row`).
-- filter-bar: built.
+- filter-bar: built. `Filter` can be kept, its operator by its key.
 - item-card: built.
 - task-card: built.
 - board: built. A finger drags a card at once, as gpui has no drag after a hold.

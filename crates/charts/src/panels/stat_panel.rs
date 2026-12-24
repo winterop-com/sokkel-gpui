@@ -52,6 +52,7 @@ pub struct StatPanel {
     target: Option<f64>,
     target_range: Option<(f64, f64)>,
     note: Option<SharedString>,
+    none: Option<SharedString>,
     press: Option<Hears<ClickEvent>>,
     link: bool,
 }
@@ -80,6 +81,7 @@ impl StatPanel {
             target: None,
             target_range: None,
             note: None,
+            none: None,
             press: None,
             link: false,
         }
@@ -162,6 +164,12 @@ impl StatPanel {
 
     pub fn note(mut self, words: impl Into<SharedString>) -> Self {
         self.note = Some(words.into());
+        self
+    }
+
+    /// What stands in the value's place where there is none: "No data" without it.
+    pub fn none(mut self, words: impl Into<SharedString>) -> Self {
+        self.none = Some(words.into());
         self
     }
 
@@ -256,7 +264,7 @@ impl RenderOnce for StatPanel {
         let face = if filled.is_some() { "filled" } else { "rest" };
         let written: SharedString = match self.value {
             Some(value) => self.write(value).into(),
-            None => word(cx, "statPanel.noData"),
+            None => self.none.take().unwrap_or_else(|| word(cx, "statPanel.noData")),
         };
         let target = self.target.zip(self.value);
 
@@ -299,6 +307,11 @@ impl RenderOnce for StatPanel {
                         .map(|words| div().min_w_0().truncate().child(words)),
                 )
         });
+        let mut heavy = t.role(TextRole::Help);
+        heavy.weight = t.weight(Weight::Medium);
+        let title = arranged
+            .as_ref()
+            .map(|_| heavy.width(&self.frame.title, &t, window).ceil());
         // the change shares the title's line while both fit whole, else drops under it
         let head = row()
             .flex_none()
@@ -309,11 +322,11 @@ impl RenderOnce for StatPanel {
             .text_role(&t, TextRole::Help)
             .when(arranged.is_some(), |el| el.flex_wrap())
             .child(
-                // where a word of the title has no room beside an arranged grid's tools, they take a
-                // line of their own
+                // where the title has no room beside an arranged grid's tools, they take a line of
+                // their own
                 row()
                     .flex_grow_1()
-                    .flex_basis(px(if arranged.is_some() { 44.0 } else { 0.0 }))
+                    .flex_basis(title.unwrap_or_default())
                     .min_w_0()
                     .flex_wrap()
                     .gap_x(px(4.0))

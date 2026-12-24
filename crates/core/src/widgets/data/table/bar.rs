@@ -325,10 +325,15 @@ impl<R: 'static> View<R> {
             .py(px(6.0))
             .gap(px(8.0))
             .border_t_1()
-            .border_color(t.color("border"))
+            .border_color(t.color(if self.page.is_none() { "border-strong" } else { "border" }))
             .text_role(t, TextRole::Help)
             .text_color(t.color("muted-foreground"))
-            .children(table.foot.clone());
+            .children(
+                table
+                    .foot
+                    .clone()
+                    .map(|foot| div().code_role(t, TextRole::Help).child(foot)),
+            );
         let Some(TablePage { page, size }) = self.page else {
             return Some(foot);
         };

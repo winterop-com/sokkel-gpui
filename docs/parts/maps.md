@@ -44,7 +44,7 @@ These are in sokkel-ui's `packages/maps` and have no spec in sokkel-design:
 | BoundaryLayer, CountryLayer | Built (`BoundaryLayer`). `BoundaryLayer::countries()` is the web's `CountryLayer`: values by three-letter codes, and `unvalued(false)` leaves out the rest. |
 | PointLayer | Built (`PointLayer`, `PointSize`). Not there: `draggable`. |
 | GeoJsonLayer | Built (`ShapeLayer`), from `MapFeature`s; `MapFeature::collection` reads them from GeoJSON. |
-| MapLegend | Built (`MapLegend`, `LegendEntry`). `LegendEntry::zone`, `emphasis` and `affiliations` stand for the web's helpers. On a map narrower than 480 it starts as a button. |
+| MapLegend | Built (`MapLegend`, `LegendEntry`). `LegendEntry::zone`, `emphasis` and `affiliations` stand for the web's helpers. On a map narrower than 480 it starts as a button, and its card leaves out every other break (or more) where they are too long to stand beside each other. |
 | MapPopup | Built (`MapPopup`). |
 | Scales | Built (`ColorScale`): categories, sequential and diverging. A color is a token's name, read again under each theme, or one of the app's own. |
 | GridLayer, MapLayerList, PeriodSlider | Not there. No example app uses them. |

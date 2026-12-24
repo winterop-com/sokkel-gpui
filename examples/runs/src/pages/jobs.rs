@@ -59,7 +59,7 @@ fn rows(console: &Console) -> impl Iterator<Item = JobRow> {
                     own.iter().filter(within).count() as f64
                 })
                 .collect(),
-            success: (good + bad > 0.0).then(|| good / (good + bad)),
+            success: (good + bad > 0.0).then_some(good / (good + bad)),
         }
     })
 }

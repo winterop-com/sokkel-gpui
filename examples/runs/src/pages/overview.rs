@@ -134,7 +134,7 @@ impl Day {
     fn success(&self) -> Option<f64> {
         let good = self.count(|run| run.at.state == Status::Succeeded);
         let all = good + self.failed();
-        (all > 0.0).then(|| good / all * 100.0)
+        (all > 0.0).then_some(good / all * 100.0)
     }
 
     fn succeeded(&self) -> impl Iterator<Item = &LiveRun> {

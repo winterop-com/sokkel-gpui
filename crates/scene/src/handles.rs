@@ -542,7 +542,7 @@ fn along(pivot: Vec3, axis: Vec3, origin: Vec3, direction: Vec3) -> Option<f32> 
     let (a, b, c) = (axis.dot(axis), axis.dot(direction), direction.dot(direction));
     let (d, e) = (axis.dot(w), direction.dot(w));
     let denominator = a * c - b * b;
-    (denominator.abs() > 1e-6).then(|| (b * e - c * d) / denominator)
+    (denominator.abs() > 1e-6).then_some((b * e - c * d) / denominator)
 }
 
 /// Where the ray meets the plane through `pivot` facing `normal`.

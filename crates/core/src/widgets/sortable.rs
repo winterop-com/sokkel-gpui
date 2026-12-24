@@ -1,17 +1,19 @@
 //! Things the reader puts in order by dragging, the rest moving aside to show where one lands, or
 //! by the arrow keys: what a repeated group's rows and a sortable grid's cards share.
 
+use std::collections::HashMap;
 use std::rc::Rc;
+use std::time::Instant;
 
 use gpui::{
     AnyElement, App, Bounds, Div, ElementId, Entity, FocusHandle, KeyDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
-    Point, Render, Role, ScrollHandle, SharedString, Size, Stateful, Subscription, Window, canvas, div, prelude::*,
+    Point, Render, Role, ScrollHandle, SharedString, Size, Stateful, Subscription, Window, canvas, div, prelude::*, px,
 };
 
 use super::surface::Glide;
 use crate::parts::home_focus;
 use crate::within::around;
-use crate::{DragData, DragPreview, IconButton, focus, icons, phrase};
+use crate::{DragData, DragPreview, IconButton, focus, icons, phrase, tokens};
 
 /// What a thing's move from one place of its list to another tells the app: its key, the place it
 /// had, and the place it takes once it is out of the old one.
@@ -36,6 +38,9 @@ struct Order {
     held: Option<Held>,
     said: SharedString,
     glide: Glide,
+    /// The things on their way to the places they were moved aside to: from how far off.
+    aside: HashMap<SharedString, Point<Pixels>>,
+    since: Option<Instant>,
 }
 
 struct Held {
@@ -62,6 +67,8 @@ pub struct Sorting {
     items: Rc<[(SharedString, SharedString)]>,
     /// The things are not those last drawn: they are measured anew, even while one is carried.
     fresh: bool,
+    /// How far each thing still is from its place.
+    off: Rc<[Point<Pixels>]>,
     moves: Option<Moves>,
     grid: bool,
     kind: Option<SharedString>,
@@ -83,6 +90,33 @@ fn landing(boxes: &[Bounds<Pixels>], from: usize, at: Bounds<Pixels>, grid: bool
         .filter(|each| at.bottom() > each.center().y)
         .count();
     from - before + after
+}
+
+/// Where each thing stands when the one at `from` is carried to `to`, by its place in `boxes`, the
+/// places as they are at rest.
+fn slots(boxes: &[Bounds<Pixels>], from: usize, to: usize, grid: bool) -> Vec<Point<Pixels>> {
+    let mut order: Vec<_> = (0..boxes.len()).collect();
+    order.remove(from);
+    order.insert(to, from);
+    let mut slots = vec![Point::default(); boxes.len()];
+    let mut top = boxes.first().map_or(px(0.0), Bounds::top);
+    for (place, at) in order.into_iter().enumerate() {
+        slots[at] = boxes[place].origin;
+        if !grid {
+            // rows of any height, the room between two places staying as it is
+            slots[at].y = top;
+            let after = boxes
+                .get(place + 1)
+                .map_or(px(0.0), |next| next.top() - boxes[place].bottom());
+            top += boxes[at].size.height + after;
+        }
+    }
+    slots
+}
+
+/// How far of its way a thing has left once `share` of the time is gone.
+fn left(share: f32) -> f32 {
+    (1.0 - share.clamp(0.0, 1.0)).powi(3)
 }
 
 /// The step an arrow key moves a thing by.
@@ -120,8 +154,24 @@ impl Sorting {
                 order.keys = keys;
             });
         }
+        let whole = tokens(window, cx).duration("motion-base");
+        let gone = cx.background_executor().now();
+        let gone = state.read(cx).since.map(|since| gone.saturating_duration_since(since));
+        let still = gone.is_none_or(|gone| gone >= whole);
+        let rest = gone.map_or(0.0, |gone| left(gone.as_secs_f32() / whole.as_secs_f32()));
+        if still {
+            state.update(cx, |order, _| (order.since, order.aside) = (None, HashMap::new()));
+        } else {
+            window.request_animation_frame();
+        }
+        let aside = &state.read(cx).aside;
+        let off = items
+            .iter()
+            .map(|(key, _)| aside.get(key).map_or(Point::default(), |off| *off * rest));
+        let off = off.collect();
         Self {
             state,
+            off,
             home: home_focus(id.clone(), window, cx),
             id,
             items,
@@ -182,14 +232,14 @@ impl Sorting {
 
     /// Where the thing at a place is drawn, for the next one carried.
     pub fn item(&self, at: usize, el: Div) -> Div {
-        let (state, fresh) = (self.state.clone(), self.fresh);
-        el.relative().child(
+        let (state, fresh, off) = (self.state.clone(), self.fresh, self.off[at]);
+        el.relative().left(off.x).top(off.y).child(
             canvas(
                 move |bounds, _, cx| {
                     if fresh || !cx.has_active_drag() {
                         state.update(cx, |order, _| {
                             if let Some(seen) = order.boxes.get_mut(at) {
-                                *seen = bounds;
+                                *seen = bounds - off;
                             }
                         });
                     }
@@ -280,7 +330,17 @@ impl Sorting {
                 false => landing(&order.boxes, from, Bounds::new(corner, carried.size), self.grid),
             };
             if carried.to != to {
-                carried.to = to;
+                let was = std::mem::replace(&mut carried.to, to);
+                if !cx.reduce_motion() {
+                    let boxes = &order.boxes;
+                    let places = slots(boxes, from, was, self.grid).into_iter();
+                    let places = places.zip(slots(boxes, from, to, self.grid));
+                    let ways = places.zip(self.items.iter()).zip(self.off.iter());
+                    order.aside = ways
+                        .map(|(((was, now), (key, _)), off)| (key.clone(), was + *off - now))
+                        .collect();
+                    order.since = Some(cx.background_executor().now());
+                }
                 cx.notify();
             }
         });
@@ -466,6 +526,31 @@ mod tests {
         assert_eq!(carried(&rows, 1, 0.0, -29.0, false), 1);
         assert_eq!(carried(&rows, 1, 0.0, -31.0, false), 0);
         assert_eq!(carried(&rows, 2, 0.0, -500.0, false), 0);
+    }
+
+    #[test]
+    fn the_others_stand_aside_by_the_height_of_what_is_carried() {
+        let rows = boxes(&[
+            (0.0, 0.0, 100.0, 40.0),
+            (0.0, 50.0, 100.0, 200.0),
+            (0.0, 260.0, 100.0, 40.0),
+        ]);
+        let tops = |from, to| {
+            slots(&rows, from, to, false)
+                .iter()
+                .map(|at| at.y.into())
+                .collect::<Vec<f32>>()
+        };
+        assert_eq!(tops(0, 0), [0.0, 50.0, 260.0]);
+        assert_eq!(tops(0, 1), [210.0, 0.0, 260.0]);
+        assert_eq!(tops(2, 0), [50.0, 100.0, 0.0]);
+        let cards = boxes(&[
+            (0.0, 0.0, 90.0, 40.0),
+            (100.0, 0.0, 90.0, 40.0),
+            (0.0, 50.0, 90.0, 40.0),
+        ]);
+        assert_eq!(slots(&cards, 0, 2, true)[1], point(px(0.0), px(0.0)));
+        assert_eq!(slots(&cards, 0, 2, true)[2], point(px(100.0), px(0.0)));
     }
 
     #[test]

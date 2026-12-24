@@ -790,7 +790,7 @@ impl Shown {
         self.tree.data().node(&id).map(|node| node.id.clone())
     }
 
-    fn takes(&self, drag: &DragData) -> bool {
+    pub(super) fn takes(&self, drag: &DragData) -> bool {
         let tree = &self.tree;
         if drag.from.as_ref() == Some(&tree.id) {
             return tree.moved.is_some();

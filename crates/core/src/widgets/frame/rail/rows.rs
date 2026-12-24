@@ -10,8 +10,8 @@ use gpui::{
 use super::{Act, Go, Moves, Rail, RailEntry, RailGroup, RailState, Takes};
 use crate::{
     Align, ControlSize, DragData, DragPreview, GroupLabel, Icon, IconButton, Menu, MenuItem, Moved, PaintExt, Place,
-    Popover, Side, TextExt, TextRole, Tokens, Tooltip, Weight, col, context_menu, dot, focus_outline, icons, phrase,
-    popover_state, popup_surface, ring, row, scroll_state, tokens,
+    Popover, Side, TextExt, TextRole, Tokens, Tooltip, Weight, col, context_menu, dot, drop_place, focus_outline,
+    icons, phrase, popover_state, popup_surface, ring, row, scroll_state, tokens,
     widgets::{dialog::first_stop, frame::pressable, values::Change},
     word,
 };
@@ -396,7 +396,7 @@ impl Rows {
                 // gpui gives a drop to one listener alone, so the two share it
                 let mut drops: Vec<Dropped> = Vec::new();
                 let place = match entry.drop.clone() {
-                    Some(takes) => taking(place, takes, &mut drops, t),
+                    Some(takes) => taking(place, &entry.label, takes, &mut drops, t),
                     None => place,
                 };
                 let place = match group.moves.clone() {
@@ -927,9 +927,18 @@ fn sorted(
 }
 
 /// An entry that takes things from the page, ringed while one is over it.
-fn taking(place: Stateful<Div>, takes: Takes, drops: &mut Vec<Dropped>, t: &Tokens) -> Stateful<Div> {
+fn taking(
+    place: Stateful<Div>,
+    name: &SharedString,
+    takes: Takes,
+    drops: &mut Vec<Dropped>,
+    t: &Tokens,
+) -> Stateful<Div> {
     let (wash, ink, radius) = (t.color("hover"), t.color("ring"), t.length("radius-md"));
-    let accepts = takes.accepts.clone();
+    let (accepts, reached) = (takes.accepts.clone(), takes.accepts.clone());
+    let place = place
+        .relative()
+        .child(drop_place(name.clone(), move |drag| reached(drag)));
     drops.push(Rc::new(move |drag, window, cx| {
         if (takes.accepts)(drag) {
             (takes.act)(drag, window, cx);

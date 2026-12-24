@@ -3,8 +3,8 @@ use std::sync::Arc;
 use gpui::{Image, ImageFormat, SharedString, div, prelude::*, px};
 use serde_json::{Value, json};
 use sokkel_gpui::{
-    ApiLink, Asset, AssetGrid, AssetTile, AssetView, CodeReadout, FileKind, JsonTree, PaintExt, TextExt, TextRole, col,
-    row, tokens,
+    ApiLink, Asset, AssetGrid, AssetTile, AssetView, CodeReadout, FileKind, JsonTree, PaintExt, Reference,
+    ReferenceField, SearchSource, TextExt, TextRole, col, row, tokens,
 };
 
 use super::wide;
@@ -94,6 +94,32 @@ pub fn stories() -> Vec<Story> {
                 gpui::point(px(0.0), px(-400.0)),
                 Default::default(),
             );
+        }),
+        Story::new("AssetGrid", "Carried", (560.0, 330.0), |_, cx| {
+            still(cx, |_, _| {
+                let nothing = || SearchSource::held(Vec::<Reference>::new());
+                let fields = col()
+                    .w(px(200.0))
+                    .flex_none()
+                    .gap(px(16.0))
+                    .child(ReferenceField::new("script", "Script", nothing()).accept(["script"]))
+                    .child(ReferenceField::new("texture", "Texture", nothing()).accept(["image"]))
+                    .child(ReferenceField::new("any", "Target", nothing()));
+                row()
+                    .w_full()
+                    .items_start()
+                    .gap(px(24.0))
+                    .child(fields)
+                    .child(div().flex_1().h(px(282.0)).child(grid("tiles").default_view(AssetView::Grid)))
+            })
+        })
+        .light_only()
+        .act("grip", |s| s.keys("tab tab tab tab tab tab right right right right tab"))
+        .act("over_a_field", |s| {
+            s.keys("tab tab tab tab tab tab right right right right tab space left");
+        })
+        .act("over_the_next", |s| {
+            s.keys("tab tab tab tab tab tab right right right right tab space left up");
         }),
         Story::new("AssetGrid", "List and empty", (560.0, 520.0), |_, cx| {
             still(cx, |_, _| {

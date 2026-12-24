@@ -14,8 +14,7 @@
 - tree-select: built.
 - reference-field: built. A page asked for is narrowed to the kinds taken once it has come, so a source that can filter by
   kind should.
-- repeated-group: built. The other rows jump aside while one is dragged, without sliding. A drag near an edge
-  scrolls a `scroll_area` around the group, not a `div` that scrolls by itself.
+- repeated-group: built. A drag near an edge scrolls a `scroll_area` around the group, not a `div` that scrolls by itself.
 - letter: built.
 - line-items: built.
 - schema-form: built. A form is a `SchemaFormState` the app keeps and a `SchemaForm` that draws it; `scrolls_in`

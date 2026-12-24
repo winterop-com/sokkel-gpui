@@ -8,8 +8,8 @@ use gpui::{
     AnyElement, App, Div, ElementId, Pixels, Role, ScrollHandle, SharedString, Window, div, prelude::*, px, relative,
 };
 use sokkel_gpui::{
-    DragData, DragPreview, GroupLabel, Moved, PaintExt, RowHeights, Sorting, TextExt, TextRole, Tokens, Weight, col,
-    focus, focus_outline, icons, phrase, probe, ring, row, rows_in_view, tokens, word,
+    ControlSize, DragData, DragGrip, DragPreview, GroupLabel, Moved, PaintExt, RowHeights, Sorting, TextExt, TextRole,
+    Tokens, Weight, col, focus, focus_outline, icons, phrase, probe, ring, row, rows_in_view, tokens, word,
 };
 
 use crate::artwork::Artwork;
@@ -97,6 +97,8 @@ type Moves = Rc<dyn Fn(&Moved, &mut Window, &mut App)>;
 
 /// The width from which a row shows its quiet column.
 const META_FROM: Pixels = px(576.0);
+/// And for the grip of one dragged elsewhere.
+const GRIP_FROM: Pixels = px(448.0);
 
 /// Only the rows in view are drawn, so a library of thousands scrolls as lightly as an album; put
 /// in the listener's own order, every row is.
@@ -515,6 +517,21 @@ impl TrackList {
         if !cx.has_active_drag() && *carried.read(cx) {
             carried.update(cx, |carried, _| *carried = false);
         }
+        // a narrow list keeps the room for the title
+        let lift = self
+            .kind
+            .clone()
+            .filter(|_| self.moves.is_none() && at.list >= GRIP_FROM);
+        let lift = lift.map(|kind| {
+            let label = phrase(cx, "draggableTrackList.drag", &[("title", (&track.title).into())]);
+            let data = DragData::new(kind, track.id.clone(), track.title.clone());
+            let carried = carried.clone();
+            DragGrip::new((id.clone(), "grip"), label, data)
+                .size(ControlSize::Sm)
+                .on_lift(move |_, _, cx| carried.update(cx, |carried, _| *carried = true))
+                .into_any_element()
+        });
+        let grip = grip.or(lift);
         let ends = self.actions.as_ref().map(|actions| actions(track, window, cx));
         let ground = match (now, *over.read(cx)) {
             (true, _) => Some(t.color("secondary")),

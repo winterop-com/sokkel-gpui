@@ -2,9 +2,9 @@ use std::time::Duration;
 
 use gpui::{SharedString, div, prelude::*};
 use sokkel_gpui::{
-    Button, ComponentSection, Day, DayTime, Fielded, Issue, NumberField, PeriodPicker, PropertyRow, RepeatField,
-    RepeatFrequency, RepeatRule, RepeatedGroup, SignIn, SignInServer, SignInState, TimeRange, TimeRangePicker,
-    TreeNode, TreeSelect, Typed, now, periods::PeriodType, set_now, set_today, today,
+    Button, ComponentSection, Day, DayTime, Fielded, InputState, Issue, NumberField, PeriodPicker, PropertyRow,
+    QuickAdd, RepeatField, RepeatFrequency, RepeatRule, RepeatedGroup, SignIn, SignInServer, SignInState, TimeRange,
+    TimeRangePicker, TreeNode, TreeSelect, Typed, now, periods::PeriodType, set_now, set_today, today,
 };
 
 use crate::{
@@ -25,7 +25,42 @@ pub const TESTS: &[Test] = &[
     ("a bare field's mark says its issue", bare_mark),
     ("a clock held stands still", held_clock),
     ("a name of two lines is a handle too", broken_name),
+    ("a quick add empties for the next one", quick_adds),
 ];
+
+fn quick_adds() {
+    let mut play = Play::new((500.0, 300.0), Vec::<String>::new(), |held, window, cx| {
+        let typed = window.use_keyed_state("typed", cx, InputState::new);
+        let twice = held.len() > 2;
+        QuickAdd::new(&typed)
+            .placeholder("Add a task")
+            .check(|task| (task == "no").then_some("Not that one."))
+            .refused(twice.then(|| "Two are enough.".into()))
+            .on_add(put(cx, |held: &mut Vec<String>, task: &SharedString| {
+                held.push(task.to_string())
+            }))
+            .into_any_element()
+    });
+    play.stage.click("Add a task");
+    play.stage.type_text(" one ");
+    play.stage.keys("enter");
+    play.stage.keys("enter");
+    play.stage.type_text("two");
+    play.stage.click("Add");
+    assert_eq!(play.held(), ["one", "two"], "trimmed, and nothing for an empty field");
+    play.stage.type_text("no");
+    play.stage.keys("enter");
+    assert!(play.stage.has("Not that one."));
+    play.stage.keys("escape");
+    assert!(!play.stage.has("Not that one."));
+    play.stage.type_text("three");
+    play.stage.keys("enter");
+    assert_eq!(play.held(), ["one", "two", "three"]);
+    assert!(play.stage.has("Two are enough."));
+    play.stage.type_text("s");
+    play.stage.keys("enter");
+    assert_eq!(play.held().last().unwrap(), "threes", "what is refused stays typed");
+}
 
 fn server_asked() {
     let mut play = Play::new((1000.0, 700.0), Vec::<String>::new(), |_, window, cx| {

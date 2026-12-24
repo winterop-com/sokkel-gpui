@@ -20,6 +20,7 @@ sokkel-gpui-graph = { path = "crates/graph" }
 sokkel-gpui-scene = { path = "crates/scene" }
 sokkel-gpui-dhis2 = { path = "crates/dhis2" }
 sokkel-gpui-fhir = { path = "crates/fhir" }
+tidevann-shared = { path = "examples/shared" }
 # gpui is pre-1.0 and breaks between releases: pinned exactly, moved in a change of its own.
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["font-kit"] }

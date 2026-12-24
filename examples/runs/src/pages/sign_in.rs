@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use gpui::{AnyElement, Context, Entity, Pixels, SharedString, Window, prelude::*};
 use sokkel_gpui::{FlowLines, SignIn, SignInState, SignInValues, Toaster};
+use tidevann_shared::MARK;
 
-use crate::MARK;
 use crate::console::{Console, Hand};
 use crate::model::Person;
 

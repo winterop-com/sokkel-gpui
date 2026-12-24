@@ -198,6 +198,7 @@ pub struct Table<R: 'static> {
     loading: bool,
     failure: Option<PageState>,
     empty: Option<SharedString>,
+    nothing: Option<AnyElement>,
     card: Option<GridCard<R>>,
     stack_below: Option<Pixels>,
     min_width: Option<Pixels>,
@@ -284,6 +285,7 @@ impl<R: 'static> Table<R> {
             loading: false,
             failure: None,
             empty: None,
+            nothing: None,
             card: None,
             stack_below: Some(px(576.0)),
             min_width: Some(px(768.0)),
@@ -601,6 +603,12 @@ impl<R: 'static> Table<R> {
     /// What it says without rows.
     pub fn empty(mut self, words: impl Into<SharedString>) -> Self {
         self.empty = Some(words.into());
+        self
+    }
+
+    /// What stands in the rows' place while there are none, such as an [`crate::Empty`].
+    pub fn empty_element(mut self, nothing: impl IntoElement) -> Self {
+        self.nothing = Some(nothing.into_any_element());
         self
     }
 
@@ -1378,9 +1386,9 @@ impl<R: 'static> View<R> {
         }
     }
 
-    /// Whether the keyboard is on this row.
+    /// Whether the keyboard is on this row; on none while the pointer carries one.
     fn is_active(&self, entry: &Entry, cx: &App) -> bool {
-        self.focused && entry.place == self.active && self.head(cx).is_none()
+        self.focused && !cx.has_active_drag() && entry.place == self.active && self.head(cx).is_none()
     }
 }
 
@@ -1409,6 +1417,7 @@ impl<R: 'static> RenderOnce for Table<R> {
         // while it is read again the rows on their way take the failure's place
         let failure = self.failure.take().filter(|_| !self.loading);
         let failed = failure.is_some();
+        let nothing = self.nothing.take();
         let changed = state.update(cx, |state, _| state.follow_layout(&self));
         if let Some((layout, tell)) = changed.zip(self.layout_change.clone()) {
             window.defer(cx, move |window, cx| tell(&layout, window, cx));
@@ -1425,11 +1434,11 @@ impl<R: 'static> RenderOnce for Table<R> {
         view.follow_reveal(window, cx);
         view.ask_for_more(window, cx);
 
-        let head = table.heads && (!view.empty() || table.empty.is_none() || narrows);
+        let head = table.heads && (!view.empty() || (table.empty.is_none() && nothing.is_none()) || narrows);
         let body = if failed || view.empty() {
             let says = match failure {
                 Some(failure) => failure.unframed().into_any_element(),
-                None => view.draw_empty(&t, cx),
+                None => nothing.unwrap_or_else(|| view.draw_empty(&t, cx)),
             };
             let heads = head.then(|| view.draw_heads_alone());
             col().w_full().min_h_0().children(heads).child(says).into_any_element()

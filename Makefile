@@ -1,20 +1,44 @@
-.PHONY: check fmt lint test snap coverage storybook app runs apps tokens tokens-check clean
+.DEFAULT_GOAL := help
+.PHONY: help check fmt lint test snap coverage storybook app runs apps tokens tokens-check clean
 
 export CARGO_BUILD_JOBS ?= 4
 
-check: fmt lint test snap
+# the example apps: every folder there with a program, but the storybook
+APPS := $(filter-out storybook,$(patsubst examples/%/src/main.rs,%,$(wildcard examples/*/src/main.rs)))
 
-fmt:
+help: ## Show this menu
+	@awk 'BEGIN {FS = ":.*## "} /^##@ / {printf "\n%s\n", substr($$0, 5)} /^[a-z-]+:.*## / {printf "  make %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@printf '\nExample apps, for NAME:\n  %s\n' "$(APPS)"
+
+##@ See it
+
+storybook: ## Open every part in its states
+	cargo run -p storybook
+
+app: ## Open an example app: make app NAME=tasks
+	cargo run -p $(or $(NAME),$(error Say which: make app NAME=tasks. There are $(APPS)))
+
+runs: ## Open the jobs console, as make app NAME=runs does
+	@$(MAKE) app NAME=runs
+
+apps: ## Build the examples as Mac apps in dist/apps; NAME=tasks builds one
+	scripts/bundle.sh $(NAME)
+
+##@ Check it
+
+check: fmt lint test snap ## The four below: run it before a merge
+
+fmt: ## Is the code formatted (cargo fmt --all does it)
 	cargo fmt --all --check
 
-lint:
+lint: ## Clippy, with warnings denied
 	cargo clippy --workspace --all-targets -- -D warnings
 	cargo clippy -p sokkel-gpui-maps -p sokkel-gpui-tracking --features http -- -D warnings
 
 # every example that is pressed and typed in by a test
 PRESSED := $(patsubst examples/%/tests/window.rs,%,$(wildcard examples/*/tests/window.rs))
 
-test:
+test: ## Unit tests, and what the parts do in a window
 	cargo test --workspace --lib
 	cargo test -p sokkel-gpui -p sokkel-gpui-charts -p sokkel-gpui-dock -p sokkel-gpui-media $(addprefix -p ,$(PRESSED)) --test window
 	cargo test -p sokkel-gpui-maps --features http --lib --test window
@@ -23,34 +47,19 @@ test:
 # every example that has pictures; each is a package named as its folder
 PICTURED := $(patsubst examples/%/tests/snapshots.rs,%,$(wildcard examples/*/tests/snapshots.rs))
 
-# make snap ONLY=button UPDATE=1; NAME=tasks takes (and builds) one example's alone
-snap:
+snap: ## Compare the pictures; ONLY=button some, NAME=tasks one example, UPDATE=1 saves
 	ONLY="$(ONLY)" $(if $(UPDATE),UPDATE_SNAPSHOTS=1) cargo test --no-fail-fast $(addprefix -p ,$(or $(NAME),$(PICTURED))) --test snapshots
 
-# which of sokkel-design's parts are built, from docs/parts
-coverage:
+coverage: ## Count which of sokkel-design's parts are built
 	@python3 scripts/coverage.py
 
-storybook:
-	cargo run -p storybook
+##@ Housekeeping
 
-# an example app in a window: make app NAME=tasks
-app:
-	cargo run -p $(or $(NAME),$(error Say which: make app NAME=tasks))
-
-runs:
-	@$(MAKE) app NAME=runs
-
-# every example as an app to open from the Finder, in dist/apps; NAME=tasks makes one
-apps:
-	scripts/bundle.sh $(NAME)
-
-# the resolved tokens and the English words, from sokkel-design's main on GitHub
-tokens:
+tokens: ## Copy the tokens and English words of sokkel-design's main
 	bun scripts/design.ts
 
-tokens-check:
+tokens-check: ## Are the copies the same as sokkel-design's
 	bun scripts/design.ts --check
 
-clean:
+clean: ## Remove what was built
 	cargo clean

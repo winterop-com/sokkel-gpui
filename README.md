@@ -64,6 +64,7 @@ charts, the scale of a map and the media bar's readout write their figures and d
 ## Working on it
 
 ```sh
+make            # the menu of commands
 make apps       # every example as a macOS app with an icon, in dist/apps; NAME=tasks makes one
 make check      # format, clippy with warnings denied, unit tests, every picture
 make snap ONLY=button            # some pictures; a difference leaves .new.png and .diff.png beside the saved one

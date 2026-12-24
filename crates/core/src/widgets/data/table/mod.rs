@@ -182,6 +182,7 @@ pub struct Table<R: 'static> {
     sorted_by_app: bool,
     group: Option<Rc<dyn Fn(&R) -> SharedString>>,
     groups: Vec<TableGroup>,
+    group_label: Option<Rc<dyn Fn(&SharedString) -> SharedString>>,
     folded: Option<Vec<SharedString>>,
     default_folded: Vec<SharedString>,
     fold: Option<Select>,
@@ -282,6 +283,7 @@ impl<R: 'static> Table<R> {
             sorted_by_app: false,
             group: None,
             groups: Vec::new(),
+            group_label: None,
             folded: None,
             default_folded: Vec::new(),
             fold: None,
@@ -452,6 +454,13 @@ impl<R: 'static> Table<R> {
     /// key.
     pub fn groups(mut self, groups: impl IntoIterator<Item = TableGroup>) -> Self {
         self.groups = groups.into_iter().collect();
+        self
+    }
+
+    /// How the head of a group that [`Table::groups`] does not name reads, from its key; the groups
+    /// come as the rows bring them.
+    pub fn group_label<S: Into<SharedString>>(mut self, label: impl Fn(&SharedString) -> S + 'static) -> Self {
+        self.group_label = Some(Rc::new(move |key| label(key).into()));
         self
     }
 

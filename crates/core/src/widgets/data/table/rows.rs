@@ -467,10 +467,17 @@ impl<R: 'static> View<R> {
         let column = self.column(place);
         let sorted = self.sort.as_ref().filter(|sort| sort.column == column.id);
         let end = column.align == ColumnAlign::End;
-        let name = div().id("name").min_w_0().line_clamp(2).child(column.header.clone());
+        // it wraps between its words only: one word too wide for the column is cut
+        let lines = if column.header.contains(' ') { 2 } else { 1 };
+        let name = div().id("name").min_w_0().child(column.header.clone());
+        let name = if lines == 1 {
+            name.truncate()
+        } else {
+            name.line_clamp(lines)
+        };
         let id = ElementId::from((self.table.id.clone(), "head"));
         let face = Lettering::sans(t.role(TextRole::ColumnHead), t);
-        let name = whole((id, column.id.clone()), &column.header, face, 2, name, window, cx);
+        let name = whole((id, column.id.clone()), &column.header, face, lines, name, window, cx);
         let content = match &column.sort {
             None => name.into_any_element(),
             Some(_) => {
@@ -1104,7 +1111,11 @@ impl<R: 'static> View<R> {
         let (view, key) = (self.clone(), name.clone());
         let named = self.table.groups.iter().find(|group| group.key == *name);
         let mark = named.and_then(|group| group.dot);
-        let name = named.map_or(name, |group| &group.label);
+        let name = match (named, &self.table.group_label) {
+            (Some(group), _) => group.label.clone(),
+            (None, Some(label)) => label(name),
+            (None, None) => name.clone(),
+        };
         let words = phrase(cx, "dataTable.foldGroup", &[("folded", folded.to_string().into())]);
         row()
             .id("fold")

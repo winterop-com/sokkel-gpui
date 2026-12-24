@@ -3434,6 +3434,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "network"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "serde",
+ "sokkel-gpui",
+ "sokkel-gpui-charts",
+ "sokkel-gpui-maps",
+ "sokkel-gpui-media",
+ "sokkel-gpui-testkit",
+ "sokkel-gpui-tracking",
+ "tidevann-shared",
+]
+
+[[package]]
 name = "new_debug_unreachable"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"

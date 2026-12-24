@@ -6,7 +6,7 @@
 - line-badge: built.
 - freshness: built.
 - tree: built. While a row's actions show, its words are cut before them, not faded: gpui has no mask. A refused name is said at once, not from a promise.
-- table: built. The time editor is typed, without a list of times; a day is written `YYYY-MM-DD` in its editor. While it loads it draws six placeholder rows, however tall the view. Missing: a column's own `maxWidth` (320 for all), row actions with `actionButton: none`, `stackLabel` as a function, `stackLines`, `stackTitle: free`, `expandLabel`, `inSection`, and reveal's `open` and `focus`.
+- table: built. A table inside a card is `Section::flush()` with the table `unframed()` in it and its count in the section's `meta`, rather than an `inSection` of the table's own. A row that opens has one detail, drawn by the app; a column's head is words, not a drawing.
 - stat: built.
 - progress-cell: built.
 - description-list: built. Values and terms wrap; a value cut to one line is the app's own element.

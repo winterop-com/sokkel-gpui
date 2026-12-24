@@ -3,19 +3,20 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Div, Entity, Focusable as _, MouseButton, SharedString, Stateful, Subscription, TextAlign, Window,
-    div, prelude::*, px,
+    AnyElement, App, Div, Entity, Focusable as _, MouseButton, Pixels, Role, SharedString, Stateful, Subscription,
+    TextAlign, Window, div, point, prelude::*, px,
 };
 use gpui_base::input::{Input, InputBaseState, InputModeKind, Textarea};
 
 use super::order::Entry;
 use super::rows::draw_cell;
 use super::{CellEditor, CellSave, SavedCell, View};
-use crate::dates::{ISO_DATE, read_date, read_time_in};
+use crate::dates::{ISO_DATE, format_date, format_time, read_date, read_time_in, times_of_day};
+use crate::widgets::forms::{TimeList, clock_format};
 use crate::widgets::text_field::style_input;
 use crate::{
-    Align, ControlSize, DayPicker, InputEvent, InputState, Paint, Place, Popover, Select, SelectOption, Side, TextExt,
-    TextRole, TextareaState, TimeFormat, Tokens, attach, icons, popup_surface, row, spinner, word,
+    Align, ControlSize, DayPicker, InputEvent, InputState, Paint, Place, Popover, PopoverHandle, Select, SelectOption,
+    Side, TextExt, TextRole, TextareaState, TimeFormat, Tokens, attach, icons, popup_surface, row, spinner, word,
 };
 
 /// How the active cell is marked while the table has the focus.
@@ -61,21 +62,28 @@ impl Draft {
 }
 
 impl CellEditor {
+    /// A value as its editor writes it: a day in the format `date`, a time on `clock`.
+    fn write(&self, value: SharedString, date: &str, clock: &TimeFormat) -> SharedString {
+        match self {
+            CellEditor::Date(_) => read_date(&value, ISO_DATE).map_or(value, |day| format_date(day, date).into()),
+            CellEditor::Time if !value.is_empty() => format_time(&value, clock).into(),
+            _ => value,
+        }
+    }
+
     /// What is typed as the column keeps it, or the word that refuses it.
-    fn read(&self, typed: &str) -> Result<SharedString, &'static str> {
+    fn read(&self, typed: &str, date: &str, clock: &TimeFormat) -> Result<SharedString, &'static str> {
         let typed = typed.trim();
         if typed.is_empty() {
             return Ok(SharedString::default());
         }
         match self {
             CellEditor::Number if !typed.parse().is_ok_and(f64::is_finite) => Err("dataTable.notNumber"),
-            CellEditor::Date(_) => match read_date(typed, ISO_DATE) {
+            CellEditor::Date(_) => match read_date(typed, date) {
                 Some(day) => Ok(day.to_string().into()),
                 None => Err("dateField.unreadable"),
             },
-            CellEditor::Time => read_time_in(typed, &TimeFormat::default())
-                .map(Into::into)
-                .ok_or("timeField.unreadable"),
+            CellEditor::Time => read_time_in(typed, clock).map(Into::into).ok_or("timeField.unreadable"),
             _ => Ok(typed.to_owned().into()),
         }
     }
@@ -95,7 +103,8 @@ pub(super) struct Editing {
     row: SharedString,
     column: SharedString,
     draft: Option<Draft>,
-    calendar: bool,
+    /// Whether its calendar or its list of times is open.
+    picks: bool,
     refusal: Option<SharedString>,
     _heard: Option<Subscription>,
 }
@@ -124,6 +133,14 @@ impl<R: 'static> View<R> {
             .collect()
     }
 
+    /// Whether this row's cell in the column at `place` can be edited.
+    pub(super) fn takes_edit(&self, entry: &Entry, place: usize) -> bool {
+        self.column(place)
+            .edit
+            .as_ref()
+            .is_some_and(|edit| edit.takes(self.data(entry)))
+    }
+
     /// The place of the active cell's column.
     pub(super) fn cell_place(&self, cx: &App) -> Option<usize> {
         let active = self.state.read(cx).cell.clone();
@@ -141,7 +158,10 @@ impl<R: 'static> View<R> {
         cx: &mut App,
     ) {
         let column = self.column(place);
-        let Some(edit) = &column.edit else { return };
+        let Some(edit) = column.edit.as_ref().filter(|edit| edit.takes(self.data(entry))) else {
+            return;
+        };
+        let clock = clock_format(edit.twelve, false, cx);
         let (key, id) = (self.keys[entry.row].clone(), column.id.clone());
         let cell = (key.clone(), id.clone());
         let refused = self.state.read(cx).refused.get(&cell).cloned();
@@ -149,7 +169,16 @@ impl<R: 'static> View<R> {
         let value = match (&typed, &refused) {
             (Some(typed), _) => typed.clone().into(),
             (None, Some(refused)) => refused.typed.clone(),
-            (None, None) => (edit.value)(self.data(entry)),
+            (None, None) => {
+                let value = (edit.value)(self.data(entry));
+                edit.editor.write(value, &edit.date, &clock)
+            }
+        };
+        let hint: SharedString = match edit.editor {
+            CellEditor::Date(_) => edit.date.to_lowercase().into(),
+            CellEditor::Time if edit.twelve => format!("h:mm {}", clock.periods[0]).into(),
+            CellEditor::Time => "hh:mm".into(),
+            _ => SharedString::default(),
         };
         let all = typed.is_none();
         let end = column.align == super::ColumnAlign::End;
@@ -161,7 +190,7 @@ impl<R: 'static> View<R> {
                 (Some(Draft::Lines(area)), Some(heard))
             }
             _ => {
-                let input = cx.new(|cx| InputState::new(window, cx).default_value(value));
+                let input = cx.new(|cx| InputState::new(window, cx).placeholder(hint).default_value(value));
                 let heard = self.begin(&input, all, end, window, cx);
                 (Some(Draft::Line(input)), Some(heard))
             }
@@ -173,7 +202,7 @@ impl<R: 'static> View<R> {
                 row: key,
                 column: id,
                 draft,
-                calendar: false,
+                picks: false,
                 refusal: refused.map(|refused| refused.why),
                 _heard: heard,
             });
@@ -215,8 +244,8 @@ impl<R: 'static> View<R> {
 
     /// Saves what was typed as its editor loses the focus; what is refused stays in the cell, marked.
     fn leave(&self, window: &mut Window, cx: &mut App) {
-        let calendar = self.state.read(cx).editing.as_ref().is_some_and(|open| open.calendar);
-        if calendar || self.save_edit(window, cx) {
+        let picks = self.state.read(cx).editing.as_ref().is_some_and(|open| open.picks);
+        if picks || self.save_edit(window, cx) {
             return;
         }
         if let Some(Editing {
@@ -257,10 +286,10 @@ impl<R: 'static> View<R> {
         });
     }
 
-    fn show_calendar(&self, open: bool, cx: &mut App) {
+    fn show_picker(&self, open: bool, cx: &mut App) {
         self.update(cx, |state| {
             if let Some(editing) = &mut state.editing {
-                editing.calendar = open;
+                editing.picks = open;
             }
         });
     }
@@ -290,7 +319,9 @@ impl<R: 'static> View<R> {
         };
         let typed = draft.value(cx);
         let row = &self.table.rows[at];
-        let read = edit.editor.read(&typed).map_err(|refusal| word(cx, refusal));
+        let clock = clock_format(edit.twelve, false, cx);
+        let read = edit.editor.read(&typed, &edit.date, &clock);
+        let read = read.map_err(|refusal| word(cx, refusal));
         let checked = read.and_then(|value| match edit.check.as_ref().and_then(|check| check(row, &value)) {
             Some(why) => Err(why),
             None => Ok(value),
@@ -340,20 +371,41 @@ impl<R: 'static> View<R> {
     fn step_cell(&self, at: usize, back: bool, cx: &mut App) {
         let places = self.editable();
         let Some(now) = self.cell_place(cx) else { return };
-        let next = if back {
-            places.iter().rev().find(|place| **place < now)
+        let takes = |(row, place): &(usize, usize)| self.takes_edit(&self.flat[*row], *place);
+        let of = |row: usize| places.iter().map(move |place| (row, *place));
+        let found = if back {
+            let here = of(at).rev().filter(|(_, place)| *place < now);
+            here.chain((0..at).rev().flat_map(|row| of(row).rev())).find(takes)
         } else {
-            places.iter().find(|place| **place > now)
+            let here = of(at).filter(|(_, place)| *place > now);
+            here.chain((at + 1..self.flat.len()).flat_map(of)).find(takes)
         };
-        let (place, to) = match next {
-            Some(place) => (*place, at),
-            None if back && at > 0 => (places[places.len() - 1], at - 1),
-            None if !back && at + 1 < self.flat.len() => (places[0], at + 1),
-            None => return,
-        };
+        if let Some((row, place)) = found {
+            self.to_cell(place, cx);
+            self.go(row, cx);
+        }
+    }
+
+    /// Makes the cell in the column at `place` the active one, and scrolls sideways to it, clear of
+    /// the first column, which stays put.
+    fn to_cell(&self, place: usize, cx: &mut App) {
         let id = self.column(place).id.clone();
         self.update(cx, |state| state.cell = Some(id));
-        self.go(to, cx);
+        let layout = self.layout(self.scroll.bounds().size.width, cx);
+        if place == 0 || layout.total <= layout.room {
+            return;
+        }
+        let select = if self.table.selectable { super::SELECT } else { px(0.0) };
+        let offset = self.scroll.offset();
+        let from = select + layout.widths[..place].iter().copied().sum::<Pixels>() + offset.x;
+        let past_first = select + layout.widths[0] - from;
+        let past_end = from + layout.widths[place] - (layout.room - self.end);
+        let by = if past_first > px(0.0) {
+            past_first
+        } else {
+            (-past_end).min(px(0.0)).max(past_first)
+        };
+        self.scroll.set_offset(offset + point(by, px(0.0)));
     }
 
     /// Whether a key on the active row was the editing's.
@@ -367,6 +419,7 @@ impl<R: 'static> View<R> {
         }
         let entry = self.flat[self.active];
         let edit = self.column(place).edit.as_ref();
+        let edit = edit.filter(|edit| edit.takes(self.data(&entry)));
         let edits = edit.is_some();
         let takes = |typed: &str| edit.is_some_and(|edit| edit.editor.takes(typed));
         match event.keystroke.key.as_str() {
@@ -376,8 +429,7 @@ impl<R: 'static> View<R> {
                 } else {
                     (place + 1).min(self.shown.len() - 1)
                 };
-                let id = self.column(to).id.clone();
-                self.update(cx, |state| state.cell = Some(id));
+                self.to_cell(to, cx);
                 true
             }
             "enter" | "f2" if edits => {
@@ -418,7 +470,7 @@ impl<R: 'static> View<R> {
     ) -> Div {
         let column = self.column(place);
         let marked = on && self.cell_place(cx) == Some(place);
-        let (view, each) = (self.clone(), *entry);
+        let (view, each, takes) = (self.clone(), *entry, self.takes_edit(entry, place));
         let id = column.id.clone();
         let el = el.relative().children(marked.then(|| mark(self.table.cell_focus, t)));
         if self.editing(entry, &id, cx).is_some() {
@@ -429,7 +481,7 @@ impl<R: 'static> View<R> {
             .id(("cell", place))
             .size_full()
             .min_w_0()
-            .cursor_text()
+            .when(takes, |el| el.cursor_text())
             .when(!self.table.list, |el| el.px(px(12.0)))
             .map(|el| match column.align {
                 super::ColumnAlign::Start => el,
@@ -493,14 +545,18 @@ impl<R: 'static> View<R> {
             .and_then(|edit| edit.state.as_ref())
             .map(|state| state(data));
         match state {
-            Some(CellSave::Saving(value)) => (
-                row()
-                    .min_w_0()
-                    .gap(px(6.0))
-                    .child(div().min_w_0().truncate().child(value))
-                    .child(spinner("saving", px(12.0))),
-                None,
-            ),
+            Some(CellSave::Saving(value)) => {
+                let choices = column.edit.as_ref().and_then(|edit| edit.choices(data));
+                let mut choices = choices.into_iter().flatten();
+                let label = choices.find_map(|(each, label)| (each == value).then_some(label));
+                let on_its_way = div()
+                    .id("saving")
+                    .role(Role::Status)
+                    .aria_label(word(cx, "dataTable.saving"))
+                    .child(spinner("spinner", px(12.0)));
+                let said = div().min_w_0().truncate().child(label.unwrap_or(value));
+                (row().min_w_0().gap(px(6.0)).child(said).child(on_its_way), None)
+            }
             Some(CellSave::Refused(why)) => (draw_cell((column.cell)(data, window, cx), false, t), Some(why)),
             _ => (draw_cell((column.cell)(data, window, cx), false, t), None),
         }
@@ -520,11 +576,11 @@ impl<R: 'static> View<R> {
         let (Some(edit), Some(editing)) = (&column.edit, self.editing(entry, &column.id, cx)) else {
             return div().into_any_element();
         };
-        let (draft, refusal, calendar) = (editing.draft.clone(), editing.refusal.clone(), editing.calendar);
-        if let CellEditor::Choice(options) = &edit.editor {
+        let (draft, refusal, open) = (editing.draft.clone(), editing.refusal.clone(), editing.picks);
+        if let Some(options) = edit.choices(self.data(entry)) {
             let options = options
-                .iter()
-                .map(|(value, label)| SelectOption::new(value.clone(), label.clone()));
+                .into_iter()
+                .map(|(value, label)| SelectOption::new(value, label));
             let (view, away, at, column_at) = (self.clone(), self.clone(), entry.row, self.shown[place]);
             let (on, back) = (self.clone(), self.clone());
             return tabs(div().id("editor"), on, back, cx)
@@ -560,7 +616,12 @@ impl<R: 'static> View<R> {
         let color = if refusal.is_some() { "critical" } else { "ring" };
         let (keys, tab, back) = (self.clone(), self.clone(), self.clone());
         let pick = match (&draft, &edit.editor) {
-            (Draft::Line(input), CellEditor::Date(starts)) => Some(self.calendar(input, *starts, calendar, t, cx)),
+            (Draft::Line(input), CellEditor::Date(starts)) => {
+                Some(self.calendar(input, *starts, edit.date.clone(), open, t, cx))
+            }
+            (Draft::Line(input), CellEditor::Time) => {
+                Some(self.times(input, clock_format(edit.twelve, false, cx), open, t, cx))
+            }
             _ => None,
         };
         let (picks, lines) = (pick.is_some(), matches!(draft, Draft::Lines(_)));
@@ -577,9 +638,9 @@ impl<R: 'static> View<R> {
             .on_key_down(move |event, window, cx| {
                 let held = event.keystroke.modifiers;
                 match event.keystroke.key.as_str() {
-                    _ if calendar => return,
+                    _ if open => return,
                     "escape" => keys.give_up(window, cx),
-                    "down" if picks => keys.show_calendar(true, cx),
+                    "down" if picks => keys.show_picker(true, cx),
                     "enter" if held.secondary(cx) => {
                         keys.save_edit(window, cx);
                     }
@@ -624,49 +685,96 @@ impl<R: 'static> View<R> {
         editor
     }
 
-    /// The chevron at a day's end, and the calendar it opens under the cell, from the cell's start.
+    /// The calendar a day's editor opens under the cell.
     fn calendar(
         self: &Rc<Self>,
         input: &Entity<InputState>,
         starts: crate::WeekStart,
+        format: SharedString,
         open: bool,
         t: &Tokens,
         cx: &App,
     ) -> [AnyElement; 2] {
-        let chosen = read_date(&input.read(cx).value(), ISO_DATE);
-        let (press, hears, picks, input) = (self.clone(), self.clone(), self.clone(), input.clone());
+        let chosen = read_date(&input.read(cx).value(), &format);
+        let (view, input) = (self.clone(), input.clone());
         let today = self.table.today.unwrap_or_else(|| crate::today(cx));
+        self.picker("dateField.pick", open, t, cx, move |_, window, cx| {
+            let t = crate::tokens(window, cx);
+            let days = DayPicker::new("days", today, move |day, window, cx| {
+                view.picked(&input, format_date(*day, &format), window, cx);
+            });
+            popup_surface(&t)
+                .child(days.chosen(chosen).week_start(starts).autofocus())
+                .into_any_element()
+        })
+    }
+
+    /// The times of the day a time's editor opens under the cell.
+    fn times(
+        self: &Rc<Self>,
+        input: &Entity<InputState>,
+        clock: TimeFormat,
+        open: bool,
+        t: &Tokens,
+        cx: &App,
+    ) -> [AnyElement; 2] {
+        let chosen = read_time_in(&input.read(cx).value(), &clock);
+        let (view, input) = (self.clone(), input.clone());
+        self.picker("timeField.pick", open, t, cx, move |handle, window, cx| {
+            let t = crate::tokens(window, cx);
+            let write = clock.clone();
+            let times = TimeList {
+                times: times_of_day(30),
+                chosen: chosen.map(Into::into),
+                format: clock,
+                focus: handle.focus_handle(cx),
+                pick: Rc::new(move |time, window, cx| {
+                    view.picked(&input, format_time(time, &write), window, cx);
+                }),
+            };
+            popup_surface(&t).w(px(128.0)).child(times).into_any_element()
+        })
+    }
+
+    /// Takes what was picked into the editor, which has the focus again.
+    fn picked(&self, input: &Entity<InputState>, value: String, window: &mut Window, cx: &mut App) {
+        input.update(cx, |input, cx| {
+            input.set_value(value, window, cx);
+            input.focus(window, cx);
+        });
+        self.refuse(None, cx);
+        self.show_picker(false, cx);
+    }
+
+    /// The chevron at an editor's end, and what it opens under the cell, from the cell's start.
+    fn picker(
+        self: &Rc<Self>,
+        name: &'static str,
+        open: bool,
+        t: &Tokens,
+        cx: &App,
+        content: impl FnOnce(&PopoverHandle, &mut Window, &mut App) -> AnyElement + 'static,
+    ) -> [AnyElement; 2] {
+        let (press, hears) = (self.clone(), self.clone());
         let chevron = div()
             .id("pick")
             .flex_none()
             .cursor_pointer()
-            // the input keeps the focus until the calendar takes it: left, it would be saved
+            // the input keeps the focus until the picker takes it: left, it would be saved
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 window.prevent_default();
                 cx.stop_propagation();
-                press.show_calendar(!open, cx);
+                press.show_picker(!open, cx);
             })
-            .aria_label(word(cx, "dateField.pick"))
+            .aria_label(word(cx, name))
             .child(icons::CHEVRON_DOWN.size(px(16.0)).ink(t.color("muted-foreground")))
-            .child(crate::probe(word(cx, "dateField.pick")));
-        let popup = Popover::new("calendar")
+            .child(crate::probe(word(cx, name)));
+        let popup = Popover::new("picker")
             .place(Place::new(Side::Bottom, Align::Start))
             .open(open)
-            .on_open_change(move |open, _, cx| hears.show_calendar(*open, cx))
+            .on_open_change(move |open, _, cx| hears.show_picker(*open, cx))
             .trigger(|_, _, _| div().size_full())
-            .content(move |_, _, window, cx| {
-                let t = crate::tokens(window, cx);
-                let days = DayPicker::new("days", today, move |day, window, cx| {
-                    let day = day.to_string();
-                    input.update(cx, |input, cx| {
-                        input.set_value(day, window, cx);
-                        input.focus(window, cx);
-                    });
-                    picks.refuse(None, cx);
-                    picks.show_calendar(false, cx);
-                });
-                popup_surface(&t).child(days.chosen(chosen).week_start(starts).autofocus())
-            });
+            .content(move |handle, _, window, cx| content(handle, window, cx));
         [
             chevron.into_any_element(),
             div().absolute().inset_0().child(popup).into_any_element(),
@@ -712,18 +820,37 @@ mod tests {
     use super::*;
     use crate::WeekStart;
 
+    fn read(editor: &CellEditor, typed: &str) -> Result<SharedString, &'static str> {
+        editor.read(typed, ISO_DATE, &TimeFormat::default())
+    }
+
     #[test]
     fn an_editor_keeps_what_it_can_read() {
         let day = CellEditor::Date(WeekStart::Monday);
-        assert_eq!(day.read(" 2026/12/3 "), Ok("2026-12-03".into()));
-        assert_eq!(day.read("next week"), Err("dateField.unreadable"));
-        assert_eq!(CellEditor::Time.read("730"), Ok("07:30".into()));
-        assert_eq!(CellEditor::Time.read("noon"), Err("timeField.unreadable"));
-        assert_eq!(CellEditor::Number.read("12 "), Ok("12".into()));
+        assert_eq!(read(&day, " 2026/12/3 "), Ok("2026-12-03".into()));
+        assert_eq!(read(&day, "next week"), Err("dateField.unreadable"));
+        assert_eq!(read(&CellEditor::Time, "730"), Ok("07:30".into()));
+        assert_eq!(read(&CellEditor::Time, "noon"), Err("timeField.unreadable"));
+        assert_eq!(read(&CellEditor::Number, "12 "), Ok("12".into()));
         for none in ["twelve", "NaN", "inf"] {
-            assert_eq!(CellEditor::Number.read(none), Err("dataTable.notNumber"));
+            assert_eq!(read(&CellEditor::Number, none), Err("dataTable.notNumber"));
         }
-        assert_eq!(CellEditor::Number.read(""), Ok("".into()));
+        assert_eq!(read(&CellEditor::Number, ""), Ok("".into()));
+    }
+
+    #[test]
+    fn a_day_and_a_time_are_typed_as_the_reader_writes_them() {
+        let twelve = TimeFormat {
+            twelve: true,
+            ..TimeFormat::default()
+        };
+        let day = CellEditor::Date(WeekStart::Monday);
+        assert_eq!(day.write("2026-12-03".into(), "DD.MM.YYYY", &twelve), "03.12.2026");
+        assert_eq!(day.write("soon".into(), "DD.MM.YYYY", &twelve), "soon");
+        assert_eq!(day.read("4.1.2027", "DD.MM.YYYY", &twelve), Ok("2027-01-04".into()));
+        assert_eq!(CellEditor::Time.write("14:30".into(), ISO_DATE, &twelve), "2:30 PM");
+        assert_eq!(CellEditor::Time.read("2:30 pm", ISO_DATE, &twelve), Ok("14:30".into()));
+        assert_eq!(CellEditor::Time.write("".into(), ISO_DATE, &twelve), "");
     }
 
     #[test]

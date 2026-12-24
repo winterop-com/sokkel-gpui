@@ -532,6 +532,13 @@ impl<R: 'static> View<R> {
             }
             facts.push(fact);
         }
+        // the last one gives way where the line is short
+        let last = facts.len().saturating_sub(1);
+        let facts: Vec<Div> = facts
+            .into_iter()
+            .enumerate()
+            .map(|(at, fact)| if at == last { fact.truncate() } else { fact.flex_none() })
+            .collect();
         (!facts.is_empty()).then(|| quiet_row(t).children(facts))
     }
 

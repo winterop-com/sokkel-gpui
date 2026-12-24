@@ -250,6 +250,26 @@ pub fn time_before(a: &str, b: &str) -> bool {
     fit_seconds(a, true) < fit_seconds(b, true)
 }
 
+/// A date and a time (`YYYY-MM-DDTHH:mm`, `:ss` optional) written for a reader, a space between
+/// them, each as its format says.
+pub fn format_date_time(value: &str, date: &str, time: &TimeFormat) -> String {
+    let (day, clock) = value.split_once('T').unwrap_or((value, "00:00"));
+    let day = Day::parse(day).map_or_else(|| day.to_owned(), |day| format_date(day, date));
+    format!("{day} {}", format_time(clock, time))
+}
+
+/// The date and the time typed in `text`, as `YYYY-MM-DDTHH:mm`, or `None` when it is not both: a
+/// date as [`read_date`] reads it, a space, a comma or a `T`, then a time as [`read_time_in`] does.
+pub fn read_date_time(text: &str, date: &str, time: &TimeFormat) -> Option<String> {
+    let text = text.trim();
+    // no date holds one of these, so the first ends it
+    let cut = text.find(|c: char| c.is_whitespace() || matches!(c, 'T' | 't' | ','))?;
+    let clock = text[cut..].trim_start();
+    let clock = clock.strip_prefix(['T', 't', ',']).unwrap_or(clock).trim_start();
+    let (day, clock) = (read_date(&text[..cut], date)?, read_time_in(clock, time)?);
+    Some(format!("{day}T{clock}"))
+}
+
 /// The times of a day every `step` minutes from midnight, as `HH:mm`.
 pub fn times_of_day(step: u32) -> Vec<String> {
     let step = step.max(1);
@@ -389,20 +409,25 @@ pub fn day_of_instant(instant: &str, zone: &Zone) -> Option<Day> {
 /// in Oslo is `2026-11-08T23:00:00Z`. A first moment the clock skips when it springs forward is
 /// moved on by the gap; one it shows twice is its first, as the web's `instantOf` reads it.
 pub fn instant_of_day(day: Day, zone: &Zone) -> String {
-    let local = i64::from(day.0) * DAY_MS;
+    write_instant(at_clock(day, 0, zone))
+}
+
+/// The moment `zone`'s wall clock shows `minutes` past midnight on a day, as [`on_clock`] reads it
+/// back; a time the clock skips or shows twice as [`instant_of_day`] says.
+pub fn at_clock(day: Day, minutes: i64, zone: &Zone) -> i64 {
+    let local = i64::from(day.0) * DAY_MS + minutes * 60_000;
     let before = zone.offset_at(local - DAY_MS);
     let after = zone.offset_at(local + DAY_MS);
     let fits = |ms: i64| zone.offset_at(ms) == local - ms;
     let earlier = local - before.max(after);
     let later = local - before.min(after);
-    let ms = if fits(earlier) {
+    if fits(earlier) {
         earlier
     } else if fits(later) {
         later
     } else {
         local - before
-    };
-    write_instant(ms)
+    }
 }
 
 /// A moment on `zone`'s wall clock: its day, and the minutes since that day's midnight.
@@ -458,6 +483,32 @@ mod tests {
         assert_eq!(read_date("31.11.2026", "DD.MM.YYYY"), None);
         assert_eq!(read_date("2026-11", ISO_DATE), None);
         assert_eq!(read_date("09.11.26", "DD.MM.YYYY"), None);
+    }
+
+    #[test]
+    fn a_date_and_a_time_read_together() {
+        let plain = TimeFormat::default();
+        let read = |text: &str| read_date_time(text, "DD.MM.YYYY", &plain);
+        let both = Some("2026-11-09T02:30".to_owned());
+        assert_eq!(read("09.11.2026 02:30"), both);
+        assert_eq!(read("9.11.2026, 230"), both);
+        assert_eq!(read("2026-11-09T02:30"), both);
+        assert_eq!(read("09.11.2026"), None);
+        assert_eq!(read("09.11.2026 25:00"), None);
+        assert_eq!(
+            format_date_time("2026-11-09T02:30", "DD.MM.YYYY", &plain),
+            "09.11.2026 02:30"
+        );
+    }
+
+    #[test]
+    fn a_wall_clock_goes_to_its_moment_and_back() {
+        // two hours ahead until 01:00 UTC on 2026-10-25, one hour after
+        let zone = Zone::with_rules("Oslo", |ms| if ms < 1_792_890_000_000 { 7_200_000 } else { 3_600_000 });
+        let day = Day::from_ymd(2026, 11, 9);
+        assert_eq!(on_clock(at_clock(day, 125, &zone), &zone), (day, 125));
+        let twice = at_clock(Day::from_ymd(2026, 10, 25), 150, &zone);
+        assert_eq!(write_instant(twice), "2026-10-25T00:30:00Z", "the first of the two");
     }
 
     #[test]

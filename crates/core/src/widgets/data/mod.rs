@@ -27,7 +27,9 @@ mod item;
 mod item_card;
 mod json_tree;
 mod line_badge;
+mod list_row;
 mod meter;
+mod person_row;
 mod pieces;
 mod progress_cell;
 mod range_select;
@@ -42,6 +44,7 @@ mod table;
 mod tag_chips;
 mod task_card;
 mod tree;
+mod uptime_bar;
 
 pub use agenda::*;
 pub use alert_ticker::*;
@@ -69,7 +72,9 @@ pub use item::*;
 pub use item_card::*;
 pub use json_tree::*;
 pub use line_badge::*;
+pub use list_row::*;
 pub use meter::*;
+pub use person_row::*;
 pub use progress_cell::*;
 pub use range_select::*;
 pub use rows::*;
@@ -82,6 +87,7 @@ pub use table::*;
 pub use tag_chips::*;
 pub use task_card::*;
 pub use tree::*;
+pub use uptime_bar::*;
 
 use gpui::{App, Div, ElementId, Pixels, Role, SharedString, Stateful, Window, div, prelude::*};
 

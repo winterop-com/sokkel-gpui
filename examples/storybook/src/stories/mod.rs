@@ -18,6 +18,7 @@ mod notes;
 mod records;
 mod runs;
 mod scene;
+mod status;
 mod values;
 
 /// Every story, in the sidebar's order.
@@ -38,6 +39,7 @@ pub fn all() -> Vec<Story> {
         ("runs", runs::stories()),
         ("notes", notes::stories()),
         ("records", records::stories()),
+        ("status", status::stories()),
         ("health", health::stories()),
         ("deck", deck::stories()),
     ];

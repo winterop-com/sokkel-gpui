@@ -725,6 +725,7 @@ impl<R: 'static> View<R> {
                 chosen: chosen.map(Into::into),
                 format: clock,
                 focus: handle.focus_handle(cx),
+                fill: false,
                 pick: Rc::new(move |time, window, cx| {
                     view.picked(&input, format_time(time, &write), window, cx);
                 }),

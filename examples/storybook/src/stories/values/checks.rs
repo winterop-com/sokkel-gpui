@@ -67,6 +67,24 @@ fn checkboxes(_: &mut Window, cx: &mut App) -> AnyView {
     })
 }
 
+/// Short names side by side, as many as fit.
+fn columns(_: &mut Window, cx: &mut App) -> AnyView {
+    still(cx, |_, _| {
+        let services = [
+            "web",
+            "api",
+            "worker",
+            "scheduler",
+            "mail",
+            "queue",
+            "storage",
+            "search",
+        ];
+        let boxes = services.map(|name| CheckboxField::new(name, name).checked(name == "storage"));
+        CheckboxList::new("services", "Services it touches", boxes).columns(4, px(120.0))
+    })
+}
+
 fn switches(_: &mut Window, cx: &mut App) -> AnyView {
     hold(cx, true, |on, window, cx| {
         page()
@@ -116,6 +134,7 @@ pub fn stories() -> Vec<Story> {
             .act("hover", |s| s.hover("Mail the report"))
             .act("focus", |s| s.keys("tab tab"))
             .act("reason", |s| s.keys("tab tab tab tab tab tab tab")),
+        Story::new("Checkbox field", "Columns", (560.0, 130.0), columns).light_only(),
         Story::new("Switch field", "Switches", (480.0, 220.0), switches)
             .act("focus", |s| s.keys("tab tab"))
             .act("explained", |s| s.keys("tab tab tab tab tab tab"))

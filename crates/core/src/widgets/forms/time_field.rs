@@ -150,6 +150,7 @@ impl RenderOnce for TimeField {
                             ..format
                         },
                         focus,
+                        fill: false,
                         pick: Rc::new(move |time, window, cx| {
                             handle.hide(window, cx);
                             let time = fit_seconds(time, seconds).into();
@@ -182,6 +183,8 @@ pub(crate) struct TimeList {
     pub chosen: Option<SharedString>,
     pub format: TimeFormat,
     pub focus: FocusHandle,
+    /// As tall as its place, not as its times up to a height.
+    pub fill: bool,
     pub pick: Rc<dyn Fn(&str, &mut Window, &mut App)>,
 }
 
@@ -268,6 +271,10 @@ impl RenderOnce for TimeList {
             .min_h_0()
             .track_focus(&self.focus)
             .on_key_down(keys)
-            .child(scroll_area("times", window, cx, |area| area.p(px(PAD)).gap(px(GAP)).children(rows)).max_h(px(TALL)))
+            .when(self.fill, |list| list.size_full())
+            .child(
+                scroll_area("times", window, cx, |area| area.p(px(PAD)).gap(px(GAP)).children(rows))
+                    .map(|area| if self.fill { area.flex_1() } else { area.max_h(px(TALL)) }),
+            )
     }
 }

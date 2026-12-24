@@ -3,13 +3,13 @@
 
 use std::rc::Rc;
 
-use gpui::{App, Div, ElementId, Hsla, Role, SharedString, Stateful, Toggled, Window, div, prelude::*, px};
+use gpui::{App, Div, ElementId, Hsla, Pixels, Role, SharedString, Stateful, Toggled, Window, div, prelude::*, px};
 
 use super::entry::Change;
 use crate::widgets::field::halo;
 use crate::{
-    Focus, PaintExt, TextExt, TextRole, Tokens, Tooltip, Weight, col, dot, focus, icons, noted, probe, ring, row,
-    tokens,
+    Columns, Focus, PaintExt, TextExt, TextRole, Tokens, Tooltip, Weight, col, dot, focus, icons, noted, probe, ring,
+    row, tokens,
 };
 
 /// The box alone, named by `label`, for a row or a cell that says what it is.
@@ -352,6 +352,7 @@ pub struct CheckboxList {
     id: ElementId,
     label: SharedString,
     boxes: Vec<CheckboxField>,
+    columns: Option<(u16, Pixels)>,
 }
 
 impl CheckboxList {
@@ -364,7 +365,15 @@ impl CheckboxList {
             id: id.into(),
             label: label.into(),
             boxes: boxes.into_iter().collect(),
+            columns: None,
         }
+    }
+
+    /// Up to `most` side by side, and fewer where one would be narrower than `least`, for many short
+    /// names.
+    pub fn columns(mut self, most: u16, least: impl Into<Pixels>) -> Self {
+        self.columns = Some((most, least.into()));
+        self
     }
 }
 
@@ -378,7 +387,13 @@ impl RenderOnce for CheckboxList {
             .w_full()
             .min_w_0()
             .child(title(&t, self.label).pb(px(6.0)))
-            .child(col().gap(px(2.0)).children(self.boxes))
+            .child(match self.columns {
+                None => col().gap(px(2.0)).children(self.boxes).into_any_element(),
+                Some((most, least)) => Columns::fitting("columns", most, least)
+                    .gap(px(0.0))
+                    .children(self.boxes)
+                    .into_any_element(),
+            })
     }
 }
 

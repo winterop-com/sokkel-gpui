@@ -30,7 +30,7 @@ mod treemap;
 pub use chart::Chart;
 pub use dashboard::{
     DashboardArrange, DashboardEdit, DashboardEditActions, DashboardGrid, DashboardItem, DashboardRow, DashboardWidget,
-    PanelSpan, Variable, VariablesBar,
+    KpiRow, PanelSpan, Variable, VariablesBar,
 };
 pub use flows::{FlowLink, FlowNode, by_day, flows};
 pub use grid::ChartGrid;

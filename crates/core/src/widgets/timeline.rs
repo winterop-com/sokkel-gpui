@@ -79,6 +79,7 @@ impl RenderOnce for Timeline {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);
         let muted = t.color("muted-foreground");
+        let first = px(t.role(TextRole::Body).line_height);
         let last = self.events.len().saturating_sub(1);
         let events = self.events.into_iter().enumerate().map(|(nth, event)| {
             let neutral = event.tone == "neutral";
@@ -126,12 +127,16 @@ impl RenderOnce for Timeline {
                         .child(
                             div()
                                 .flex()
-                                .items_baseline()
+                                .items_start()
                                 .gap(px(12.0))
                                 .child(div().flex_1().min_w_0().child(event.title))
                                 .children(event.at.map(|at| {
+                                    // on the title's first line, however many it takes
                                     div()
+                                        .flex()
                                         .flex_none()
+                                        .items_end()
+                                        .h(first)
                                         .text_role(&t, TextRole::Help)
                                         .text_color(muted)
                                         .tabular()

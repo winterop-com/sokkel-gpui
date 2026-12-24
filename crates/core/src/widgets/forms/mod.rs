@@ -2,6 +2,7 @@
 
 mod component_section;
 mod date_field;
+mod date_time_field;
 mod day_picker;
 mod issue_count;
 mod letter;
@@ -23,6 +24,7 @@ mod unfoldable;
 
 pub use component_section::*;
 pub use date_field::*;
+pub use date_time_field::*;
 pub use day_picker::*;
 pub use issue_count::*;
 pub use letter::*;

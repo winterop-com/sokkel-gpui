@@ -3,11 +3,15 @@
 mod call_bar;
 mod call_stage;
 mod call_tile;
+mod channel_header;
+mod channel_list;
+mod chat_message;
 pub(crate) mod code;
 mod code_block;
 mod code_editor;
 mod composer;
 mod composer_files;
+mod conversation;
 mod edit_preview;
 mod emoji_picker;
 mod formula;
@@ -20,6 +24,9 @@ mod writing;
 pub use call_bar::{CallBar, CallBarMenu, CallDevices};
 pub use call_stage::CallStage;
 pub use call_tile::CallTile;
+pub use channel_header::{ChannelHeader, ChatPerson};
+pub use channel_list::{ChannelEntry, ChannelList, ChannelPlace, ChannelSection};
+pub use chat_message::{ChatDay, ChatEdit, ChatFile, ChatMessage, ChatNewDivider, ChatThread, ChatTyping};
 pub use code::{
     CodeLanguage, CodeTag, CodeToken, CustomLanguage, MarkTone, SchemaFormat, SchemaIssue, SchemaIssueKind,
     YamlVersion, regex, set_schema_formats,
@@ -31,6 +38,7 @@ pub use code_editor::{
 };
 pub use composer::{Composer, ComposerContext, ComposerLayout, Dictation, DictationAsk, DictationProblem};
 pub use composer_files::ComposerAttachment;
+pub use conversation::{Conversation, ConversationStart, ThreadView};
 pub use edit_preview::{EditPreview, EditPreviewView};
 pub use emoji_picker::{EmojiMemory, EmojiPicker, EmojiPickerPopover, PickedEmoji};
 pub use markdown::{

@@ -19,8 +19,8 @@ use super::{
     Toaster, TopBar, TrailEnds, listen, own_width, place_tabs, pressable, side_panel::Stands, tab_reached,
 };
 use crate::{
-    Layer, PaintExt, TextExt, TextRole, Tokens, Tooltip, Weight, col, focus_outline, icons, over_window, ring,
-    scroll_area, tokens,
+    ChannelList, Layer, PaintExt, TextExt, TextRole, Tokens, Tooltip, Weight, col, focus_outline, icons, over_window,
+    ring, scroll_area, tokens,
     widgets::{
         dialog::{Act, DialogState, first_stop},
         values::Change,
@@ -289,6 +289,7 @@ impl RenderOnce for ShellPanel {
 pub struct Shell {
     id: ElementId,
     rail: Option<Rail>,
+    channels: Option<ChannelList>,
     mode: RailMode,
     top: Option<TopBar>,
     banner: Option<AnyElement>,
@@ -322,6 +323,7 @@ impl Shell {
         Self {
             id: id.into(),
             rail: None,
+            channels: None,
             mode: RailMode::App,
             top: None,
             banner: None,
@@ -349,6 +351,13 @@ impl Shell {
 
     pub fn rail(mut self, rail: Rail) -> Self {
         self.rail = Some(rail);
+        self
+    }
+
+    /// The places to talk, in a column beside the rail and with it in the drawer: a team chat's
+    /// strip and its conversations.
+    pub fn channels(mut self, channels: ChannelList) -> Self {
+        self.channels = Some(channels);
         self
     }
 
@@ -617,6 +626,8 @@ impl Shell {
         };
 
         let mut rail = self.rail.take().filter(|_| mode != RailMode::None);
+        let mut channels = self.channels.take().filter(|_| rail.is_some());
+        let across = channels.as_mut().map_or(px(0.0), |list| list.hold(window, cx));
         let hidden = mode == RailMode::Hidden || t.phone;
         let drawer = rail.is_some() && hidden && self.drawer.unwrap_or(kept.read(cx).drawer);
         let turn_drawer: Change<bool> = {
@@ -679,6 +690,7 @@ impl Shell {
         let mut foot_cell = None;
         // the room the window's buttons take past a rail narrower than they are
         let mut beside = t.length("spacing-traffic-lights");
+        let mut list_cell = None;
         let rail_cell = if hidden {
             // what it keeps is there when it stands again
             if let Some(rail) = &rail {
@@ -692,6 +704,11 @@ impl Shell {
                 rail.lights = self.lights;
                 let width = rail.width(window, cx);
                 beside -= width;
+                list_cell = channels.take().map(|mut list| {
+                    list.lights = self.lights.then_some(beside);
+                    beside -= across;
+                    list
+                });
                 if self.foot.is_some() {
                     foot_cell = rail.take_foot(width, window, cx);
                 }
@@ -781,6 +798,7 @@ impl Shell {
         let drawer = rail.filter(|_| drawer).map(|mut rail| {
             let close: Act = Rc::new(move |window, cx| turn_drawer(&false, window, cx));
             rail.drawer = Some(close.clone());
+            let chosen = close.clone();
             rail.lights = self.lights;
             over(
                 (self.id.clone(), "drawer").into(),
@@ -792,7 +810,15 @@ impl Shell {
                 cx,
                 move |_, window, cx| {
                     let width = rail.width(window, cx);
-                    (rail.standing(width, window, cx), width)
+                    let rail = rail.standing(width, window, cx);
+                    match channels {
+                        Some(mut list) => {
+                            list.drawer = Some(chosen);
+                            let both = div().flex().h_full().items_stretch().child(rail).child(list);
+                            (both.into_any_element(), width + across)
+                        }
+                        None => (rail, width),
+                    }
                 },
             )
             .into_any_element()
@@ -903,6 +929,7 @@ impl Shell {
                     .min_h_0()
                     .items_stretch()
                     .children(rail_cell)
+                    .children(list_cell)
                     .child(content)
                     .children(column),
             )

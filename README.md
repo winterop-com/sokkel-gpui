@@ -50,6 +50,7 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 
 - [calendar](examples/calendar): a shared calendar
 - [casework](examples/casework): an analyst's workbench for public information
+- [chat](examples/chat): a team's channels, threads and calls
 - [dashboard](examples/dashboard): live dashboards to arrange
 - [mail](examples/mail): a mailbox
 - [notes](examples/notes): a vault of linked notes

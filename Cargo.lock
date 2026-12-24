@@ -714,6 +714,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "chat"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "serde",
+ "sokkel-gpui",
+ "sokkel-gpui-testkit",
+ "tidevann-shared",
+]
+
+[[package]]
 name = "chrono"
 version = "0.4.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"

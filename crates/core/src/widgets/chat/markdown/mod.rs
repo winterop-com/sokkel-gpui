@@ -24,7 +24,7 @@ use self::table::Table;
 use super::code::CodeLanguage;
 use super::code_block::CodeBlock;
 use super::formula::Formula;
-use super::rich_text::{Face, PAD_WIDTH, Press, RichLink, RichText, Wash};
+use super::rich_text::{Aside, Face, PAD_WIDTH, Press, RichLink, RichText, Wash, small_line};
 use crate::links::open_link;
 use crate::mentions::MentionPerson;
 use crate::{
@@ -160,6 +160,8 @@ pub struct MarkdownView {
     reveal: Option<SharedString>,
     scroll: Option<ScrollHandle>,
     answers: Answers,
+    link_marks: bool,
+    ending: Option<(SharedString, Option<SharedString>)>,
 }
 
 impl MarkdownView {
@@ -190,7 +192,21 @@ impl MarkdownView {
             reveal: None,
             scroll: None,
             answers: Answers::default(),
+            link_marks: false,
+            ending: None,
         }
+    }
+
+    /// A small link icon before the words of every link to an address, as in a message.
+    pub(crate) fn link_marks(mut self) -> Self {
+        self.link_marks = true;
+        self
+    }
+
+    /// Small muted words after its last ones, such as "(edited)", with what they say when pointed at.
+    pub(crate) fn ending(mut self, words: impl Into<SharedString>, tooltip: Option<SharedString>) -> Self {
+        self.ending = Some((words.into(), tooltip));
+        self
     }
 
     /// Draws a tree read elsewhere (mdast, as sokkel-design's `markdown/README.md` has it) in
@@ -530,6 +546,7 @@ impl RenderOnce for MarkdownView {
             pending: Vec::new(),
             caret: false,
             arriving: false,
+            ending: None,
             t: t.clone(),
             md: self,
         };
@@ -637,6 +654,19 @@ const BACK: char = '\u{e000}';
 /// A list's items stand this far in, their markers in the room before.
 const INDENT: f32 = 20.0;
 
+/// Small words after a text's last, as wide as this at their size.
+struct Ending {
+    words: SharedString,
+    tooltip: Option<SharedString>,
+    size: f32,
+    width: f32,
+}
+
+impl Ending {
+    /// The room before the words.
+    const GAP: f32 = 4.0;
+}
+
 struct Draw {
     md: MarkdownView,
     t: Rc<Tokens>,
@@ -671,6 +701,8 @@ struct Draw {
     caret: bool,
     /// The block being drawn is the last of a text still being written.
     arriving: bool,
+    /// What the sentence drawn next ends with.
+    ending: Option<Ending>,
 }
 
 impl Draw {
@@ -762,7 +794,21 @@ impl Draw {
             if outermost {
                 self.arriving = self.md.streaming && Some(index) == last;
             }
+            let ends = outermost && Some(index) == last && matches!(block, Block::Paragraph(_));
+            self.ending = self.md.ending.clone().filter(|_| ends).map(|(words, tooltip)| {
+                let size = self.t.role(TextRole::Xs).size;
+                let width = small_line(&words, size, ink, &self.t, window).width.into();
+                Ending {
+                    words,
+                    tooltip,
+                    size,
+                    width,
+                }
+            });
             let mut drawn = self.block(block, ink, window, cx);
+            // what its block had no place for stands under it
+            let under = outermost && Some(index) == last && !ends;
+            self.ending = None;
             self.caret = caret;
             if here {
                 let words = self.read.plain(&flat(std::slice::from_ref(block)));
@@ -771,6 +817,14 @@ impl Draw {
             self.path.pop();
             out.push(self.slot(block, drawn, gap, measure));
             below = Some(after);
+            if let Some((words, _)) = self.md.ending.clone().filter(|_| under) {
+                let words = div()
+                    .pl(px(Ending::GAP))
+                    .text_role(&self.t, TextRole::Xs)
+                    .text_color(self.t.color("muted-foreground"))
+                    .child(words);
+                out.push(words.into_any_element());
+            }
             for id in std::mem::take(&mut self.pending) {
                 if let Some(part) = self.part(&id) {
                     let gap = below.unwrap_or(0.0).max(SET_OFF.0);
@@ -1444,6 +1498,7 @@ impl Draw {
             .caret(self.caret);
         let plain = t.sans(spec.weight);
         let link_ink = paint("link").ink.unwrap_or(t.color("primary-ink"));
+        let ending = self.ending.take();
         let mut open: Option<(RunLink, std::ops::Range<usize>, String)> = None;
         let mut after_note = false;
         for run in self.drawn_runs(text) {
@@ -1451,6 +1506,11 @@ impl Draw {
             if !same && let Some(link) = open.take() {
                 self.add_link(&mut out, link);
             }
+            let marked =
+                (self.md.link_marks && open.is_none() && matches!(run.link, Some(RunLink::Url(_)))).then(|| {
+                    let mark = Aside::Icon(icons::LINK, spec.size, link_ink);
+                    out.push_aside(mark, spec.size + 2.0, String::new(), &plain).start
+                });
             let pieces = if run.code || run.math || self.md.highlight.trim().is_empty() {
                 vec![(run.text.clone(), false)]
             } else {
@@ -1563,7 +1623,10 @@ impl Draw {
                             whole.end = range.end;
                             words.push_str(&piece);
                         }
-                        None => open = Some((link.clone(), range, piece.clone())),
+                        None => {
+                            let start = marked.unwrap_or(range.start);
+                            open = Some((link.clone(), start..range.end, piece.clone()));
+                        }
                     }
                 }
             }
@@ -1571,6 +1634,22 @@ impl Draw {
         }
         if let Some(link) = open.take() {
             self.add_link(&mut out, link);
+        }
+        if let Some(ending) = ending {
+            let said = format!(" {}", ending.words);
+            let aside = Aside::Words(ending.words.clone(), ending.size, t.color("muted-foreground"));
+            let range = out.push_aside(aside, Ending::GAP + ending.width, said, &plain);
+            if ending.tooltip.is_some() {
+                out.link(RichLink {
+                    range,
+                    name: ending.words,
+                    role: Role::Label,
+                    press: None,
+                    tooltip: ending.tooltip,
+                    hover_line: None,
+                    placed: None,
+                });
+            }
         }
         out
     }

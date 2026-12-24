@@ -12,7 +12,7 @@ What sokkel-ui's packages hold that sokkel-design has no part for.
 
 Built from sokkel-ui's own code because an app needed them. `make coverage` does not count them: one that gets a
 spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `records/`, `status/`, `mail/`,
-`casework/` and `calendar/` under `examples/storybook/src/stories/`.
+`casework/`, `calendar/` and `chat/` under `examples/storybook/src/stories/`.
 
 | Part | sokkel-ui | What differs |
 |:--|:--|:--|
@@ -82,4 +82,10 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `ImageAnnotations` | `ImageAnnotations` | |
 | `DownloadButton` | `DownloadButton` | Its full form only. |
 | `Callout` | `Callout` | |
+| `ChannelList` | `ChannelList` | `Shell::channels` stands it beside the rail, and with it in the drawer of a phone. |
+| `ChannelHeader` | `ChannelHeader` | |
+| `Conversation`, `ConversationStart`, `ThreadView` | `Conversation`, `ConversationStart`, `ThreadView` | A `ThreadView` scrolls with the side panel it stands in. |
+| `ChatMessage`, `ChatDay`, `ChatNewDivider`, `ChatTyping` | `ChatMessage`, `ChatDay`, `ChatNewDivider`, `ChatTyping` | The text is a `MarkdownView`. A file is a picture or a card: no player for a sound or a video, and a file does not drag out. |
+| `ProfileRow` | `ProfileRow` | |
+| `PromptDialog` | `PromptDialog` | Drawn while open. The app says `busy` and `failed` itself where the web awaits a promise, and there is no `secret` value. |
 | `Tabs` | the primitive `tabs` | Its line look only, laid across. The app draws what the shown tab holds. |

@@ -35,7 +35,7 @@ use column::{ColumnWidth, Inside, Track};
 use order::{Entry, Kept, Line, Rows};
 
 /// A column and which way it is sorted.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Sort {
     pub column: SharedString,
     pub ascending: bool,
@@ -87,7 +87,8 @@ impl TablePage {
 }
 
 /// How a reader set a table up: what a saved view keeps.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct TableLayout {
     pub sort: Option<Sort>,
     pub hidden: Vec<SharedString>,
@@ -1659,6 +1660,17 @@ mod tests {
     fn table(layout: TableLayout) -> Table<u8> {
         let columns = ["job", "took"].map(|id| Column::new(id, id, |row: &u8| Cell::text(row.to_string())));
         Table::new("jobs", "Jobs", vec![1], |row: &u8| row.to_string().into(), columns).layout(layout)
+    }
+
+    #[test]
+    fn a_layout_is_kept_and_what_it_lacks_is_as_it_came() {
+        let layout = TableLayout {
+            sort: Some(Sort::down("took")),
+            ..TableLayout::default()
+        };
+        let kept = serde_json::to_string(&layout).expect("a layout is written");
+        assert_eq!(serde_json::from_str::<TableLayout>(&kept).ok(), Some(layout));
+        assert_eq!(serde_json::from_str("{}").ok(), Some(TableLayout::default()));
     }
 
     #[test]

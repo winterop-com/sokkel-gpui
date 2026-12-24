@@ -48,6 +48,7 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 `make storybook` opens every part in its states. Whole apps, ported one to one from sokkel-ui's, stand beside it;
 `make app NAME=mail` opens one:
 
+- [analytics](examples/analytics): a company's figures, read over any range
 - [calendar](examples/calendar): a shared calendar
 - [casework](examples/casework): an analyst's workbench for public information
 - [chat](examples/chat): a team's channels, threads and calls

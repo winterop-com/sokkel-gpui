@@ -51,6 +51,7 @@ const TESTS: &[Test] = &[
     ("a_press_on_a_count_comes_in", a_press_on_a_count_comes_in),
     ("a_popup_closes_on_escape", a_popup_closes_on_escape),
     ("a_narrow_map_folds_its_legend", a_narrow_map_folds_its_legend),
+    ("a_legend_leaves_out_long_breaks", a_legend_leaves_out_long_breaks),
     ("a_map_becomes_a_globe_and_back", a_map_becomes_a_globe_and_back),
     ("a_place_out_of_view_is_brought_in", a_place_out_of_view_is_brought_in),
     (
@@ -171,6 +172,17 @@ fn a_narrow_map_folds_its_legend() {
     assert!(stage.has("Open"));
     stage.click("Hide the legend");
     assert!(!stage.has("Open"));
+}
+
+fn a_legend_leaves_out_long_breaks() {
+    let legend = |unit: &'static str| {
+        let scale = ColorScale::sequential([1.0, 2.0, 3.0, 4.0], "chart-1");
+        MapLegend::new().scale(scale.format(move |mark| format!("{mark}{unit}")))
+    };
+    let (mut stage, _) = stage_of_width(600.0, move |map| map.with(legend("")));
+    assert!(["1", "2", "3", "4"].iter().all(|mark| stage.has(mark)));
+    let (mut stage, _) = stage_of_width(600.0, move |map| map.with(legend(" parcels")));
+    assert!(stage.has("1 parcels") && !stage.has("2 parcels"));
 }
 
 /// A map so wide.

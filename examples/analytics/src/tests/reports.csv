@@ -1,0 +1,742 @@
+Check
+Range,"Last 30 days, 2026-10-20 to 2026-11-18"
+Plan,All plans
+Region,Everywhere
+Currency,USD
+Made,2026-11-18T09:00:00.000Z
+
+Key figures
+Figure,Value,Period before
+Revenue,554767,517476
+MRR,577236,546822
+Active teams,6061,5712
+Sign-ups,809,757
+Conversion (%),11.87,14.8
+Churn (%),2.01,1.46
+
+Revenue over time
+Step,Team,Business,Total,Period before
+Oct 20,4187,9420,13607,13418
+Oct 21,5527,14410,19937,19017
+Oct 22,5065,16613,21678,21693
+Oct 23,3178,13764,16942,16764
+Oct 24,2967,9160,12127,12392
+Oct 25,5403,9839,15242,14736
+Oct 26,4526,24442,28968,26378
+Oct 27,6101,7391,13492,11982
+Oct 28,6007,7654,13661,13024
+Oct 29,4093,7982,12075,11606
+Oct 30,6471,9795,16266,14996
+Oct 31,4457,11239,15696,14482
+Nov 1,5197,15895,21092,17188
+Nov 2,6388,22844,29232,25093
+Nov 3,4693,22174,26867,22546
+Nov 4,4638,11064,15702,14556
+Nov 5,4158,18447,22605,21627
+Nov 6,4256,16984,21240,20401
+Nov 7,4382,10620,15002,15329
+Nov 8,5633,10006,15639,15497
+Nov 9,6397,15540,21937,18641
+Nov 10,6053,10401,16454,14801
+Nov 11,4826,16015,20841,18141
+Nov 12,6677,14764,21441,18186
+Nov 13,5748,23190,28938,29083
+Nov 14,4755,7058,11813,10821
+Nov 15,4753,17630,22383,22439
+Nov 16,4875,14238,19113,17866
+Nov 17,6368,17785,24153,23627
+Nov 18,624,0,624,1146
+
+Sign-up funnel
+Step,Reached,Of the first (%),Of the step before (%)
+Saw the sign-up page,2663,100,100
+Signed up,809,30.38,30.38
+Made a project,589,22.12,72.81
+Invited a teammate,301,11.3,51.1
+Moved to a paid plan,14,0.53,4.65
+
+Revenue by country
+Country,Region,Revenue,Period before
+United States,North America,126613,115345
+Germany,Europe,38996,39197
+Canada,North America,33326,32904
+Brazil,South America,29439,28157
+United Kingdom,Europe,24629,25818
+Australia,Asia Pacific,24585,24355
+France,Europe,21952,18155
+India,Asia Pacific,18635,18154
+Japan,Asia Pacific,18506,17608
+Mexico,North America,17396,15755
+Italy,Europe,17312,13386
+Sweden,Europe,16352,16073
+Spain,Europe,14567,13577
+Denmark,Europe,14300,11556
+Colombia,South America,12536,11312
+Finland,Europe,12248,11264
+Argentina,South America,12217,11496
+Netherlands,Europe,11258,10805
+South Africa,Middle East and Africa,9363,7241
+New Zealand,Asia Pacific,9215,8599
+Kenya,Middle East and Africa,8934,8117
+South Korea,Asia Pacific,8772,8239
+Norway,Europe,8764,8395
+Singapore,Asia Pacific,8377,8292
+Poland,Europe,7954,6732
+United Arab Emirates,Middle East and Africa,7918,7578
+Chile,South America,6298,5760
+Ireland,Europe,6034,5757
+Nigeria,Middle East and Africa,5539,5465
+Egypt,Middle East and Africa,2732,2384
+
+Top customers
+Team,Country,Plan,Seats,MRR,MRR at the start
+Onyxgate Robotics,Canada,Business,93,2790,2790
+Jasperbrook Foods,Colombia,Business,91,2730,2730
+Birchfield Fitness,United States,Business,90,2700,2700
+Birchmere Games,Canada,Business,87,2610,2610
+Alderfield Software,Kenya,Business,85,2550,2550
+Bramblefield Labs,Denmark,Business,84,2520,2520
+Tansybrook Marine,Colombia,Business,81,2430,2130
+Granitemere Aviation,Australia,Business,80,2400,2400
+Glacierwood Books,France,Business,80,2400,2400
+Heronbrook Fitness,Finland,Business,79,2370,2370
+Jaspermere Dental,Brazil,Business,78,2340,2340
+Granite Florists,Germany,Business,77,2310,2220
+Marble Pharmacy,Japan,Business,76,2280,2280
+Ospreygate Brewing,Brazil,Business,75,2250,2250
+Cedarmere Consulting,Germany,Business,74,2220,1920
+Fernwood Health,United Arab Emirates,Business,74,2220,2220
+Fernwood Consulting,United States,Business,73,2190,2190
+Elmstone Bakery,Canada,Business,73,2190,2190
+Echofield Partners,United States,Business,73,2190,0
+Summitwood Fitness,United States,Business,72,2160,2160
+Birchwood Optics,India,Business,72,2160,2160
+Ridgewood Ventures,India,Business,71,2130,2130
+Tansyfield Motors,United States,Business,71,2130,2130
+Cometgate Analytics,United States,Business,70,2100,2130
+Mossgate Coffee,Sweden,Business,70,2100,2130
+
+MRR movements
+Movement,MRR
+At the start,547950
+New,25542
+Expansion,16632
+Contraction,-4374
+Churn,-8514
+Net,29286
+At the end,577236
+
+Revenue by region
+Region,Revenue,Period before
+Europe,194366,180715
+North America,177335,164004
+South America,60490,56725
+Asia Pacific,88090,85247
+Middle East and Africa,34486,30785
+
+Retention by cohort
+Cohort,Month 0 (%),Month 1 (%),Month 2 (%),Month 3 (%),Month 4 (%),Month 5 (%),Month 6 (%),Month 7 (%),Month 8 (%),Month 9 (%),Month 10 (%),Month 11 (%)
+Dec 2025,100,98.9,95.4,92,89.7,89.7,87.4,86.2,85.1,82.8,81.6,79
+Jan 2026,100,98.9,94.5,90.1,87.9,87.9,86.8,84.6,83.5,82.4,85.7,
+Feb 2026,100,98.8,97.6,96.3,96.3,96.3,93.9,90.2,87.8,87.7,,
+Mar 2026,100,97.4,97.4,94.9,93.6,93.6,91,91,87,,,
+Apr 2026,100,99,97,94.9,94.9,93.9,91.9,92.2,,,,
+May 2026,100,99,97,94,92,92,91.9,,,,,
+Jun 2026,100,100,99.1,97.4,94.8,91.4,,,,,,
+Jul 2026,100,98.3,95,90.9,87.8,,,,,,,
+Aug 2026,100,99.1,98.2,91.5,,,,,,,,
+Sep 2026,100,99,96.9,,,,,,,,,
+Oct 2026,100,100,,,,,,,,,,
+Nov 2026,100,,,,,,,,,,,
+
+refunds 17 5664
+Check
+Range,"Today, 2026-11-18 to 2026-11-18"
+Plan,All plans
+Region,Europe
+Currency,EUR
+Made,2026-11-18T09:00:00.000Z
+
+Key figures
+Figure,Value,Period before
+Revenue,320.16,1115.04
+MRR,183998.16,184053.36
+Active teams,1969,1969
+Sign-ups,2,1
+Conversion (%),0,0
+Churn (%),0,0
+
+Revenue over time
+Step,Team,Business,Total,Period before
+00:00,0,0,0,0
+01:00,0,0,0,0
+02:00,0,0,0,0
+03:00,0,0,0,0
+04:00,0,0,0,0
+05:00,0,0,0,0
+06:00,0,0,0,0
+07:00,320.16,0,320.16,287.04
+08:00,0,0,0,828
+09:00,0,0,0,0
+10:00,0,0,0,0
+11:00,0,0,0,0
+12:00,0,0,0,0
+13:00,0,0,0,0
+14:00,0,0,0,0
+15:00,0,0,0,0
+16:00,0,0,0,0
+17:00,0,0,0,0
+18:00,0,0,0,0
+19:00,0,0,0,0
+20:00,0,0,0,0
+21:00,0,0,0,0
+22:00,0,0,0,0
+23:00,0,0,0,0
+
+Sign-up funnel
+Step,Reached,Of the first (%),Of the step before (%)
+Saw the sign-up page,6,100,100
+Signed up,2,33.33,33.33
+Made a project,0,0,0
+Invited a teammate,0,0,0
+Moved to a paid plan,0,0,0
+
+Revenue by country
+Country,Region,Revenue,Period before
+Germany,Europe,320.16,66.24
+United Kingdom,Europe,0,0
+France,Europe,0,828
+Netherlands,Europe,0,0
+Norway,Europe,0,0
+Sweden,Europe,0,0
+Denmark,Europe,0,0
+Finland,Europe,0,88.32
+Spain,Europe,0,0
+Italy,Europe,0,132.48
+Poland,Europe,0,0
+Ireland,Europe,0,0
+
+Top customers
+Team,Country,Plan,Seats,MRR,MRR at the start
+Bramblefield Labs,Denmark,Business,84,2318.4,2318.4
+Glacierwood Books,France,Business,80,2208,2208
+Heronbrook Fitness,Finland,Business,79,2180.4,2180.4
+Granite Florists,Germany,Business,77,2125.2,2125.2
+Cedarmere Consulting,Germany,Business,74,2042.4,2042.4
+Mossgate Coffee,Sweden,Business,70,1932,1932
+Kelpwood Records,Italy,Business,70,1932,1932
+Heronmere Games,United Kingdom,Business,69,1904.4,1904.4
+Basaltfield Labs,Sweden,Business,67,1849.2,1849.2
+Cypresswood Farms,Denmark,Business,67,1849.2,1849.2
+Glacierbrook Learning,Germany,Business,67,1849.2,1849.2
+Heathstone Interiors,Finland,Business,62,1711.2,1711.2
+Glacier Audio,Poland,Business,61,1683.6,1683.6
+Cypressgate Farms,Germany,Business,60,1656,1656
+Tundrastone Dental,Ireland,Business,60,1656,1656
+Cedarford Marine,Germany,Business,59,1628.4,1628.4
+Nimbusgate Fitness,Denmark,Business,58,1600.8,1600.8
+Ashmere Records,Netherlands,Business,57,1573.2,1573.2
+Willow Brewing,Finland,Business,57,1573.2,1573.2
+Lindenwood Bakery,United Kingdom,Business,57,1573.2,1573.2
+Beaconbrook Finance,Germany,Business,56,1545.6,1545.6
+Rowangate Pharmacy,Germany,Business,55,1518,1518
+Quartzmere Legal,Germany,Business,54,1490.4,1490.4
+Cobalt Ventures,Spain,Business,54,1490.4,1490.4
+Thornmere Software,Denmark,Business,53,1462.8,1462.8
+
+MRR movements
+Movement,MRR
+At the start,183998.16
+New,0
+Expansion,0
+Contraction,0
+Churn,0
+Net,0
+At the end,183998.16
+
+Revenue by region
+Region,Revenue,Period before
+Europe,320.16,1115.04
+
+Retention by cohort
+Cohort,Month 0 (%),Month 1 (%),Month 2 (%),Month 3 (%),Month 4 (%),Month 5 (%),Month 6 (%),Month 7 (%),Month 8 (%),Month 9 (%),Month 10 (%),Month 11 (%)
+Dec 2025,100,100,100,100,96.2,96.2,88.5,84.6,84.6,80.8,76.9,70
+Jan 2026,100,100,100,93.1,89.7,89.7,86.2,86.2,82.8,79.3,88.2,
+Feb 2026,100,96.3,96.3,92.6,92.6,92.6,88.9,88.9,85.2,86.7,,
+Mar 2026,100,100,100,96.4,96.4,96.4,96.4,96.4,90,,,
+Apr 2026,100,100,100,92.9,92.9,92.9,92.9,90.9,,,,
+May 2026,100,100,96.6,96.6,96.6,96.6,94.7,,,,,
+Jun 2026,100,100,97.4,97.4,94.7,88.5,,,,,,
+Jul 2026,100,97.5,92.5,90,88,,,,,,,
+Aug 2026,100,100,100,100,,,,,,,,
+Sep 2026,100,100,100,,,,,,,,,
+Oct 2026,100,100,,,,,,,,,,
+Nov 2026,100,,,,,,,,,,,
+
+refunds 0 0
+Check
+Range,"Year to date, 2026-01-01 to 2026-11-18"
+Plan,Team
+Region,Everywhere
+Currency,NOK
+Made,2026-11-18T09:00:00.000Z
+
+Key figures
+Figure,Value,Period before
+Revenue,13796276.4,5017777.2
+MRR,1676764.8,857304
+Active teams,1150,633
+Sign-ups,7392,5163
+Conversion (%),10.9,12.26
+Churn (%),33.33,73.79
+
+Revenue over time
+Step,Team,Business,Total,Period before
+Jan 1,204152.4,0,204152.4,32000.4
+Jan 8,211842,0,211842,38674.8
+Jan 15,214153.2,0,214153.2,30585.6
+Jan 22,222588,0,222588,36709.2
+Jan 29,239490,0,239490,32400
+Feb 5,220449.6,0,220449.6,48060
+Feb 12,255463.2,0,255463.2,54475.2
+Feb 19,213159.6,0,213159.6,56818.8
+Feb 26,250322.4,0,250322.4,36925.2
+Mar 5,233841.6,0,233841.6,61549.2
+Mar 12,257828.4,0,257828.4,94564.8
+Mar 19,245646,0,245646,60652.8
+Mar 26,243442.8,0,243442.8,50490
+Apr 2,270799.2,0,270799.2,66722.4
+Apr 9,244339.2,0,244339.2,96217.2
+Apr 16,283791.6,0,283791.6,81529.2
+Apr 23,243799.2,0,243799.2,54658.8
+Apr 30,299095.2,0,299095.2,93052.8
+May 7,249210,0,249210,84175.2
+May 14,289666.8,0,289666.8,112438.8
+May 21,260182.8,0,260182.8,88711.2
+May 28,323600.4,0,323600.4,78300
+Jun 4,267494.4,0,267494.4,109576.8
+Jun 11,333309.6,0,333309.6,116218.8
+Jun 18,303987.6,0,303987.6,110494.8
+Jun 25,281199.6,0,281199.6,82522.8
+Jul 2,336463.2,0,336463.2,120301.2
+Jul 9,333320.4,0,333320.4,141123.6
+Jul 16,338698.8,0,338698.8,124956
+Jul 23,300628.8,0,300628.8,96109.2
+Jul 30,350816.4,0,350816.4,141674.4
+Aug 6,341744.4,0,341744.4,159861.6
+Aug 13,358419.6,0,358419.6,144957.6
+Aug 20,317692.8,0,317692.8,131868
+Aug 27,365990.4,0,365990.4,141426
+Sep 3,346658.4,0,346658.4,162032.4
+Sep 10,398865.6,0,398865.6,158457.6
+Sep 17,339768,0,339768,186343.2
+Sep 24,356119.2,0,356119.2,170866.8
+Oct 1,359737.2,0,359737.2,186127.2
+Oct 8,405993.6,0,405993.6,178394.4
+Oct 15,384663.6,0,384663.6,181116
+Oct 22,359067.6,0,359067.6,195480
+Oct 29,388119.6,0,388119.6,218246.4
+Nov 5,385614,0,385614,198352.8
+Nov 12,365040,0,365040,171558
+
+Sign-up funnel
+Step,Reached,Of the first (%),Of the step before (%)
+Saw the sign-up page,24132,100,100
+Signed up,7392,30.63,30.63
+Made a project,5572,23.09,75.38
+Invited a teammate,2996,12.42,53.77
+Moved to a paid plan,601,2.49,20.06
+
+Revenue by country
+Country,Region,Revenue,Period before
+United States,North America,2812147.2,1039824
+United Kingdom,Europe,875070,341085.6
+Germany,Europe,870642,344811.6
+India,Asia Pacific,688953.6,226810.8
+Australia,Asia Pacific,687571.2,261468
+Canada,North America,593762.4,203385.6
+Japan,Asia Pacific,589129.2,216432
+France,Europe,571222.8,198655.2
+Brazil,South America,564019.2,156675.6
+Mexico,North America,562431.6,206269.2
+Netherlands,Europe,387234,137376
+Argentina,South America,381942,100526.4
+Italy,Europe,371390.4,86842.8
+Spain,Europe,367696.8,166665.6
+Sweden,Europe,311968.8,112428
+Singapore,Asia Pacific,289018.8,109987.2
+South Africa,Middle East and Africa,281026.8,84909.6
+Ireland,Europe,268293.6,78235.2
+Poland,Europe,258109.2,99262.8
+Colombia,South America,240948,129589.2
+Norway,Europe,237751.2,124189.2
+Denmark,Europe,212598,113011.2
+South Korea,Asia Pacific,211356,59842.8
+United Arab Emirates,Middle East and Africa,208656,60436.8
+New Zealand,Asia Pacific,200696.4,90471.6
+Nigeria,Middle East and Africa,198979.2,106963.2
+Kenya,Middle East and Africa,197434.8,43513.2
+Finland,Europe,171385.2,46396.8
+Chile,South America,125344.8,41472
+Egypt,Middle East and Africa,59497.2,30240
+
+Top customers
+Team,Country,Plan,Seats,MRR,MRR at the start
+Oakfield Logistics,Ireland,Team,77,9979.2,9201.6
+Heath Games,Australia,Team,75,9720,9849.6
+Willowford Labs,France,Team,75,9720,21708
+Ridgewood Systems,Finland,Team,69,8942.4,22032
+Amberfield Fitness,Australia,Team,66,8553.6,21384
+Ivoryford Engineering,Australia,Team,65,8424,17496
+Thornford Optics,Italy,Team,64,8294.4,8294.4
+Emberford Consulting,Mexico,Team,61,7905.6,7128
+Briarford Engineering,Brazil,Team,57,7387.2,18792
+Plovermere Architects,Kenya,Team,57,7387.2,18144
+Frostbrook Systems,Netherlands,Team,54,6998.4,6739.2
+Timbergate Travel,Mexico,Team,50,6480,16200
+Thistleford Travel,Germany,Team,49,6350.4,6350.4
+Granitestone Studio,Spain,Team,48,6220.8,6220.8
+Timbergate Print,Netherlands,Team,39,5054.4,4924.8
+Ridgeford Marine,South Korea,Team,37,4795.2,10692
+Cedarmere Design,United States,Team,37,4795.2,0
+Glacierfield Software,Japan,Team,35,4536,4536
+Oakmere Insurance,United States,Team,32,4147.2,10368
+Brambleford Freight,Poland,Team,32,4147.2,3369.6
+Copperford Studio,South Africa,Team,31,4017.6,4017.6
+Glacierford Robotics,Germany,Team,30,3888,0
+Echostone Coffee,Germany,Team,29,3758.4,0
+Ashgate Audio,Singapore,Team,29,3758.4,0
+Garnetwood Print,Norway,Team,29,3758.4,0
+
+MRR movements
+Movement,MRR
+At the start,860673.6
+New,1062201.6
+Expansion,272289.6
+Contraction,-83980.8
+Churn,-434419.2
+Net,816091.2
+At the end,1676764.8
+
+Revenue by region
+Region,Revenue,Period before
+Europe,4903362,1848960
+North America,3968341.2,1449478.8
+South America,1312254,428263.2
+Asia Pacific,2666725.2,965012.4
+Middle East and Africa,945594,326062.8
+
+Retention by cohort
+Cohort,Month 0 (%),Month 1 (%),Month 2 (%),Month 3 (%),Month 4 (%),Month 5 (%),Month 6 (%),Month 7 (%),Month 8 (%),Month 9 (%),Month 10 (%),Month 11 (%)
+Dec 2025,100,98.6,94.5,90.4,87.7,87.7,84.9,83.6,83.6,82.2,80.8,78.2
+Jan 2026,100,98.4,91.8,85.2,82,82,80.3,78.7,78.7,77,78.9,
+Feb 2026,100,98.4,96.8,95.2,95.2,95.2,92.1,88.9,85.7,86.4,,
+Mar 2026,100,96.7,96.7,93.4,91.8,91.8,88.5,88.5,82.9,,,
+Apr 2026,100,98.5,98.5,98.5,98.5,97,94,96.2,,,,
+May 2026,100,98.7,96,92,89.3,89.3,89.6,,,,,
+Jun 2026,100,100,98.8,97.7,95.3,90.3,,,,,,
+Jul 2026,100,97.9,93.7,88.4,83.9,,,,,,,
+Aug 2026,100,98.8,97.6,90.9,,,,,,,,
+Sep 2026,100,98.8,98,,,,,,,,,
+Oct 2026,100,100,,,,,,,,,,
+Nov 2026,100,,,,,,,,,,,
+
+refunds 80 9840
+Check
+Range,"Last 12 months, 2025-11-19 to 2026-11-18"
+Plan,Business
+Region,Asia Pacific
+Currency,USD
+Made,2026-11-18T09:00:00.000Z
+
+Key figures
+Figure,Value,Period before
+Revenue,526331,130876
+MRR,59880,21210
+Active teams,78,22
+Sign-ups,1532,1002
+Conversion (%),3.13,2.2
+Churn (%),31.82,0
+
+Revenue over time
+Step,Team,Business,Total,Period before
+Nov 19,0,5085,5085,0
+Nov 26,0,2370,2370,990
+Dec 3,0,8109,8109,0
+Dec 10,0,6000,6000,0
+Dec 17,0,7080,7080,0
+Dec 24,0,3210,3210,990
+Dec 31,0,7121,7121,0
+Jan 7,0,8190,8190,0
+Jan 14,0,5120,5120,0
+Jan 21,0,7350,7350,3900
+Jan 28,0,9901,9901,0
+Feb 4,0,5612,5612,0
+Feb 11,0,9289,9289,0
+Feb 18,0,8376,8376,390
+Feb 25,0,1670,1670,3900
+Mar 4,0,11160,11160,1620
+Mar 11,0,10216,10216,0
+Mar 18,0,9568,9568,2100
+Mar 25,0,2484,2484,3900
+Apr 1,0,11580,11580,510
+Apr 8,0,10157,10157,26
+Apr 15,0,12149,12149,2224
+Apr 22,0,4860,4860,4380
+Apr 29,0,8440,8440,81
+May 6,0,10932,10932,3960
+May 13,0,12990,12990,570
+May 20,0,7908,7908,2910
+May 27,0,6480,6480,960
+Jun 3,0,16290,16290,4020
+Jun 10,0,12562,12562,2409
+Jun 17,0,9471,9471,2490
+Jun 24,0,4622,4622,3690
+Jul 1,0,14500,14500,3900
+Jul 8,0,17160,17160,5460
+Jul 15,0,10387,10387,2430
+Jul 22,0,4506,4506,3990
+Jul 29,0,14224,14224,2100
+Aug 5,0,15060,15060,7689
+Aug 12,0,11517,11517,2040
+Aug 19,0,11369,11369,4242
+Aug 26,0,12733,12733,1798
+Sep 2,0,14760,14760,4290
+Sep 9,0,14371,14371,5760
+Sep 16,0,13102,13102,2370
+Sep 23,0,6386,6386,3840
+Sep 30,0,20380,20380,6000
+Oct 7,0,18090,18090,4590
+Oct 14,0,14044,14044,4320
+Oct 21,0,6508,6508,3934
+Oct 28,0,19544,19544,2040
+Nov 4,0,16216,16216,8700
+Nov 11,0,15122,15122,5363
+Nov 18,0,0,0,0
+
+Sign-up funnel
+Step,Reached,Of the first (%),Of the step before (%)
+Saw the sign-up page,4972,100,100
+Signed up,1532,30.81,30.81
+Made a project,1163,23.39,75.91
+Invited a teammate,633,12.73,54.43
+Moved to a paid plan,43,0.86,6.79
+
+Revenue by country
+Country,Region,Revenue,Period before
+Australia,Asia Pacific,169317,40491
+Japan,Asia Pacific,106225,32311
+India,Asia Pacific,83565,14508
+New Zealand,Asia Pacific,69433,23286
+South Korea,Asia Pacific,52982,16911
+Singapore,Asia Pacific,44809,3369
+
+Top customers
+Team,Country,Plan,Seats,MRR,MRR at the start
+Granitemere Aviation,Australia,Business,80,2400,0
+Marble Pharmacy,Japan,Business,76,2280,1980
+Birchwood Optics,India,Business,72,2160,0
+Ridgewood Ventures,India,Business,71,2130,0
+Froststone Dental,South Korea,Business,68,2040,1890
+Ravenbrook Fitness,Australia,Business,62,1860,1920
+Beaconfield Studio,Japan,Business,59,1770,1770
+Quarryfield Partners,Australia,Business,54,1620,1110
+Thorn Robotics,Japan,Business,53,1590,0
+Mossmere Finance,Australia,Business,52,1560,0
+Plovergate Textiles,New Zealand,Business,51,1530,1170
+Cobaltford Health,Japan,Business,51,1530,0
+Hazelmere Dental,India,Business,48,1440,0
+Umberwood Finance,Australia,Business,47,1410,0
+Lumenmere Energy,India,Business,37,1110,228
+Ploverbrook Analytics,New Zealand,Business,37,1110,0
+Coralbrook Travel,Japan,Business,36,1080,240
+Tundrawood Supply,New Zealand,Business,34,1020,810
+Hazelbrook Fitness,New Zealand,Business,33,990,0
+Orchidbrook Bikes,Australia,Business,32,960,0
+Mossgate Outdoors,South Korea,Business,32,960,0
+Oak Robotics,Japan,Business,31,930,0
+Beaconfield Motors,Singapore,Business,30,900,0
+Glaciergate Books,Australia,Business,29,870,216
+Cinder Florists,Australia,Business,29,870,0
+
+MRR movements
+Movement,MRR
+At the start,21210
+New,45750
+Expansion,10770
+Contraction,-1020
+Churn,-16830
+Net,38670
+At the end,59880
+
+Revenue by region
+Region,Revenue,Period before
+Asia Pacific,526331,130876
+
+Retention by cohort
+Cohort,Month 0 (%),Month 1 (%),Month 2 (%),Month 3 (%),Month 4 (%),Month 5 (%),Month 6 (%),Month 7 (%),Month 8 (%),Month 9 (%),Month 10 (%),Month 11 (%)
+Dec 2025,100,100,100,100,100,100,100,100,80,80,80,50
+Jan 2026,100,100,100,100,100,100,100,85.7,85.7,85.7,100,
+Feb 2026,100,100,100,100,100,100,100,100,100,100,,
+Mar 2026,100,100,100,100,100,100,100,100,100,,,
+Apr 2026,100,100,66.7,66.7,66.7,66.7,66.7,100,,,,
+May 2026,100,100,100,100,100,100,100,,,,,
+Jun 2026,100,100,100,80,80,75,,,,,,
+Jul 2026,100,100,100,100,100,,,,,,,
+Aug 2026,100,100,100,100,,,,,,,,
+Sep 2026,100,100,66.7,,,,,,,,,
+Oct 2026,100,100,,,,,,,,,,
+Nov 2026,,,,,,,,,,,,
+
+refunds 4 1830
+Check
+Range,"Aug 3 to Sep 20, 2026-08-03 to 2026-09-20"
+Plan,Free
+Region,Everywhere
+Currency,USD
+Made,2026-11-18T09:00:00.000Z
+
+Key figures
+Figure,Value,Period before
+Revenue,0,0
+MRR,0,0
+Active teams,3872,3481
+Sign-ups,1222,1170
+Conversion (%),0,0
+Churn (%),0,0
+
+Revenue over time
+Step,Team,Business,Total,Period before
+Aug 3,0,0,0,0
+Aug 4,0,0,0,0
+Aug 5,0,0,0,0
+Aug 6,0,0,0,0
+Aug 7,0,0,0,0
+Aug 8,0,0,0,0
+Aug 9,0,0,0,0
+Aug 10,0,0,0,0
+Aug 11,0,0,0,0
+Aug 12,0,0,0,0
+Aug 13,0,0,0,0
+Aug 14,0,0,0,0
+Aug 15,0,0,0,0
+Aug 16,0,0,0,0
+Aug 17,0,0,0,0
+Aug 18,0,0,0,0
+Aug 19,0,0,0,0
+Aug 20,0,0,0,0
+Aug 21,0,0,0,0
+Aug 22,0,0,0,0
+Aug 23,0,0,0,0
+Aug 24,0,0,0,0
+Aug 25,0,0,0,0
+Aug 26,0,0,0,0
+Aug 27,0,0,0,0
+Aug 28,0,0,0,0
+Aug 29,0,0,0,0
+Aug 30,0,0,0,0
+Aug 31,0,0,0,0
+Sep 1,0,0,0,0
+Sep 2,0,0,0,0
+Sep 3,0,0,0,0
+Sep 4,0,0,0,0
+Sep 5,0,0,0,0
+Sep 6,0,0,0,0
+Sep 7,0,0,0,0
+Sep 8,0,0,0,0
+Sep 9,0,0,0,0
+Sep 10,0,0,0,0
+Sep 11,0,0,0,0
+Sep 12,0,0,0,0
+Sep 13,0,0,0,0
+Sep 14,0,0,0,0
+Sep 15,0,0,0,0
+Sep 16,0,0,0,0
+Sep 17,0,0,0,0
+Sep 18,0,0,0,0
+Sep 19,0,0,0,0
+Sep 20,0,0,0,0
+
+Sign-up funnel
+Step,Reached,Of the first (%),Of the step before (%)
+Saw the sign-up page,3941,100,100
+Signed up,1222,31.01,31.01
+Made a project,934,23.7,76.43
+Invited a teammate,485,12.31,51.93
+Moved to a paid plan,141,3.58,29.07
+
+Revenue by country
+Country,Region,Revenue,Period before
+United Kingdom,Europe,0,0
+Germany,Europe,0,0
+France,Europe,0,0
+Netherlands,Europe,0,0
+Norway,Europe,0,0
+Sweden,Europe,0,0
+Denmark,Europe,0,0
+Finland,Europe,0,0
+Spain,Europe,0,0
+Italy,Europe,0,0
+Poland,Europe,0,0
+Ireland,Europe,0,0
+United States,North America,0,0
+Canada,North America,0,0
+Mexico,North America,0,0
+Brazil,South America,0,0
+Argentina,South America,0,0
+Chile,South America,0,0
+Colombia,South America,0,0
+Japan,Asia Pacific,0,0
+Australia,Asia Pacific,0,0
+India,Asia Pacific,0,0
+Singapore,Asia Pacific,0,0
+South Korea,Asia Pacific,0,0
+New Zealand,Asia Pacific,0,0
+South Africa,Middle East and Africa,0,0
+Nigeria,Middle East and Africa,0,0
+Kenya,Middle East and Africa,0,0
+Egypt,Middle East and Africa,0,0
+United Arab Emirates,Middle East and Africa,0,0
+
+Top customers
+Team,Country,Plan,Seats,MRR,MRR at the start
+
+MRR movements
+Movement,MRR
+At the start,0
+New,0
+Expansion,0
+Contraction,0
+Churn,0
+Net,0
+At the end,0
+
+Revenue by region
+Region,Revenue,Period before
+Europe,0,0
+North America,0,0
+South America,0,0
+Asia Pacific,0,0
+Middle East and Africa,0,0
+
+Retention by cohort
+Cohort,Month 0 (%),Month 1 (%),Month 2 (%),Month 3 (%),Month 4 (%),Month 5 (%),Month 6 (%),Month 7 (%),Month 8 (%),Month 9 (%),Month 10 (%),Month 11 (%)
+Oct 2025,,,,,,,,,,,,
+Nov 2025,,,,,,,,,,,,
+Dec 2025,,,,,,,,,,,,
+Jan 2026,,,,,,,,,,,,
+Feb 2026,,,,,,,,,,,,
+Mar 2026,,,,,,,,,,,,
+Apr 2026,,,,,,,,,,,,
+May 2026,,,,,,,,,,,,
+Jun 2026,,,,,,,,,,,,
+Jul 2026,,,,,,,,,,,,
+Aug 2026,,,,,,,,,,,,
+Sep 2026,,,,,,,,,,,,
+
+refunds 0 0
+stage Signed up 2340 100.000 100.000
+stage Moved to a paid plan 220 9.402 9.402
+stage Bought more seats 18 8.182 0.769
+stage Moved to Business 0 0.000 0.000
+weekly-growth-2026-11-18.csv

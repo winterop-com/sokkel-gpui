@@ -89,7 +89,7 @@ pub fn stories() -> Vec<Story> {
         .act("hover", |s| s.hover("Runs today: 3,526"))
         .act("focus", |s| s.keys("tab"))
         .act("menu", |s| s.click("Panel actions")),
-        Story::new("Stat panel", "States", (1040.0, 176.0), |_, cx| {
+        Story::new("Stat panel", "States", (1040.0, 320.0), |_, cx| {
             still(cx, |_, _| tile_states())
         })
         .act("loading", |s| s.advance(Duration::from_millis(900))),
@@ -511,6 +511,10 @@ fn tile_states() -> impl IntoElement {
                 .stale(true)
                 .change("+1")
                 .good(false),
+        )
+        .panel(
+            PanelSpan::Sixth,
+            StatPanel::new("never", "Longest outage", None).none("None yet"),
         )
 }
 

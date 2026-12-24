@@ -8,7 +8,7 @@ A crate of its own, `crates/charts` (`sokkel-gpui-charts`), charts and dashboard
 - heatmap-panel: built.
 - gauge-panel: built. `.on_export` offers the dial as a picture, as the other panels do.
 - bar-gauge: built (each bar a meter named by its reading).
-- stat-panel: built. A stale mark on a filled tile is in the tile's own ink, not the warning's, which does not read there.
+- stat-panel: built. `none` says what stands in the value's place where there is none. A stale mark on a filled tile is in the tile's own ink, not the warning's, which does not read there.
 - threshold legend: built (`ThresholdLegend`, `threshold_color`).
 - dashboard-panel: built.
 - dashboard-grid: built.

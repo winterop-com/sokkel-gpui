@@ -8,11 +8,11 @@ use gpui::{
     Role, SharedString, Stateful, Window, div, img, prelude::*, px,
 };
 
-use super::{Cell, Column, DragData, DragPreview, RangePress, RowHeights, Table, range_select, rows_in_view};
+use super::{Cell, Column, DragData, DragGrip, DragPreview, RangePress, RowHeights, Table, range_select, rows_in_view};
 use crate::widgets::frame::own_width;
 use crate::{
-    FileKind, Outline, PaintExt, Segment, Segmented, TextExt, TextRole, Tokens, col, focus, icons, probe, ring, row,
-    scroll_state, scrollbar, tokens, word,
+    FileKind, Outline, PaintExt, Segment, Segmented, TextExt, TextRole, Tokens, col, focus, icons, phrase, probe, ring,
+    row, scroll_state, scrollbar, tokens, word,
 };
 
 const RING: f32 = 4.0;
@@ -59,6 +59,7 @@ impl Asset {
     fn drag(&self, from: &ElementId) -> DragData {
         DragData::new("asset", self.id.clone(), self.name.clone())
             .icon(self.kind.icon())
+            .what(self.kind.key())
             .from(from)
     }
 }
@@ -499,7 +500,9 @@ impl AssetGrid {
             open: self.open.clone(),
             draggable: self.draggable,
             handle: own.handle.clone(),
-            ringed: own.visible.then_some(current),
+            grip: focus((self.id.clone(), "grip"), window, cx).handle,
+            current,
+            ringed: own.visible,
             dragged,
             across,
             t: t.clone(),
@@ -513,11 +516,11 @@ impl AssetGrid {
             .held
             .update(cx, |held, _| held.reveal.take())
             .map(|nth| nth / columns);
-        let rows = rows_in_view(rows, move |range, _, _, _| {
+        let rows = rows_in_view(rows, move |range, _, _, cx| {
             range
                 .map(|nth| {
                     let from = nth * columns;
-                    let tiles = (from..(from + columns).min(count)).map(|nth| tiles.draw(nth));
+                    let tiles = (from..(from + columns).min(count)).map(|nth| tiles.draw(nth, cx));
                     row().items_start().gap(px(GAP)).children(tiles).into_any_element()
                 })
                 .collect()
@@ -605,37 +608,40 @@ struct Tiles {
     open: Option<Opens>,
     draggable: bool,
     handle: FocusHandle,
-    /// The tile the keys are on, while they are.
-    ringed: Option<usize>,
+    /// The one grip Tab reaches, on the tile the keys are on.
+    grip: FocusHandle,
+    current: usize,
+    ringed: bool,
     dragged: Option<SharedString>,
     across: Pixels,
     t: Rc<Tokens>,
 }
 
 impl Tiles {
-    fn draw(&self, nth: usize) -> Stateful<Div> {
+    fn draw(&self, nth: usize, cx: &App) -> Stateful<Div> {
         let (t, asset) = (&self.t, &self.assets[nth]);
-        let ringed = self.ringed == Some(nth);
+        let ringed = self.ringed && self.current == nth;
         let away = self.dragged.as_ref() == Some(&asset.id);
         let on = self.on.contains(&asset.id);
         let outline = t.paint("asset-grid.base.focus.tile").ring.filter(|_| ringed);
         let group = SharedString::from(format!("asset/{}", asset.id));
-        let grip = self.draggable.then(|| {
-            div()
-                .absolute()
-                .top(px(6.0))
-                .right(px(6.0))
-                .p(px(2.0))
-                .corner(t, "mini")
-                .bg(t.color_at("card", 0.9))
-                .when(!ringed, |el| {
-                    el.opacity(0.0).group_hover(group.clone(), |el| el.opacity(1.0))
-                })
-                .child(icons::GRIP_VERTICAL.size(px(14.0)).ink(t.color("muted-foreground")))
-        });
         let (id, picked, open, choose) = (asset.id.clone(), asset.clone(), self.open.clone(), self.choose.clone());
         let handle = self.handle.clone();
         let held = choose.held.clone();
+        let grip = self.draggable.then(|| {
+            let name = phrase(cx, "assetGrid.drag", &[("name", (&asset.name).into())]);
+            let lifted = held.clone();
+            let grip = DragGrip::new(("grip", nth), name, asset.drag(&self.id))
+                .ground(t.color_at("card", 0.9))
+                .on_lift(move |data, _, cx| lifted.update(cx, |held, _| held.dragged = Some(data.id.clone())));
+            // Tab goes on from the tiles to the grip of the one the keys are on
+            let grip = match self.current == nth {
+                true => grip.focus(self.grip.clone()),
+                false => grip.tab_stop(false),
+            };
+            let grip = if ringed { grip } else { grip.on_hover(group.clone()) };
+            div().absolute().top(px(6.0)).right(px(6.0)).child(grip)
+        });
         AssetTile::new(asset.clone())
             .selected(on)
             .width(self.across)

@@ -10,7 +10,7 @@ The parts an app stands in. Built unless a line says what is missing.
 - page-header: built.
 - pane-tabs: built. A tab closed while it has the focus leaves it to the tab shown.
 - side-panel: built. `PanelSection` takes no id: it holds nothing and hears nothing.
-- rail: built; a thing is dragged onto an entry by the pointer alone, there is no carrying it with the keys.
+- rail: built.
 - top-bar: built.
 - status-line: built.
 - sub-nav: built; a fold is not said by a live region.

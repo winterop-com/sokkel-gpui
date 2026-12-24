@@ -8,7 +8,8 @@ mod tabs;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, Entity, Hsla, Pixels, Role, SharedString, Window, div, prelude::*, px,
+    AnyElement, App, ClickEvent, Div, ElementId, Entity, Hsla, Pixels, Role, SharedString, Window, div, prelude::*, px,
+    transparent_black,
 };
 
 use super::{GroupLabel, ResizeEdge, drags_window, held_size, pressable};
@@ -744,6 +745,9 @@ impl Rail {
             .w(width)
             .when(self.drawer.is_none(), |r| r.border_r_1())
             .paint(frame)
+            .when(narrow && self.lights && self.drawer.is_none(), |r| {
+                r.border_color(transparent_black()).child(edge_under_buttons(&t))
+            })
             .text_role(&t, TextRole::Body)
             .child(head)
             .children(places)
@@ -945,6 +949,19 @@ impl Rail {
             )
             .into_any_element()
     }
+}
+
+/// A rail's edge from its head down: the window's buttons are wider than a narrow rail and stand
+/// across the edge beside the head.
+fn edge_under_buttons(t: &Tokens) -> Div {
+    let edge = t.paint("rail.base.rest.frame").edge.unwrap_or_default();
+    div()
+        .absolute()
+        .top(t.length("spacing-shell-top"))
+        .bottom_0()
+        .right(px(-1.0))
+        .w(px(1.0))
+        .bg(edge)
 }
 
 #[cfg(test)]

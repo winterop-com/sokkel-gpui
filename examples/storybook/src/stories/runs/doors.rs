@@ -1,9 +1,10 @@
 use gpui::{App, Context, Entity, Render, Window, div, point, prelude::*, px};
 use sokkel_gpui::{
     Button, FlowLines, SettingsDialog, SettingsGroup, SettingsSection, SignIn, SignInAnswer, SignInMethod,
-    SignInServer, SignInState, SignInValues, ThemePicker, icons, tokens,
+    SignInServer, SignInState, SignInValues, ThemePicker, desktop, icons, tokens,
 };
 
+use crate::stories::frame::window_buttons;
 use crate::{Story, page, still};
 
 struct Door {
@@ -35,6 +36,24 @@ fn door(user: &'static str, dress: fn(SignIn) -> SignIn, window: &mut Window, cx
         state
     });
     cx.new(|_| Door { state, dress }).into()
+}
+
+/// The door as a window without a title bar shows it, the window's buttons over the brand.
+fn in_a_window(window: &mut Window, cx: &mut App) -> gpui::AnyView {
+    let door = door("", |door| door.remember(), window, cx);
+    cx.new(|_| InWindow(door)).into()
+}
+
+struct InWindow(gpui::AnyView);
+
+impl Render for InWindow {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .relative()
+            .size_full()
+            .child(desktop::buttons(true, self.0.clone()))
+            .child(window_buttons())
+    }
 }
 
 fn picker(_: &mut Window, _: &mut App) -> impl IntoElement + use<> {
@@ -74,6 +93,8 @@ pub fn stories() -> Vec<Story> {
             door("ada", dress, window, cx)
         })
         .act("shown", |s| s.click("Show the password")),
+        Story::new("Sign in", "In a window", (1100.0, 480.0), in_a_window).light_only(),
+        Story::new("Sign in", "In a narrow window", (600.0, 480.0), in_a_window).light_only(),
         Story::new("Sign in", "Busy", (1100.0, 760.0), |window, cx| {
             door("ada", |door| door.busy(true), window, cx)
         })

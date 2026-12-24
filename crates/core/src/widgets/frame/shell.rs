@@ -461,13 +461,6 @@ impl Shell {
         self.toaster = toaster;
         self
     }
-
-    /// The window's title bar is hidden and its own buttons stand over the frame's start: the rail's
-    /// head and the top bar move the window.
-    pub fn traffic_lights(mut self, lights: bool) -> Self {
-        self.lights = lights;
-        self
-    }
 }
 
 impl ParentElement for Shell {
@@ -520,6 +513,7 @@ enum Over {
 impl RenderOnce for Shell {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);
+        self.lights = crate::desktop::buttons_over(window, cx);
         let kept = window.use_keyed_state((self.id.clone(), "shell"), cx, |_, _| ShellState::default());
         let moved = kept.update(cx, |kept, _| {
             let moved = kept.route.is_some() && kept.route != self.route;
@@ -676,6 +670,8 @@ impl Shell {
         // the rail narrows while the panel leaves the page little room
         let crowded = open && wide && !roomy;
         let mut foot_cell = None;
+        // the room the window's buttons take past a rail narrower than they are
+        let mut beside = t.length("spacing-traffic-lights");
         let rail_cell = if hidden {
             // what it keeps is there when it stands again
             if let Some(rail) = &rail {
@@ -688,13 +684,13 @@ impl Shell {
                 rail.docked = self.foot.is_some();
                 rail.lights = self.lights;
                 let width = rail.width(window, cx);
+                beside -= width;
                 if self.foot.is_some() {
                     foot_cell = rail.take_foot(width, window, cx);
                 }
                 rail.standing(width, window, cx)
             })
         };
-        let has_rail = rail_cell.is_some();
 
         let mut commands = std::mem::take(&mut stated.commands);
         commands.append(&mut self.commands);
@@ -769,8 +765,8 @@ impl Shell {
             }
             top.toggled = toggled && !(open && wide);
             top.drags = self.lights;
-            if self.lights && !has_rail {
-                top.start = t.length("spacing-traffic-lights");
+            if self.lights {
+                top.start = top.start.max(beside);
             }
             top
         });

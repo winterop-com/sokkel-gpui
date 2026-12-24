@@ -3,7 +3,7 @@
 use gpui::{AnyView, App, Context, Render, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{
     Appearance, ControlSize, Icon, PageHeader, PaintExt, Rail, RailEntry, RailGroup, Scheme, Segment, Segmented,
-    Select, SelectOption, Shell, ShellPage, TextExt, TextRole, TopBar, appearance, col, densities, icons,
+    Select, SelectOption, Shell, ShellPage, TextExt, TextRole, TopBar, appearance, col, densities, desktop, icons,
     place_commands, row, set_appearance, themes, tokens,
 };
 
@@ -202,7 +202,12 @@ impl Render for Gallery {
                         .border_1()
                         .border_color(t.color("border"))
                         .bg(t.color("background"))
-                        .child(div().w(px(width)).h(px(height)).child(view.clone())),
+                        .child(
+                            div()
+                                .w(px(width))
+                                .h(px(height))
+                                .child(desktop::buttons(false, view.clone())),
+                        ),
                 )
         });
         let rail = Rail::new("rail", "sokkel-gpui", places)

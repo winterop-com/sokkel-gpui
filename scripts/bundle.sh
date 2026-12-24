@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Builds the example apps in release and puts each in dist/apps: a macOS .app with its icon and an
+# ad-hoc signature, which is good for the Mac it was built on, or a plain binary elsewhere.
+# Usage: scripts/bundle.sh [app ...]   (every program in examples/ when none is named)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+names=("$@")
+if [ "$#" -eq 0 ]; then
+  while IFS= read -r name; do names+=("$name"); done < <(
+    cargo metadata --no-deps --format-version 1 | jq -r --arg root "$PWD/examples/" '
+      .packages[] | select(.manifest_path | startswith($root))
+      | select(any(.targets[]; .kind | index("bin"))) | .name' | sort
+  )
+fi
+
+cargo build --release "${names[@]/#/-p}"
+
+version=$(awk -F'"' '/^version/ { print $2; exit }' Cargo.toml)
+built="${CARGO_TARGET_DIR:-target}/release"
+mkdir -p dist/apps
+for name in "${names[@]}"; do
+  if [ "$(uname)" != "Darwin" ]; then
+    cp "$built/$name" "dist/apps/$name"
+    echo "dist/apps/$name"
+    continue
+  fi
+  # scene-editor is "Scene editor", as its menus call it
+  title="$(tr '[:lower:]' '[:upper:]' <<< "${name:0:1}")$(tr '-' ' ' <<< "${name:1}")"
+  app="dist/apps/$title.app"
+  rm -rf "$app"
+  mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+  cp "$built/$name" "$app/Contents/MacOS/$name"
+  uv run -q scripts/icon.py "$title" "$app/Contents/Resources/AppIcon.icns"
+  cat > "$app/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>$title</string>
+  <key>CFBundleDisplayName</key><string>$title</string>
+  <key>CFBundleIdentifier</key><string>dev.sokkel-gpui.$name</string>
+  <key>CFBundleExecutable</key><string>$name</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>$version</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+PLIST
+  plutil -lint -s "$app/Contents/Info.plist"
+  codesign --force --sign - "$app"
+  echo "$app"
+done

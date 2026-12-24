@@ -12,9 +12,9 @@ use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::time::Duration;
 
-use gpui::{App, AssetSource, Context, QuitMode, Render, SharedString, Window, WindowOptions, prelude::*};
+use gpui::{App, AssetSource, Context, Render, SharedString, Window, prelude::*};
 use serde::{Serialize, de::DeserializeOwned};
-use sokkel_gpui::{Assets, Icon};
+use sokkel_gpui::{Assets, Icon, desktop};
 
 pub use frame::{
     Frame, Hand, account_menu, appearance_section, demo_commands, demo_section, reset_question, saving_line,
@@ -101,18 +101,19 @@ fn assets<V: Demo>() -> Assets<Pictures<V>> {
 pub fn open<V: Demo>() {
     gpui_platform::application()
         .with_assets(assets::<V>())
-        .with_quit_mode(QuitMode::LastWindowClosed)
         .run(|cx: &mut App| {
             sokkel_gpui::init(cx);
             V::init(cx);
-            let window = cx.open_window(WindowOptions::default(), |window, cx| {
-                let app = cx.new(|cx| resume::<V>(window, cx));
-                sokkel_gpui::root(app, window, cx)
-            });
-            cx.spawn(async move |_| window.await.map(|_| ()).expect("a window opens"))
-                .detach();
-            cx.activate(true);
+            let title = title(V::NAME);
+            desktop::start(title.clone(), cx);
+            desktop::open_window(title, cx, |window, cx| cx.new(|cx| resume::<V>(window, cx)));
         });
+}
+
+/// What the menus and the window call an app: `scene-editor` is "Scene editor".
+fn title(name: &str) -> String {
+    let words = name.replace('-', " ");
+    words[..1].to_uppercase() + &words[1..]
 }
 
 /// The app as it was left, kept again each second it changed and once more as its window goes.

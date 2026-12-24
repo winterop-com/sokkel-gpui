@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 use gpui::{AnyElement, App, Hsla, Pixels, SharedString, Window, prelude::*, px};
 
+use crate::dates::ISO_DATE;
 use crate::{Day, WeekStart};
 
 /// What one cell holds.
@@ -199,8 +200,9 @@ pub(super) enum ColumnWidth {
         least: Pixels,
         share: f32,
     },
-    /// As wide as its widest cell, up to `most`.
+    /// As wide as its widest cell, between these.
     Content {
+        least: Pixels,
         most: Pixels,
     },
 }
@@ -238,6 +240,8 @@ pub enum StackLabel {
     #[default]
     Own,
     Unnamed,
+    /// By the column's name, after a fact as a unit stands: "3 runs".
+    After,
     /// By this word: before a line's value, after a fact's, as a unit stands.
     Word(SharedString),
 }
@@ -286,12 +290,36 @@ pub struct SavedCell {
 
 type Save = Rc<dyn Fn(&SavedCell, &mut Window, &mut App)>;
 
+/// A column's choices for one row: each value and its label.
+type Choices<R> = Rc<dyn Fn(&R) -> Vec<(SharedString, SharedString)>>;
+
 pub(super) struct CellEdit<R> {
     pub editor: CellEditor,
     pub value: Rc<dyn Fn(&R) -> SharedString>,
+    pub enabled: Option<Rc<dyn Fn(&R) -> bool>>,
+    pub choices: Option<Choices<R>>,
+    /// How a day is written and read in its editor.
+    pub date: SharedString,
+    /// Whether a time is, on the 12-hour clock.
+    pub twelve: bool,
     pub save: Option<Save>,
     pub check: Option<Rc<dyn Fn(&R, &str) -> Option<SharedString>>>,
     pub state: Option<Rc<dyn Fn(&R) -> CellSave>>,
+}
+
+impl<R> CellEdit<R> {
+    pub fn takes(&self, row: &R) -> bool {
+        self.enabled.as_ref().is_none_or(|enabled| enabled(row))
+    }
+
+    /// What a row's cell is chosen from, for a column of choices.
+    pub fn choices(&self, row: &R) -> Option<Vec<(SharedString, SharedString)>> {
+        match (&self.editor, &self.choices) {
+            (CellEditor::Choice(_), Some(own)) => Some(own(row)),
+            (CellEditor::Choice(all), None) => Some(all.clone()),
+            _ => None,
+        }
+    }
 }
 
 /// One column over rows of `R`.
@@ -310,6 +338,9 @@ pub struct Column<R> {
     pub(super) fill: Option<Rc<dyn Fn(&R) -> Option<CellFill>>>,
     pub(super) stack: Option<StackPlace>,
     pub(super) stack_label: StackLabel,
+    pub(super) stack_says: Option<Rc<dyn Fn(&R) -> Option<SharedString>>>,
+    pub(super) stack_lines: usize,
+    pub(super) free_title: bool,
     pub(super) edit: Option<CellEdit<R>>,
 }
 
@@ -347,6 +378,9 @@ impl<R> Column<R> {
             fill: None,
             stack: None,
             stack_label: StackLabel::default(),
+            stack_says: None,
+            stack_lines: 2,
+            free_title: false,
             edit: None,
         }
     }
@@ -371,7 +405,23 @@ impl<R> Column<R> {
 
     /// As wide as its widest cell and its head, up to `most`.
     pub fn content_up_to(mut self, most: impl Into<Pixels>) -> Self {
-        self.width = ColumnWidth::Content { most: most.into() };
+        let least = match self.width {
+            ColumnWidth::Content { least, .. } => least,
+            _ => px(0.0),
+        };
+        let most = most.into();
+        self.width = ColumnWidth::Content { least, most };
+        self
+    }
+
+    /// As wide as its widest cell and its head, up to 320, and never narrower than this.
+    pub fn content_from(mut self, least: impl Into<Pixels>) -> Self {
+        let most = match self.width {
+            ColumnWidth::Content { most, .. } => most,
+            _ => px(320.0),
+        };
+        let least = least.into();
+        self.width = ColumnWidth::Content { least, most };
         self
     }
 
@@ -434,11 +484,35 @@ impl<R> Column<R> {
         self
     }
 
+    /// Says a stacked card's whole line or fact, the value and its name, so that the name can
+    /// follow the value: "1 run", "3 runs", "No runs". A fact it says nothing for is left out.
+    pub fn stack_says<S: Into<SharedString>>(mut self, says: impl Fn(&R) -> Option<S> + 'static) -> Self {
+        self.stack_says = Some(Rc::new(move |row| says(row).map(Into::into)));
+        self
+    }
+
+    /// The most lines a [`StackPlace::Primary`] value takes on a stacked card, 2 without it.
+    pub fn stack_lines(mut self, lines: usize) -> Self {
+        self.stack_lines = lines.max(1);
+        self
+    }
+
+    /// As a stacked card's title it is drawn as it is, as tall as it needs, in place of one line cut
+    /// short: a name over its code.
+    pub fn free_title(mut self) -> Self {
+        self.free_title = true;
+        self
+    }
+
     /// Lets its cells be edited in place, from this value; [`Column::on_save`] hears a new one.
     pub fn edit(mut self, editor: CellEditor, value: impl Fn(&R) -> SharedString + 'static) -> Self {
         self.edit = Some(CellEdit {
             editor,
             value: Rc::new(value),
+            enabled: None,
+            choices: None,
+            date: ISO_DATE.into(),
+            twelve: false,
             save: None,
             check: None,
             state: None,
@@ -446,7 +520,40 @@ impl<R> Column<R> {
         self
     }
 
-    /// Hears a cell's new value; after [`Column::edit`], as the two under it.
+    /// Which rows' cells may be edited; all of them without it. After [`Column::edit`], as those
+    /// under it.
+    pub fn editable(mut self, enabled: impl Fn(&R) -> bool + 'static) -> Self {
+        if let Some(edit) = &mut self.edit {
+            edit.enabled = Some(Rc::new(enabled));
+        }
+        self
+    }
+
+    /// A row's own choices, in place of those of its [`CellEditor::Choice`].
+    pub fn choices(mut self, choices: impl Fn(&R) -> Vec<(SharedString, SharedString)> + 'static) -> Self {
+        if let Some(edit) = &mut self.edit {
+            edit.choices = Some(Rc::new(choices));
+        }
+        self
+    }
+
+    /// How a day is written and read in its editor, `DD.MM.YYYY`; the value stays `YYYY-MM-DD`.
+    pub fn date_format(mut self, format: impl Into<SharedString>) -> Self {
+        if let Some(edit) = &mut self.edit {
+            edit.date = format.into();
+        }
+        self
+    }
+
+    /// Writes a time on the 12-hour clock in its editor; the value stays `HH:mm`.
+    pub fn twelve_hour(mut self) -> Self {
+        if let Some(edit) = &mut self.edit {
+            edit.twelve = true;
+        }
+        self
+    }
+
+    /// Hears a cell's new value.
     pub fn on_save(mut self, save: impl Fn(&SavedCell, &mut Window, &mut App) + 'static) -> Self {
         if let Some(edit) = &mut self.edit {
             edit.save = Some(Rc::new(save));

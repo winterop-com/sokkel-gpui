@@ -1,0 +1,13 @@
+[package]
+name = "sokkel-gpui-fhir"
+description = "The health-data standards' languages, FHIRPath and CQL, for sokkel-gpui's code editor."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sokkel-gpui.workspace = true

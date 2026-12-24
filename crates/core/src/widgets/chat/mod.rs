@@ -1,0 +1,60 @@
+//! The parts for text and conversation: Markdown, code, composers, emoji, calls.
+
+mod call_bar;
+mod call_stage;
+mod call_tile;
+pub(crate) mod code;
+mod code_block;
+mod code_editor;
+mod composer;
+mod composer_files;
+mod emoji_picker;
+mod markdown;
+mod message_composer;
+mod reaction_bar;
+pub(crate) mod rich_text;
+mod writing;
+
+pub use call_bar::{CallBar, CallBarMenu, CallDevices};
+pub use call_stage::CallStage;
+pub use call_tile::CallTile;
+pub use code::{
+    CodeLanguage, CodeTag, CodeToken, CustomLanguage, MarkTone, SchemaFormat, SchemaIssue, SchemaIssueKind,
+    YamlVersion, regex, set_schema_formats,
+};
+pub use code_block::{CodeBlock, CodeText, CopyButton};
+pub use code_editor::{
+    ActiveLine, CodeCompletion, CodeEditor, CodeEditorEvent, CodeEditorState, CodeMark, CodeProblem, CodeSize,
+    CodeVariant, CompletionKind, MarkPlace,
+};
+pub use composer::{Composer, ComposerContext, ComposerLayout, Dictation, DictationAsk, DictationProblem};
+pub use composer_files::ComposerAttachment;
+pub use emoji_picker::{EmojiMemory, EmojiPicker, EmojiPickerPopover, PickedEmoji};
+pub use markdown::{
+    MarkdownFrontmatter, MarkdownHeading, MarkdownInlineCode, MarkdownNote, MarkdownScale, MarkdownUrlUse,
+    MarkdownView, frontmatter_properties, heading_id, markdown_headings, markdown_section, split_frontmatter,
+};
+pub use message_composer::{
+    FenceLanguage, MessageComposer, MessageComposerAction, MessageComposerMode, MessageDraft, MessageSchedule,
+    fence_languages,
+};
+pub use reaction_bar::{QUICK_REACTIONS, ReactionBar, ReactionChips, ReactionPopover};
+pub use writing::{ComposerMentions, ComposerState};
+
+use gpui::{App, FocusHandle, KeyDownEvent, Window};
+
+/// Left and Right through a row of controls, stopping at its first and its last.
+fn walk(controls: Vec<FocusHandle>) -> impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static {
+    move |event, window, cx| {
+        let Some(at) = controls.iter().position(|control| control.is_focused(window)) else {
+            return;
+        };
+        let to = match event.keystroke.key.as_str() {
+            "left" => at.saturating_sub(1),
+            "right" => (at + 1).min(controls.len() - 1),
+            _ => return,
+        };
+        cx.stop_propagation();
+        window.focus(&controls[to], cx);
+    }
+}

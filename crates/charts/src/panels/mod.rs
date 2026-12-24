@@ -1,0 +1,19 @@
+//! A dashboard's panels: the frame they share, charts and readings in it, and the stat tile.
+
+mod chart_panel;
+mod dashboard_panel;
+mod figure;
+mod frame;
+mod loading;
+mod readings;
+mod stat_panel;
+mod thresholds;
+
+pub use chart_panel::{ChartPanel, PanelLegend};
+pub use dashboard_panel::DashboardPanel;
+pub use figure::PanelFigure;
+pub(crate) use frame::Arranged;
+pub use frame::{PanelState, PanelTools};
+pub use readings::{BarGauge, GaugePanel, HeatmapPanel, PanelSeries, TimeSeriesPanel};
+pub use stat_panel::{StatColor, StatPanel};
+pub use thresholds::{ThresholdLegend, threshold_color};

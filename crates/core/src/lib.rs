@@ -1,0 +1,106 @@
+//! sokkel-ui's tokens, themes and parts for gpui.
+//!
+//! ```no_run
+//! gpui_platform::application().with_assets(sokkel_gpui::Assets::new()).run(|cx| {
+//!     sokkel_gpui::init(cx);
+//!     // open a window whose view is `sokkel_gpui::root(view, window, cx)`
+//! });
+//! ```
+
+mod assets;
+mod clock;
+pub mod dates;
+mod day;
+pub mod detections;
+pub mod emoji;
+pub mod files;
+mod icon;
+pub mod icons;
+mod links;
+pub mod mentions;
+pub mod money;
+pub mod numbers;
+pub mod overlay;
+#[doc(hidden)]
+pub mod parts;
+pub mod periods;
+pub mod plugins;
+pub mod reactions;
+pub mod seconds;
+mod sideways;
+mod status;
+mod style;
+mod text;
+mod theme;
+mod time_axis;
+mod tokens;
+mod widgets;
+mod within;
+pub mod words;
+
+pub use assets::Assets;
+pub use clock::{clock, now, now_ms, set_now, set_today, set_zone, today, zone};
+pub use dates::{TimeFormat, Zone};
+pub use day::Day;
+pub use detections::{Detection, DetectionSample, TrackAffiliation};
+pub use files::{BroughtFile, FileKind};
+pub use icon::{Icon, IconElement, dot, progress_ring, spinner};
+pub use links::{open_link, set_link_opener};
+pub use money::{MoneyDisplay, MoneyFormat, MoneySign};
+pub use overlay::{
+    Align, Attach, Layer, Place, Popover, PopoverHandle, Room, Side, Tooltip, attach, fade_in, focus_inside,
+    held_focus, over_window, popover_state,
+};
+pub use reactions::{Reaction, toggle_reaction};
+pub use sideways::sideways;
+pub use status::{StatusColor, StatusLook, live, set_statuses, status_dot, status_look};
+pub use style::{Focus, PaintExt, Probe, col, focus, focus_outline, probe, ring, row};
+pub use text::{TextExt, TextRole, Tracked, Weight, code_width, marked_text, one_line, text_width, tracked};
+pub use theme::{Theme, Themed, appearance, in_the_dark, set_appearance, set_phone, themed, tokens};
+pub use time_axis::{TimeAxis, code_line, paint_line};
+pub use tokens::{
+    Appearance, Motion, Outline, Paint, Scheme, Swatch, TextSpec, ThemeInfo, Tokens, densities, hex, mix_oklab,
+    parse_hex, swatch, text_sizes, themes,
+};
+pub use widgets::*;
+pub use within::{Within, innermost, within};
+pub use words::{Arg, Catalog, locale, phrase, word};
+
+use gpui::{AnyView, App, AppContext as _, Context, Entity, IntoElement, Render, Window, prelude::*};
+
+/// Loads the faces, sets the default appearance and binds the keys. Call it once, before the first
+/// window.
+pub fn init(cx: &mut App) {
+    gpui_base::init(cx);
+    assets::add_fonts(cx);
+    clock::init(cx);
+    theme::init(cx);
+    overlay::init(cx);
+}
+
+/// A window's root around the app's own view: the page's ground, ink and face, Tab between
+/// controls, and what opens over the page.
+pub fn root(view: impl Into<AnyView>, window: &mut Window, cx: &mut App) -> Entity<gpui_base::Root> {
+    // a change of the system's scheme reaches what gpui-base paints too
+    window
+        .observe_window_appearance(|window, cx| theme::dress_base(window.appearance(), cx))
+        .detach();
+    let page = cx.new(|_| Page { view: view.into() });
+    cx.new(|cx| gpui_base::Root::new(page, window, cx))
+}
+
+struct Page {
+    view: AnyView,
+}
+
+impl Render for Page {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = tokens(window, cx);
+        gpui::div()
+            .size_full()
+            .bg(t.color("background"))
+            .text_color(t.color("foreground"))
+            .text_role(&t, TextRole::Body)
+            .child(self.view.clone())
+    }
+}

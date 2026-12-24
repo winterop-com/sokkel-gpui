@@ -1,0 +1,23 @@
+[package]
+name = "sokkel-gpui-dock"
+description = "An editor's workspace of panes around its documents, for sokkel-gpui."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sokkel-gpui.workspace = true
+gpui.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+sokkel-gpui-testkit.workspace = true
+
+[[test]]
+name = "window"
+harness = false

@@ -1,0 +1,296 @@
+//! A row of actions that gives way: what does not fit moves, from the last, into a More menu, and
+//! the primary one stays.
+
+use std::rc::Rc;
+
+use gpui::{AnyElement, App, ElementId, Pixels, SharedString, Window, div, prelude::*, px};
+
+use super::own_width;
+use crate::{
+    Align, Button, ButtonVariant, ControlSize, Icon, IconButton, Menu, MenuItem, Side, TextRole, Tokens, icons, row,
+    text_width, tokens, widgets::dialog::Act, word,
+};
+
+/// An action that is a button in the row and an entry in More.
+#[derive(Clone)]
+pub struct ToolbarItem {
+    id: SharedString,
+    label: SharedString,
+    face: Option<SharedString>,
+    icon: Option<Icon>,
+    disabled: bool,
+    reason: Option<SharedString>,
+    destructive: bool,
+    pressed: Option<bool>,
+    ways: Vec<MenuItem>,
+    act: Act,
+}
+
+impl ToolbarItem {
+    pub fn new(
+        id: impl Into<SharedString>,
+        label: impl Into<SharedString>,
+        act: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            face: None,
+            icon: None,
+            disabled: false,
+            reason: None,
+            destructive: false,
+            pressed: None,
+            ways: Vec::new(),
+            act: Rc::new(act),
+        }
+    }
+
+    /// Shorter words in the row, where the page names the rest: "New" for "New job".
+    pub fn face(mut self, face: impl Into<SharedString>) -> Self {
+        self.face = Some(face.into());
+        self
+    }
+
+    pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
+        self.icon = icon.into();
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Why it cannot be done now: in its tooltip in the row, under its entry in More.
+    pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
+        self.reason = reason.into();
+        self
+    }
+
+    pub fn destructive(mut self) -> Self {
+        self.destructive = true;
+        self
+    }
+
+    /// On or off, for one that toggles.
+    pub fn pressed(mut self, pressed: bool) -> Self {
+        self.pressed = Some(pressed);
+        self
+    }
+
+    /// Related ways to do it, under a chevron beside it.
+    pub fn ways(mut self, ways: impl IntoIterator<Item = MenuItem>) -> Self {
+        self.ways = ways.into_iter().collect();
+        self
+    }
+
+    fn words(&self) -> SharedString {
+        self.face.clone().unwrap_or_else(|| self.label.clone())
+    }
+
+    /// How wide it stands in the row, as `button` draws it.
+    fn width(&self, icons: bool, t: &Tokens, window: &Window) -> Pixels {
+        let icon = icons && self.icon.is_some();
+        let words = text_width(&self.words(), TextRole::Badge, t, window);
+        let side = |icon: bool| if icon { 6.0 + 14.0 + 4.0 } else { 10.0 };
+        let split = if self.ways.is_empty() {
+            px(0.0)
+        } else {
+            t.target(ControlSize::Sm.height(t)) + px(1.0)
+        };
+        words + px(side(icon) + 10.0 + 2.0) + split
+    }
+
+    fn button(self, variant: ButtonVariant, icons: bool, more: SharedString, t: &Tokens) -> AnyElement {
+        let act = self.act.clone();
+        let words = self.words();
+        let split = !self.ways.is_empty();
+        let shut = self.disabled || self.reason.is_some();
+        let face = Button::new(self.id.clone(), words)
+            .named(self.label.clone())
+            .variant(variant)
+            .size(ControlSize::Sm)
+            .icon(self.icon.filter(|_| icons))
+            .disabled(self.disabled)
+            .reason(self.reason.clone())
+            .map(|b| if self.destructive { b.destructive_hover() } else { b })
+            .map(|b| if split { b.joined(Side::Right) } else { b })
+            .on_click(move |_, window, cx| act(window, cx));
+        if !split {
+            return face.into_any_element();
+        }
+        // the seam between the two halves, in the face's own ink
+        let seam = if variant == ButtonVariant::Default {
+            t.color_at("primary-foreground", 0.3)
+        } else {
+            t.color("border")
+        };
+        let chevron = Menu::new((ElementId::from(self.id.clone()), "ways"), self.ways)
+            .align(Align::End)
+            .trigger(move |menu, _, cx| {
+                IconButton::new("ways", icons::CHEVRON_DOWN, more)
+                    .variant(variant)
+                    .joined(Side::Left)
+                    .menu(menu.is_open(cx))
+                    .disabled(shut)
+                    .on_click(menu.toggles())
+            });
+        row()
+            .flex_none()
+            .child(face)
+            .child(div().w(px(1.0)).h_full().bg(seam))
+            .child(chevron)
+            .into_any_element()
+    }
+
+    /// Its entries in More: itself, then its related ways.
+    fn entries(self) -> Vec<MenuItem> {
+        let act = self.act.clone();
+        let own = match self.pressed {
+            Some(on) => MenuItem::check(self.label, on, move |_, window, cx| act(window, cx)),
+            None => {
+                let shut = self.disabled || self.reason.is_some();
+                let own = MenuItem::action(self.label, move |_, window, cx| act(window, cx))
+                    .icon(self.icon)
+                    .detail(self.reason)
+                    .disabled(shut);
+                if self.destructive { own.destructive() } else { own }.into()
+            }
+        };
+        [own].into_iter().chain(self.ways).collect()
+    }
+}
+
+const GAP: f32 = 8.0;
+
+/// How many of `widths` stand in `room` with a gap between each two, keeping room for More when
+/// any are left out.
+fn fit(widths: &[f32], room: f32, more: f32) -> usize {
+    let taken = |count: usize| widths[..count].iter().sum::<f32>() + GAP * count.saturating_sub(1) as f32;
+    if taken(widths.len()) <= room {
+        return widths.len();
+    }
+    (0..widths.len())
+        .rev()
+        .find(|count| taken(*count) + if *count > 0 { GAP } else { 0.0 } + more <= room)
+        .unwrap_or(0)
+}
+
+#[derive(IntoElement)]
+pub struct Toolbar {
+    id: ElementId,
+    lead: Option<(AnyElement, Pixels)>,
+    items: Vec<ToolbarItem>,
+    primary: Option<ToolbarItem>,
+    words_only: bool,
+    variant: ButtonVariant,
+    end: bool,
+}
+
+impl Toolbar {
+    pub fn new(id: impl Into<ElementId>, items: impl IntoIterator<Item = ToolbarItem>) -> Self {
+        Self {
+            id: id.into(),
+            lead: None,
+            items: items.into_iter().collect(),
+            primary: None,
+            words_only: false,
+            variant: ButtonVariant::Ghost,
+            end: false,
+        }
+    }
+
+    /// A part before the items that never folds, and the room kept for it.
+    pub fn lead(mut self, lead: impl IntoElement, width: Pixels) -> Self {
+        self.lead = Some((lead.into_any_element(), width));
+        self
+    }
+
+    /// The filled action at the end, which never folds.
+    pub fn primary(mut self, item: impl Into<Option<ToolbarItem>>) -> Self {
+        self.primary = item.into();
+        self
+    }
+
+    /// The row's buttons by their words alone; their icons stand in More.
+    pub fn words_only(mut self, words_only: bool) -> Self {
+        self.words_only = words_only;
+        self
+    }
+
+    /// Framed buttons, as a page header's actions are.
+    pub fn outline(mut self) -> Self {
+        self.variant = ButtonVariant::Outline;
+        self
+    }
+
+    /// At the end of the room rather than its start.
+    pub fn at_end(mut self) -> Self {
+        self.end = true;
+        self
+    }
+}
+
+impl RenderOnce for Toolbar {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = tokens(window, cx);
+        let (width, ruler) = own_width(self.id.clone(), window, cx);
+        let icons = !self.words_only;
+        let width_of = |item: &ToolbarItem| f32::from(item.width(icons, &t, window));
+        let widths: Vec<f32> = self.items.iter().map(width_of).collect();
+        let kept = self.primary.iter().map(|p| width_of(p) + GAP).sum::<f32>()
+            + self.lead.as_ref().map_or(0.0, |(_, w)| f32::from(*w) + GAP);
+        let square = f32::from(t.target(ControlSize::Sm.height(&t)));
+        let count = width.map_or(widths.len(), |width| fit(&widths, f32::from(width) - kept, square));
+        let ways = word(cx, "toolbar.moreWays");
+        let mut inline = self.items;
+        let folded = inline.split_off(count);
+        let variant = self.variant;
+        let more = (!folded.is_empty()).then(|| {
+            Menu::new("more", folded.into_iter().flat_map(ToolbarItem::entries))
+                .align(Align::End)
+                .min_width(px(192.0))
+                .trigger(move |menu, _, cx| {
+                    IconButton::new("more", icons::ELLIPSIS, word(cx, "toolbar.more"))
+                        .variant(variant)
+                        .menu(menu.is_open(cx))
+                        .on_click(menu.toggles())
+                })
+        });
+        row()
+            .id(self.id)
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .gap(px(GAP))
+            .when(self.end, |r| r.justify_end())
+            .child(ruler)
+            .children(self.lead.map(|(lead, _)| div().flex_none().child(lead)))
+            .children(
+                inline
+                    .into_iter()
+                    .map(|item| item.button(variant, icons, ways.clone(), &t)),
+            )
+            .children(more)
+            .children(
+                self.primary
+                    .map(|item| item.button(ButtonVariant::Default, icons, ways.clone(), &t)),
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn items_fold_from_the_last_and_leave_room_for_more() {
+        let widths = [60.0, 80.0, 70.0];
+        assert_eq!(fit(&widths, 226.0, 28.0), 3);
+        assert_eq!(fit(&widths, 225.0, 28.0), 2);
+        assert_eq!(fit(&widths, 183.0, 28.0), 1);
+        assert_eq!(fit(&widths, 40.0, 28.0), 0);
+        assert_eq!(fit(&[], 0.0, 28.0), 0);
+    }
+}

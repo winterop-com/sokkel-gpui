@@ -1,0 +1,44 @@
+//! Every story, by family. A family's pictures lie in `tests/snapshots/<family>`.
+
+use crate::Story;
+
+mod base;
+mod charts;
+mod chat;
+mod data;
+mod deck;
+mod dock;
+mod forms;
+mod frame;
+mod graph;
+mod health;
+mod maps;
+mod media;
+mod runs;
+mod scene;
+mod values;
+
+/// Every story, in the sidebar's order.
+pub fn all() -> Vec<Story> {
+    let families = [
+        ("base", base::stories()),
+        ("values", values::stories()),
+        ("forms", forms::stories()),
+        ("frame", frame::stories()),
+        ("data", data::stories()),
+        ("chat", chat::stories()),
+        ("charts", charts::stories()),
+        ("maps", maps::stories()),
+        ("dock", dock::stories()),
+        ("graph", graph::stories()),
+        ("scene", scene::stories()),
+        ("media", media::stories()),
+        ("runs", runs::stories()),
+        ("health", health::stories()),
+        ("deck", deck::stories()),
+    ];
+    let named = families
+        .into_iter()
+        .flat_map(|(family, stories)| stories.into_iter().map(move |story| Story { family, ..story }));
+    named.collect()
+}

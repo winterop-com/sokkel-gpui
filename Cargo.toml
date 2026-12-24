@@ -1,0 +1,51 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "examples/*"]
+
+[workspace.package]
+version = "0.46.0"
+edition = "2024"
+license = "LicenseRef-Proprietary"
+publish = false
+
+[workspace.dependencies]
+sokkel-gpui = { path = "crates/core" }
+sokkel-gpui-charts = { path = "crates/charts" }
+sokkel-gpui-media = { path = "crates/media" }
+sokkel-gpui-testkit = { path = "crates/testkit" }
+sokkel-gpui-maps = { path = "crates/maps" }
+sokkel-gpui-presentation = { path = "crates/presentation" }
+sokkel-gpui-dock = { path = "crates/dock" }
+sokkel-gpui-graph = { path = "crates/graph" }
+sokkel-gpui-scene = { path = "crates/scene" }
+sokkel-gpui-dhis2 = { path = "crates/dhis2" }
+sokkel-gpui-fhir = { path = "crates/fhir" }
+# gpui is pre-1.0 and breaks between releases: pinned exactly, moved in a change of its own.
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["font-kit"] }
+# Behavior without a look: text editing, focus traps, popover lifecycles, positioning, scrollbars.
+gpui-base = "=1.1.0"
+anyhow = "1"
+# Patterns from outside, matched in time linear in the text and without recursion.
+regex = "1"
+# the zone the machine is set to, and a zone by its name; gpui-base brings it along already
+jiff = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[workspace.lints.clippy]
+type_complexity = "allow"
+too_many_arguments = "allow"
+
+[profile.dev]
+debug = "line-tables-only"
+
+# gpui rasterizes text and svgs on the CPU, far too slow unoptimized.
+[profile.dev.package."*"]
+opt-level = 1
+debug = false
+
+# compares pictures pixel by pixel
+[profile.dev.package.sokkel-gpui-testkit]
+opt-level = 2

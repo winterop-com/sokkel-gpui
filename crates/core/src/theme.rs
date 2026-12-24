@@ -1,0 +1,189 @@
+//! The appearance the app wears and the tokens it resolves to, read once per part with
+//! [`tokens`].
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use gpui::{
+    AnyElement, App, Bounds, Element, ElementId, Global, GlobalElementId, InspectorElementId, IntoElement, LayoutId,
+    Pixels, Window, WindowAppearance, px,
+};
+
+use crate::{Appearance, Motion, Scheme, Tokens};
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct Key {
+    appearance: Appearance,
+    system_dark: bool,
+    phone: bool,
+}
+
+/// The app's appearance, as a global.
+pub struct Theme {
+    appearance: Appearance,
+    resolved: RefCell<HashMap<Key, Rc<Tokens>>>,
+    /// The appearances [`themed`] subtrees wear, innermost last.
+    worn: RefCell<Vec<Appearance>>,
+    phone: Option<bool>,
+}
+
+impl Global for Theme {}
+
+/// The md width: below it a window is a phone's.
+pub(crate) const PHONE_BELOW: Pixels = px(768.0);
+
+pub(crate) fn init(cx: &mut App) {
+    cx.set_global(Theme {
+        appearance: Appearance::default(),
+        resolved: RefCell::default(),
+        worn: RefCell::default(),
+        phone: None,
+    });
+    set_appearance(Appearance::default(), cx);
+}
+
+/// What the app wears now.
+pub fn appearance(cx: &App) -> &Appearance {
+    &cx.global::<Theme>().appearance
+}
+
+/// Puts on another appearance, and draws every window again.
+pub fn set_appearance(appearance: Appearance, cx: &mut App) {
+    let preference = match appearance.motion {
+        Motion::System => gpui_base::ReduceMotionPreference::System,
+        Motion::On => gpui_base::ReduceMotionPreference::Allow,
+        Motion::Off => gpui_base::ReduceMotionPreference::Reduce,
+    };
+    gpui_base::set_reduce_motion_preference(preference, cx);
+    let system = cx.window_appearance();
+    cx.global_mut::<Theme>().appearance = appearance;
+    dress_base(system, cx);
+    cx.refresh_windows();
+}
+
+/// Puts the tokens on what gpui-base paints by itself, such as selected text.
+pub(crate) fn dress_base(system: WindowAppearance, cx: &mut App) {
+    let t = Tokens::resolve(&cx.global::<Theme>().appearance, is_dark(system), false);
+    let colors = &mut gpui_base::Theme::global_mut(cx).tokens.colors;
+    colors.selection = t.color_at("primary", 0.25);
+    colors.foreground = t.color("foreground");
+    colors.muted_foreground = t.color("muted-foreground");
+    colors.ring = t.color("ring");
+    colors.border = t.color("border");
+}
+
+fn is_dark(system: WindowAppearance) -> bool {
+    matches!(system, WindowAppearance::Dark | WindowAppearance::VibrantDark)
+}
+
+/// Draws as a phone does, or as a desktop does, whatever the window's width; `None` goes by it.
+pub fn set_phone(phone: Option<bool>, cx: &mut App) {
+    cx.global_mut::<Theme>().phone = phone;
+    cx.refresh_windows();
+}
+
+/// The tokens here: the app's appearance (or the [`themed`] subtree's), in the scheme the window
+/// shows, at the window's width.
+pub fn tokens(window: &Window, cx: &App) -> Rc<Tokens> {
+    let theme = cx.global::<Theme>();
+    let key = Key {
+        appearance: theme.worn.borrow().last().unwrap_or(&theme.appearance).clone(),
+        system_dark: is_dark(window.appearance()),
+        phone: theme.phone.unwrap_or(window.viewport_size().width < PHONE_BELOW),
+    };
+    theme
+        .resolved
+        .borrow_mut()
+        .entry(key)
+        .or_insert_with_key(|key| Rc::new(Tokens::resolve(&key.appearance, key.system_dark, key.phone)))
+        .clone()
+}
+
+/// The appearance of the [`themed`] subtree being drawn, if any.
+pub(crate) fn worn(cx: &App) -> Option<Appearance> {
+    cx.global::<Theme>().worn.borrow().last().cloned()
+}
+
+/// Draws `child` in an appearance of its own, whatever the page around it wears, as a theme's
+/// preview does. What the child opens over the page wears it too.
+pub fn themed(appearance: Appearance, child: impl IntoElement) -> Themed {
+    Themed {
+        appearance,
+        child: child.into_any_element(),
+    }
+}
+
+/// Draws `child` in the dark scheme of the theme it stands in, as what lies on a dark picture is.
+pub fn in_the_dark(child: impl IntoElement, cx: &App) -> Themed {
+    let around = worn(cx).unwrap_or_else(|| appearance(cx).clone());
+    let dark = Appearance {
+        scheme: Scheme::Dark,
+        ..around
+    };
+    themed(dark, child)
+}
+
+pub struct Themed {
+    appearance: Appearance,
+    child: AnyElement,
+}
+
+impl Themed {
+    fn worn<R>(&mut self, cx: &mut App, f: impl FnOnce(&mut AnyElement, &mut App) -> R) -> R {
+        cx.global::<Theme>().worn.borrow_mut().push(self.appearance.clone());
+        let out = f(&mut self.child, cx);
+        cx.global::<Theme>().worn.borrow_mut().pop();
+        out
+    }
+}
+
+impl Element for Themed {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        (self.worn(cx, |child, cx| child.request_layout(window, cx)), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.worn(cx, |child, cx| {
+            child.prepaint(window, cx);
+        });
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.worn(cx, |child, cx| child.paint(window, cx));
+    }
+}

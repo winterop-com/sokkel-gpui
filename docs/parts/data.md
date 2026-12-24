@@ -1,0 +1,30 @@
+# data
+
+- badge: built.
+- chip: built, and sokkel-ui's status chip, `Chip::status`.
+- meter: built.
+- line-badge: built.
+- freshness: built.
+- tree: built. While a row's actions show, its words are cut before them, not faded: gpui has no mask. A refused name is said at once, not from a promise.
+- table: built. The time editor is typed, without a list of times; a day is written `YYYY-MM-DD` in its editor. While it loads it draws six placeholder rows, however tall the view. Missing: a column's own `maxWidth` (320 for all), row actions with `actionButton: none`, `stackLabel` as a function, `stackLines`, `stackTitle: free`, `expandLabel`, `inSection`, and reveal's `open` and `focus`.
+- stat: built.
+- progress-cell: built.
+- description-list: built. Values and terms wrap; a value cut to one line is the app's own element.
+- filter-chip: built. An option leads with an icon or a dot, or is drawn whole by the app (`SelectOption::row`).
+- filter-bar: built.
+- item-card: built.
+- task-card: built.
+- board: built. A finger drags a card at once, as gpui has no drag after a hold.
+- board-item-panel: built; the activity is the app's own element.
+- sortable-grid: built; the others move aside at once, without a glide.
+- status-wall: built.
+- agenda: built.
+- series-scope-dialog: built.
+- departure-board: built. The operator is a text, not a mark of the app's.
+- run-timeline: built. A shift by the keys is not said to a screen reader, as gpui has no live region, and a finger drags at once.
+- countdown: built.
+- alert-ticker: built.
+- asset-grid: built. A tile is dragged out by the pointer; picking one up from the keyboard by its grip is missing.
+- json-tree: built. A long string wraps at its words, not at any character.
+- code-readout: built.
+- api-link: built.

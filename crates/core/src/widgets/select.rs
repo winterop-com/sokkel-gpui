@@ -1,0 +1,1120 @@
+//! Select (sokkel-design `parts/select`): a control that shows the chosen option and the list it
+//! opens. [`Select`] is the control alone, [`SelectField`] the control in a field. The list is
+//! [`OptionList`], which the other parts that pick from a list open too.
+
+use std::rc::Rc;
+
+use gpui::{
+    AnyElement, App, Div, ElementId, FocusHandle, KeyDownEvent, Pixels, Role, ScrollHandle, SharedString, Stateful,
+    Task, Window, div, prelude::*, px,
+};
+
+use super::field::halo;
+use super::menu::Highlight;
+use super::search_list::Make;
+use crate::within::is_round;
+use crate::{
+    Align, ControlSize, Field, Fielded, Icon, PaintExt, Place, Popover, Room, RowHeights, SearchList, SearchSource,
+    Side, TextExt, TextRole, Tokens, Tooltip, col, focus, icons, popover_state, popup_surface, probe, row,
+    rows_in_view, scroll_area, scroll_state, swatch, tokens,
+};
+
+/// What an option leads with.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Lead {
+    #[default]
+    None,
+    Icon(Icon),
+    /// A state's or a kind's color.
+    Dot(gpui::Hsla),
+    /// The theme's own colors, by its name.
+    Theme(SharedString),
+    /// Among options with a theme, the one without.
+    NoTheme,
+    /// A small look at what it stands for.
+    Picture(LeadPicture),
+}
+
+impl Lead {
+    pub fn picture<E: IntoElement>(draw: impl Fn() -> E + 'static) -> Self {
+        Self::Picture(LeadPicture(Rc::new(move || draw().into_any_element())))
+    }
+}
+
+/// What draws a [`Lead::Picture`] or a [`SelectOption::row`].
+#[derive(Clone)]
+pub struct LeadPicture(pub(super) Rc<dyn Fn() -> AnyElement>);
+
+impl PartialEq for LeadPicture {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for LeadPicture {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("LeadPicture")
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SelectOption {
+    pub value: SharedString,
+    pub label: SharedString,
+    pub lead: Lead,
+    pub row: Option<LeadPicture>,
+    pub detail: Option<SharedString>,
+    pub disabled: bool,
+    pub group: Option<SharedString>,
+    pub rule: bool,
+}
+
+impl SelectOption {
+    pub fn new(value: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
+        Self {
+            value: value.into(),
+            label: label.into(),
+            lead: Lead::None,
+            row: None,
+            detail: None,
+            disabled: false,
+            group: None,
+            rule: false,
+        }
+    }
+
+    pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
+        self.lead = icon.into().map_or(Lead::None, Lead::Icon);
+        self
+    }
+
+    pub fn dot(mut self, color: gpui::Hsla) -> Self {
+        self.lead = Lead::Dot(color);
+        self
+    }
+
+    pub fn theme(mut self, name: impl Into<SharedString>) -> Self {
+        self.lead = Lead::Theme(name.into());
+        self
+    }
+
+    pub fn no_theme(mut self) -> Self {
+        self.lead = Lead::NoTheme;
+        self
+    }
+
+    /// What a list shows in the label's place, such as a state as its chip. The label still names
+    /// the option, is searched and says it once it is chosen.
+    pub fn row<E: IntoElement>(mut self, draw: impl Fn() -> E + 'static) -> Self {
+        self.row = Some(LeadPicture(Rc::new(move || draw().into_any_element())));
+        self
+    }
+
+    /// A quiet fact beside or under the label.
+    pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
+        self.detail = Some(detail.into());
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// The label its group stands under; options of one group follow each other.
+    pub fn group(mut self, label: impl Into<SharedString>) -> Self {
+        self.group = Some(label.into());
+        self
+    }
+
+    /// Stands apart under a rule, without a group's name.
+    pub fn apart(mut self) -> Self {
+        self.rule = true;
+        self
+    }
+}
+
+/// An option whose value is its label.
+impl<S: Into<SharedString>> From<S> for SelectOption {
+    fn from(label: S) -> Self {
+        let label = label.into();
+        Self::new(label.clone(), label)
+    }
+}
+
+/// A theme's sample: its ground, ink, primary and third chart color, whatever the page wears.
+/// `None` draws the empty dashed box.
+#[derive(IntoElement)]
+pub struct ThemeSwatch(pub Option<SharedString>);
+
+impl RenderOnce for ThemeSwatch {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = tokens(window, cx);
+        let base = row()
+            .flex_none()
+            .w(px(28.0))
+            .h(px(16.0))
+            .justify_center()
+            .gap(px(2.0))
+            .border_1()
+            .rounded(t.length("radius-sm"));
+        match self.0.and_then(|name| swatch(&name, t.dark)) {
+            Some(sample) => base
+                .bg(sample.ground)
+                .border_color(sample.edge)
+                .children(sample.dots.map(|color| crate::dot(px(6.0), color))),
+            None => base.border_dashed().border_color(t.color("border-strong")),
+        }
+    }
+}
+
+pub(crate) fn draw_lead(lead: &Lead, ink: Option<gpui::Hsla>) -> Option<AnyElement> {
+    Some(match lead {
+        Lead::None => return None,
+        Lead::Icon(icon) => icon.size(px(16.0)).ink(ink).into_any_element(),
+        Lead::Dot(color) => crate::dot(px(8.0), *color).into_any_element(),
+        Lead::Theme(name) => ThemeSwatch(Some(name.clone())).into_any_element(),
+        Lead::NoTheme => ThemeSwatch(None).into_any_element(),
+        Lead::Picture(LeadPicture(draw)) => draw(),
+    })
+}
+
+/// How a list writes its options.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct RowLook {
+    pub below: bool,
+    pub codes: bool,
+    pub mono: bool,
+    /// A box to tick before each, for a list several are chosen from.
+    pub ticks: bool,
+    /// The labels as small as the control they are chosen in.
+    pub small: bool,
+}
+
+/// The option at `at` as a row of a list, without what a press or the pointer does.
+pub(crate) fn option_row(
+    at: usize,
+    option: &SelectOption,
+    lit: bool,
+    chosen: bool,
+    look: RowLook,
+    t: &Tokens,
+) -> Stateful<Div> {
+    let paint = |state: &str, piece: &str| t.paint(&format!("select.base.{state}.{piece}"));
+    let state = if lit { "highlighted" } else { "rest" };
+    let detail = option.detail.clone().map(|words| {
+        div()
+            .flex_none()
+            .text_role(t, TextRole::Help)
+            .when(look.codes, |d| d.code_role(t, TextRole::Help))
+            .paint(paint(state, "detail"))
+            .child(words)
+    });
+    let (under, beside) = if look.below { (detail, None) } else { (None, detail) };
+    row()
+        .id(("option", at))
+        .role(Role::ListBoxOption)
+        .aria_label(option.label.clone())
+        .aria_selected(chosen)
+        .relative()
+        .flex_none()
+        .min_h(t.target(t.density("control")))
+        .gap(px(8.0))
+        .pl(px(if look.ticks { 8.0 } else { 6.0 }))
+        .pr(px(if look.ticks { 8.0 } else { 32.0 }))
+        .py(px(2.0))
+        .rounded(t.length("radius-md"))
+        .text_role(t, if look.small { TextRole::Help } else { TextRole::Body })
+        .when(look.mono, |r| r.code_role(t, TextRole::Body))
+        .paint(paint(if option.disabled { "disabled" } else { state }, "row"))
+        .when(!option.disabled, |r| r.cursor_pointer())
+        .when(look.ticks, |r| r.child(tick(chosen, t)))
+        .children(draw_lead(&option.lead, paint(state, "lead").ink))
+        .child(
+            col()
+                .when(!look.codes, |l| l.flex_1())
+                .min_w_0()
+                .child(match &option.row {
+                    Some(LeadPicture(draw)) => row().child(draw()),
+                    None => div().truncate().child(option.label.clone()),
+                })
+                .children(under),
+        )
+        .children(beside)
+        .when(chosen && !look.ticks, |r| {
+            r.child(
+                row()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .right(px(8.0))
+                    .child(icons::CHECK.size(px(16.0))),
+            )
+        })
+        .child(probe(option.label.clone()))
+}
+
+/// A checkbox as a picture: the row around it is what is pressed.
+fn tick(on: bool, t: &Tokens) -> Div {
+    let state = if on { "checked" } else { "rest" };
+    row()
+        .flex_none()
+        .justify_center()
+        .size(px(16.0))
+        .border_1()
+        .rounded(t.radius("sm"))
+        .paint(t.paint(&format!("checkbox-field.base.{state}.box")))
+        .when(on, |el| el.child(icons::CHECK.size(px(14.0))))
+}
+
+type Pick = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
+
+/// A list longer than this draws only the rows in view.
+const LONG: usize = 200;
+
+/// How many letters an option's words take, by which the widest is found.
+pub(crate) fn letters(option: &SelectOption) -> usize {
+    let detail = option.detail.as_ref().map_or(0, |detail| detail.chars().count());
+    option.label.chars().count() + detail
+}
+
+/// The `count` rows of a list, each drawn by `draw`: all of a short one, which is as wide as its
+/// widest row, and of a long one those in view, as wide as `widest`'s words. `reveal` is scrolled
+/// into view.
+pub(crate) fn list_rows(
+    id: &ElementId,
+    count: usize,
+    widest: Option<&SelectOption>,
+    reveal: Option<usize>,
+    scroll: &ScrollHandle,
+    draw: impl Fn(usize) -> AnyElement + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) -> Vec<AnyElement> {
+    if count <= LONG {
+        if let Some(at) = reveal {
+            scroll.scroll_to_item(at);
+        }
+        return (0..count).map(draw).collect();
+    }
+    let t = tokens(window, cx);
+    let tall = t.target(t.density("control"));
+    let heights = window.use_keyed_state((id.clone(), "heights"), cx, |_, _| vec![tall; count]);
+    if heights.read(cx).len() != count {
+        heights.update(cx, |heights, _| *heights = vec![tall; count]);
+    }
+    let known = RowHeights::each(heights.read(cx).iter().copied());
+    let words = widest.map(|option| {
+        div()
+            .flex_none()
+            .h_0()
+            .overflow_hidden()
+            .invisible()
+            .whitespace_nowrap()
+            .px(px(32.0))
+            .text_role(&t, TextRole::Body)
+            .child(format!(
+                "{} {}",
+                option.label,
+                option.detail.clone().unwrap_or_default()
+            ))
+            .into_any_element()
+    });
+    let rows = rows_in_view(known, move |range, _, _, _| range.map(draw).collect())
+        .reveal(reveal, scroll)
+        .measured(move |at, tall, _, cx| {
+            heights.update(cx, |heights, cx| {
+                heights[at] = tall;
+                cx.notify();
+            })
+        });
+    words.into_iter().chain([rows.into_any_element()]).collect()
+}
+
+/// A row of an open list.
+enum Line {
+    Rule,
+    Group(SharedString),
+    Option(usize),
+}
+
+/// The rows of a select, and of what else picks from a list: the arrows, Home, End and typing move
+/// the highlight, Enter, Space or a press picks.
+#[derive(IntoElement)]
+pub struct OptionList {
+    id: ElementId,
+    options: Rc<Vec<SelectOption>>,
+    chosen: Vec<SharedString>,
+    below: bool,
+    codes: bool,
+    mono: bool,
+    small: bool,
+    height: Pixels,
+    focus: Option<FocusHandle>,
+    pick: Pick,
+}
+
+impl OptionList {
+    pub fn new(
+        id: impl Into<ElementId>,
+        options: impl IntoIterator<Item = SelectOption>,
+        pick: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            options: Rc::new(options.into_iter().collect()),
+            chosen: Vec::new(),
+            below: false,
+            codes: false,
+            mono: false,
+            small: false,
+            height: px(320.0),
+            focus: None,
+            pick: Rc::new(pick),
+        }
+    }
+
+    pub fn chosen(mut self, values: impl IntoIterator<Item = SharedString>) -> Self {
+        self.chosen = values.into_iter().collect();
+        self
+    }
+
+    /// The details stand under the labels.
+    pub fn detail_below(mut self, below: bool) -> Self {
+        self.below = below;
+        self
+    }
+
+    /// The details are ids: in the code face, right after the labels.
+    pub fn codes(mut self, codes: bool) -> Self {
+        self.codes = codes;
+        self
+    }
+
+    pub fn mono(mut self, mono: bool) -> Self {
+        self.mono = mono;
+        self
+    }
+
+    /// The options as small as the text of the control they are chosen in.
+    pub fn small(mut self) -> Self {
+        self.small = true;
+        self
+    }
+
+    /// The tallest it grows before it scrolls.
+    pub fn max_height(mut self, height: Pixels) -> Self {
+        self.height = height;
+        self
+    }
+
+    /// What it hears its keys through: the popover's handle.
+    pub fn focus(mut self, focus: FocusHandle) -> Self {
+        self.focus = Some(focus);
+        self
+    }
+}
+
+impl RenderOnce for OptionList {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = tokens(window, cx);
+        let id = self.id;
+        let scroll = scroll_state((id.clone(), "rows"), window, cx);
+        // the rows as they are drawn, group labels and rules between the options
+        let mut lines = Vec::with_capacity(self.options.len());
+        let mut last: Option<&SharedString> = None;
+        for (i, option) in self.options.iter().enumerate() {
+            let new = option.group.as_ref() != last;
+            if (new && i > 0) || (!new && option.rule) {
+                lines.push(Line::Rule);
+            }
+            if new {
+                last = option.group.as_ref();
+                lines.extend(last.cloned().map(Line::Group));
+            }
+            lines.push(Line::Option(i));
+        }
+
+        let start = self.options.iter().position(|o| self.chosen.contains(&o.value));
+        let highlight = window.use_keyed_state((id.clone(), "highlight"), cx, |_, _| Highlight::standing(start));
+        // options taken away since: a highlight past the last stands nowhere
+        let count = self.options.len();
+        if highlight.read(cx).at.is_some_and(|at| at >= count) {
+            highlight.update(cx, |h, _| h.at = None);
+        }
+        let (at, moved) = highlight.update(cx, |h, _| (h.at, std::mem::take(&mut h.moved)));
+        let drawn = lines.len();
+        let reveal = at.filter(|_| moved);
+        let reveal = reveal.and_then(|at| {
+            lines
+                .iter()
+                .position(|line| matches!(line, Line::Option(i) if *i == at))
+        });
+
+        let keys = {
+            let (options, pick, highlight) = (self.options.clone(), self.pick.clone(), highlight.clone());
+            move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
+                let takes: Vec<bool> = options.iter().map(|o| !o.disabled).collect();
+                let key = event.keystroke.key.as_str();
+                let now = cx.background_executor().now();
+                match key {
+                    "enter" | "space" => {
+                        let option = highlight.read(cx).at.and_then(|at| options.get(at));
+                        if let Some(option) = option.filter(|option| !option.disabled) {
+                            let value = option.value.clone();
+                            pick(&value, window, cx);
+                        }
+                    }
+                    "down" | "up" => highlight.update(cx, |h, _| h.step(key == "down", &takes)),
+                    "home" | "end" => highlight.update(cx, |h, _| {
+                        h.at = None;
+                        h.step(key == "home", &takes);
+                    }),
+                    _ => match event.keystroke.key_char.as_deref().filter(|c| !c.trim().is_empty()) {
+                        Some(typed) if !event.keystroke.modifiers.modified() => highlight.update(cx, |h, _| {
+                            let words: Vec<Option<&str>> = options
+                                .iter()
+                                .map(|o| (!o.disabled).then_some(o.label.as_ref()))
+                                .collect();
+                            h.type_ahead(typed, &words, now);
+                        }),
+                        _ => return,
+                    },
+                }
+                cx.stop_propagation();
+                highlight.update(cx, |_, cx| cx.notify());
+            }
+        };
+
+        let look = RowLook {
+            below: self.below,
+            codes: self.codes,
+            mono: self.mono,
+            small: self.small,
+            ..Default::default()
+        };
+        let widest = self.options.iter().max_by_key(|option| letters(option)).cloned();
+        let (options, picked, pick, t) = (self.options, self.chosen, self.pick, t.clone());
+        let draw = move |place: usize| {
+            let paint = |piece: &str| t.paint(&format!("select.base.rest.{piece}"));
+            let i = match &lines[place] {
+                Line::Rule => {
+                    let rule = div().h(px(1.0)).mx(px(-4.0)).paint(paint("separator"));
+                    return div().flex_none().py(px(4.0)).child(rule).into_any_element();
+                }
+                Line::Group(label) => {
+                    return div()
+                        .flex_none()
+                        .px(px(6.0))
+                        .py(px(4.0))
+                        .text_role(&t, TextRole::Help)
+                        .paint(paint("groupLabel"))
+                        .child(label.clone())
+                        .into_any_element();
+                }
+                Line::Option(i) => *i,
+            };
+            let option = &options[i];
+            let lit = at == Some(i) && !option.disabled;
+            let over = highlight.clone();
+            let (pick, value) = (pick.clone(), option.value.clone());
+            option_row(i, option, lit, picked.contains(&option.value), look, &t)
+                .when(!option.disabled, |r| {
+                    r.on_hover(move |on, _, cx| {
+                        over.update(cx, |h, cx| {
+                            if *on && h.at != Some(i) {
+                                h.at = Some(i);
+                                cx.notify();
+                            }
+                        })
+                    })
+                    .on_click(move |_, window, cx| pick(&value, window, cx))
+                })
+                .into_any_element()
+        };
+        let rows = list_rows(&id, drawn, widest.as_ref(), reveal, &scroll, draw, window, cx);
+        col()
+            .id(id.clone())
+            .role(Role::ListBox)
+            .min_h_0()
+            .when_some(self.focus, |l, focus| l.track_focus(&focus))
+            .on_key_down(keys)
+            .child(scroll_area((id, "rows"), window, cx, |area| area.p(px(4.0)).children(rows)).max_h(self.height))
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SelectVariant {
+    #[default]
+    Field,
+    /// A ghost button that shows the chosen value, for a bar or beside a heading.
+    Quiet,
+}
+
+/// The control and its list alone, named by `label`: for a toolbar, a cell or a sentence. In a form
+/// take [`SelectField`], which has the label, help and issues around it, and is busy or required.
+#[derive(IntoElement)]
+pub struct Select {
+    id: ElementId,
+    label: SharedString,
+    options: Vec<SelectOption>,
+    value: Option<SharedString>,
+    placeholder: SharedString,
+    variant: SelectVariant,
+    size: ControlSize,
+    fine: bool,
+    width: Option<Pixels>,
+    full: bool,
+    below: bool,
+    chosen_detail: bool,
+    codes: bool,
+    mono: bool,
+    read_only: bool,
+    disabled: bool,
+    busy: bool,
+    reason: Option<SharedString>,
+    invalid: Option<&'static str>,
+    end: Option<Pixels>,
+    open: Option<bool>,
+    default_open: bool,
+    open_change: Option<OpenChange>,
+    focus: Option<FocusHandle>,
+    change: Option<Pick>,
+    search: Option<(SearchSource<SelectOption>, OptionPick)>,
+    make: Option<Make<SelectOption>>,
+}
+
+type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
+type OptionPick = Rc<dyn Fn(&SelectOption, &mut Window, &mut App)>;
+
+impl Select {
+    pub fn new(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        options: impl IntoIterator<Item = impl Into<SelectOption>>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            options: options.into_iter().map(Into::into).collect(),
+            value: None,
+            placeholder: SharedString::default(),
+            variant: SelectVariant::default(),
+            size: ControlSize::Md,
+            fine: false,
+            width: None,
+            full: false,
+            below: false,
+            chosen_detail: false,
+            codes: false,
+            mono: false,
+            read_only: false,
+            disabled: false,
+            busy: false,
+            reason: None,
+            invalid: None,
+            end: None,
+            open: None,
+            default_open: false,
+            open_change: None,
+            focus: None,
+            change: None,
+            search: None,
+            make: None,
+        }
+    }
+
+    pub fn value(mut self, value: impl Into<Option<SharedString>>) -> Self {
+        self.value = value.into();
+        self
+    }
+
+    pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
+        self.placeholder = words.into();
+        self
+    }
+
+    pub fn quiet(mut self) -> Self {
+        self.variant = SelectVariant::Quiet;
+        self
+    }
+
+    pub fn size(mut self, size: ControlSize) -> Self {
+        self.size = size;
+        self
+    }
+
+    /// Its value in the small text of an inspector's rows.
+    pub fn fine(mut self) -> Self {
+        self.fine = true;
+        self
+    }
+
+    pub fn width(mut self, width: impl Into<Pixels>) -> Self {
+        self.width = Some(width.into());
+        self
+    }
+
+    /// As wide as its container.
+    pub fn full(mut self) -> Self {
+        self.full = true;
+        self
+    }
+
+    /// The details stand under the labels in the list.
+    pub fn detail_below(mut self) -> Self {
+        self.below = true;
+        self
+    }
+
+    /// The chosen option's detail shows in the control too.
+    pub fn chosen_detail(mut self) -> Self {
+        self.chosen_detail = true;
+        self
+    }
+
+    /// The details are ids: in the code face right after the labels, in the control too.
+    pub fn codes(mut self) -> Self {
+        self.codes = true;
+        self.chosen_detail = true;
+        self
+    }
+
+    pub fn mono(mut self) -> Self {
+        self.mono = true;
+        self
+    }
+
+    /// Its list opens to look through; nothing in it can be chosen.
+    pub fn read_only(mut self, read_only: bool) -> Self {
+        self.read_only = read_only;
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// Why it cannot be used now, said in its tooltip; it stays in the tab order.
+    pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
+        self.reason = reason.into();
+        self
+    }
+
+    /// Its list open or shut as the app says; pair it with [`Select::on_open_change`].
+    pub fn open(mut self, open: bool) -> Self {
+        self.open = Some(open);
+        self
+    }
+
+    pub fn default_open(mut self, open: bool) -> Self {
+        self.default_open = open;
+        self
+    }
+
+    pub fn on_open_change(mut self, change: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
+        self.open_change = Some(Rc::new(change));
+        self
+    }
+
+    pub fn on_change(mut self, change: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
+        self.change = Some(Rc::new(change));
+        self
+    }
+
+    /// The list is searched: over options held here, or asked of the app as the search is typed.
+    /// `change` hears the option picked in place of [`Select::on_change`].
+    pub fn search(
+        mut self,
+        source: SearchSource<SelectOption>,
+        change: impl Fn(&SelectOption, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.search = Some((source, Rc::new(change)));
+        self
+    }
+
+    /// Offers, in a searched list, to make what is typed where no option is called that; `change` of
+    /// [`Select::search`] is told the option made. Shutting the list first leaves it unchosen.
+    pub fn on_create(
+        mut self,
+        make: impl Fn(&SharedString, &mut App) -> Task<gpui::Result<SelectOption>> + 'static,
+    ) -> Self {
+        self.make = Some(Rc::new(make));
+        self
+    }
+
+    /// The chosen option itself, for a searched list that may not have it.
+    pub fn chosen(mut self, option: impl Into<Option<SelectOption>>) -> Self {
+        let option = option.into();
+        self.value = option.as_ref().map(|option| option.value.clone());
+        self.options.extend(option);
+        self
+    }
+
+    /// Shut and colored as `field` is, with room for its issue mark after the chevron.
+    pub(crate) fn held_by(mut self, field: &Field, focus: FocusHandle) -> Self {
+        self.disabled = field.disabled;
+        self.busy = field.busy;
+        self.reason = field.reason.clone();
+        self.invalid = field.tone().map(|tone| match tone {
+            crate::IssueTone::Critical => "critical",
+            crate::IssueTone::Warning => "warning",
+        });
+        self.end = Some(field.end_pad(px(8.0)));
+        self.focus = Some(focus);
+        self
+    }
+}
+
+impl RenderOnce for Select {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = tokens(window, cx);
+        let kind = match self.variant {
+            SelectVariant::Field => "field",
+            SelectVariant::Quiet => "quiet",
+        };
+        let field = self.variant == SelectVariant::Field;
+        let shut = self.disabled || self.busy || self.reason.is_some();
+        let chosen = self
+            .value
+            .as_ref()
+            .and_then(|value| self.options.iter().find(|o| o.value == *value))
+            .cloned();
+        let own = focus(self.id.clone(), window, cx);
+        let handle = self.focus.unwrap_or(own.handle);
+        let visible = handle.is_focused(window) && window.last_input_was_keyboard();
+        let list = popover_state(self.id.clone(), window, cx);
+        let open = self.open.unwrap_or(list.is_open(cx)) && !shut;
+
+        let paint = |state: &str| t.paint(&format!("select.{kind}.{state}.container"));
+        let state = match (self.invalid.is_some(), visible, open) {
+            (true, true, _) => "invalid+focus",
+            (true, false, _) => "invalid",
+            (_, _, true) => "open",
+            (_, true, _) => "focus",
+            _ if chosen.is_none() => "placeholder",
+            _ => "rest",
+        };
+        let mut look = paint(state);
+        if chosen.is_none() {
+            look.ink = paint("placeholder").ink;
+        }
+        if self.invalid == Some("warning") {
+            let warning = t.paint(if visible {
+                "text-field.base.warning+focus.control"
+            } else {
+                "text-field.base.warning.control"
+            });
+            look.edge = warning.edge;
+            look.ring = warning.ring;
+        }
+        let hover = paint("hover");
+        let height = t.target(self.size.height(&t));
+        let radius = if is_round(cx) {
+            height / 2.0
+        } else {
+            self.size.radius(&t)
+        };
+        let (pad, pad_end) = if field { (px(10.0), px(8.0)) } else { (px(8.0), px(6.0)) };
+        let chevron = t.paint("select.base.rest.chevron").ink;
+        let name: SharedString = match &chosen {
+            Some(option) => format!("{}, {}", self.label, option.label).into(),
+            None => self.label.clone(),
+        };
+
+        let value = match &chosen {
+            Some(option) => row()
+                .flex_1()
+                .min_w_0()
+                .gap(px(8.0))
+                .children(draw_lead(&option.lead, t.paint("select.base.rest.lead").ink))
+                .child(div().min_w_0().truncate().child(option.label.clone()))
+                .children(option.detail.clone().filter(|_| self.chosen_detail).map(|words| {
+                    div()
+                        .flex_none()
+                        .text_role(&t, TextRole::Help)
+                        .when(self.codes, |d| d.code_role(&t, TextRole::Help))
+                        .paint(t.paint("select.base.rest.detail"))
+                        .child(words)
+                })),
+            None => row()
+                .flex_1()
+                .min_w_0()
+                .child(div().truncate().child(self.placeholder.clone())),
+        };
+        let trigger = row()
+            .id(self.id.clone())
+            .role(Role::ComboBox)
+            .aria_label(name)
+            .aria_expanded(open)
+            .relative()
+            .h(height)
+            .when(self.full, |c| c.w_full())
+            .when_some(self.width, |c, width| c.w(width))
+            .when(!self.full, |c| c.flex_none().max_w_full())
+            .pl(pad)
+            .pr(self.end.unwrap_or(pad_end))
+            .gap(px(6.0))
+            .border_1()
+            .rounded(radius)
+            .text_role(
+                &t,
+                match field {
+                    true if self.fine && !t.phone => TextRole::Xs,
+                    true => TextRole::Body,
+                    false => TextRole::Action,
+                },
+            )
+            .when(self.mono, |c| c.code_role(&t, TextRole::Body))
+            .paint(look)
+            .child(value)
+            .child(icons::CHEVRON_DOWN.size(px(16.0)).ink(chevron))
+            .when_some(look.ring, |c, (color, width)| c.child(halo(color, width, radius)))
+            .when(!self.disabled, |c| c.track_focus(&handle.tab_stop(true)))
+            .when(shut, |c| c.opacity(t.number("disabled-opacity")).cursor_not_allowed())
+            .when(!shut, |c| {
+                c.cursor_pointer().hover(|c| if open { c } else { c.paint(hover) })
+            })
+            .child(probe(self.label.clone()));
+
+        if let Some(reason) = self.reason {
+            return Tooltip::new(reason)
+                .on((self.id, "why"), visible, trigger, window, cx)
+                .into_any_element();
+        }
+        // busy, it keeps the focus and takes no choice
+        if self.disabled || self.busy {
+            return trigger.into_any_element();
+        }
+
+        let place = Place::new(Side::Bottom, Align::Start);
+        let options = Rc::new(self.options);
+        let (value, change) = (self.value, self.change);
+        let takes = !self.read_only;
+        let (search, make) = (self.search, self.make);
+        let searched = search.is_some();
+        let (below, codes, mono, full) = (self.below, self.codes, self.mono, self.full);
+        let typing = window.use_keyed_state((self.id.clone(), "typing"), cx, |_, _| Highlight::default());
+        let typed = {
+            let (options, value, change) = (options.clone(), value.clone(), change.clone());
+            move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| -> bool {
+                let Some(letter) = event.keystroke.key_char.as_deref().filter(|c| !c.trim().is_empty()) else {
+                    return false;
+                };
+                if event.keystroke.modifiers.modified() || !takes || searched {
+                    return false;
+                }
+                let words: Vec<Option<&str>> = options
+                    .iter()
+                    .map(|o| (!o.disabled).then_some(o.label.as_ref()))
+                    .collect();
+                let now = cx.background_executor().now();
+                let at = typing.update(cx, |typing, _| {
+                    typing.at = value.as_ref().and_then(|v| options.iter().position(|o| o.value == *v));
+                    typing.type_ahead(letter, &words, now);
+                    typing.at
+                });
+                if let (Some(at), Some(change)) = (at, &change)
+                    && Some(&options[at].value) != value.as_ref()
+                {
+                    change(&options[at].value.clone(), window, cx);
+                }
+                true
+            }
+        };
+        let part = self.id.clone();
+        let popover = Popover::new(self.id)
+            .held_by(&list)
+            .place(place)
+            .default_open(self.default_open)
+            .when_some(self.open, Popover::open)
+            .when_some(self.open_change, |list, change| {
+                list.on_open_change(move |open, window, cx| change(open, window, cx))
+            })
+            .trigger(move |list, _, _| {
+                let keys = list.clone();
+                div()
+                    .when(full, |d| d.w_full())
+                    .min_w_0()
+                    .child(trigger.on_click(list.toggles()))
+                    .on_key_down(move |event: &KeyDownEvent, window, cx| {
+                        if keys.is_open(cx) {
+                            return;
+                        }
+                        if matches!(event.keystroke.key.as_str(), "down" | "up") {
+                            cx.stop_propagation();
+                            keys.show(window, cx);
+                        } else if typed(event, window, cx) {
+                            cx.stop_propagation();
+                        }
+                    })
+            })
+            .content(move |list, room: &Room, window, cx| {
+                let t = tokens(window, cx);
+                let shut = list.clone();
+                let look = RowLook {
+                    below,
+                    codes,
+                    mono,
+                    ..Default::default()
+                };
+                let height = room.height(&place).min(px(384.0));
+                let popup = popup_surface(&t).max_w(room.window.width - px(32.0));
+                if let Some((source, change)) = search {
+                    let held = value.clone();
+                    let pick = move |option: &SelectOption, window: &mut Window, cx: &mut App| {
+                        shut.hide(window, cx);
+                        if takes && held.as_ref() != Some(&option.value) {
+                            change(option, window, cx);
+                        }
+                    };
+                    return popup.min_w(room.trigger.size.width.max(px(288.0))).child(
+                        SearchList::new((part, "search"), source, pick)
+                            .chosen(value)
+                            .look(look)
+                            .max_height(height)
+                            .when_some(make, |list, make| list.on_create(move |text, cx| make(text, cx))),
+                    );
+                }
+                let held = value.clone();
+                let pick = move |picked: &SharedString, window: &mut Window, cx: &mut App| {
+                    shut.hide(window, cx);
+                    if let Some(change) = change.as_ref().filter(|_| takes && held.as_ref() != Some(picked)) {
+                        change(picked, window, cx);
+                    }
+                };
+                popup.min_w(room.trigger.size.width.max(px(144.0))).child(
+                    OptionList::new((part, "options"), options.iter().cloned(), pick)
+                        .chosen(value)
+                        .detail_below(below)
+                        .codes(codes)
+                        .mono(mono)
+                        .max_height(height)
+                        .focus(list.focus_handle(cx)),
+                )
+            });
+        if full {
+            div().w_full().min_w_0().child(popover).into_any_element()
+        } else {
+            popover.into_any_element()
+        }
+    }
+}
+
+/// A [`Select`] in a field: its label, help and issues around it, as wide as the field.
+#[derive(IntoElement)]
+pub struct SelectField {
+    field: Field,
+    select: Select,
+}
+
+impl Fielded for SelectField {
+    fn field_mut(&mut self) -> &mut Field {
+        &mut self.field
+    }
+}
+
+impl SelectField {
+    pub fn new(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        options: impl IntoIterator<Item = impl Into<SelectOption>>,
+    ) -> Self {
+        let (id, label) = (id.into(), label.into());
+        Self {
+            select: Select::new((id.clone(), "select"), label.clone(), options).full(),
+            field: Field::new(id, label),
+        }
+    }
+
+    pub fn value(mut self, value: impl Into<Option<SharedString>>) -> Self {
+        self.select = self.select.value(value);
+        self
+    }
+
+    pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
+        self.select = self.select.placeholder(words);
+        self
+    }
+
+    pub fn detail_below(mut self) -> Self {
+        self.select = self.select.detail_below();
+        self
+    }
+
+    pub fn chosen_detail(mut self) -> Self {
+        self.select = self.select.chosen_detail();
+        self
+    }
+
+    pub fn codes(mut self) -> Self {
+        self.select = self.select.codes();
+        self
+    }
+
+    pub fn mono(mut self) -> Self {
+        self.select = self.select.mono();
+        self
+    }
+
+    pub fn read_only(mut self, read_only: bool) -> Self {
+        self.select = self.select.read_only(read_only);
+        self
+    }
+
+    pub fn default_open(mut self, open: bool) -> Self {
+        self.select = self.select.default_open(open);
+        self
+    }
+
+    /// As [`Select::open`].
+    pub fn open(mut self, open: bool) -> Self {
+        self.select = self.select.open(open);
+        self
+    }
+
+    pub fn on_open_change(mut self, change: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
+        self.select = self.select.on_open_change(change);
+        self
+    }
+
+    pub fn on_change(mut self, change: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
+        self.select = self.select.on_change(change);
+        self
+    }
+
+    /// As [`Select::search`].
+    pub fn search(
+        mut self,
+        source: SearchSource<SelectOption>,
+        change: impl Fn(&SelectOption, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.select = self.select.search(source, change);
+        self
+    }
+
+    /// As [`Select::on_create`].
+    pub fn on_create(
+        mut self,
+        make: impl Fn(&SharedString, &mut App) -> Task<gpui::Result<SelectOption>> + 'static,
+    ) -> Self {
+        self.select = self.select.on_create(make);
+        self
+    }
+
+    /// As [`Select::chosen`].
+    pub fn chosen(mut self, option: impl Into<Option<SelectOption>>) -> Self {
+        self.select = self.select.chosen(option);
+        self
+    }
+}
+
+impl RenderOnce for SelectField {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let Self { field, select } = self;
+        let focus = focus((field.id.clone(), "control"), window, cx).handle;
+        let control = div().relative().w_full().child(select.held_by(&field, focus.clone()));
+        field.frame(control, Some(focus), window, cx)
+    }
+}

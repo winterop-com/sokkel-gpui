@@ -1,0 +1,26 @@
+# Third-party notices
+
+What this repository carries of others' work. The crates it builds on (gpui, gpui_platform and gpui-base,
+Apache-2.0, and theirs) come from crates.io under their own licenses.
+
+- IBM Plex Sans and IBM Plex Mono, Copyright 2019 IBM Corp., under the SIL Open Font License 1.1:
+  `crates/core/assets/fonts/IBMPlexSans-OFL.txt` and `IBMPlexMono-OFL.txt`. `scripts/fonts.py` cuts static
+  faces from the files `@fontsource-variable/ibm-plex-sans` and `@fontsource/ibm-plex-mono` ship and names them
+  Sokkel Sans and Sokkel Mono, since "Plex" is a reserved font name.
+- Lucide icons (`crates/core/assets/lucide.tsv`), as lucide-react 1.94.0 ships them, under the ISC license,
+  Copyright (c) Lucide Contributors; parts of them from Feather, Copyright (c) Cole Bemis, under the MIT license.
+- The emoji list (`crates/core/data/emoji-en.json`): the English names, keywords, groups and skin tones of
+  `emojibase-data` 18.0.0, trimmed by sokkel-ui's `scripts/emoji-data.ts`, Copyright (c) 2017-2019 Miles Johnson,
+  under the MIT license. Derived from the Unicode emoji data files and the Unicode CLDR annotations, Copyright (c)
+  1991-2026 Unicode, Inc., under the Unicode License v3 (https://www.unicode.org/license.txt).
+- cmdk 1.1.1's command score, Copyright (c) 2022 Paco Coursey, under the MIT license: ported to Rust in
+  `crates/core/src/widgets/frame/palette/score.rs`.
+- d3-force 3.0.1 and d3-quadtree 3.0.2, Copyright 2010-2026 Mike Bostock, under the ISC license: ported to Rust in
+  `crates/graph/src/force.rs` (the simulation, its link, many-body, collide and centering forces, its seeded random
+  source, and the quadtree they search), which lays `NetworkGraph` out.
+- The JSON Schema 2020-12 meta-schema (`crates/core/tokens/json-schema-2020-12.json`), flattened as sokkel-ui's
+  `json-schema.ts` does, Copyright (c) 2022 JSON Schema Specification Authors, under the BSD 3-Clause License.
+- Basemap previews and the world's outlines (`crates/maps/assets`), and the storybook's coast
+  (`examples/storybook/fixtures/north-sea.json`, Natural Earth): OpenFreeMap, OpenMapTiles and OpenStreetMap
+  contributors (Open Database License 1.0), NASA's Blue Marble and Natural Earth (public domain). The whole notice is
+  `crates/maps/assets/NOTICE.md`.

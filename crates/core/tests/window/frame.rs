@@ -1,0 +1,438 @@
+use std::time::Duration;
+
+use gpui::{SharedString, div, prelude::*, px};
+use sokkel_gpui::{
+    Button, CommandPalette, DialogClose, Moved, Notice, NotificationInbox, PaletteCommand, PaletteGroup, PaneTab,
+    PaneTabs, Rail, RailBody, RailEntry, RailGroup, RefreshControl, Setting, SettingsDialog, SettingsGroup,
+    SettingsSection, Shell, SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col, scroll_area, tour_target,
+};
+
+use crate::{
+    Test,
+    play::{Play, put},
+};
+
+pub const TESTS: &[Test] = &[
+    ("Enter runs the best match", best_match),
+    ("Escape closes the settings from their search", settings_escape),
+    ("Enter chooses a tab once", tab_once),
+    ("a tour's target takes a press", tour_target_pressed),
+    ("a panel in the shell keeps the width dragged", shell_panel),
+    ("closing a toast by mouse leaves the focus", toast_focus),
+    ("a place gone to brings the body back", rail_body),
+    ("Alt and an arrow on a child leaves the parent", child_moves),
+    ("a column keeps its width through a narrow window", column_width),
+    ("each tab keeps its own scroll", tab_scroll),
+    ("a tick while refreshing is dropped", dropped_tick),
+    ("a tab closed leaves the focus to the one shown", closed_tab),
+    ("the shell takes the focus of what went", focus_home),
+    ("a tour scrolls to its target", tour_scrolls),
+    ("a panel folded leaves the focus on its toggle", folded_panel),
+    ("a column folded leaves the focus on its edge", folded_column),
+    ("a toast swiped far enough closes", swiped_toast),
+    ("notices all read leave the focus in the inbox", read_inbox),
+];
+
+type Log = Vec<String>;
+
+fn say<E: ?Sized>(
+    cx: &gpui::Context<crate::play::Page<Log>>,
+    words: &'static str,
+) -> impl Fn(&E, &mut gpui::Window, &mut gpui::App) + 'static {
+    put(cx, move |held: &mut Log, _: &E| held.push(words.to_owned()))
+}
+
+fn best_match() {
+    let mut play = Play::new((800.0, 620.0), Log::new(), |_, _, cx| {
+        let run = |id: &'static str, label: &'static str| {
+            let ran = say::<()>(cx, id);
+            PaletteCommand::new(id, label, move |window, cx| ran(&(), window, cx))
+        };
+        let commands = [
+            run("stations", "Go to stations"),
+            run("alerts", "Alerts"),
+            run("st", "Station"),
+        ];
+        CommandPalette::new("palette", [PaletteGroup::new("Go to", commands)]).into_any_element()
+    });
+    play.stage.keys("down");
+    play.stage.keys("up");
+    play.stage.type_text("station");
+    play.stage.keys("enter");
+    assert_eq!(play.held(), ["st"]);
+}
+
+fn settings_escape() {
+    let mut play = Play::new((800.0, 620.0), Log::new(), |_, _, cx| {
+        let section = SettingsSection::new("general", "General", [Setting::new("Start page", div())]);
+        SettingsDialog::new("settings", [SettingsGroup::new(None, [section])])
+            .on_close(say::<DialogClose>(cx, "closed"))
+            .into_any_element()
+    });
+    play.stage.type_text("start");
+    play.stage.keys("escape");
+    assert!(play.held().is_empty(), "the first clears the search");
+    play.stage.keys("escape");
+    assert_eq!(play.held(), ["closed"]);
+}
+
+fn tab_once() {
+    let mut play = Play::new((500.0, 300.0), Log::new(), |_, _, cx| {
+        let tabs = [PaneTab::new("log", "Log"), PaneTab::new("facts", "Facts")];
+        PaneTabs::new("tabs", tabs)
+            .on_change(put(cx, |held: &mut Log, id: &SharedString| held.push(id.to_string())))
+            .into_any_element()
+    });
+    play.stage.keys("tab right enter");
+    assert_eq!(play.held(), ["facts"]);
+    play.stage.keys("left space");
+    assert_eq!(play.held(), ["facts", "log"]);
+}
+
+fn tour_target_pressed() {
+    let mut play = Play::new((800.0, 500.0), Log::new(), |_, _, cx| {
+        col()
+            .items_start()
+            .gap(px(40.0))
+            .child(
+                div()
+                    .relative()
+                    .child(Button::new("run", "Run").on_click(say(cx, "run")))
+                    .child(tour_target("run")),
+            )
+            .child(Button::new("stop", "Stop").on_click(say(cx, "stop")))
+            .child(Tour::new(
+                "tour",
+                [TourStep::new("Run a job", "Press it.").target("run").interactive()],
+            ))
+            .into_any_element()
+    });
+    play.stage.click("Stop");
+    assert!(play.held().is_empty(), "the rest of the page takes none");
+    play.stage.click("Run");
+    assert_eq!(play.held(), ["run"]);
+}
+
+/// In a scroller in a scroller, both have to move.
+fn tour_scrolls() {
+    let mut play = Play::new((800.0, 500.0), 0, |step, window, cx| {
+        let tall = |id: &'static str| div().flex_none().h(px(900.0)).child(id);
+        let inner = scroll_area("inner", window, cx, |area| {
+            area.child(tall("above")).child(
+                div()
+                    .relative()
+                    .flex_none()
+                    .child(Button::new("run", "Run"))
+                    .child(tour_target("run")),
+            )
+        });
+        let steps = [
+            TourStep::new("Jobs", "All of them."),
+            TourStep::new("Run a job", "Press it.").target("run"),
+        ];
+        div()
+            .size_full()
+            .flex()
+            .child(
+                scroll_area("outer", window, cx, |area| {
+                    area.child(tall("over")).child(inner.h(px(300.0)).flex_none())
+                })
+                .size_full(),
+            )
+            .child(Tour::new("tour", steps).step(*step))
+            .into_any_element()
+    });
+    let seen = |play: &mut Play<usize>| play.stage.find("Run");
+    assert!(seen(&mut play).top() > px(500.0));
+    play.set(|step| *step = 1);
+    play.stage.advance(Duration::from_millis(16));
+    let run = seen(&mut play);
+    assert!(run.top() >= px(0.0) && run.bottom() <= px(500.0), "{run:?}");
+}
+
+fn folded_panel() {
+    let mut play = Play::new((1300.0, 700.0), true, |open, _, cx| {
+        let tab = PaneTab::new("facts", "Facts").content(Button::new("copy", "Copy"));
+        div()
+            .absolute()
+            .inset_0()
+            .child(
+                Shell::new("shell")
+                    .panel(SidePanel::new("panel", [tab]))
+                    .panel_open(*open)
+                    .on_panel_open_change(put(cx, |held: &mut bool, open: &bool| *held = *open))
+                    .child("Runs"),
+            )
+            .into_any_element()
+    });
+    play.stage.click("Copy");
+    play.set(|open| *open = false);
+    play.stage.keys("enter");
+    assert!(play.held(), "the toggle has the focus and opens it again");
+}
+
+fn folded_column() {
+    let mut play = Play::new((1100.0, 500.0), true, |open, _, cx| {
+        let column = SubNav::new("column")
+            .title("Jobs")
+            .from(SubNavFrom::Always)
+            .open(*open)
+            .on_open_change(put(cx, |held: &mut bool, open: &bool| *held = *open))
+            .child(Button::new("job", "nightly-export"));
+        div().flex().h(px(400.0)).child(column).into_any_element()
+    });
+    play.stage.click("nightly-export");
+    play.set(|open| *open = false);
+    play.stage.keys("enter");
+    assert!(play.held(), "the edge has the focus and opens it again");
+}
+
+fn swiped_toast() {
+    let mut play = Play::new((800.0, 500.0), Log::new(), |_, _, _| {
+        sokkel_gpui::Toaster::new().into_any_element()
+    });
+    let show = |play: &mut Play<Log>, title: &'static str| {
+        play.stage
+            .update(|window, cx| Toast::new(title).timeout(Duration::ZERO).show(window, cx));
+        play.stage.find(title).center()
+    };
+    let gone = |play: &mut Play<Log>| {
+        play.stage.advance(Duration::from_millis(600));
+        !play.stage.has("Saved")
+    };
+    for way in [gpui::point(px(80.0), px(4.0)), gpui::point(px(4.0), px(80.0))] {
+        let at = show(&mut play, "Saved");
+        play.stage.drag(at, at + gpui::point(px(20.0), px(0.0)));
+        assert!(!gone(&mut play), "short of it it springs back");
+        assert_eq!(play.stage.find("Saved").center(), at);
+        play.stage.drag(at, at - way);
+        assert!(!gone(&mut play), "it goes neither up nor toward the start");
+        play.stage.drag(at, at + way);
+        assert!(gone(&mut play));
+    }
+}
+
+fn read_inbox() {
+    let mut play = Play::new((800.0, 500.0), true, |unread, _, cx| {
+        let notice = Notice::new("late", "Late", "3 min ago").unread(*unread);
+        NotificationInbox::new("inbox", [notice])
+            .default_open(true)
+            .on_open(|_, _, _| {})
+            .on_mark_all_read(put(cx, |held: &mut bool, _: &gpui::ClickEvent| *held = false))
+            .into_any_element()
+    });
+    play.stage.click("Mark all as read");
+    assert!(!play.held());
+    assert!(play.stage.has("Late"), "{:?}", play.stage.names());
+    play.stage.keys("escape");
+    assert!(!play.stage.has("Late"), "Escape is heard there");
+}
+
+fn shell_panel() {
+    let mut play = Play::new((1300.0, 700.0), Log::new(), |_, _, _| {
+        div()
+            .absolute()
+            .inset_0()
+            .child(
+                Shell::new("shell")
+                    .panel(SidePanel::new("panel", [PaneTab::new("facts", "Facts")]))
+                    .child("Runs"),
+            )
+            .into_any_element()
+    });
+    let panel = play.stage.find("Facts panel");
+    let edge = gpui::point(panel.left(), panel.center().y);
+    play.stage.drag(edge, edge - gpui::point(px(80.0), px(0.0)));
+    play.stage.move_to(gpui::point(px(300.0), px(300.0)));
+    let wider = play.stage.find("Facts panel");
+    assert_eq!(wider.size.width, panel.size.width + px(80.0));
+    assert_eq!(wider.right(), panel.right(), "it stays inside the window");
+}
+
+fn toast_focus() {
+    let mut play = Play::new((800.0, 500.0), Log::new(), |_, _, cx| {
+        col()
+            .child(Button::new("one", "One").on_click(say(cx, "one")))
+            .child(sokkel_gpui::Toaster::new())
+            .into_any_element()
+    });
+    play.stage.keys("tab");
+    for title in ["First", "Second"] {
+        play.stage.update(|window, cx| {
+            Toast::new(title).timeout(Duration::from_secs(5)).show(window, cx);
+        });
+    }
+    play.stage.hover("Second");
+    let second = play.stage.find("Second").center().y;
+    let mut closes = play.stage.names();
+    closes.retain(|(name, _)| name == "Close toast");
+    closes.sort_by_key(|(_, at)| f32::from((at.center().y - second).abs()) as i32);
+    play.stage.press_at(closes[0].1.center(), 1);
+    play.stage.move_to(gpui::point(px(5.0), px(300.0)));
+    play.stage.keys("enter");
+    assert_eq!(play.held(), ["one"], "the focus is where it was");
+    play.stage.advance(Duration::from_secs(1));
+    play.stage.advance(Duration::from_secs(5));
+    play.stage.advance(Duration::from_secs(1));
+    assert!(
+        !play.stage.has("First") && !play.stage.has("Second"),
+        "their time runs on"
+    );
+}
+
+fn rail_body() {
+    let mut play = Play::new((500.0, 500.0), Log::new(), |_, _, cx| {
+        let runs = RailEntry::new("runs", "Runs").on_go(say(cx, "runs"));
+        div()
+            .h(px(460.0))
+            .child(
+                Rail::new("rail", "Tidevann", [RailGroup::new("top", [runs])])
+                    .body(RailBody::new(Button::new("tree", "Tree"))),
+            )
+            .into_any_element()
+    });
+    let places = play.stage.names();
+    let back = places
+        .iter()
+        .find(|(name, _)| name.contains("places"))
+        .expect("the way to the places")
+        .0
+        .clone();
+    play.stage.click(&back);
+    play.stage.click("Runs");
+    assert!(play.stage.has("Tree"), "{:?}", play.stage.names());
+}
+
+fn child_moves() {
+    let mut play = Play::new((500.0, 500.0), Log::new(), |_, _, cx| {
+        let child = |id: &'static str| RailEntry::new(id, id).on_go(|_, _, _| {});
+        let parent = RailEntry::new("harbor", "Harbor").entries([child("berths"), child("cranes")]);
+        let group = RailGroup::new(
+            "own",
+            [parent, RailEntry::new("juniper", "Juniper").on_go(|_, _, _| {})],
+        )
+        .on_move(put(cx, |held: &mut Log, step: &Moved| {
+            held.push(format!("{} {} {}", step.id, step.from, step.to))
+        }));
+        div()
+            .h(px(460.0))
+            .child(Rail::new("rail", "Tidevann", [group]).default_unfolded(["harbor"]))
+            .into_any_element()
+    });
+    play.stage.keys("tab tab");
+    play.stage.keys("alt-down");
+    assert!(play.held().is_empty(), "a child has no order here");
+    play.stage.keys("shift-tab alt-down");
+    assert_eq!(play.held(), ["harbor 0 1"]);
+}
+
+fn column_width() {
+    // the window stands still and the width asked for changes
+    let mut play = Play::new((1100.0, 500.0), SubNavFrom::Always, |from, _, _| {
+        div()
+            .flex()
+            .h(px(400.0))
+            .child(
+                SubNav::new("column")
+                    .title("Jobs")
+                    .from(*from)
+                    .child(Button::new("job", "nightly-export")),
+            )
+            .child(sokkel_gpui::probe("page"))
+            .into_any_element()
+    });
+    let edge = play.stage.find("Resize the column");
+    play.stage
+        .drag(edge.center(), edge.center() + gpui::point(px(60.0), px(0.0)));
+    let wide = play.stage.find("Resize the column").left();
+    assert_eq!(wide, edge.left() + px(60.0));
+    play.set(|from| *from = SubNavFrom::Xl);
+    assert!(!play.stage.has("Resize the column"), "no room for it");
+    play.set(|from| *from = SubNavFrom::Always);
+    assert_eq!(play.stage.find("Resize the column").left(), wide);
+}
+
+fn tab_scroll() {
+    let mut play = Play::new((500.0, 300.0), Log::new(), |_, _, _| {
+        let tall = |id: &'static str| {
+            let words = SharedString::from(format!("{id} top"));
+            PaneTab::new(id, id).content(col().h(px(900.0)).flex_none().child(Button::new(id, words)))
+        };
+        div()
+            .h(px(260.0))
+            .w_full()
+            .child(PaneTabs::new("tabs", [tall("log"), tall("facts")]))
+            .into_any_element()
+    });
+    let top = play.stage.find("log top").top();
+    play.stage.scroll(
+        gpui::point(px(200.0), px(200.0)),
+        gpui::point(px(0.0), px(-300.0)),
+        Default::default(),
+    );
+    assert!(play.stage.find("log top").top() < top);
+    play.stage.click("facts");
+    assert_eq!(play.stage.find("facts top").top(), top);
+}
+
+fn dropped_tick() {
+    let mut play = Play::new((500.0, 200.0), (true, 0), |held, _, cx| {
+        RefreshControl::new("refresh")
+            .interval(Duration::from_secs(10))
+            .refreshing(held.0)
+            .on_refresh(put(cx, |held: &mut (bool, usize), _| held.1 += 1))
+            .into_any_element()
+    });
+    play.stage.advance(Duration::from_secs(12));
+    play.set(|held| held.0 = false);
+    assert_eq!(play.held().1, 0, "none is made up for");
+    play.stage.advance(Duration::from_secs(10));
+    assert_eq!(play.held().1, 1);
+}
+
+fn closed_tab() {
+    let tabs = ["log", "facts", "files"].map(str::to_owned).to_vec();
+    let mut play = Play::new((500.0, 300.0), tabs, |held, _, cx| {
+        PaneTabs::new(
+            "tabs",
+            held.iter().map(|id| PaneTab::new(id.clone(), id.clone()).closable()),
+        )
+        .on_remove(put(cx, |held: &mut Log, id: &SharedString| {
+            held.retain(|one| one != id.as_ref())
+        }))
+        .into_any_element()
+    });
+    play.stage.keys("tab delete delete");
+    assert_eq!(play.held(), ["files"]);
+}
+
+/// A shell's own key is heard after what held the focus went from the page.
+fn focus_home() {
+    let mut play = Play::new((1300.0, 700.0), Log::new(), |held, _, cx| {
+        let page = match held.is_empty() {
+            true => Button::new("dismiss", "Dismiss")
+                .on_click(say(cx, "dismissed"))
+                .into_any_element(),
+            false => Button::new("next", "Next").on_click(say(cx, "next")).into_any_element(),
+        };
+        div()
+            .absolute()
+            .inset_0()
+            .child(
+                Shell::new("shell")
+                    .commands([PaletteGroup::new(
+                        "Go to",
+                        [PaletteCommand::new("runs", "Runs", |_, _| {})],
+                    )])
+                    .child(page),
+            )
+            .into_any_element()
+    });
+    play.stage.keys("tab enter");
+    assert_eq!(play.held(), ["dismissed"]);
+    play.stage.keys("tab enter");
+    assert_eq!(play.held(), ["dismissed", "next"], "Tab goes on in the page");
+    play.set(|held| held.clear());
+    play.stage.keys("cmd-k");
+    assert!(play.stage.has("Runs"), "{:?}", play.stage.names());
+}

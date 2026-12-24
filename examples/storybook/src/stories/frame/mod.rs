@@ -1,0 +1,26 @@
+use crate::Story;
+
+mod headers;
+mod notices;
+mod palettes;
+mod panels;
+mod rails;
+mod screens;
+mod servers;
+mod shells;
+mod toasts;
+
+pub fn stories() -> Vec<Story> {
+    [
+        notices::stories(),
+        headers::stories(),
+        palettes::stories(),
+        panels::stories(),
+        rails::stories(),
+        screens::stories(),
+        servers::stories(),
+        shells::stories(),
+        toasts::stories(),
+    ]
+    .concat()
+}

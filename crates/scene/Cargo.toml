@@ -1,0 +1,26 @@
+[package]
+name = "sokkel-gpui-scene"
+description = "A 3D viewport of an app's objects, its tools and the bars over it, for sokkel-gpui."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sokkel-gpui.workspace = true
+gpui.workspace = true
+image.workspace = true
+bytemuck = { version = "1", features = ["derive"] }
+glam = "0.34"
+# the version gpui itself draws with on Linux, so an app holds one
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "metal", "vulkan", "dx12", "wgsl"] }
+
+[dev-dependencies]
+sokkel-gpui-testkit.workspace = true
+
+[[test]]
+name = "turn_time"
+harness = false

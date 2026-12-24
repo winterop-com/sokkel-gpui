@@ -1,0 +1,17 @@
+[package]
+name = "sokkel-gpui-presentation"
+description = "sokkel-ui's decks and slides, and the titles laid over a picture, for gpui."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sokkel-gpui.workspace = true
+gpui.workspace = true
+
+[dev-dependencies]
+sokkel-gpui-testkit.workspace = true

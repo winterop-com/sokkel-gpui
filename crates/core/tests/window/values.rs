@@ -1,0 +1,195 @@
+use gpui::{SharedString, point, prelude::*, px};
+use sokkel_gpui::{
+    Button, ChoiceList, ChoiceOption, Fielded, MoneyChoiceField, NumberField, OneTimeCodeField, Rating, Slider,
+    TagsField, Typed, col,
+};
+
+use crate::{
+    Test,
+    play::{Play, put},
+};
+
+pub const TESTS: &[Test] = &[
+    ("a shut tags field keeps its tags", shut_tags),
+    ("a tag taken away leaves the focus in its field", gone_tag),
+    ("a shut number offers no way past its bounds", shut_number),
+    ("a press on the thumb changes nothing", thumb),
+    ("the option chosen is not chosen again", chosen_again),
+    ("a rating past its stars is still reached", rating),
+    ("a sum set by the app opens Other", other_sum),
+    ("a code typed whole is told once", whole_code),
+    ("a code being checked stands", checked_code),
+];
+
+fn words(tags: &[&'static str]) -> Vec<SharedString> {
+    tags.iter().copied().map(SharedString::from).collect()
+}
+
+fn shut_tags() {
+    let mut play = Play::new((400.0, 200.0), words(&["harbor", "juniper"]), |held, _, cx| {
+        TagsField::new("tags", "Tags")
+            .value(held.clone())
+            .disabled(true)
+            .on_change(put(cx, |held: &mut Vec<SharedString>, tags: &[SharedString]| {
+                *held = tags.to_vec()
+            }))
+            .into_any_element()
+    });
+    play.stage.keys("tab backspace tab backspace");
+    assert_eq!(play.held(), words(&["harbor", "juniper"]));
+}
+
+fn gone_tag() {
+    let mut play = Play::new((400.0, 200.0), words(&["harbor", "juniper"]), |held, _, cx| {
+        col()
+            .child(Button::new("first", "First").on_click(|_, _, _| {}))
+            .child(
+                TagsField::new("tags", "Tags")
+                    .value(held.clone())
+                    .on_change(put(cx, |held: &mut Vec<SharedString>, tags: &[SharedString]| {
+                        *held = tags.to_vec()
+                    })),
+            )
+            .into_any_element()
+    });
+    play.stage.keys("tab tab");
+    play.set(|held| {
+        held.remove(0);
+    });
+    play.stage.type_text("larkspur");
+    play.stage.keys("enter");
+    assert_eq!(play.held(), words(&["juniper", "larkspur"]));
+}
+
+fn shut_number() {
+    let mut play = Play::new((400.0, 200.0), Some(9.0), |held, _, cx| {
+        NumberField::new("count", "Count")
+            .max(3.0)
+            .value(*held)
+            .disabled(true)
+            .on_change(put(cx, |held: &mut Option<f64>, value| *held = *value))
+            .into_any_element()
+    });
+    let mark = play
+        .stage
+        .names()
+        .into_iter()
+        .map(|(name, _)| name)
+        .find(|name| name != "Count");
+    play.stage.click(&mark.expect("the mark"));
+    let names = play.stage.names();
+    assert!(!names.iter().any(|(name, _)| name == "Use 3"), "{names:?}");
+    assert_eq!(play.held(), Some(9.0));
+}
+
+fn thumb() {
+    let mut play = Play::new((240.0, 120.0), 0.0, |held, _, cx| {
+        Slider::new("level", "Level")
+            .value(*held)
+            .on_change(put(cx, |held: &mut f64, value| *held = *value))
+            .into_any_element()
+    });
+    let slider = play.stage.find("Level");
+    let y = slider.center().y;
+    play.stage.press_at(point(slider.left() + px(7.0), y), 1);
+    assert_eq!(play.held(), 0.0);
+    play.set(|held| *held = 100.0);
+    play.stage.press_at(point(slider.right() - px(4.0), y), 1);
+    assert_eq!(play.held(), 100.0);
+    play.stage.press_at(slider.center(), 1);
+    assert_eq!(play.held(), 50.0);
+}
+
+fn chosen_again() {
+    let mut play = Play::new((400.0, 200.0), (SharedString::from("day"), 0), |held, _, cx| {
+        let options = [
+            ChoiceOption::new("day", "Every day"),
+            ChoiceOption::new("week", "Every week"),
+        ];
+        ChoiceList::new("often", "How often", options)
+            .value(held.0.clone())
+            .on_change(put(cx, |held: &mut (SharedString, usize), value: &SharedString| {
+                *held = (value.clone(), held.1 + 1);
+            }))
+            .into_any_element()
+    });
+    play.stage.click("Every day");
+    assert_eq!(play.held().1, 0);
+    play.stage.click("Every week");
+    assert_eq!(play.held(), ("week".into(), 1));
+}
+
+fn rating() {
+    let mut play = Play::new((400.0, 200.0), 6, |held, _, cx| {
+        Rating::new("stars", "Service")
+            .value(*held as f64)
+            .on_change(put(cx, |held: &mut usize, stars| *held = *stars))
+            .into_any_element()
+    });
+    play.stage.keys("tab right");
+    assert_eq!(play.held(), 2);
+}
+
+fn other_sum() {
+    let mut play = Play::new((400.0, 240.0), Some(5000), |held, _, cx| {
+        col()
+            .child(
+                MoneyChoiceField::new("gift", "Gift", "USD", [5000, 10_000])
+                    .value(*held)
+                    .on_change(put(cx, |held: &mut Option<i64>, sum| *held = *sum)),
+            )
+            .into_any_element()
+    });
+    let fields = |play: &mut Play<Option<i64>>| play.stage.names().len();
+    let shut = fields(&mut play);
+    play.set(|held| *held = Some(7700));
+    let open = fields(&mut play);
+    assert!(open > shut, "a sum that is not offered opens Other");
+    play.set(|held| *held = None);
+    assert_eq!(fields(&mut play), shut, "none closes it");
+}
+
+fn whole_code() {
+    let mut play = Play::new((400.0, 200.0), words(&[""]), |held, _, cx| {
+        OneTimeCodeField::new("code", "Code")
+            .length(4)
+            .autofocus()
+            .value(held[0].clone())
+            .on_change(put(cx, |held: &mut Vec<SharedString>, code: &SharedString| {
+                held[0] = code.clone()
+            }))
+            .on_complete(put(cx, |held: &mut Vec<SharedString>, code: &SharedString| {
+                held.push(code.clone())
+            }))
+            .into_any_element()
+    });
+    play.stage.type_text("123");
+    assert_eq!(play.held(), words(&["123"]));
+    play.stage.type_text("4");
+    assert_eq!(play.held(), words(&["1234", "1234"]));
+    let paste = |play: &mut Play<Vec<SharedString>>, code: &str| {
+        let item = gpui::ClipboardItem::new_string(code.to_owned());
+        play.stage.update(|_, cx| cx.write_to_clipboard(item));
+        play.stage.keys("cmd-v");
+    };
+    paste(&mut play, "56 78");
+    assert_eq!(play.held()[0], "5678", "a paste into a full field is a new code");
+    paste(&mut play, "none");
+    assert_eq!(play.held()[0], "5678", "one it does not take leaves the code");
+}
+
+fn checked_code() {
+    let mut play = Play::new((400.0, 200.0), words(&["1234"]), |held, _, cx| {
+        OneTimeCodeField::new("code", "Code")
+            .length(4)
+            .autofocus()
+            .busy(true)
+            .value(held[0].clone())
+            .on_change(put(cx, |held: &mut Vec<SharedString>, code: &SharedString| {
+                held[0] = code.clone()
+            }))
+            .into_any_element()
+    });
+    play.stage.keys("backspace");
+    assert_eq!(play.held(), words(&["1234"]));
+}

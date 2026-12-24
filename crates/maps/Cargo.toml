@@ -1,0 +1,32 @@
+[package]
+name = "sokkel-gpui-maps"
+description = "A map and what is drawn on it, for sokkel-gpui."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Raster tiles through the app's own HTTP client.
+http = ["dep:futures-lite"]
+
+[dependencies]
+sokkel-gpui.workspace = true
+gpui.workspace = true
+anyhow.workspace = true
+image = { workspace = true, features = ["jpeg"] }
+serde_json.workspace = true
+futures-lite = { version = "2", optional = true }
+log = "0.4"
+smallvec = "1"
+
+[dev-dependencies]
+sokkel-gpui-testkit.workspace = true
+smol = "2"
+
+[[test]]
+name = "window"
+harness = false

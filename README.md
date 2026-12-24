@@ -1,0 +1,66 @@
+# sokkel-gpui
+
+[sokkel-ui](https://github.com/winterop-com/sokkel-ui)'s design system drawn with [gpui](https://gpui.rs): the
+same tokens, themes, parts and words, native in Rust. The contract is
+[sokkel-design](https://winterop-com.github.io/sokkel-design/), which every renderer reads, so a theme or a density
+reaches the web and the desktop alike.
+
+![The app frame, drawn with gpui](examples/storybook/tests/snapshots/frame/shell.png)
+
+## What is here
+
+| Crate | What it holds |
+|:--|:--|
+| [`sokkel-gpui`](crates/core) | Tokens, themes, text, icons, popups and the core parts: buttons, fields, forms, tables, dialogs, the app frame, chat and code. |
+| [`sokkel-gpui-charts`](crates/charts) | Every chart, the dashboard panels, and the grid they are arranged on. |
+| [`sokkel-gpui-dhis2`](crates/dhis2) | DHIS2's expression languages for the code editor, and a server's health checks as data. |
+| [`sokkel-gpui-dock`](crates/dock) | Panels docked around a center: dragged, folded, closed and brought back. |
+| [`sokkel-gpui-fhir`](crates/fhir) | FHIRPath and CQL for the code editor. |
+| [`sokkel-gpui-maps`](crates/maps) | A small raster map and what stands on it. |
+| [`sokkel-gpui-graph`](crates/graph) | A pipeline, its editor and a run of it as graphs, a network of linked things, and the canvas any graph stands on. |
+| [`sokkel-gpui-media`](crates/media) | Playback and clip timelines, camera walls and detections. |
+| [`sokkel-gpui-presentation`](crates/presentation) | Slides, decks and titles over a picture. |
+| [`sokkel-gpui-scene`](crates/scene) | A 3D scene with its camera, gizmos and tools. |
+| [`sokkel-gpui-testkit`](crates/testkit) | Draws a view without a window and compares pictures. |
+
+An add-on depends on the core only, never on another add-on. [`docs/parts`](docs/parts) says of every part whether it
+is built and what still differs from its spec; `make coverage` counts them.
+
+## Using it
+
+```rust
+Button::new("run", "Run now")
+    .icon(icons::PLAY)
+    .on_click(cx.listener(|this, _, _, cx| {
+        this.runs += 1;
+        cx.notify();
+    }))
+```
+
+[`crates/core/examples/hello.rs`](crates/core/examples/hello.rs) is the least an app needs: `sokkel_gpui::init`, a window
+and `root` around its view.
+
+`make storybook` opens every part in its states. `make runs` opens a whole app, [the jobs console](examples/runs)
+ported one to one from sokkel-ui's; [`docs/parity/runs.md`](docs/parity/runs.md) says what differs.
+
+### In another language
+
+`Catalog::from_json(..).locale("nb-NO").install(cx)` puts an app's own messages in every part. Sums of money and moments
+follow the locale. Not yet: other numbers are written as in American English, so are the months and weekdays inside a
+message, and a message's plural knows only `=n`, `one` and `other`, which is too little for Polish, Russian or Arabic.
+
+## Working on it
+
+```sh
+make check      # format, clippy with warnings denied, unit tests, every picture
+make snap ONLY=button            # some pictures; a difference leaves .new.png and .diff.png beside the saved one
+make snap ONLY=button UPDATE=1   # save them, once each has been looked at
+make tokens     # copy sokkel-design's tokens and words from a checkout beside this one
+```
+
+Pictures need a GPU (Metal or Vulkan) but no screen. [`CLAUDE.md`](CLAUDE.md) holds the project's rules.
+
+## License
+
+All rights reserved; the source is published for reference only. See [`LICENSE`](LICENSE), and
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for the fonts, icons and data it carries.

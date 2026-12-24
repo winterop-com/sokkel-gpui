@@ -1,0 +1,963 @@
+//! Rail (sokkel-design `parts/rail`): the app's places down the window's start, wide, as icons
+//! alone, or as a strip of icons over short labels.
+
+mod rows;
+mod strip;
+mod tabs;
+
+use std::rc::Rc;
+
+use gpui::{
+    AnyElement, App, ClickEvent, ElementId, Entity, Hsla, Pixels, Role, SharedString, Window, div, prelude::*, px,
+};
+
+use super::{GroupLabel, ResizeEdge, drags_window, held_size, pressable};
+use crate::{
+    DragData, Icon, MenuItem, Moved, PaintExt, Side, TextExt, TextRole, Tokens, col, focus_outline, icons, ring, row,
+    scroll_area, tokens, tracked,
+    widgets::{button::Click, dialog::Act, values::Change},
+    word,
+};
+
+pub(super) use rows::Rows;
+pub(super) use tabs::place_tabs;
+
+/// Where an entry leads, or what it presses.
+#[derive(Clone)]
+enum Go {
+    Place(Click),
+    Press(Click),
+}
+
+/// One line of the rail: a place, a press, or a parent that folds its own entries.
+#[derive(Clone)]
+pub struct RailEntry {
+    pub(crate) id: SharedString,
+    pub(crate) label: SharedString,
+    pub(crate) description: Option<SharedString>,
+    pub(crate) icon: Option<Icon>,
+    open_icon: Option<Icon>,
+    dot: Option<Hsla>,
+    count: usize,
+    unread: bool,
+    active: bool,
+    go: Option<Go>,
+    pub(crate) keywords: Vec<SharedString>,
+    pub(crate) entries: Vec<RailEntry>,
+    drop: Option<Takes>,
+}
+
+/// Which things an entry takes, and what it does with one let go on it.
+#[derive(Clone)]
+struct Takes {
+    accepts: Rc<dyn Fn(&DragData) -> bool>,
+    act: rows::Dropped,
+}
+
+impl RailEntry {
+    pub fn new(id: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            description: None,
+            icon: None,
+            open_icon: None,
+            dot: None,
+            count: 0,
+            unread: false,
+            active: false,
+            go: None,
+            keywords: Vec::new(),
+            entries: Vec::new(),
+            drop: None,
+        }
+    }
+
+    /// A place to go.
+    pub fn on_go(mut self, go: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.go = Some(Go::Place(Rc::new(go)));
+        self
+    }
+
+    /// A press that stays on this page, such as one that shows a column; on while it is active.
+    pub fn on_press(mut self, press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.go = Some(Go::Press(Rc::new(press)));
+        self
+    }
+
+    /// What it leads to, on a quieter line under the label.
+    pub fn description(mut self, words: impl Into<SharedString>) -> Self {
+        self.description = Some(words.into());
+        self
+    }
+
+    pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
+        self.icon = icon.into();
+        self
+    }
+
+    /// A parent's icon while it is unfolded, such as an open folder, in place of its chevron.
+    pub fn open_icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
+        self.open_icon = icon.into();
+        self
+    }
+
+    /// A color for its mark, in an icon's place.
+    pub fn dot(mut self, color: Hsla) -> Self {
+        self.dot = Some(color);
+        self
+    }
+
+    pub fn count(mut self, count: usize) -> Self {
+        self.count = count;
+        self
+    }
+
+    /// Something new there, with no count.
+    pub fn unread(mut self, unread: bool) -> Self {
+        self.unread = unread;
+        self
+    }
+
+    /// The place shown, or a press that is on.
+    pub fn active(mut self, active: bool) -> Self {
+        self.active = active;
+        self
+    }
+
+    /// More words the command palette finds it by.
+    pub fn keywords<S: Into<SharedString>>(mut self, words: impl IntoIterator<Item = S>) -> Self {
+        self.keywords = words.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Its own entries, folded under it.
+    pub fn entries(mut self, entries: impl IntoIterator<Item = RailEntry>) -> Self {
+        self.entries = entries.into_iter().collect();
+        self
+    }
+
+    /// Takes things dragged from the page that it `accepts`, such as a job onto a project.
+    pub fn on_drop(
+        mut self,
+        accepts: impl Fn(&DragData) -> bool + 'static,
+        act: impl Fn(&DragData, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.drop = Some(Takes {
+            accepts: Rc::new(accepts),
+            act: Rc::new(act),
+        });
+        self
+    }
+
+    pub fn id(&self) -> &SharedString {
+        &self.id
+    }
+
+    fn presses(&self) -> bool {
+        matches!(self.go, Some(Go::Press(_)))
+    }
+
+    fn holds_active(&self) -> bool {
+        self.entries.iter().any(|entry| entry.active)
+    }
+
+    /// The place shown, or a parent holding it.
+    fn shown(&self) -> bool {
+        self.active || self.holds_active()
+    }
+
+    pub(crate) fn click(&self) -> Option<Click> {
+        match &self.go {
+            Some(Go::Place(go) | Go::Press(go)) => Some(go.clone()),
+            None => None,
+        }
+    }
+}
+
+type Moves = Change<Moved>;
+
+#[derive(Clone)]
+pub struct RailGroup {
+    id: SharedString,
+    pub(crate) title: Option<SharedString>,
+    sentence: bool,
+    pub(crate) entries: Vec<RailEntry>,
+    moves: Option<Moves>,
+}
+
+impl RailGroup {
+    /// Entries with no title, as at the rail's top.
+    pub fn new(id: impl Into<SharedString>, entries: impl IntoIterator<Item = RailEntry>) -> Self {
+        Self {
+            id: id.into(),
+            title: None,
+            sentence: false,
+            entries: entries.into_iter().collect(),
+            moves: None,
+        }
+    }
+
+    pub fn title(mut self, title: impl Into<SharedString>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// The title as written rather than in capitals, for the reader's own things.
+    pub fn sentence(mut self) -> Self {
+        self.sentence = true;
+        self
+    }
+
+    pub(super) fn id(&self) -> &SharedString {
+        &self.id
+    }
+
+    /// The reader puts the entries in order, by dragging or with Alt and an arrow.
+    pub fn on_move(mut self, moves: impl Fn(&Moved, &mut Window, &mut App) + 'static) -> Self {
+        self.moves = Some(Rc::new(moves));
+        self
+    }
+}
+
+/// App content in the places' room, such as a tree with its search.
+pub struct RailBody {
+    title: Option<SharedString>,
+    search: Option<AnyElement>,
+    content: AnyElement,
+    above: bool,
+}
+
+impl RailBody {
+    pub fn new(content: impl IntoElement) -> Self {
+        Self {
+            title: None,
+            search: None,
+            content: content.into_any_element(),
+            above: false,
+        }
+    }
+
+    pub fn title(mut self, title: impl Into<SharedString>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    pub fn search(mut self, search: impl IntoElement) -> Self {
+        self.search = Some(search.into_any_element());
+        self
+    }
+
+    /// The places stay in view over it, rather than behind a row back to them.
+    pub fn under_places(mut self) -> Self {
+        self.above = true;
+        self
+    }
+}
+
+/// How much room the foot has: the whole cell, or an icon's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RailFoot {
+    Full,
+    /// Collapsed: a cell as narrow as the icons.
+    Icon,
+    /// In a strip, one of what stands stacked at its bottom; `labels` where the places over it have
+    /// their words under them.
+    Strip {
+        labels: bool,
+    },
+}
+
+type Foot = Box<dyn FnOnce(RailFoot, &mut Window, &mut App) -> AnyElement>;
+
+/// What the rail keeps itself.
+struct RailState {
+    collapsed: bool,
+    /// The reader has widened a rail the shell narrows.
+    widened: bool,
+    was_narrowed: bool,
+    was_collapsed: bool,
+    had_body: bool,
+    /// The places stand in a body's room.
+    places: bool,
+    unfolded: Vec<SharedString>,
+    reached: Vec<SharedString>,
+    /// The entry under the pointer.
+    over: Option<ElementId>,
+    /// The entry the keyboard last brought into view.
+    revealed: Option<ElementId>,
+}
+
+/// The unfolded parents once the shown place has moved: each reached now and not before is added.
+fn unfold_reached(unfolded: &mut Vec<SharedString>, before: &[SharedString], now: &[SharedString]) -> bool {
+    let added: Vec<_> = now
+        .iter()
+        .filter(|id| !before.contains(id) && !unfolded.contains(id))
+        .cloned()
+        .collect();
+    unfolded.extend(added.iter().cloned());
+    !added.is_empty()
+}
+
+#[derive(IntoElement)]
+pub struct Rail {
+    id: ElementId,
+    mark: Option<AnyElement>,
+    name: SharedString,
+    home: Option<Click>,
+    pub(crate) groups: Vec<RailGroup>,
+    strip: Option<bool>,
+    collapsed: Option<bool>,
+    default_collapsed: bool,
+    collapse: Option<Change<bool>>,
+    by_mark: bool,
+    foot: Option<Foot>,
+    size: Option<Pixels>,
+    sized: Option<Change<Pixels>>,
+    default_size: Pixels,
+    limits: (Pixels, Pixels),
+    resizable: bool,
+    unfolded: Option<Vec<SharedString>>,
+    default_unfolded: Vec<SharedString>,
+    unfold: Option<Change<[SharedString]>>,
+    flyout: Option<SharedString>,
+    body: Option<RailBody>,
+    places: Option<bool>,
+    shows: Option<Change<bool>>,
+    wash: bool,
+    ribbon: bool,
+    actions: Option<Rc<dyn Fn(&RailEntry) -> Vec<MenuItem>>>,
+    /// The shell narrows it to its icons whatever the app holds.
+    pub(super) narrowed: bool,
+    /// The shell's drawer: how to close it.
+    pub(super) drawer: Option<Act>,
+    /// The foot cell stands in the shell's foot row.
+    pub(super) docked: bool,
+    /// The window's own buttons stand over the head.
+    pub(super) lights: bool,
+}
+
+impl Rail {
+    pub fn new(
+        id: impl Into<ElementId>,
+        name: impl Into<SharedString>,
+        groups: impl IntoIterator<Item = RailGroup>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            mark: None,
+            name: name.into(),
+            home: None,
+            groups: groups.into_iter().collect(),
+            strip: None,
+            collapsed: None,
+            default_collapsed: false,
+            collapse: None,
+            by_mark: false,
+            foot: None,
+            size: None,
+            sized: None,
+            default_size: px(240.0),
+            limits: (px(200.0), px(360.0)),
+            resizable: true,
+            unfolded: None,
+            default_unfolded: Vec::new(),
+            unfold: None,
+            flyout: None,
+            body: None,
+            places: None,
+            shows: None,
+            wash: false,
+            ribbon: false,
+            actions: None,
+            narrowed: false,
+            drawer: None,
+            docked: false,
+            lights: false,
+        }
+    }
+
+    /// The app's mark, on a tile in the accent.
+    pub fn mark(mut self, mark: impl IntoElement) -> Self {
+        self.mark = Some(mark.into_any_element());
+        self
+    }
+
+    /// Where the mark and the name lead.
+    pub fn on_home(mut self, home: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.home = Some(Rc::new(home));
+        self
+    }
+
+    /// A narrow column of icons over short labels, which neither collapses nor resizes.
+    pub fn strip(mut self) -> Self {
+        self.strip = Some(true);
+        self
+    }
+
+    /// A strip of icons alone, for beside a sidebar of the app's own.
+    pub fn icon_strip(mut self) -> Self {
+        self.strip = Some(false);
+        self
+    }
+
+    /// Its icons alone, each named in a tooltip, held by the app; without it the rail holds its own.
+    pub fn collapsed(mut self, collapsed: impl Into<Option<bool>>) -> Self {
+        self.collapsed = collapsed.into();
+        self
+    }
+
+    pub fn default_collapsed(mut self, collapsed: bool) -> Self {
+        self.default_collapsed = collapsed;
+        self
+    }
+
+    /// Gives it a control that collapses and expands it.
+    pub fn on_collapsed_change(mut self, collapse: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
+        self.collapse = Some(Rc::new(collapse));
+        self
+    }
+
+    /// The mark's tile collapses it too, in place of the control at the head's end.
+    pub fn collapse_with_mark(mut self) -> Self {
+        self.by_mark = true;
+        self
+    }
+
+    /// The account, or what else stands at the bottom, told the room it has.
+    pub fn foot<E: IntoElement>(mut self, foot: impl FnOnce(RailFoot, &mut Window, &mut App) -> E + 'static) -> Self {
+        self.foot = Some(Box::new(|room, window, cx| foot(room, window, cx).into_any_element()));
+        self
+    }
+
+    /// Its width, held by the app; without it the rail holds its own.
+    pub fn size(mut self, size: impl Into<Option<Pixels>>) -> Self {
+        self.size = size.into();
+        self
+    }
+
+    pub fn on_size(mut self, sized: impl Fn(&Pixels, &mut Window, &mut App) + 'static) -> Self {
+        self.sized = Some(Rc::new(sized));
+        self
+    }
+
+    pub fn default_size(mut self, size: impl Into<Pixels>) -> Self {
+        self.default_size = size.into();
+        self
+    }
+
+    pub fn limits(mut self, least: impl Into<Pixels>, most: impl Into<Pixels>) -> Self {
+        self.limits = (least.into(), most.into());
+        self
+    }
+
+    pub fn resizable(mut self, resizable: bool) -> Self {
+        self.resizable = resizable;
+        self
+    }
+
+    /// The unfolded parents by their ids, held by the app; without it the rail holds its own.
+    pub fn unfolded(mut self, ids: impl IntoIterator<Item = SharedString>) -> Self {
+        self.unfolded = Some(ids.into_iter().collect());
+        self
+    }
+
+    pub fn default_unfolded<S: Into<SharedString>>(mut self, ids: impl IntoIterator<Item = S>) -> Self {
+        self.default_unfolded = ids.into_iter().map(Into::into).collect();
+        self
+    }
+
+    pub fn on_unfolded_change(mut self, unfold: impl Fn(&[SharedString], &mut Window, &mut App) + 'static) -> Self {
+        self.unfold = Some(Rc::new(unfold));
+        self
+    }
+
+    /// The collapsed parent whose flyout is open at the start.
+    pub fn default_flyout(mut self, id: impl Into<SharedString>) -> Self {
+        self.flyout = Some(id.into());
+        self
+    }
+
+    pub fn body(mut self, body: RailBody) -> Self {
+        self.body = Some(body);
+        self
+    }
+
+    /// Whether the places stand in the body's room, held by the app; without it the row back to them
+    /// shows them until one is gone to.
+    pub fn places_shown(mut self, shown: impl Into<Option<bool>>) -> Self {
+        self.places = shown.into();
+        self
+    }
+
+    pub fn on_places_shown_change(mut self, shows: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
+        self.shows = Some(Rc::new(shows));
+        self
+    }
+
+    /// The place shown on its wash alone, with no bar.
+    pub fn wash(mut self) -> Self {
+        self.wash = true;
+        self
+    }
+
+    /// An editor's ribbon: the presses carry the selection and no place is marked.
+    pub fn ribbon(mut self) -> Self {
+        self.ribbon = true;
+        self
+    }
+
+    /// An entry's menu, from its more button and a right click.
+    pub fn actions(mut self, actions: impl Fn(&RailEntry) -> Vec<MenuItem> + 'static) -> Self {
+        self.actions = Some(Rc::new(actions));
+        self
+    }
+
+    fn state(&self, window: &mut Window, cx: &mut App) -> Entity<RailState> {
+        let reached: Vec<_> = self
+            .groups
+            .iter()
+            .flat_map(|group| &group.entries)
+            .filter(|entry| !entry.entries.is_empty() && entry.shown())
+            .map(|entry| entry.id.clone())
+            .collect();
+        let state = window.use_keyed_state((self.id.clone(), "rail"), cx, |_, _| RailState {
+            collapsed: self.default_collapsed,
+            widened: false,
+            was_narrowed: false,
+            was_collapsed: false,
+            had_body: false,
+            places: false,
+            unfolded: self.default_unfolded.clone(),
+            reached: Vec::new(),
+            over: None,
+            revealed: None,
+        });
+        let told = state.update(cx, |state, _| {
+            if state.was_narrowed != self.narrowed {
+                state.was_narrowed = self.narrowed;
+                state.widened = false;
+            }
+            if self.body.is_some() && !state.had_body {
+                state.places = false;
+            }
+            state.had_body = self.body.is_some();
+            if state.reached == reached {
+                return None;
+            }
+            let before = std::mem::replace(&mut state.reached, reached);
+            if let Some(held) = &self.unfolded {
+                state.unfolded = held.clone();
+            }
+            unfold_reached(&mut state.unfolded, &before, &state.reached).then(|| state.unfolded.clone())
+        });
+        if let (Some(told), Some(unfold)) = (told, self.unfold.clone()) {
+            window.defer(cx, move |window, cx| unfold(&told, window, cx));
+        }
+        let narrow = self.narrow(&state, cx);
+        state.update(cx, |state, _| {
+            if narrow && !state.was_collapsed {
+                state.places = false;
+            }
+            state.was_collapsed = narrow;
+        });
+        state
+    }
+
+    /// Whether it draws its icons alone.
+    fn narrow(&self, state: &Entity<RailState>, cx: &App) -> bool {
+        if self.strip.is_some() || self.drawer.is_some() {
+            return false;
+        }
+        if self.narrowed {
+            !state.read(cx).widened
+        } else {
+            self.collapsed.unwrap_or(state.read(cx).collapsed)
+        }
+    }
+
+    /// How wide it stands now, easing as it collapses. Asked once a frame, by whoever lays it out.
+    pub(super) fn width(&self, window: &mut Window, cx: &mut App) -> Pixels {
+        let t = tokens(window, cx);
+        match self.strip {
+            Some(true) => return px(72.0),
+            Some(false) => return ICONS,
+            None => {}
+        }
+        let state = self.state(window, cx);
+        let share = gpui_base::motion::transition(
+            ElementId::from((self.id.clone(), "width")),
+            if self.narrow(&state, cx) { 0.0 } else { 1.0 },
+            gpui_base::motion::Transition::new(t.duration("motion-base")),
+            window,
+            cx,
+        );
+        ICONS + (self.held(window, cx).0 - ICONS) * share
+    }
+
+    /// Its size unfolded, and what sets it.
+    fn held(&self, window: &mut Window, cx: &mut App) -> (Pixels, Change<Pixels>) {
+        let id = self.id.clone();
+        held_size(
+            id,
+            self.size,
+            self.default_size,
+            self.limits,
+            self.sized.clone(),
+            window,
+            cx,
+        )
+    }
+
+    /// Keeps what it holds while the shell does not draw it.
+    pub(super) fn keep(&self, window: &mut Window, cx: &mut App) {
+        self.state(window, cx);
+        self.held(window, cx);
+    }
+
+    /// The foot cell for the shell's foot row, on the foot's ground.
+    pub(super) fn take_foot(&mut self, width: Pixels, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+        if self.strip.is_some() {
+            return None;
+        }
+        let state = self.state(window, cx);
+        let narrow = self.narrow(&state, cx);
+        let t = tokens(window, cx);
+        let paint = t.paint("rail.base.docked.footCell");
+        let foot = (self.foot.take()?)(if narrow { RailFoot::Icon } else { RailFoot::Full }, window, cx);
+        Some(
+            div()
+                .flex()
+                .items_stretch()
+                .flex_none()
+                .w(width)
+                .h(t.length("spacing-shell-foot"))
+                .border_t_1()
+                .border_r_1()
+                .overflow_hidden()
+                .paint(paint)
+                .border_color(t.color("border-strong"))
+                .text_role(&t, TextRole::Body)
+                .child(foot)
+                .into_any_element(),
+        )
+    }
+}
+
+/// A collapsed rail's width: its icons' column and its edge.
+pub(super) const ICONS: Pixels = px(57.0);
+
+impl RenderOnce for Rail {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let width = self.width(window, cx);
+        self.standing(width, window, cx)
+    }
+}
+
+impl Rail {
+    /// Drawn `width` wide, which the shell has asked for already.
+    pub(super) fn standing(self, width: Pixels, window: &mut Window, cx: &mut App) -> AnyElement {
+        let state = self.state(window, cx);
+        let size = self.held(window, cx);
+        window.with_id(self.id.clone(), |window| self.draw(state, size, width, window, cx))
+    }
+
+    fn draw(
+        mut self,
+        state: Entity<RailState>,
+        (size, set): (Pixels, Change<Pixels>),
+        width: Pixels,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let t = tokens(window, cx);
+        let rows = Rows::new(&self, state.clone(), &t, window, cx);
+        if self.strip.is_some() {
+            return self.draw_strip(rows, width, window, cx).into_any_element();
+        }
+        let narrow = self.narrow(&state, cx);
+        // the body, or the places' icons or rows, or the places over the body
+        let body = self.body.take().filter(|_| !narrow);
+        let above = body.as_ref().is_some_and(|b| b.above);
+        let body = body.filter(|_| above || !self.places.unwrap_or(state.read(cx).places));
+        let has_places = body.is_none() || above;
+        let foot = self.foot.take().filter(|_| !self.docked).map(|foot| {
+            let foot = foot(if narrow { RailFoot::Icon } else { RailFoot::Full }, window, cx);
+            div()
+                .flex()
+                .items_stretch()
+                .flex_none()
+                .h(t.length("spacing-shell-foot"))
+                .border_t_1()
+                .border_color(t.color("border-strong"))
+                .child(foot)
+        });
+        let collapsible = self.collapse.is_some() || self.narrowed;
+        let changes = self.resizable && (self.size.is_none() || self.sized.is_some());
+        let edge = (changes && self.drawer.is_none() && (!narrow || collapsible)).then(|| {
+            let name = word(cx, if narrow { "rail.expand" } else { "rail.resize" });
+            let edge = ResizeEdge::new((self.id.clone(), "edge"), name, size)
+                .side(Side::Right)
+                .limits(self.limits.0, self.limits.1)
+                .reset(self.default_size)
+                .on_change(move |size, window, cx| set(size, window, cx));
+            if narrow {
+                let widen = self.collapse_to(&state, false);
+                edge.collapsed(true)
+                    .on_collapsed_change(move |_, window, cx| widen(window, cx))
+            } else {
+                edge
+            }
+        });
+        let head = self.head(&state, narrow, &t, window, cx);
+        let body = body.map(|body| self.body_view(body, &rows, window, cx));
+        let places = has_places.then(|| {
+            let list: Vec<AnyElement> = std::mem::take(&mut self.groups)
+                .into_iter()
+                .enumerate()
+                .map(|(i, group)| rows.group(i, group, &self.name, narrow, window, cx))
+                .collect();
+            if narrow {
+                strip::fading("places", list, window, cx).into_any_element()
+            } else {
+                scroll_area("places", window, cx, |area| {
+                    area.pb(px(if above { 4.0 } else { 12.0 })).children(list)
+                })
+                .map(|l| {
+                    if above {
+                        l.flex_none().max_h(gpui::relative(0.5))
+                    } else {
+                        l.flex_1()
+                    }
+                })
+                .into_any_element()
+            }
+        });
+        let frame = t.paint("rail.base.rest.frame");
+        col()
+            .id(self.id.clone())
+            .role(Role::Complementary)
+            .aria_label(self.name.clone())
+            .relative()
+            .flex_none()
+            .h_full()
+            .w(width)
+            .when(self.drawer.is_none(), |r| r.border_r_1())
+            .paint(frame)
+            .text_role(&t, TextRole::Body)
+            .child(head)
+            .children(places)
+            .children(body)
+            .children(foot)
+            .children(edge)
+            .into_any_element()
+    }
+
+    fn collapse_to(&self, state: &Entity<RailState>, narrow: bool) -> Act {
+        let (state, collapse, asked) = (state.clone(), self.collapse.clone(), self.narrowed);
+        let held = self.collapsed.is_some();
+        Rc::new(move |window, cx| {
+            if asked {
+                state.update(cx, |state, cx| {
+                    state.widened = !narrow;
+                    cx.notify();
+                });
+                return;
+            }
+            if !held {
+                state.update(cx, |state, cx| {
+                    state.collapsed = narrow;
+                    cx.notify();
+                });
+            }
+            if let Some(collapse) = &collapse {
+                collapse(&narrow, window, cx);
+            }
+        })
+    }
+
+    fn head(
+        &mut self,
+        state: &Entity<RailState>,
+        narrow: bool,
+        t: &Rc<Tokens>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let paint = |state: &str, piece: &str| t.paint(&format!("rail.base.{state}.{piece}"));
+        let collapsible = self.collapse.is_some() || self.narrowed;
+        let by_mark = self.by_mark && self.drawer.is_none() && collapsible && self.mark.is_some();
+        let tile = |mark: Option<AnyElement>| {
+            row()
+                .flex_none()
+                .justify_center()
+                .size(px(32.0))
+                .rounded(t.length("radius-md"))
+                .text_role(t, TextRole::Action)
+                .paint(paint("rest", "mark"))
+                .children(mark)
+        };
+        let radius = t.length("radius-md");
+        let toggle = |mark: Option<AnyElement>, open: bool, act: Act, window: &mut Window, cx: &mut App| {
+            let name = word(cx, if open { "rail.expand" } else { "rail.collapse" });
+            let (face, focus) = pressable("mark", name, window, cx);
+            let icon = if open {
+                icons::PANEL_LEFT_OPEN
+            } else {
+                icons::PANEL_LEFT_CLOSE
+            };
+            let bare = mark.is_none();
+            face.group("mark")
+                .flex_none()
+                .rounded(radius)
+                .child(
+                    tile(None).child(
+                        div()
+                            .when(!bare, |m| m.group_hover("mark", |m| m.opacity(0.0)))
+                            .children(mark),
+                    ),
+                )
+                .child(
+                    row()
+                        .absolute()
+                        .inset_0()
+                        .justify_center()
+                        .text_color(t.color("primary-foreground"))
+                        .when(!bare, |i| i.opacity(0.0).group_hover("mark", |i| i.opacity(1.0)))
+                        .child(icon.size(px(16.0))),
+                )
+                .when(focus.visible, |f| f.child(ring(focus_outline(t), radius, px(0.0))))
+                .on_click(move |_, window, cx| act(window, cx))
+        };
+        let head = row()
+            .flex_none()
+            .h(t.length("spacing-shell-top"))
+            .px(px(12.0))
+            .gap(px(8.0));
+        let lit = self.lights;
+        let head = if lit { drags_window(head, window, cx) } else { head };
+        if narrow {
+            let expand = toggle(self.mark.take(), true, self.collapse_to(state, false), window, cx).mx_auto();
+            return if lit {
+                col()
+                    .child(head)
+                    .child(row().flex_none().py(px(4.0)).child(expand))
+                    .into_any_element()
+            } else {
+                head.child(expand).into_any_element()
+            };
+        }
+        let title = self.title(t);
+        let mark = self.mark.take();
+        let (toggles, mark) = if by_mark { (mark, None) } else { (None, mark) };
+        let toggles = toggles.map(|mark| toggle(Some(mark), false, self.collapse_to(state, true), window, cx));
+        let face = row()
+            .min_w_0()
+            .gap(px(8.0))
+            .children(mark.map(|mark| tile(Some(mark))))
+            .child(title);
+        let brand = match self.home.clone() {
+            Some(home) => {
+                let (link, focus) = pressable("home", self.name.clone(), window, cx);
+                link.role(Role::Link)
+                    .min_w_0()
+                    .pr(px(6.0))
+                    .rounded(radius)
+                    .child(face)
+                    .on_click(move |event, window, cx| home(event, window, cx))
+                    .when(focus.visible, |l| l.child(ring(focus_outline(t), radius, px(0.0))))
+                    .into_any_element()
+            }
+            None => face.into_any_element(),
+        };
+        let end = match self.drawer.clone() {
+            Some(close) => Some((icons::X, "shell.close", close)),
+            None => (collapsible && !by_mark)
+                .then(|| (icons::PANEL_LEFT_CLOSE, "rail.collapse", self.collapse_to(state, true))),
+        };
+        let end = end.map(|(icon, name, act)| {
+            let (face, focus) = pressable("end", word(cx, name), window, cx);
+            face.flex()
+                .items_center()
+                .justify_center()
+                .flex_none()
+                .ml_auto()
+                .when(lit, |b| b.occlude())
+                .size(px(32.0))
+                .rounded(radius)
+                .paint(paint("rest", "collapse"))
+                .hover(|b| b.paint(paint("hover", "collapse")))
+                .child(icon.size(px(16.0)))
+                .when(focus.visible, |b| b.child(ring(focus_outline(t), radius, px(0.0))))
+                .on_click(move |_, window, cx| act(window, cx))
+        });
+        let brand = row().min_w_0().gap(px(8.0)).children(toggles).child(brand);
+        if lit {
+            col()
+                .child(head.children(end))
+                .child(row().flex_none().px(px(12.0)).py(px(4.0)).child(brand))
+                .into_any_element()
+        } else {
+            head.child(brand).children(end).into_any_element()
+        }
+    }
+
+    fn title(&self, t: &Tokens) -> impl IntoElement + use<> {
+        div()
+            .min_w_0()
+            .text_role(t, TextRole::DetailTitle)
+            .paint(t.paint("rail.base.rest.name"))
+            .child(tracked(self.name.clone(), -0.025))
+    }
+
+    fn body_view(&self, body: RailBody, rows: &Rows, window: &mut Window, cx: &mut App) -> AnyElement {
+        let back = (!body.above).then(|| {
+            let show = rows.show_places();
+            let words = word(cx, "rail.places");
+            rows.bare("places-back", words.clone(), window, cx)
+                .child(icons::CHEVRON_LEFT.size(px(16.0)))
+                .child(div().min_w_0().truncate().child(words))
+                .on_click(move |_, window, cx| show(&true, window, cx))
+        });
+        col()
+            .min_h_0()
+            .flex_1()
+            .child(
+                col()
+                    .flex_none()
+                    .px(px(8.0))
+                    .pb(px(8.0))
+                    .children(back)
+                    .children(body.title.map(|title| {
+                        div()
+                            .px(px(8.0))
+                            .pt(px(16.0))
+                            .pb(px(6.0))
+                            .child(GroupLabel::new(title).heading(2))
+                    }))
+                    .children(body.search.map(|search| div().pt(px(4.0)).child(search))),
+            )
+            .child(
+                scroll_area("body", window, cx, |area| {
+                    area.px(px(8.0)).pb(px(12.0)).child(body.content)
+                })
+                .flex_1(),
+            )
+            .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_parent_the_shown_place_moves_into_unfolds_and_the_rest_stay() {
+        let ids = |ids: &[&'static str]| ids.iter().map(|id| SharedString::from(*id)).collect::<Vec<_>>();
+        let mut unfolded = ids(&["jobs"]);
+        assert!(!unfold_reached(&mut unfolded, &ids(&["runs"]), &ids(&["runs"])));
+        assert!(unfold_reached(&mut unfolded, &ids(&["runs"]), &ids(&["alerts"])));
+        assert_eq!(unfolded, ids(&["jobs", "alerts"]));
+        assert!(!unfold_reached(&mut unfolded, &[], &ids(&["jobs"])));
+    }
+}

@@ -1,0 +1,146 @@
+//! The parts for the frame around a page: rail, bars, panels, notices, the command palette.
+
+mod banner;
+mod detail_pane;
+mod group_label;
+mod kicker;
+mod no_access;
+mod notification_inbox;
+mod page_header;
+mod page_state;
+mod palette;
+mod pane_tabs;
+mod problem;
+mod prose;
+mod rail;
+mod refresh_control;
+mod resize_edge;
+mod search_field;
+mod server_menu;
+mod service_notice;
+mod setting_row;
+mod settings_dialog;
+mod shell;
+mod shortcuts;
+mod side_panel;
+mod status_line;
+mod sub_nav;
+mod toast;
+mod toolbar;
+mod top_bar;
+mod tour;
+
+pub use banner::*;
+pub use detail_pane::*;
+pub use group_label::*;
+pub use kicker::*;
+pub use no_access::*;
+pub use notification_inbox::*;
+pub use page_header::*;
+pub use page_state::*;
+pub use palette::*;
+pub use pane_tabs::*;
+pub use problem::*;
+pub use prose::*;
+use rail::place_tabs;
+pub use rail::{Rail, RailBody, RailEntry, RailFoot, RailGroup};
+pub use refresh_control::*;
+pub use resize_edge::*;
+pub use search_field::*;
+pub use server_menu::*;
+pub use service_notice::*;
+pub use setting_row::*;
+pub use settings_dialog::*;
+pub use shell::*;
+pub use shortcuts::*;
+pub use side_panel::*;
+pub use status_line::*;
+pub use sub_nav::*;
+pub use toast::*;
+pub use toolbar::*;
+pub use top_bar::*;
+pub use tour::*;
+
+use gpui::{App, Div, Hsla, MouseButton, Pixels, ScrollHandle, Window, div, prelude::*, px};
+
+pub(crate) use crate::parts::{keep_focus, own_width, pressable};
+use crate::{PaintExt, TextExt, TextRole, Tokens, Weight, row};
+
+/// The window's widths the frame changes at. sokkel-design has a token for the middle two.
+#[derive(Clone, Copy)]
+pub(crate) enum Breakpoint {
+    Sm,
+    Md,
+    Lg,
+    Xl,
+}
+
+impl Breakpoint {
+    pub fn width(self, t: &Tokens) -> Pixels {
+        match self {
+            Self::Sm => px(640.0),
+            Self::Md => t.length("breakpoint-md"),
+            Self::Lg => t.length("breakpoint-lg"),
+            Self::Xl => px(1280.0),
+        }
+    }
+}
+
+/// Makes `bar` what a window without a title bar is dragged by, and zoomed with a double click.
+/// What stands in it and is pressed must `occlude()`.
+fn drags_window(bar: Div, window: &mut Window, cx: &mut App) -> Div {
+    let taken = window.use_keyed_state("drags-window", cx, |_, _| false);
+    let (moves, ends) = (taken.clone(), taken.clone());
+    bar.on_mouse_down(MouseButton::Left, move |event, window, cx| {
+        if event.click_count == 2 {
+            window.titlebar_double_click();
+        }
+        taken.update(cx, |taken, _| *taken = event.click_count == 1);
+    })
+    .on_mouse_move(move |event, window, cx| {
+        if moves.update(cx, |taken, _| std::mem::take(taken)) && event.pressed_button == Some(MouseButton::Left) {
+            window.start_window_move();
+        }
+    })
+    .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+        ends.update(cx, |taken, _| *taken = false)
+    })
+}
+
+/// What a scrolling column fades into at an end it has `left` to scroll toward: from `ground` at that
+/// end to nothing, full once 96 are left.
+pub(crate) fn scroll_fade(area: &ScrollHandle, left: Pixels, angle: f32, ground: Hsla) -> Div {
+    let share = (f32::from(left) / 96.0).clamp(0.0, 1.0);
+    div()
+        .absolute()
+        .left_0()
+        .right_0()
+        .h(area.bounds().size.height.min(px(333.0)) * 0.12)
+        .bg(gpui::linear_gradient(
+            angle,
+            gpui::linear_color_stop(ground.opacity(share), 0.0),
+            gpui::linear_color_stop(ground.opacity(0.0), 1.0),
+        ))
+}
+
+/// A small count over an icon's corner, as `paint` says; past 99 it says so.
+pub(crate) fn count_badge(count: usize, paint: crate::Paint, t: &Tokens) -> Div {
+    let mut spec = t.role(TextRole::TwoXs);
+    spec.line_height = 16.0;
+    spec.weight = t.weight(Weight::Medium);
+    row()
+        .flex_none()
+        .justify_center()
+        .h(px(16.0))
+        .min_w(px(16.0))
+        .px(px(4.0))
+        .rounded(px(8.0))
+        .text_spec(t, spec)
+        .tabular()
+        .paint(paint)
+        .child(if count > 99 {
+            "99+".to_owned()
+        } else {
+            count.to_string()
+        })
+}

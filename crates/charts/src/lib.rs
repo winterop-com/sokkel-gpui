@@ -1,0 +1,54 @@
+//! sokkel-ui's charts and dashboard for gpui.
+//!
+//! A [`Chart`] draws rows ([`data::Row`]) the way a [`ChartSpec`] reads them, in any of the
+//! [`ChartKind`]s.
+
+mod axis;
+mod chart;
+mod dashboard;
+pub mod data;
+mod flows;
+mod grid;
+mod image;
+mod legend;
+mod line_kinds;
+mod look;
+mod panels;
+mod pen;
+mod radial;
+mod round;
+mod series;
+mod sheet;
+mod slices;
+mod sparkline;
+mod spec;
+mod spread_kinds;
+mod stacked;
+mod ticks;
+mod treemap;
+
+pub use chart::Chart;
+pub use dashboard::{
+    DashboardArrange, DashboardEdit, DashboardEditActions, DashboardGrid, DashboardItem, DashboardRow, DashboardWidget,
+    PanelSpan, Variable, VariablesBar,
+};
+pub use flows::{FlowLink, FlowNode, by_day, flows};
+pub use grid::ChartGrid;
+pub use image::{ChartExport, ChartFormat, ChartImage};
+pub use legend::{ChartLegend, LegendItem, LegendStat, LegendState, chart_legend};
+pub use look::{
+    ChartMark, ChartStep, ChartTarget, RUN_STATUSES, SERIES_ORDER, series_color, status_token, token_color,
+};
+pub use panels::{
+    BarGauge, ChartPanel, DashboardPanel, GaugePanel, HeatmapPanel, PanelFigure, PanelLegend, PanelSeries, PanelState,
+    PanelTools, StatColor, StatPanel, ThresholdLegend, TimeSeriesPanel, threshold_color,
+};
+pub use radial::{RingFigure, dial_splits, gauge_figure, ring_figures};
+pub use sparkline::Sparkline;
+pub use spec::{
+    AxisSide, ChartAxis, ChartBand, ChartKind, ChartLayer, ChartSpec, ChartWords, Fill, Format, GaugeDial,
+    HistogramBins, LayerMark, Stack,
+};
+pub use spread_kinds::{Spread, spread_of};
+pub use stacked::{Candle, LinkedPanel, Ohlc, PanelMark, Scales, Zoom, candles_of, moving_average};
+pub use ticks::min_step_of;

@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # they move together or not at all, and every picture is looked at when they do
+      gpui:
+        patterns: ["gpui*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

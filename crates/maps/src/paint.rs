@@ -1,0 +1,436 @@
+//! What the map's layers draw with: lines and shapes cut to the view, soft circles, and small tags
+//! of text.
+
+use std::sync::Arc;
+
+use gpui::{
+    App, Bounds, BoxShadow, Corners, FontFeatures, Hsla, LineCap, LineJoin, Path, PathBuilder, PathStyle, Pixels,
+    Point, ShapedLine, SharedString, Size, StrokeOptions, TextAlign, Window, fill, point, px, size,
+};
+use sokkel_gpui::{Paint, TextSpec, Tokens, one_line};
+
+/// How far past the view a shape is cut, so its cut edge never shows.
+const PAST: f32 = 64.0;
+
+/// A circle's box.
+pub(crate) fn around(center: Point<Pixels>, radius: f32) -> Bounds<Pixels> {
+    let radius = px(radius);
+    Bounds::from_corners(center - point(radius, radius), center + point(radius, radius))
+}
+
+pub(crate) fn disc(center: Point<Pixels>, radius: f32, color: Hsla, window: &mut Window) {
+    window.paint_quad(fill(around(center, radius), color).corner_radii(px(radius)));
+}
+
+/// A circle's line, its middle at `radius`.
+pub(crate) fn circle(center: Point<Pixels>, radius: f32, width: f32, color: Hsla, window: &mut Window) {
+    let outer = radius + width / 2.0;
+    window.paint_quad(
+        fill(around(center, outer), gpui::transparent_black())
+            .corner_radii(px(outer))
+            .border_widths(px(width))
+            .border_color(color),
+    );
+}
+
+/// A soft disc: full in the middle, gone at `radius`.
+pub(crate) fn glow(center: Point<Pixels>, radius: f32, color: Hsla, window: &mut Window) {
+    let core = radius * 0.45;
+    let shadow = BoxShadow {
+        blur_radius: px(radius * 0.28),
+        ..BoxShadow::new(px(0.0), px(0.0), color)
+    };
+    window.paint_drop_shadows(around(center, core), Corners::all(px(core)), &[shadow]);
+}
+
+/// The part of a ring inside a box, by the four edges in turn.
+pub(crate) fn cut_ring(ring: &[Point<Pixels>], to: Bounds<Pixels>) -> Vec<Point<Pixels>> {
+    type P = Point<Pixels>;
+    let between = |a: P, b: P, share: f32| a + (b - a) * share;
+    let sides: [(&dyn Fn(P) -> bool, &dyn Fn(P, P) -> P); 4] = [
+        (&|p| p.x >= to.left(), &|a, b| {
+            between(a, b, (to.left() - a.x) / (b.x - a.x))
+        }),
+        (&|p| p.x <= to.right(), &|a, b| {
+            between(a, b, (to.right() - a.x) / (b.x - a.x))
+        }),
+        (&|p| p.y >= to.top(), &|a, b| {
+            between(a, b, (to.top() - a.y) / (b.y - a.y))
+        }),
+        (&|p| p.y <= to.bottom(), &|a, b| {
+            between(a, b, (to.bottom() - a.y) / (b.y - a.y))
+        }),
+    ];
+    let mut ring = ring.to_vec();
+    for (inside, cross) in sides {
+        let mut kept = Vec::with_capacity(ring.len());
+        for (i, &here) in ring.iter().enumerate() {
+            let before = ring[(i + ring.len() - 1) % ring.len()];
+            if inside(here) != inside(before) {
+                kept.push(cross(before, here));
+            }
+            if inside(here) {
+                kept.push(here);
+            }
+        }
+        ring = kept;
+    }
+    ring
+}
+
+/// The parts of a line inside a box.
+pub(crate) fn cut_line(line: &[Point<Pixels>], to: Bounds<Pixels>) -> Vec<Vec<Point<Pixels>>> {
+    let mut parts: Vec<Vec<Point<Pixels>>> = Vec::new();
+    for pair in line.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let (mut from, mut upto) = (0.0f32, 1.0f32);
+        let mut out = false;
+        for (step, room) in [
+            (-dx, a.x - to.left()),
+            (dx, to.right() - a.x),
+            (-dy, a.y - to.top()),
+            (dy, to.bottom() - a.y),
+        ] {
+            if step == px(0.0) {
+                out |= room < px(0.0);
+            } else if step < px(0.0) {
+                from = from.max(room / step);
+            } else {
+                upto = upto.min(room / step);
+            }
+        }
+        if out || from > upto {
+            continue;
+        }
+        // an uncut end is the point itself, so that the parts of one line join
+        let start = if from > 0.0 { a + point(dx, dy) * from } else { a };
+        let end = if upto < 1.0 { a + point(dx, dy) * upto } else { b };
+        match parts.last_mut() {
+            Some(part) if from == 0.0 && part.last() == Some(&a) => part.push(end),
+            _ => parts.push(vec![start, end]),
+        }
+    }
+    parts
+}
+
+/// Rings, holes among them, as one shape cut to the view.
+pub(crate) fn shape<'a>(rings: impl IntoIterator<Item = &'a [Point<Pixels>]>, view: Bounds<Pixels>) -> Option<Path> {
+    let room = view.dilate(px(PAST));
+    let mut path = PathBuilder::fill();
+    let mut any = false;
+    for ring in rings {
+        let ring = cut_ring(ring, room);
+        if ring.len() > 2 {
+            path.add_polygon(&ring, true);
+            any = true;
+        }
+    }
+    any.then(|| path.build().ok()).flatten()
+}
+
+/// How a line is drawn.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Stroke {
+    pub width: f32,
+    /// Dash and gap, in times the width; whole without.
+    pub dash: Option<[f32; 2]>,
+    pub round: bool,
+}
+
+impl Stroke {
+    pub fn new(width: f32) -> Self {
+        Self {
+            width,
+            dash: None,
+            round: false,
+        }
+    }
+
+    pub fn dash(mut self, dash: impl Into<Option<[f32; 2]>>) -> Self {
+        self.dash = dash.into();
+        self
+    }
+
+    pub fn round(mut self) -> Self {
+        self.round = true;
+        self
+    }
+}
+
+/// Lines as one stroke cut to the view.
+pub(crate) fn lines<'a>(
+    lines: impl IntoIterator<Item = &'a [Point<Pixels>]>,
+    stroke: Stroke,
+    view: Bounds<Pixels>,
+) -> Option<Path> {
+    let room = view.dilate(px(PAST));
+    let mut options = StrokeOptions {
+        line_width: stroke.width,
+        line_join: LineJoin::Round,
+        ..StrokeOptions::default()
+    };
+    if stroke.round {
+        options.line_cap = LineCap::Round;
+    }
+    let mut path = PathBuilder::fill().with_style(PathStyle::Stroke(options));
+    if let Some(dash) = stroke.dash {
+        path = path.dash_array(&dash.map(|part| px(part * stroke.width)));
+    }
+    let mut any = false;
+    for line in lines {
+        for part in cut_line(line, room) {
+            match part.as_slice() {
+                // a ring joins at its first point as at any other
+                [first, middle @ .., last] if first == last && middle.len() > 1 => {
+                    path.add_polygon(&part[..part.len() - 1], true)
+                }
+                _ => path.add_polygon(&part, false),
+            }
+            any = true;
+        }
+    }
+    any.then(|| path.build().ok()).flatten()
+}
+
+/// A ring with its first point said again at its end.
+pub(crate) fn closed(ring: &[Point<Pixels>]) -> Vec<Point<Pixels>> {
+    let mut ring = ring.to_vec();
+    ring.extend(ring.first().copied());
+    ring
+}
+
+/// How far along a line each of its points stands.
+pub(crate) fn lengths(line: &[Point<Pixels>]) -> Vec<f32> {
+    let mut along = vec![0.0];
+    for pair in line.windows(2) {
+        along.push(along[along.len() - 1] + (pair[1] - pair[0]).magnitude() as f32);
+    }
+    along
+}
+
+/// The part of a line between two distances along it.
+pub(crate) fn stretch(line: &[Point<Pixels>], along: &[f32], from: f32, upto: f32) -> Vec<Point<Pixels>> {
+    let mut part = Vec::new();
+    for (pair, reach) in line.windows(2).zip(along.windows(2)) {
+        let (start, end) = (reach[0].max(from), reach[1].min(upto));
+        if end <= start {
+            continue;
+        }
+        let at = |length: f32| pair[0] + (pair[1] - pair[0]) * ((length - reach[0]) / (reach[1] - reach[0]));
+        if part.is_empty() {
+            part.push(at(start));
+        }
+        part.push(at(end));
+    }
+    part
+}
+
+/// The opacity to lay over `under` for both together to come to `both`.
+pub(crate) fn over(under: f32, both: f32) -> f32 {
+    if under >= 1.0 {
+        return 0.0;
+    }
+    (1.0 - (1.0 - both) / (1.0 - under)).clamp(0.0, 1.0)
+}
+
+/// A line that fades from its head backward: `lit` is its color and opacity at a share of the way
+/// back from the head, between two distances along it. Drawn as stretches on each other, all from
+/// the head: stretches side by side would show their seams.
+pub(crate) fn fading(
+    line: &[Point<Pixels>],
+    along: &[f32],
+    (tail, head): (f32, f32),
+    (width, steps): (f32, usize),
+    lit: impl Fn(f32) -> Hsla,
+    view: Bounds<Pixels>,
+    window: &mut Window,
+) {
+    let mut under = 0.0;
+    let end = along[along.len() - 1];
+    for step in (0..steps).rev() {
+        let back = (step as f32 + 0.5) / steps as f32;
+        let color = lit(back);
+        let from = head - (head - tail) * (step + 1) as f32 / steps as f32;
+        let part = stretch(line, along, from.max(0.0), head.min(end));
+        let alpha = over(under, color.a);
+        under = color.a.max(under);
+        if alpha <= 0.0 || part.len() < 2 {
+            continue;
+        }
+        if let Some(path) = lines([part.as_slice()], Stroke::new(width).round(), view) {
+            window.paint_path(path, Hsla { a: alpha, ..color });
+        }
+    }
+}
+
+/// How far a point stands from a line.
+pub(crate) fn distance_to(line: &[Point<Pixels>], at: Point<Pixels>) -> f32 {
+    let nearest = line.windows(2).map(|pair| {
+        let (along, off) = (pair[1] - pair[0], at - pair[0]);
+        let (ax, ay) = (along.x.as_f32(), along.y.as_f32());
+        let length = ax * ax + ay * ay;
+        let share = if length > 0.0 {
+            ((off.x.as_f32() * ax + off.y.as_f32() * ay) / length).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        (off.x.as_f32() - ax * share).hypot(off.y.as_f32() - ay * share)
+    });
+    nearest.fold(f32::INFINITY, f32::min)
+}
+
+/// Whether rings hold a point; a hole does not.
+pub(crate) fn holds(rings: &[Vec<Point<Pixels>>], at: Point<Pixels>) -> bool {
+    let mut inside = false;
+    for ring in rings {
+        for (i, &a) in ring.iter().enumerate() {
+            let b = ring[(i + 1) % ring.len()];
+            if (a.y > at.y) != (b.y > at.y) && at.x < a.x + (b.x - a.x) * ((at.y - a.y) / (b.y - a.y)) {
+                inside = !inside;
+            }
+        }
+    }
+    inside
+}
+
+/// A line of text on a small ground, as names and measures stand on a map.
+#[derive(Clone)]
+pub(crate) struct Tag {
+    line: ShapedLine,
+    line_height: f32,
+    look: Paint,
+    pad: (f32, f32),
+    radius: Pixels,
+    shadow: Vec<BoxShadow>,
+}
+
+impl Tag {
+    /// In the ink, on the ground and inside the ring of `look`, on one line.
+    pub fn new(text: impl Into<SharedString>, spec: TextSpec, look: Paint, t: &Tokens, window: &Window) -> Self {
+        let text = one_line(&text.into());
+        let mut style = window.text_style();
+        style.font_family = t.sans(spec.weight);
+        style.font_features = FontFeatures(Arc::new(vec![("tnum".into(), 1)]));
+        style.color = look.ink.unwrap_or(style.color);
+        let runs = [style.to_run(text.len())];
+        Self {
+            line: window.text_system().shape_line(text, px(spec.size), &runs, None),
+            line_height: spec.line_height,
+            look,
+            pad: (4.0, 0.0),
+            radius: t.radius("mini"),
+            shadow: Vec::new(),
+        }
+    }
+
+    pub fn pad(mut self, x: f32, y: f32) -> Self {
+        self.pad = (x, y);
+        self
+    }
+
+    pub fn radius(mut self, radius: Pixels) -> Self {
+        self.radius = radius;
+        self
+    }
+
+    /// Standing over the map as a surface does.
+    pub fn raised(mut self, t: &Tokens) -> Self {
+        self.shadow = t.elevation("surface");
+        self
+    }
+
+    pub fn size(&self) -> Size<Pixels> {
+        size(
+            self.line.width + px(self.pad.0 * 2.0),
+            px(self.line_height + self.pad.1 * 2.0),
+        )
+    }
+
+    /// Its box with its middle here.
+    pub fn centered(&self, at: Point<Pixels>) -> Bounds<Pixels> {
+        let size = self.size();
+        Bounds::new(at - point(size.width / 2.0, size.height / 2.0), size)
+    }
+
+    pub fn paint(&self, place: Bounds<Pixels>, opacity: f32, window: &mut Window, cx: &mut App) {
+        let faded = |color: Hsla| color.opacity(opacity);
+        let corners = Corners::all(self.radius);
+        if !self.shadow.is_empty() {
+            window.paint_drop_shadows(place, corners, &self.shadow);
+        }
+        if let Some((color, width)) = self.look.ring {
+            window.paint_quad(fill(place.dilate(width), faded(color)).corner_radii(self.radius + width));
+        }
+        if let Some(ground) = self.look.ground {
+            window.paint_quad(fill(place, faded(ground)).corner_radii(corners));
+        }
+        let at = place.origin + point(px(self.pad.0), px(self.pad.1));
+        self.line
+            .paint(at, px(self.line_height), TextAlign::Left, None, window, cx)
+            .ok();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(x: f32, y: f32) -> Point<Pixels> {
+        point(px(x), px(y))
+    }
+
+    #[test]
+    fn a_shape_is_cut_at_the_edges_of_the_view() {
+        let view = Bounds::from_corners(at(0.0, 0.0), at(10.0, 10.0));
+        let ring = [at(-5.0, 5.0), at(5.0, 5.0), at(5.0, 20.0), at(-5.0, 20.0)];
+        let mut cut = cut_ring(&ring, view);
+        cut.sort_by(|a, b| (a.x, a.y).partial_cmp(&(b.x, b.y)).unwrap());
+        assert_eq!(cut, [at(0.0, 5.0), at(0.0, 10.0), at(5.0, 5.0), at(5.0, 10.0)]);
+        assert!(cut_ring(&[at(20.0, 0.0), at(30.0, 0.0), at(30.0, 5.0)], view).is_empty());
+    }
+
+    #[test]
+    fn a_line_keeps_the_parts_that_show() {
+        let view = Bounds::from_corners(at(0.0, 0.0), at(10.0, 10.0));
+        let line = [at(-5.0, 5.0), at(5.0, 5.0), at(5.0, 20.0), at(8.0, 20.0), at(8.0, 5.0)];
+        let parts = cut_line(&line, view);
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0], [at(0.0, 5.0), at(5.0, 5.0), at(5.0, 10.0)]);
+        assert_eq!(parts[1], [at(8.0, 10.0), at(8.0, 5.0)]);
+    }
+
+    #[test]
+    fn a_stretch_of_a_line_begins_and_ends_between_its_points() {
+        let line = [at(0.0, 0.0), at(10.0, 0.0), at(10.0, 10.0)];
+        let along = lengths(&line);
+        assert_eq!(along, [0.0, 10.0, 20.0]);
+        assert_eq!(
+            stretch(&line, &along, 5.0, 14.0),
+            [at(5.0, 0.0), at(10.0, 0.0), at(10.0, 4.0)]
+        );
+        assert!(stretch(&line, &along, 25.0, 30.0).is_empty());
+    }
+
+    #[test]
+    fn a_layer_over_another_comes_to_both() {
+        let alpha = over(0.2, 0.5);
+        assert!((1.0 - (1.0 - 0.2) * (1.0 - alpha) - 0.5).abs() < 1e-6);
+        assert_eq!(over(0.5, 0.2), 0.0);
+    }
+
+    #[test]
+    fn the_pointer_finds_a_line_by_its_distance() {
+        let line = [at(0.0, 0.0), at(100.0, 0.0)];
+        assert_eq!(distance_to(&line, at(50.0, 3.0)), 3.0);
+        assert_eq!(distance_to(&line, at(-4.0, 3.0)), 5.0);
+    }
+
+    #[test]
+    fn a_hole_is_not_held() {
+        let square = |from: f32, upto: f32| vec![at(from, from), at(upto, from), at(upto, upto), at(from, upto)];
+        let rings = [square(0.0, 10.0), square(3.0, 7.0)];
+        assert!(holds(&rings, at(1.0, 1.0)));
+        assert!(!holds(&rings, at(5.0, 5.0)));
+    }
+}

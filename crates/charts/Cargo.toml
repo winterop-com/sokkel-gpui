@@ -1,0 +1,23 @@
+[package]
+name = "sokkel-gpui-charts"
+description = "sokkel-ui's charts, panels and dashboards for gpui."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sokkel-gpui.workspace = true
+gpui.workspace = true
+image.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+sokkel-gpui-testkit.workspace = true
+
+[[test]]
+name = "window"
+harness = false

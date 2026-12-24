@@ -1,0 +1,32 @@
+[package]
+name = "storybook"
+description = "Every sokkel-gpui part in its states, as an app and as pictures."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sokkel-gpui.workspace = true
+sokkel-gpui-charts.workspace = true
+sokkel-gpui-maps.workspace = true
+sokkel-gpui-dock.workspace = true
+sokkel-gpui-graph.workspace = true
+sokkel-gpui-scene.workspace = true
+sokkel-gpui-dhis2.workspace = true
+sokkel-gpui-fhir.workspace = true
+anyhow.workspace = true
+sokkel-gpui-media.workspace = true
+sokkel-gpui-presentation.workspace = true
+image.workspace = true
+sokkel-gpui-testkit.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+serde_json.workspace = true
+
+[[test]]
+name = "snapshots"
+harness = false

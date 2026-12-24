@@ -1,0 +1,119 @@
+//! Drawing helpers the crates beside this one build their own parts with. Not for an app.
+
+use gpui::{
+    App, Div, ElementId, FocusHandle, Pixels, Point, Role, SharedString, Stateful, Subscription, Window, div,
+    prelude::*, px,
+};
+
+use crate::{Focus, focus, probe};
+
+/// A press target of a part's own drawing: named, in the tab order. The caller draws its face and,
+/// while the focus is visible, its ring.
+pub fn pressable(
+    id: impl Into<ElementId>,
+    name: impl Into<SharedString>,
+    window: &mut Window,
+    cx: &mut App,
+) -> (Stateful<Div>, Focus) {
+    let (id, name) = (id.into(), name.into());
+    let focus = focus(id.clone(), window, cx);
+    let face = div()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(name.clone())
+        .relative()
+        .cursor_pointer()
+        .track_focus(&focus.handle.clone().tab_stop(true))
+        .child(probe(name));
+    (face, focus)
+}
+
+/// The nearest of `places` from `from` the way of `toward`, a step of one along an axis: how an arrow
+/// goes from one thing on a canvas to the next.
+pub fn nearest_toward<T>(
+    from: Point<f32>,
+    toward: Point<f32>,
+    places: impl IntoIterator<Item = (T, Point<f32>)>,
+) -> Option<T> {
+    places
+        .into_iter()
+        .filter_map(|(one, at)| {
+            let by = at - from;
+            let along = by.x * toward.x + by.y * toward.y;
+            let across = (by.x * toward.y).abs() + (by.y * toward.x).abs();
+            (along > 1.0 && across <= along * 2.0).then_some((along + 2.0 * across, one))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, one)| one)
+}
+
+/// The width the box named `id` had when it was last drawn, `None` the first time, and the child
+/// that measures it: for a part that lays itself out by its own box. A change draws it once more.
+pub fn own_width<I: Into<ElementId>>(
+    id: I,
+    window: &mut Window,
+    cx: &mut App,
+) -> (Option<Pixels>, impl IntoElement + use<I>) {
+    let state = window.use_keyed_state((id.into(), "width"), cx, |_, _| None::<Pixels>);
+    let width = *state.read(cx);
+    let ruler = gpui::canvas(
+        move |bounds, window, cx| {
+            let now = bounds.size.width;
+            if state.read(cx).is_none_or(|was| (was - now).abs() > px(0.5)) {
+                window.defer(cx, move |_, cx| {
+                    state.update(cx, |width, cx| {
+                        *width = Some(now);
+                        cx.notify();
+                    })
+                });
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0();
+    (width, ruler)
+}
+
+struct Keeper {
+    to: FocusHandle,
+    _heard: Subscription,
+}
+
+/// The focus an element around others is to be tracked by, so that it takes theirs when the one that
+/// had it is drawn no more.
+pub fn home_focus(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> FocusHandle {
+    let id = ElementId::from((id.into(), "home"));
+    let home = window.use_keyed_state(id.clone(), cx, |_, cx| cx.focus_handle());
+    let home = home.read(cx).clone();
+    keep_focus(id, &home, &home, window, cx);
+    home
+}
+
+/// Gives `to` the focus when what held it inside `around` is drawn no more, as a row removed by its
+/// own button is: gpui leaves the focus on it, and every key then goes nowhere. Of keepers inside
+/// each other the innermost still drawn has its way.
+pub fn keep_focus(id: impl Into<ElementId>, around: &FocusHandle, to: &FocusHandle, window: &mut Window, cx: &mut App) {
+    let state = window.use_keyed_state((id.into(), "keeper"), cx, |window, cx| Keeper {
+        to: to.clone(),
+        _heard: cx.on_focus_out(around, window, |_: &mut Keeper, left, window, cx| {
+            let now = window.focused(cx);
+            let gone = now.is_none() || now == left.blurred.upgrade();
+            if !(gone && window.is_window_active()) {
+                return;
+            }
+            // every keeper hears of it before one of them moves the focus, the inner ones last
+            let keeper = cx.weak_entity();
+            window.defer(cx, move |window, cx| {
+                if let Ok(to) = keeper.read_with(cx, |keeper, _| keeper.to.clone()) {
+                    window.focus(&to, cx);
+                }
+            });
+        }),
+    });
+    state.update(cx, |keeper, _| {
+        if keeper.to != *to {
+            keeper.to = to.clone();
+        }
+    });
+}

@@ -1,0 +1,22 @@
+[package]
+name = "sokkel-gpui-media"
+description = "sokkel-ui's parts for sound and video, drawn with gpui: timelines, cameras, detections, players."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sokkel-gpui.workspace = true
+gpui.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+sokkel-gpui-testkit.workspace = true
+
+[[test]]
+name = "window"
+harness = false

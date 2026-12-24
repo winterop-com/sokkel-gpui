@@ -1,0 +1,273 @@
+//! Tiles in equal columns, as many as fit with none narrower than the least (the web's `Columns`,
+//! `fill`), one of them taken large where there is the room.
+
+use std::rc::Rc;
+
+use gpui::{
+    AnyElement, App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, LayoutId, Pixels,
+    Point, Size, Style, Window, point, px, relative, size,
+};
+
+/// From this width a tile may stand two columns wide and two rows tall.
+const LARGE_FROM: Pixels = px(672.0);
+
+#[derive(Clone)]
+pub(crate) struct Tiling {
+    pub min: Pixels,
+    pub gap: Pixels,
+    /// How tall a tile is at a width.
+    pub height: Rc<dyn Fn(Pixels) -> Pixels>,
+    /// The one taken large, which comes first.
+    pub large: Option<usize>,
+}
+
+impl Tiling {
+    /// How `count` tiles stand in a room this wide.
+    pub fn arrange(&self, count: usize, width: Pixels) -> Arranged {
+        let columns = (((width + self.gap) / (self.min + self.gap)).floor() as usize).max(1);
+        let wide = (width - self.gap * (columns - 1) as f32) / columns as f32;
+        let large = self.large.filter(|large| *large < count);
+        // the large one is worth four places, so three more than it stands for
+        let spans = large.is_some() && columns >= 2 && width >= LARGE_FROM;
+        let cells = count + if spans { 3 } else { 0 };
+        let rows = cells.div_ceil(columns).max(if spans { 2 } else { 0 });
+        let tall = (self.height)(wide);
+        Arranged {
+            columns,
+            cell: size(wide, tall),
+            large_cell: spans.then(|| {
+                let side = wide * 2.0 + self.gap;
+                size(side, (self.height)(side))
+            }),
+            gap: self.gap,
+            large,
+            count,
+            tall: (tall * rows as f32 + self.gap * (rows as f32 - 1.0)).max(px(0.0)),
+        }
+    }
+}
+
+/// Where each tile stands, reckoned as it is asked for: a gallery may hold thousands.
+pub(crate) struct Arranged {
+    columns: usize,
+    cell: Size<Pixels>,
+    /// The large one's size, where there is room for it to be large.
+    large_cell: Option<Size<Pixels>>,
+    gap: Pixels,
+    large: Option<usize>,
+    count: usize,
+    /// How tall they are together.
+    pub tall: Pixels,
+}
+
+impl Arranged {
+    /// The row and the column of the tile that comes `nth` after the large one, or of all.
+    fn place(&self, nth: usize) -> (usize, usize) {
+        if self.large_cell.is_none() {
+            return (nth / self.columns, nth % self.columns);
+        }
+        // beside the large one, two columns less in each of two rows
+        let beside = self.columns - 2;
+        if nth < beside * 2 {
+            (nth / beside, 2 + nth % beside)
+        } else {
+            let after = nth - beside * 2;
+            (2 + after / self.columns, after % self.columns)
+        }
+    }
+
+    pub fn tile(&self, nth: usize) -> Bounds<Pixels> {
+        if let Some(large) = self.large_cell.filter(|_| self.large == Some(nth)) {
+            return Bounds::new(Point::default(), large);
+        }
+        let (row, column) = match (self.large, self.large_cell) {
+            (Some(large), Some(_)) => self.place(nth - usize::from(nth > large)),
+            (Some(large), None) if nth == large => (0, 0),
+            (Some(large), None) => self.place(nth + usize::from(nth < large)),
+            _ => self.place(nth),
+        };
+        let step = self.cell + size(self.gap, self.gap);
+        let origin = point(step.width * column as f32, step.height * row as f32);
+        Bounds::new(origin, self.cell)
+    }
+
+    /// The tiles any of which shows between two heights.
+    pub fn within(&self, from: Pixels, to: Pixels) -> Vec<usize> {
+        let step = self.cell.height + self.gap;
+        if self.count == 0 || step <= px(0.0) {
+            return (0..self.count).collect();
+        }
+        let first = ((from / step).floor().max(0.0) as usize).min(self.count);
+        let last = (to / step).ceil().max(0.0) as usize;
+        // a row holds `columns` tiles, or fewer beside the large one, which comes before its place
+        let start = (first * self.columns).saturating_sub(4);
+        let end = (last * self.columns + 1).min(self.count);
+        let near = (start..end.max(start)).filter(|nth| Some(*nth) != self.large);
+        let near = self.large.into_iter().chain(near);
+        near.filter(|nth| {
+            let at = self.tile(*nth);
+            at.bottom() > from && at.top() < to
+        })
+        .collect()
+    }
+}
+
+type Draw = Box<dyn FnMut(usize, &mut Window, &mut App) -> AnyElement>;
+
+pub(crate) struct Tiles {
+    tiling: Tiling,
+    count: usize,
+    draw: Draw,
+}
+
+/// `count` tiles, of which only those in view are drawn, each once.
+pub(crate) fn tiles(
+    tiling: Tiling,
+    count: usize,
+    draw: impl FnMut(usize, &mut Window, &mut App) -> AnyElement + 'static,
+) -> Tiles {
+    Tiles {
+        tiling,
+        count,
+        draw: Box::new(draw),
+    }
+}
+
+impl Element for Tiles {
+    type RequestLayoutState = ();
+    type PrepaintState = Vec<AnyElement>;
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        _: &mut App,
+    ) -> (LayoutId, ()) {
+        let mut style = Style::default();
+        style.size.width = relative(1.0).into();
+        let (tiling, count) = (self.tiling.clone(), self.count);
+        let layout = window.request_measured_layout(style, move |known, room, _, _| {
+            let width = known.width.unwrap_or(match room.width {
+                AvailableSpace::Definite(width) => width,
+                AvailableSpace::MinContent => tiling.min,
+                AvailableSpace::MaxContent => (tiling.min + tiling.gap) * count.max(1) as f32,
+            });
+            size(width, tiling.arrange(count, width).tall)
+        });
+        (layout, ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<AnyElement> {
+        let arranged = self.tiling.arrange(self.count, bounds.size.width);
+        let view = window.content_mask().bounds;
+        // a row more on either side, for the next Tab
+        let more = arranged.cell.height + arranged.gap;
+        let shown = arranged.within(view.top() - bounds.top() - more, view.bottom() - bounds.top() + more);
+        let drawn = shown.into_iter().map(|nth| {
+            let at = arranged.tile(nth);
+            let mut tile = (self.draw)(nth, window, cx);
+            tile.layout_as_root(at.size.map(AvailableSpace::Definite), window, cx);
+            tile.prepaint_at(bounds.origin + at.origin, window, cx);
+            tile
+        });
+        drawn.collect()
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        tiles: &mut Vec<AnyElement>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        for tile in tiles {
+            tile.paint(window, cx);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wall(large: Option<usize>) -> Tiling {
+        Tiling {
+            min: px(160.0),
+            gap: px(8.0),
+            height: Rc::new(|width| width * 0.5),
+            large,
+        }
+    }
+
+    /// Each tile's box, and how tall they are together.
+    fn boxes(tiling: &Tiling, count: usize, width: f32) -> (Vec<Bounds<Pixels>>, Pixels) {
+        let arranged = tiling.arrange(count, px(width));
+        ((0..count).map(|nth| arranged.tile(nth)).collect(), arranged.tall)
+    }
+
+    #[test]
+    fn as_many_columns_as_fit() {
+        let (boxes_of_four, height) = boxes(&wall(None), 4, 520.0);
+        let cell = boxes_of_four[0].size;
+        assert_eq!(boxes_of_four[2].origin.x, cell.width * 2.0 + px(16.0));
+        assert_eq!(boxes_of_four[3].origin, point(px(0.0), cell.height + px(8.0)));
+        assert_eq!(height, cell.height * 2.0 + px(8.0));
+        // never none, however narrow
+        assert_eq!(boxes(&wall(None), 1, 90.0).0[0].size.width, px(90.0));
+        assert_eq!(boxes(&wall(None), 0, 520.0).1, px(0.0));
+    }
+
+    #[test]
+    fn the_large_one_comes_first_and_the_rest_fill_in_around_it() {
+        let wall = wall(Some(2));
+        let (wide, height) = boxes(&wall, 4, 700.0);
+        let cell = wide[0].size;
+        assert_eq!(wide[2].origin, point(px(0.0), px(0.0)));
+        assert_eq!(wide[2].size.width, cell.width * 2.0 + px(8.0));
+        assert_eq!(wide[0].origin.x, (cell.width + px(8.0)) * 2.0);
+        assert_eq!(wide[3].origin.y, cell.height + px(8.0));
+        assert_eq!(height, cell.height * 2.0 + px(8.0));
+        // under it, the rows are whole again
+        assert_eq!(
+            boxes(&wall, 6, 700.0).0[5].origin,
+            point(px(0.0), (cell.height + px(8.0)) * 2.0)
+        );
+        // too narrow a wall only moves it to the front
+        let (narrow, _) = boxes(&wall, 4, 400.0);
+        assert_eq!(narrow[2].size.width, narrow[0].size.width);
+        assert_eq!(narrow[2].origin.x, px(0.0));
+    }
+
+    #[test]
+    fn only_the_tiles_in_view_are_found_of_ten_thousand() {
+        for large in [None, Some(2), Some(9_000)] {
+            let arranged = wall(large).arrange(10_000, px(700.0));
+            let (from, to) = (px(3_000.0), px(3_400.0));
+            let shows = |nth: &usize| arranged.tile(*nth).bottom() > from && arranged.tile(*nth).top() < to;
+            let mut found = arranged.within(from, to);
+            found.sort();
+            assert_eq!(found, (0..10_000).filter(shows).collect::<Vec<_>>());
+            assert!(found.len() < 40);
+        }
+    }
+}

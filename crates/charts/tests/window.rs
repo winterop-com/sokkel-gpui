@@ -1,0 +1,249 @@
+//! What charts and panels do in a window, with no picture taken: hard data drawn, and what is
+//! pressed. `cargo test -p sokkel-gpui-charts --test window -- word` runs those named with a word.
+
+use gpui::{SharedString, div, prelude::*, px};
+use sokkel_gpui::{Catalog, col};
+use sokkel_gpui_charts::data::{Cell, Row};
+use sokkel_gpui_charts::{
+    Chart, ChartBand, ChartExport, ChartFormat, ChartGrid, ChartKind, ChartMark, ChartPanel, ChartSpec, ChartStep,
+    ChartTarget, Ohlc, StatPanel,
+};
+use sokkel_gpui_testkit::{Test, run, stage};
+
+const TESTS: &[Test] = &[
+    ("every kind draws hard data", every_kind_draws_hard_data),
+    ("a sparkline draws hard data", a_sparkline_draws_hard_data),
+    ("a legend hides in any language", a_legend_hides_in_any_language),
+    ("a sunburst opens by key", a_sunburst_opens_by_key),
+    ("a panel hands its picture over", a_panel_hands_its_picture_over),
+    ("small multiples draw hard data", small_multiples_draw_hard_data),
+];
+
+fn main() {
+    run(TESTS);
+}
+
+const KINDS: [ChartKind; 28] = [
+    ChartKind::Bar,
+    ChartKind::Line,
+    ChartKind::Area,
+    ChartKind::Pie,
+    ChartKind::Donut,
+    ChartKind::Heatmap,
+    ChartKind::Scatter,
+    ChartKind::Histogram,
+    ChartKind::Boxplot,
+    ChartKind::Waterfall,
+    ChartKind::Funnel,
+    ChartKind::Bullet,
+    ChartKind::Step,
+    ChartKind::Range,
+    ChartKind::Fan,
+    ChartKind::Stream,
+    ChartKind::Dual,
+    ChartKind::Linked,
+    ChartKind::Candlestick,
+    ChartKind::Radar,
+    ChartKind::Rose,
+    ChartKind::Gauge,
+    ChartKind::Rings,
+    ChartKind::Treemap,
+    ChartKind::Sunburst,
+    ChartKind::Sankey,
+    ChartKind::Calendar,
+    ChartKind::Parallel,
+];
+
+/// Rows of a label, a group and two figures.
+fn rows(of: &[(&str, &str, f64, f64)]) -> Vec<Row> {
+    of.iter()
+        .map(|(x, group, y, z)| {
+            Row::of([
+                ("x", Cell::from(*x)),
+                ("group", Cell::from(*group)),
+                ("y", Cell::Number(*y)),
+                ("z", Cell::Number(*z)),
+            ])
+        })
+        .collect()
+}
+
+fn hard() -> Vec<(&'static str, Vec<Row>)> {
+    let long = "the nightly export of every project in the harbor, with its attachments";
+    vec![
+        ("none", Vec::new()),
+        ("one", rows(&[("a", "g", 3.0, 4.0)])),
+        (
+            "zeros",
+            rows(&[("a", "g", 0.0, 0.0), ("b", "g", 0.0, 0.0), ("c", "h", 0.0, 0.0)]),
+        ),
+        (
+            "negative",
+            rows(&[("a", "g", -3.0, -4.0), ("b", "g", -9.0, 1.0), ("b", "h", 2.0, -1.0)]),
+        ),
+        (
+            "no numbers",
+            rows(&[
+                ("a", "g", f64::NAN, f64::INFINITY),
+                ("b", "h", f64::NEG_INFINITY, 1.0),
+                ("c", "g", 2.0, f64::NAN),
+            ]),
+        ),
+        (
+            "close and large",
+            rows(&[("a", "g", 1e18, 1e18), ("b", "h", 1e18 + 1024.0, 1e18 + 4096.0)]),
+        ),
+        (
+            "the largest",
+            rows(&[("a", "g", f64::MAX, 1.0), ("b", "h", -f64::MAX, f64::MIN_POSITIVE)]),
+        ),
+        (
+            "names of two lines",
+            rows(&[("a\nb", "g\r\nh", 3.0, 4.0), ("c\n", "\n", 9.0, 1.0)]),
+        ),
+        ("long labels", rows(&[(long, long, 3.0, 4.0), ("b", "g", 9.0, 1.0)])),
+        (
+            "a stray date",
+            rows(&[("0001-01-01", "g", 3.0, 4.0), ("2026-12-03", "h", 9.0, 1.0)]),
+        ),
+    ]
+}
+
+fn every_kind_draws_hard_data() {
+    let (mut stage, view) = stage(
+        (ChartKind::Bar, Vec::new(), (0.0, 0.0)),
+        |(kind, rows, (wide, high)), _, _| {
+            let rows: &Vec<Row> = rows;
+            let plain = ChartSpec::new(rows.clone()).x("x").y("y").y("z").path(["x", "group"]);
+            let grouped = ChartSpec::new(rows.clone())
+                .x("x")
+                .y("y")
+                .series("group")
+                .path(["group", "x"])
+                .band(ChartBand::new("y", "z"))
+                .history("z")
+                .ohlc(Ohlc::new("y", "z", "y", "z"))
+                .averages([2])
+                .steps([ChartStep::new(None), ChartStep::new(Some(2.0))])
+                .target(ChartTarget::new(5.0))
+                .mark(ChartMark::new("a").label("Late\nfor a day"));
+            let numbers = ChartSpec::new(rows.clone()).x("y").y("z");
+            let specs = [plain, grouped, numbers];
+            col().children(specs.into_iter().enumerate().map(|(at, spec)| {
+                div()
+                    .w(px(*wide))
+                    .child(Chart::new(SharedString::from(format!("chart {at}")), *kind, spec).height(px(*high)))
+            }))
+        },
+    );
+    for kind in KINDS {
+        for (_, rows) in hard() {
+            for room in [(300.0, 150.0), (40.0, 24.0)] {
+                stage.update(|_, cx| {
+                    view.update(cx, |view, cx| {
+                        view.state = (kind, rows.clone(), room);
+                        cx.notify();
+                    })
+                });
+                // stepped through too, which draws the tooltip
+                stage.keys("tab right right end escape");
+            }
+        }
+    }
+}
+
+fn a_sparkline_draws_hard_data() {
+    let (mut stage, _) = stage((), |_, _, _| {
+        col().children([f64::NAN, f64::INFINITY, f64::MAX].map(|value| {
+            StatPanel::new(SharedString::from(value.to_string()), "Runs", value).sparkline([1.0, value, 3.0, -value])
+        }))
+    });
+    stage.settle();
+}
+
+fn a_legend_hides_in_any_language() {
+    let (mut stage, _) = stage((), |_, _, _| {
+        let spec = ChartSpec::new(rows(&[("a", "g", 3.0, 4.0), ("b", "g", -2.0, 4.0)]))
+            .x("x")
+            .y("y");
+        div()
+            .w(px(400.0))
+            .child(ChartPanel::new("panel", "Change", ChartKind::Waterfall, spec))
+    });
+    stage.update(|window, cx| {
+        Catalog::new([("chart.rise", "Opp"), ("chart.fall", "Ned"), ("chart.total", "Sum")]).install(cx);
+        window.refresh();
+    });
+    stage.keys("tab right right");
+    let said = |stage: &mut sokkel_gpui_testkit::Stage| stage.names().iter().any(|(name, _)| name == "Ned");
+    assert!(said(&mut stage), "the legend is in the app's words");
+}
+
+fn a_panel_hands_its_picture_over() {
+    let (mut stage, view) = stage(None::<ChartExport>, |_, _, cx| {
+        let spec = ChartSpec::new(rows(&[("a <b> & \"c\"", "g", 3.0, 4.0), ("b", "h", 2.0, 4.0)]))
+            .x("x")
+            .y("y")
+            .series("group");
+        let kept = cx.listener(|held, export: &ChartExport, _, cx| {
+            held.state = Some(export.clone());
+            cx.notify();
+        });
+        let panel = ChartPanel::new("panel", "Runs", ChartKind::Bar, spec);
+        div().w(px(400.0)).child(panel.height(px(200.0)).on_export(kept))
+    });
+    for (item, format) in [("Export as SVG", ChartFormat::Svg), ("Export as PNG", ChartFormat::Png)] {
+        stage.click("Export");
+        stage.click(item);
+        let (bytes, svg) = stage.update(|_, cx| {
+            let export = view.read(cx).state.clone().expect("it was told");
+            assert_eq!(export.format, format);
+            let bytes = export.image.bytes(format, cx).expect("it draws");
+            (bytes, export.image.svg().to_owned())
+        });
+        match format {
+            ChartFormat::Svg => assert!(svg.contains("a &lt;b&gt; &amp;") && bytes == svg.as_bytes()),
+            ChartFormat::Png => {
+                let drawn = image::load_from_memory(&bytes).expect("a PNG");
+                assert!(drawn.width() > 700 && drawn.height() > 400, "two pixels to one");
+            }
+        }
+    }
+}
+
+fn small_multiples_draw_hard_data() {
+    let (mut stage, view) = stage((ChartKind::Bar, Vec::new()), |(kind, rows), _, _| {
+        let rows: &Vec<Row> = rows;
+        let spec = ChartSpec::new(rows.clone()).x("x").y("y").path(["x"]);
+        ChartGrid::new("grid", *kind, spec, "group").height(px(80.0))
+    });
+    for kind in KINDS {
+        for (_, rows) in hard() {
+            stage.update(|_, cx| {
+                view.update(cx, |view, cx| {
+                    view.state = (kind, rows);
+                    cx.notify();
+                })
+            });
+        }
+    }
+}
+
+fn a_sunburst_opens_by_key() {
+    let (mut stage, _) = stage((), |_, _, _| {
+        let spec = ChartSpec::new(rows(&[
+            ("a", "g", 3.0, 4.0),
+            ("b", "g", 2.0, 4.0),
+            ("c", "h", 2.0, 4.0),
+        ]))
+        .y("y")
+        .path(["group", "x"])
+        .label("Runs");
+        div().w(px(300.0)).child(Chart::new("chart", ChartKind::Sunburst, spec))
+    });
+    let shown = |stage: &mut sokkel_gpui_testkit::Stage| stage.image().into_raw();
+    stage.keys("tab right escape");
+    let whole = shown(&mut stage);
+    stage.keys("right enter escape");
+    assert!(shown(&mut stage) != whole, "the group is the middle");
+}

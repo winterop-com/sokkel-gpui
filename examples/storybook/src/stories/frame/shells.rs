@@ -1,0 +1,234 @@
+use gpui::{AnyView, App, Context, Render, SharedString, Window, div, prelude::*, px};
+use sokkel_gpui::{
+    Banner, Button, Crumb, IconButton, InputState, PageHeader, PaneTab, PanelSection, Rail, RailMode, SearchField,
+    Shell, ShellHead, ShellPage, ShellPanel, SidePanel, StatusItem, StatusLine, StatusTone, TextExt, TextRole,
+    ToolbarItem, TopBar, TrailEnds, col, icons, place_commands, row, tokens,
+};
+
+use super::rails::{account, places};
+use crate::Story;
+
+/// How a story's app stands in its shell.
+#[derive(Clone, Copy, Default)]
+struct Frame {
+    own_panel: bool,
+    head: bool,
+    strip: bool,
+    hidden: bool,
+    bare: bool,
+}
+
+struct Framed {
+    frame: Frame,
+    shown: SharedString,
+    collapsed: bool,
+}
+
+fn crumbs(shown: &str) -> [Crumb; 3] {
+    [
+        Crumb::new("Jobs").on_click(|_, _, _| {}),
+        Crumb::new("nightly-export").code().on_click(|_, _, _| {}),
+        Crumb::new(shown.to_owned()),
+    ]
+}
+
+fn details() -> impl IntoElement {
+    col()
+        .child(PanelSection::new("Owner").child("grace"))
+        .child(PanelSection::new("Schedule").child("Every night at 02:00"))
+        .child(
+            PanelSection::new("Notes")
+                .last(true)
+                .child("Skips stations with no reading."),
+        )
+}
+
+impl Render for Framed {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = tokens(window, cx);
+        let this = cx.weak_entity();
+        let go = move |id: SharedString, cx: &mut App| {
+            this.update(cx, |this: &mut Self, cx| {
+                this.shown = id;
+                cx.notify();
+            })
+            .ok();
+        };
+        let frame = self.frame;
+        let rail = Rail::new("rail", "Tidevann", places(&self.shown, go))
+            .mark("T")
+            .on_home(|_, _, _| {})
+            .collapsed(self.collapsed)
+            .on_collapsed_change(cx.listener(|this, to: &bool, _, cx| {
+                this.collapsed = *to;
+                cx.notify();
+            }))
+            .foot(account);
+        let top = TopBar::new("top").action(IconButton::new("help", icons::CIRCLE_QUESTION_MARK, "Help"));
+        let header = || {
+            PageHeader::new("header", "Runs of the nightly export")
+                .trail(crumbs("Runs"))
+                .description("Every run since March, newest first.")
+                .primary(ToolbarItem::new("run", "Run now", |_, _| {}))
+        };
+        let runs = (0..24).map(|i| {
+            row()
+                .flex_none()
+                .h(px(32.0))
+                .justify_between()
+                .border_b_1()
+                .border_color(t.color("border"))
+                .text_role(&t, TextRole::Body)
+                .child(format!("Run {}", 118 - i))
+                .child(div().text_color(t.color("muted-foreground")).child("1 min 12 s"))
+        });
+        let page = ShellPage::new()
+            .when(!frame.head, |p| p.child(header()))
+            .child(col().children(runs));
+        let commands = place_commands(&places(&self.shown, |_, _| {}), cx);
+        let shell = Shell::new("shell")
+            .commands(commands)
+            .rail(rail)
+            .top(top)
+            .route(self.shown.clone())
+            .phone_tabs(4)
+            .when(frame.hidden, |s| s.rail_mode(RailMode::Hidden))
+            .when(!frame.bare, |s| {
+                s.panel(SidePanel::new(
+                    "panel",
+                    [
+                        PaneTab::new("details", "Details").icon(icons::INFO).content(details()),
+                        PaneTab::new("history", "History")
+                            .icon(icons::HISTORY)
+                            .content(details()),
+                    ],
+                ))
+                .banner(Banner::new("restart", "The server restarts at 22:00."))
+                .foot(
+                    StatusLine::new()
+                        .note("nightly-export is running")
+                        .tone(StatusTone::Live)
+                        .live()
+                        .item(StatusItem::new("harbor").label("project"))
+                        .item(StatusItem::new("a91f3c").label("commit").code()),
+                )
+            })
+            .when(frame.strip, |s| s.panel_strip());
+        shell
+            .when(frame.head, |s| s.child(ShellHead::new().child(header())))
+            .when(frame.own_panel, |s| {
+                s.child(
+                    ShellPanel::new(SidePanel::new(
+                        "run",
+                        [PaneTab::new("run", "Run 118").content(details())],
+                    ))
+                    .words("Show the run", "Hide the run"),
+                )
+            })
+            .child(page)
+    }
+}
+
+fn framed(frame: Frame, cx: &mut App) -> AnyView {
+    cx.new(|_| Framed {
+        frame,
+        shown: "runs".into(),
+        collapsed: false,
+    })
+    .into()
+}
+
+fn top_bars(window: &mut Window, cx: &mut App) -> AnyView {
+    let search = cx.new(|cx| InputState::new(window, cx));
+    crate::still(cx, move |window, cx| {
+        let t = tokens(window, cx);
+        let help = || IconButton::new("help", icons::CIRCLE_QUESTION_MARK, "Help");
+        col()
+            .w_full()
+            .gap(px(16.0))
+            .child(
+                TopBar::new("palette")
+                    .mark("T")
+                    .trail(crumbs("Runs"))
+                    .on_search(|_, _, _| {})
+                    .shortcut("Ctrl K")
+                    .action(help())
+                    .action(Button::new("share", "Share").outline()),
+            )
+            .child(
+                TopBar::new("field")
+                    .search(SearchField::new(&search).placeholder("Search runs"))
+                    .trail(crumbs("Runs"))
+                    .trail_ends(TrailEnds::Ancestor)
+                    .on_search(|_, _, _| {})
+                    .shortcut("Ctrl K")
+                    .action(help()),
+            )
+            .child(
+                TopBar::new("center")
+                    .trail(crumbs("Runs"))
+                    .center(Button::new("play", "Play").outline().icon(icons::PLAY))
+                    .center(IconButton::new("stop", icons::SQUARE, "Stop"))
+                    .action(help()),
+            )
+            .child(
+                div()
+                    .text_role(&t, TextRole::Help)
+                    .text_color(t.color("muted-foreground"))
+                    .child("A palette's button, a field beside it, and controls in the middle."),
+            )
+    })
+}
+
+pub fn stories() -> Vec<Story> {
+    let phone = |name, build| Story::new("shell", name, (390.0, 720.0), build).phone();
+    vec![
+        Story::new("top bar", "", (900.0, 260.0), top_bars).act("focus", |s| s.keys("tab")),
+        Story::new("top bar", "phone", (390.0, 260.0), top_bars)
+            .phone()
+            .light_only(),
+        Story::new("shell", "", (1360.0, 720.0), |_, cx| framed(Frame::default(), cx))
+            .act("panel shut", |s| s.click("Hide the panel"))
+            .act("collapsed", |s| s.click("Collapse the navigation"))
+            .act("palette", |s| {
+                s.keys("cmd-k");
+                s.type_text("pier");
+            })
+            .act("shortcuts", |s| s.keys("shift-?")),
+        Story::new("shell", "page's own", (1100.0, 560.0), |_, cx| {
+            let frame = Frame {
+                own_panel: true,
+                head: true,
+                ..Default::default()
+            };
+            framed(frame, cx)
+        })
+        .light_only(),
+        Story::new("shell", "narrow", (900.0, 560.0), |_, cx| framed(Frame::default(), cx))
+            .light_only()
+            .act("sheet", |s| s.click("Show the panel")),
+        Story::new("shell", "rail hidden", (900.0, 480.0), |_, cx| {
+            let frame = Frame {
+                hidden: true,
+                bare: true,
+                ..Default::default()
+            };
+            framed(frame, cx)
+        })
+        .light_only()
+        .act("drawer", |s| s.click("Open the navigation")),
+        phone("phone", |_, cx| framed(Frame::default(), cx))
+            .act("drawer", |s| s.click("Open the navigation"))
+            .act("sheet", |s| s.click("Show the panel"))
+            .act("menu focus", |s| s.keys("tab")),
+        phone("phone strip", |_, cx| {
+            let frame = Frame {
+                strip: true,
+                ..Default::default()
+            };
+            framed(frame, cx)
+        })
+        .light_only()
+        .act("raised", |s| s.click("History")),
+    ]
+}

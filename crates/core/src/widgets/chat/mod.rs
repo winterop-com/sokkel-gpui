@@ -8,6 +8,7 @@ mod code_block;
 mod code_editor;
 mod composer;
 mod composer_files;
+mod edit_preview;
 mod emoji_picker;
 mod formula;
 mod markdown;
@@ -30,6 +31,7 @@ pub use code_editor::{
 };
 pub use composer::{Composer, ComposerContext, ComposerLayout, Dictation, DictationAsk, DictationProblem};
 pub use composer_files::ComposerAttachment;
+pub use edit_preview::{EditPreview, EditPreviewView};
 pub use emoji_picker::{EmojiMemory, EmojiPicker, EmojiPickerPopover, PickedEmoji};
 pub use markdown::{
     MarkdownFrontmatter, MarkdownHeading, MarkdownInlineCode, MarkdownNote, MarkdownScale, MarkdownUrlUse,

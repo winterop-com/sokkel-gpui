@@ -7,6 +7,7 @@ use gpui::{
     Pixels, SharedString, Styled, StyledText, Window, canvas, point, px, relative, size,
 };
 
+use crate::search::query_words;
 use crate::{TextSpec, Tokens};
 
 macro_rules! roles {
@@ -367,7 +368,7 @@ impl Element for Tracked {
 }
 
 /// Every occurrence of `query` in `text`, whatever its case.
-pub(crate) fn literal_ranges(text: &str, query: &str) -> Vec<Range<usize>> {
+pub fn literal_ranges(text: &str, query: &str) -> Vec<Range<usize>> {
     let needle = query.trim().to_lowercase();
     if needle.is_empty() {
         return Vec::new();
@@ -418,17 +419,43 @@ pub(crate) fn rule(words: SharedString, under: Pixels, color: Hsla, dotted: bool
 /// Words with what a search for `query` matches in them marked.
 pub fn marked_text(text: impl Into<SharedString>, query: &str, t: &Tokens) -> StyledText {
     let text = text.into();
+    let ranges = literal_ranges(&text, query);
+    marked_at(text, ranges, t)
+}
+
+/// Words with every word of `query` marked in them, for a search that asks for its words in any
+/// order.
+pub fn marked_words(text: impl Into<SharedString>, query: &str, t: &Tokens) -> StyledText {
+    let text = text.into();
+    let ranges = word_ranges(&text, query);
+    marked_at(text, ranges, t)
+}
+
+fn marked_at(text: SharedString, ranges: Vec<Range<usize>>, t: &Tokens) -> StyledText {
     let paint = t.paint("tree.base.rest.match");
     let mark = HighlightStyle {
         color: paint.ink,
         background_color: paint.ground,
         ..Default::default()
     };
-    let ranges: Vec<_> = literal_ranges(&text, query)
-        .into_iter()
-        .map(|range| (range, mark))
+    StyledText::new(text).with_highlights(ranges.into_iter().map(|range| (range, mark)).collect::<Vec<_>>())
+}
+
+/// Where the words of `query` stand in `text`, in order, those that meet joined.
+fn word_ranges(text: &str, query: &str) -> Vec<Range<usize>> {
+    let mut found: Vec<_> = query_words(query)
+        .iter()
+        .flat_map(|word| literal_ranges(text, word))
         .collect();
-    StyledText::new(text).with_highlights(ranges)
+    found.sort_by_key(|range| range.start);
+    let mut joined: Vec<Range<usize>> = Vec::with_capacity(found.len());
+    for range in found {
+        match joined.last_mut() {
+            Some(last) if range.start <= last.end => last.end = last.end.max(range.end),
+            _ => joined.push(range),
+        }
+    }
+    joined
 }
 
 #[cfg(test)]
@@ -442,5 +469,12 @@ mod tests {
         // these letters' lower cases are longer and shorter: together as long as the text
         let text = "\u{130}\u{130}\u{212a} harbor k";
         assert_eq!(literal_ranges(text, "k"), [4..7, 15..16]);
+    }
+
+    #[test]
+    fn a_query_s_words_are_found_apart_and_joined_where_they_meet() {
+        assert_eq!(word_ranges("The harbor plan", "plan harbor"), [4..10, 11..15]);
+        assert_eq!(word_ranges("barb, arbor", "bar arb"), [0..4, 6..9]);
+        assert!(word_ranges("Harbor", "").is_empty());
     }
 }

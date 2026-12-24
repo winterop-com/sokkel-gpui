@@ -11,7 +11,8 @@ What sokkel-ui's packages hold that sokkel-design has no part for.
 ## Parts
 
 Built from sokkel-ui's own code because an app needed them. `make coverage` does not count them: one that gets a
-spec moves to its family's page. Their stories stand in `examples/storybook/src/stories/runs/`.
+spec moves to its family's page. Their stories stand in `runs/` and `notes/` under
+`examples/storybook/src/stories/`.
 
 | Part | sokkel-ui | What differs |
 |:--|:--|:--|
@@ -32,3 +33,17 @@ spec moves to its family's page. Their stories stand in `examples/storybook/src/
 | `QuickAdd` | `QuickAdd` | The app holds the text in an `InputState`, and says `adding` and `refused` itself where the web awaits a promise. |
 | `NotFound` | `NotFound` | |
 | `appearance_commands` | `appearanceCommands` | The look's commands for the palette. |
+| `Search` | `Search` | `ask` answers with a task, which a later question drops. |
+| `SearchResults` | `SearchResults` | The app holds the words in an `InputState` and says how the answer stands with `answer`. `count_facets` and `filter_groups` do the narrowing for both. |
+| `SplitPane` | `SplitPane` | On a phone the panes share the height they are given: they do not grow with the page. A pane not shown is not drawn. |
+| `EditPreview` | `EditPreview` | |
+| `DocumentTabs` | `DocumentTabs` | |
+| `PaneHeader` | `PaneHeader` | |
+| `BarList` | `BarList` | Its bars are `BarItem`s. |
+| `MiniMonth` | `MiniMonth` | |
+| `ConsequenceList` | `ConsequenceList` | |
+| `TableOfContents` | `TableOfContents` | It follows no scroll itself: the app says which heading is `active`, and scrolls in `on_jump`. |
+| `Item` | `Item` | Two sizes. |
+| `TagChips` | `TagChips` | |
+| `marked_words` | `Highlight` | Marks each word of a query; `marked_text` marks the query as one. |
+| `wiki_links_in`, `tags_in`, `mentions_of` | `wikiLinksIn`, `tagsIn`, `mentionsOf` | Positions are bytes, as elsewhere in Rust. |

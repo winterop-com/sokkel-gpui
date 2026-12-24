@@ -252,6 +252,8 @@ impl<V: Edited> InlineEdit<V> {
                 .text_role(t, TextRole::PageTitle)
                 .text_color(t.color("page-title-ink"));
         }
+        // the face and the weight are those around it, such as a pane's title
+        let body = t.role(TextRole::Body);
         el.flex()
             .items_center()
             .w_full()
@@ -262,7 +264,8 @@ impl<V: Edited> InlineEdit<V> {
             .py(px(4.0))
             .border_1()
             .rounded(t.radius("control"))
-            .text_role(t, TextRole::Body)
+            .text_size(px(body.size))
+            .line_height(px(body.line_height))
     }
 
     fn words(&self, t: &Tokens, cx: &App) -> Div {

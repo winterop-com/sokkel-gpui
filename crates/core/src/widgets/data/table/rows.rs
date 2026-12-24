@@ -44,13 +44,18 @@ pub(super) fn cell_width(cell: Cell, t: &Tokens, window: &mut Window, cx: &mut A
 /// What a cell says, cut at its width or `wraps`.
 pub(super) fn draw_cell(cell: Cell, wraps: bool, t: &Tokens) -> Div {
     let ink = cell.ink.map(|ink| t.color(ink));
-    let el = div().min_w_0().when_some(ink, |el, ink| el.text_color(ink));
+    let el = div()
+        .min_w_0()
+        .when_some(ink, |el, ink| el.text_color(ink))
+        .when(cell.strong, |el| el.weight(t, Weight::Medium));
     match cell.inside {
         Inside::Missing => el.text_color(t.color("muted-foreground")).child("\u{2013}"),
         Inside::Text(text) => el
             .when(!wraps, |el| el.truncate())
-            .when(cell.mono, |el| el.code_role(t, TextRole::Body))
-            .when(cell.strong, |el| el.weight(t, Weight::Medium))
+            .when(cell.mono, |el| {
+                el.code_role(t, TextRole::Body)
+                    .when(cell.strong, |el| el.weight(t, Weight::Medium))
+            })
             .child(text),
         Inside::Element(element) => el.child(element),
     }

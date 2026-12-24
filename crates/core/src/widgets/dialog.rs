@@ -688,6 +688,13 @@ impl ConfirmDialog {
     }
 }
 
+/// What stands between the question and its answers, such as a [`crate::ConsequenceList`].
+impl ParentElement for ConfirmDialog {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.dialog.extend(elements);
+    }
+}
+
 impl RenderOnce for ConfirmDialog {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         self.dialog

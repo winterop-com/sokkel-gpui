@@ -22,7 +22,7 @@ pub use search::PaletteSearch;
 use super::{Breakpoint, key_caps, scroll_fade, shortcut_caps};
 use crate::{
     Button, ControlSize, DialogClose, DialogWidth, Icon, InputEvent, InputState, Layer, PaintExt, ProblemLine,
-    StatusColor, TextExt, TextRole, Tokens, col, icons, marked_text, over_window, phrase, probe, row, scroll_area,
+    StatusColor, TextExt, TextRole, Tokens, col, icons, marked_words, over_window, phrase, probe, row, scroll_area,
     scroll_state, spinner, spoken, style_input, tokens,
     widgets::dialog::{Act, Close, DialogState, backdrop, closing},
     word,
@@ -33,6 +33,7 @@ use crate::{
 pub struct PaletteFoot {
     mark: Option<Icon>,
     name: Option<SharedString>,
+    keys: Option<SharedString>,
 }
 
 impl PaletteFoot {
@@ -49,6 +50,12 @@ impl PaletteFoot {
         self.name = Some(name.into());
         self
     }
+
+    /// The keys that open this palette, as a [`crate::Shortcut`] is written, in place of `mod-k`.
+    pub fn keys(mut self, keys: impl Into<SharedString>) -> Self {
+        self.keys = Some(keys.into());
+        self
+    }
 }
 
 #[derive(IntoElement)]
@@ -61,6 +68,8 @@ pub struct CommandPalette {
     width: DialogWidth,
     description: Option<SharedString>,
     placeholder: Option<SharedString>,
+    title: Option<SharedString>,
+    empty: Option<SharedString>,
     wrap: bool,
     release: Option<Duration>,
     search: Option<PaletteSearch>,
@@ -78,6 +87,8 @@ impl CommandPalette {
             width: DialogWidth::Sm,
             description: None,
             placeholder: None,
+            title: None,
+            empty: None,
             wrap: false,
             release: None,
             search: None,
@@ -127,6 +138,18 @@ impl CommandPalette {
 
     pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
         self.placeholder = Some(words.into());
+        self
+    }
+
+    /// Its name to a screen reader, where it is not the app's command palette.
+    pub fn title(mut self, title: impl Into<SharedString>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// What it says where nothing matches.
+    pub fn empty(mut self, words: impl Into<SharedString>) -> Self {
+        self.empty = Some(words.into());
         self
     }
 
@@ -507,7 +530,7 @@ impl CommandPalette {
                 .py(px(24.0))
                 .text_role(&t, TextRole::Body)
                 .paint(paint("rest", "empty"))
-                .child(word(cx, "commandPalette.empty"))
+                .child(self.empty.unwrap_or_else(|| word(cx, "commandPalette.empty")))
         });
         let most = px(384.0).min(room.height * 0.6);
         let list = scroll_area((self.id.clone(), "list"), window, cx, |area| {
@@ -562,7 +585,7 @@ impl CommandPalette {
                                         .flex_none()
                                         .gap(px(6.0))
                                         .child(word(cx, "commandPalette.palette"))
-                                        .child(cap("mod-k", cx)),
+                                        .child(cap(foot.keys.as_deref().unwrap_or("mod-k"), cx)),
                                 )
                             })
                     }
@@ -579,7 +602,7 @@ impl CommandPalette {
         let sheet = col()
             .id("box")
             .role(Role::Dialog)
-            .aria_label(word(cx, "commandPalette.title"))
+            .aria_label(self.title.unwrap_or_else(|| word(cx, "commandPalette.title")))
             .occlude()
             .w(if room.width < Breakpoint::Md.width(&t) {
                 most
@@ -739,7 +762,7 @@ impl Rows<'_> {
     /// Words of a command, what it was found by marked in them.
     fn marked(&self, command: &PaletteCommand, words: &SharedString) -> AnyElement {
         match &command.found_by {
-            Some(query) => marked_text(words.clone(), query, self.t).into_any_element(),
+            Some(query) => marked_words(words.clone(), query, self.t).into_any_element(),
             None => words.clone().into_any_element(),
         }
     }

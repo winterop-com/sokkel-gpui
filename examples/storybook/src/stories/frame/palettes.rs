@@ -85,6 +85,9 @@ impl Render for Palettes {
                 .width(DialogWidth::Md)
                 .description("Choose the run to compare with run 119.")
                 .placeholder("Search runs")
+                .title("Choose a run")
+                .empty("No run is named that.")
+                .foot(PaletteFoot::new().mark(icons::WAVES).name("Tidevann").keys("mod-o"))
         } else {
             CommandPalette::new("palette", commands())
                 .on_close(close)
@@ -160,7 +163,8 @@ pub fn stories() -> Vec<Story> {
                 searches: false,
             })
             .into()
-        }),
+        })
+        .act("empty", |s| s.type_text("xyzzy")),
         Story::new("command palette", "search", (800.0, 620.0), |_, cx| {
             cx.new(|_| Palettes {
                 open: true,

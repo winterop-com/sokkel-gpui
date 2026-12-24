@@ -29,6 +29,7 @@ pub mod parts;
 pub mod periods;
 pub mod plugins;
 pub mod reactions;
+pub mod search;
 pub mod seconds;
 mod sideways;
 mod spoken;
@@ -40,8 +41,11 @@ mod time_axis;
 mod tokens;
 mod tongue;
 mod widgets;
+pub mod wiki_links;
 mod within;
 pub mod words;
+#[cfg(test)]
+mod work;
 
 pub use assets::Assets;
 pub use clock::{clock, now, now_ms, set_now, set_today, set_zone, today, zone};
@@ -59,11 +63,18 @@ pub use overlay::{
     held_focus, over_window, popover_state,
 };
 pub use reactions::{Reaction, toggle_reaction};
+pub use search::{
+    KIND_FACET, SearchChosen, SearchFacet, SearchFacetValue, SearchGroup, SearchHit, SearchResult, count_facets,
+    filter_groups, query_words,
+};
 pub use sideways::sideways;
 pub use spoken::{Heard, Spoken, noted, spoken};
 pub use status::{StatusColor, StatusLook, live, set_statuses, status_dot, status_look};
 pub use style::{Focus, PaintExt, Probe, col, focus, focus_outline, probe, ring, row};
-pub use text::{TextExt, TextRole, Tracked, Weight, code_width, marked_text, one_line, text_width, tracked};
+pub use text::{
+    TextExt, TextRole, Tracked, Weight, code_width, literal_ranges, marked_text, marked_words, one_line, text_width,
+    tracked,
+};
 pub use theme::{Theme, Themed, appearance, in_the_dark, set_appearance, set_phone, themed, tokens};
 pub use time_axis::{TimeAxis, code_line, paint_line};
 pub use tokens::{

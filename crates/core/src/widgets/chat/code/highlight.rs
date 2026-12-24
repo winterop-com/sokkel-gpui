@@ -1760,11 +1760,11 @@ mod tests {
 
     #[test]
     fn long_lines_of_marks_are_read_in_time() {
-        let start = std::time::Instant::now();
+        let start = crate::work::Work::start();
         for mark in ["*a ", "[", "[[", "`a``", "[a](", "~~a ", "_a ", "<http://a"] {
             read(CodeLanguage::Markdown, &mark.repeat(50_000 / mark.len()));
         }
-        assert!(start.elapsed().as_secs() < 8, "{:?}", start.elapsed());
+        start.under(8);
     }
 
     #[test]

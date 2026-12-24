@@ -81,6 +81,8 @@ pub struct Chip {
     label: SharedString,
     look: String,
     dashed: bool,
+    /// In the muted ink, for a chip that counts what others say.
+    pub(super) quiet: bool,
     size: ChipSize,
     mono: bool,
     icon: Option<Icon>,
@@ -105,6 +107,7 @@ impl Chip {
             label: label.into(),
             look: ChipTone::Neutral.key().to_owned(),
             dashed: false,
+            quiet: false,
             size: ChipSize::Sm,
             mono: false,
             icon: None,
@@ -391,7 +394,8 @@ impl RenderOnce for Chip {
             .rounded(radius)
             .text_role(&t, role)
             .whitespace_nowrap()
-            .paint(worn);
+            .paint(worn)
+            .when(self.quiet, |chip| chip.text_color(t.color("muted-foreground")));
         let chip = chip.id(id.clone()).child(face).children(remove);
         match tip {
             Some(tip) => Tooltip::new(tip).on(id, focused, chip, window, cx).into_any_element(),

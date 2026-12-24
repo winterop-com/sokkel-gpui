@@ -11,6 +11,7 @@ mod chat;
 mod data;
 mod forms;
 mod frame;
+mod notes;
 mod play;
 mod values;
 
@@ -22,6 +23,7 @@ fn main() {
             data::TESTS,
             forms::TESTS,
             frame::TESTS,
+            notes::TESTS,
             values::TESTS,
         ]
         .concat(),

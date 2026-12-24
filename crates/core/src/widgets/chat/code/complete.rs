@@ -978,8 +978,8 @@ mod tests {
         let own = json!({"anyOf": [again, {"items": again}, {"$ref": "#", "title": "b"}], "items": again, "enum": [1]});
         let text = "[".repeat(100);
         let slot = json_slot(&text, 100).unwrap();
-        let start = std::time::Instant::now();
+        let start = crate::work::Work::start();
         assert_eq!(options(&own, true, &slot, &[], 0, None, &english, 0).len(), 1);
-        assert!(start.elapsed().as_secs() < 2, "{:?}", start.elapsed());
+        start.under(2);
     }
 }

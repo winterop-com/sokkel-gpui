@@ -185,9 +185,11 @@ impl RenderOnce for PaneHeader {
             .when(!start.is_empty() || words.is_some(), |head| {
                 head.child(
                     row()
-                        .flex_1()
-                        .flex_basis(px(160.0))
-                        .min_w_0()
+                        // tools alone keep their width, and the actions go under them
+                        .map(|lead| match words.is_some() {
+                            true => lead.flex_1().flex_basis(px(160.0)).min_w_0(),
+                            false => lead.flex_none(),
+                        })
                         .gap(px(8.0))
                         .when(large || described, |lead| lead.items_start())
                         .when(!start.is_empty(), |lead| {

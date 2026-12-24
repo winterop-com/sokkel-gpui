@@ -12,6 +12,7 @@ mod forms;
 mod frame;
 mod graph;
 mod health;
+mod mail;
 mod maps;
 mod media;
 mod notes;
@@ -40,6 +41,7 @@ pub fn all() -> Vec<Story> {
         ("notes", notes::stories()),
         ("records", records::stories()),
         ("status", status::stories()),
+        ("mail", mail::stories()),
         ("health", health::stories()),
         ("deck", deck::stories()),
     ];

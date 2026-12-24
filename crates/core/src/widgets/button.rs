@@ -100,6 +100,8 @@ pub struct Button {
     disabled: bool,
     reason: Option<SharedString>,
     destructive_hover: bool,
+    /// Its icon alone says that it is on.
+    bare: bool,
     menu: Option<bool>,
     invalid: bool,
     full: bool,
@@ -140,6 +142,7 @@ impl Button {
             disabled: false,
             reason: None,
             destructive_hover: false,
+            bare: false,
             menu: None,
             invalid: false,
             full: false,
@@ -377,7 +380,9 @@ impl RenderOnce for Button {
         let mut rest = self.paint(&t, "rest");
         let mut hover = self.paint(&t, "hover");
         // a ghost button that is on stands as an icon button does, an outlined one on muted ground
-        if on && (self.look.is_some() || self.variant == ButtonVariant::Ghost) {
+        if on && self.bare {
+            hover.ink = self.ink.or(hover.ink);
+        } else if on && (self.look.is_some() || self.variant == ButtonVariant::Ghost) {
             rest = t.paint("button.icon-button.pressed.container");
             hover = rest;
         } else if on && self.variant == ButtonVariant::Outline {
@@ -656,6 +661,17 @@ impl IconButton {
     /// Takes the critical tint under the pointer.
     pub fn destructive(mut self) -> Self {
         self.button.destructive_hover = true;
+        self
+    }
+
+    /// On or off as a star is: filled while on, without the ground of a button that is pressed.
+    pub(crate) fn starred(mut self, on: bool, label: SharedString) -> Self {
+        if on {
+            self.button.icon = self.button.icon.map(Icon::filled);
+        }
+        self.button.label = label;
+        self.button.pressed = Some(on);
+        self.button.bare = true;
         self
     }
 

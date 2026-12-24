@@ -134,6 +134,8 @@ pub fn initials(name: &str, count: usize) -> String {
         .unwrap_or_default()
         .split(|c: char| c.is_whitespace() || matches!(c, '.' | '_' | '-'))
         .filter_map(|part| part.chars().next())
+        // a remark after a name, as in "Ada (me)", is no part of it
+        .filter(|letter| !letter.is_ascii_punctuation())
         .take(count)
         .collect::<String>()
         .to_uppercase()
@@ -285,6 +287,7 @@ mod tests {
         assert_eq!(initials("grace.lind@tidevann.example", 2), "GL");
         assert_eq!(initials("linus", 2), "L");
         assert_eq!(initials("margaret holm", 1), "M");
+        assert_eq!(initials("Ada (me)", 2), "A");
         assert_eq!(initials("", 2), "");
     }
 }

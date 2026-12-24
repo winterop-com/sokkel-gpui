@@ -45,11 +45,17 @@ Button::new("run", "Run now")
 [`crates/core/examples/hello.rs`](crates/core/examples/hello.rs) is the least an app needs: `sokkel_gpui::init`
 and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a page up to the window's top edge.
 
-`make storybook` opens every part in its states. Whole apps, ported one to one from sokkel-ui's, stand beside it:
-`make app NAME=runs` opens [the jobs console](examples/runs), `make app NAME=tasks` [the lists of
-tasks](examples/tasks), `make app NAME=notes` [the vault of linked notes](examples/notes),
-`make app NAME=records` [the survey records](examples/records), `make app NAME=status` [the live board of
-services](examples/status) and `make app NAME=dashboard` [the live dashboards](examples/dashboard).
+`make storybook` opens every part in its states. Whole apps, ported one to one from sokkel-ui's, stand beside it;
+`make app NAME=mail` opens one:
+
+- [dashboard](examples/dashboard): live dashboards to arrange
+- [mail](examples/mail): a mailbox
+- [notes](examples/notes): a vault of linked notes
+- [records](examples/records): survey records and their forms
+- [runs](examples/runs): a console for jobs
+- [status](examples/status): a live board of services, and the page the public sees
+- [tasks](examples/tasks): lists of tasks
+
 [`docs/parity`](docs/parity) says what differs in each, [`docs/examples.md`](docs/examples.md) how one is added.
 
 ### In another language

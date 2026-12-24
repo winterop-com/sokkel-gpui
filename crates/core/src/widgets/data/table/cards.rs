@@ -10,10 +10,12 @@ use super::order::{Entry, Line};
 use super::rows::draw_cell;
 use super::{CARD_GAP, Column, GAP, Inside, Layout, Mode, RowTone, StackLabel, StackPlace, View};
 use crate::widgets::data::pieces::{Lettering, whole};
-use crate::{PaintExt, TextExt, TextRole, Tokens, Weight, col, row, text_width};
+use crate::{ControlSize, PaintExt, TextExt, TextRole, Tokens, Weight, col, row, text_width};
 
 /// The widest a card's column of names goes.
 const NAMES: Pixels = px(192.0);
+/// A tree's control and the room after it, which the lines under a listed row's title clear.
+const OPENER: Pixels = px(28.0);
 
 impl<R: 'static> View<R> {
     /// The shown columns by where they go on a card.
@@ -94,6 +96,17 @@ impl<R: 'static> View<R> {
                     inside.border_b_1().into_any_element()
                 }
             }
+            Line::Refused(entry) => {
+                let line = self.draw_refused(entry, px(0.0), t, cx);
+                if cards {
+                    div()
+                        .pb(CARD_GAP)
+                        .child(line.py(px(8.0)).border_1().corner(t, "surface"))
+                        .into_any_element()
+                } else {
+                    line.py(px(8.0)).into_any_element()
+                }
+            }
             Line::Row(entry) => {
                 let open = matches!(self.lines.get(nth + 1), Some(Line::Detail(_)));
                 let card = self.draw_card(entry, cards, layout, t, window, cx);
@@ -134,19 +147,31 @@ impl<R: 'static> View<R> {
         let dim = self.tone(entry) == Some(RowTone::Muted);
         let indent = px(20.0 * entry.depth as f32);
 
-        let lines = self.stacked(StackPlace::Line);
-        let names = self.names(&lines, t, window);
-        let primary = self.stacked(StackPlace::Primary);
-        let facts = self.draw_facts(entry, t, window, cx);
-        let mut inside = vec![self.draw_title(entry, over || on, t, window, cx).into_any_element()];
-        for at in primary {
-            let cell = (self.column(at).cell)(self.data(entry), window, cx);
-            inside.push(draw_cell(cell, true, t).into_any_element());
-        }
-        for at in lines {
-            inside.push(self.draw_card_line(entry, at, names, t, window, cx));
-        }
-        inside.extend(facts.map(IntoElement::into_any_element));
+        let inside = if self.table.compact {
+            self.draw_compact(entry, card, over || on, t, window, cx)
+                .into_any_element()
+        } else {
+            let lines = self.stacked(StackPlace::Line);
+            let names = self.names(&lines, t, window);
+            let title = self.draw_title(entry, over || on, t, window, cx);
+            let mut under: Vec<AnyElement> = self.draw_primary(entry, card, t, window, cx);
+            for at in lines {
+                under.extend(self.draw_card_line(entry, at, card, Some(names), t, window, cx));
+            }
+            under.extend(self.draw_facts(entry, t, window, cx).map(IntoElement::into_any_element));
+            col()
+                .w_full()
+                .when(!card, |el| el.gap(px(2.0)))
+                .child(title)
+                .child(
+                    col()
+                        .w_full()
+                        .when(!card, |el| el.gap(px(2.0)))
+                        .when(!card && self.opens, |el| el.pl(OPENER))
+                        .children(under),
+                )
+                .into_any_element()
+        };
 
         let el = col()
             .id(key)
@@ -176,13 +201,7 @@ impl<R: 'static> View<R> {
             .when_some(hover.filter(|_| over && state == "rest"), |el, hover| el.bg(hover))
             .when(entry.depth > 0, |el| el.pl(GAP + indent))
             .when(dragged, |el| el.opacity(0.4))
-            .child(
-                col()
-                    .w_full()
-                    .when(!card, |el| el.gap(px(2.0)))
-                    .when(dim, |el| el.opacity(0.6))
-                    .children(inside),
-            )
+            .child(div().w_full().when(dim, |el| el.opacity(0.6)).child(inside))
             .children(line)
             .when_some(ring, |el, (color, width)| {
                 let mark = div().absolute().inset_0().border(width).border_color(color);
@@ -195,52 +214,217 @@ impl<R: 'static> View<R> {
         self.pressed(el, entry, window, cx)
     }
 
+    fn draw_stacked_cell(
+        &self,
+        entry: &Entry,
+        at: usize,
+        wraps: bool,
+        t: &Tokens,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Div {
+        let cell = (self.column(at).cell)(self.data(entry), window, cx);
+        draw_cell(cell, wraps, t)
+    }
+
+    /// Whether the title is drawn as it is, at its own height.
+    fn titled_freely(&self) -> bool {
+        self.title().is_some_and(|at| self.column(at).free_title)
+    }
+
+    /// What stands before a card's title, each on the title's line: its box, its grip, its tree's
+    /// control and its leads.
+    fn draw_before(self: &Rc<Self>, entry: &Entry, t: &Tokens, window: &mut Window, cx: &mut App) -> Vec<Div> {
+        let on_line = |el: AnyElement| row().flex_none().h(px(24.0)).child(el);
+        let mut before = Vec::new();
+        if self.table.selectable {
+            before.push(on_line(self.row_box(entry, cx).into_any_element()));
+        }
+        before.extend(
+            self.draw_grip(entry, t, cx)
+                .map(|grip| on_line(grip.mr_0().into_any_element())),
+        );
+        before.extend(
+            self.draw_opener(entry, t, window, cx)
+                .map(|opener| on_line(opener.m_0().into_any_element())),
+        );
+        for at in self.stacked(StackPlace::Lead) {
+            let lead = self.draw_stacked_cell(entry, at, false, t, window, cx);
+            before.push(row().flex_none().min_h(px(24.0)).child(lead));
+        }
+        before
+    }
+
+    /// The values at the end of the title's line, together at most half of it.
+    fn draw_ends(&self, entry: &Entry, t: &Tokens, window: &mut Window, cx: &mut App) -> Option<Div> {
+        let ends = self.stacked(StackPlace::End);
+        let ends: Vec<Div> = ends
+            .into_iter()
+            .map(|at| self.draw_stacked_cell(entry, at, false, t, window, cx))
+            .collect();
+        (!ends.is_empty()).then(|| {
+            row()
+                .flex_none()
+                .h(px(24.0))
+                .max_w_1_2()
+                .min_w_0()
+                .gap(px(8.0))
+                .tabular()
+                .children(ends)
+        })
+    }
+
+    /// The controls at the end of the title's line.
+    fn draw_after_title(&self, entry: &Entry, lit: bool, t: &Tokens, window: &mut Window, cx: &mut App) -> Option<Div> {
+        let open = self.state.read(cx).menu.as_ref() == Some(&self.keys[entry.row]);
+        (self.end > px(0.0) || open).then(|| self.draw_controls(entry, lit, true, t, window, cx).h(px(24.0)))
+    }
+
     /// The card's first line: what leads it, its title, and the values and controls at its end.
     fn draw_title(self: &Rc<Self>, entry: &Entry, lit: bool, t: &Tokens, window: &mut Window, cx: &mut App) -> Div {
-        let mut draw = |at: usize| {
-            let cell = (self.column(at).cell)(self.data(entry), window, cx);
-            draw_cell(cell, false, t)
-        };
-        let leads: Vec<Div> = self.stacked(StackPlace::Lead).into_iter().map(&mut draw).collect();
-        let ends: Vec<Div> = self.stacked(StackPlace::End).into_iter().map(&mut draw).collect();
-        let title = self.title().map(&mut draw);
+        let free = self.titled_freely();
+        let title = self
+            .title()
+            .map(|at| self.draw_stacked_cell(entry, at, free, t, window, cx));
         row()
             .min_h(px(24.0))
             .gap(px(8.0))
-            .when(self.table.selectable, |el| {
-                el.child(div().flex_none().child(self.row_box(entry, cx)))
-            })
-            .children(self.draw_grip(entry, t, cx).map(|grip| grip.mr_0()))
-            .children(self.draw_opener(entry, t, cx).map(|opener| opener.m_0()))
-            .children(leads.into_iter().map(|lead| lead.flex_none()))
-            .child(div().flex_1().min_w_0().weight(t, Weight::Medium).children(title))
-            .when(!ends.is_empty(), |el| {
-                el.child(
-                    row()
-                        .flex_none()
-                        .max_w_1_2()
-                        .min_w_0()
-                        .gap(px(8.0))
-                        .tabular()
-                        .children(ends),
-                )
-            })
-            .when(self.end > px(0.0), |el| {
-                el.child(self.draw_controls(entry, lit, t, window, cx))
-            })
+            .when(free, |el| el.items_start())
+            .children(self.draw_before(entry, t, window, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .when(free, |el| el.py(px(2.0)))
+                    .weight(t, Weight::Medium)
+                    .children(title),
+            )
+            .children(self.draw_ends(entry, t, window, cx))
+            .children(self.draw_after_title(entry, lit, t, window, cx))
     }
 
-    fn draw_card_line(
+    /// A row in the compact layout: its title over its primary values and one quiet line of facts,
+    /// all of them beside what leads it. A value that edits opens its editor on a press.
+    fn draw_compact(
+        self: &Rc<Self>,
+        entry: &Entry,
+        card: bool,
+        lit: bool,
+        t: &Tokens,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Div {
+        let free = self.titled_freely();
+        let open = |at: usize, cx: &App| self.edits_now(entry, &self.column(at).id, cx);
+        let title = self.title();
+        let first = match title {
+            Some(at) if open(at, cx) => self.draw_card_line(entry, at, card, None, t, window, cx),
+            _ => {
+                let words = title.map(|at| self.draw_compact_value(entry, at, free, t, window, cx));
+                let line = row()
+                    .min_h(px(24.0))
+                    .gap(px(8.0))
+                    .when(free, |el| el.items_start())
+                    .child(div().flex_1().min_w_0().when(free, |el| el.py(px(2.0))).children(words))
+                    .children(self.draw_ends(entry, t, window, cx));
+                Some(line.into_any_element())
+            }
+        };
+        let edited = self.stacked(StackPlace::Secondary).into_iter().find(|at| open(*at, cx));
+        let last = match edited {
+            Some(at) => {
+                let names = self.names(&[at], t, window);
+                self.draw_card_line(entry, at, card, Some(names), t, window, cx)
+            }
+            None => self.draw_facts(entry, t, window, cx).map(IntoElement::into_any_element),
+        };
+        row()
+            .w_full()
+            .items_start()
+            .gap(px(8.0))
+            .children(self.draw_before(entry, t, window, cx))
+            .child(
+                col()
+                    .flex_1()
+                    .min_w_0()
+                    .children(first)
+                    .children(self.draw_primary(entry, card, t, window, cx))
+                    .children(last),
+            )
+            .children(self.draw_after_title(entry, lit, t, window, cx))
+    }
+
+    /// A value of a compact row: one that edits opens its editor.
+    fn draw_compact_value(
         self: &Rc<Self>,
         entry: &Entry,
         at: usize,
-        names: Pixels,
+        wraps: bool,
         t: &Tokens,
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
+        if !self.takes_edit(entry, at) {
+            return self
+                .draw_stacked_cell(entry, at, wraps, t, window, cx)
+                .into_any_element();
+        }
+        let (view, each) = (self.clone(), *entry);
+        let (value, refused) = self.draw_value(entry, at, t, window, cx);
+        let named = format!("{} {}", self.row_name(entry), self.column(at).name());
+        let el = div()
+            .id(("value", at))
+            .min_w_0()
+            .relative()
+            .cursor_text()
+            .when(refused.is_some(), |el| el.text_color(t.color("critical-ink")))
+            .on_click(move |_, window, cx| {
+                cx.stop_propagation();
+                view.start_edit(&each, at, None, window, cx);
+            })
+            .child(value)
+            .child(crate::probe(named));
+        match refused {
+            Some(why) => self.why(entry, el, why, window, cx),
+            None => el.into_any_element(),
+        }
+    }
+
+    /// The values right under the title, each over its lines.
+    fn draw_primary(
+        &self,
+        entry: &Entry,
+        card: bool,
+        t: &Tokens,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<AnyElement> {
+        let mut drawn = Vec::new();
+        for at in self.stacked(StackPlace::Primary) {
+            let column = self.column(at);
+            let cell = (column.cell)(self.data(entry), window, cx);
+            if card || !matches!(cell.inside, Inside::Missing) {
+                let words = draw_cell(cell, true, t).line_clamp(column.stack_lines);
+                drawn.push(words.into_any_element());
+            }
+        }
+        drawn
+    }
+
+    /// One column on a line of its own, after its name where there is room given for one. In a list
+    /// a line with nothing to say is left out.
+    fn draw_card_line(
+        self: &Rc<Self>,
+        entry: &Entry,
+        at: usize,
+        card: bool,
+        names: Option<Pixels>,
+        t: &Tokens,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<AnyElement> {
         let column = self.column(at);
-        let name = label(column).map(|name| {
+        let name = names.zip(label(column)).map(|(names, name)| {
             let id = ElementId::from((self.table.id.clone(), "label"));
             let id = ElementId::from((id, column.id.clone()));
             let id = (id, self.keys[entry.row].clone());
@@ -253,19 +437,25 @@ impl<R: 'static> View<R> {
         });
         let line = row().gap(GAP).children(name);
         if column.edit.is_none() {
-            let cell = (column.cell)(self.data(entry), window, cx);
-            return line
-                .min_h(px(20.0))
-                .child(
-                    row()
-                        .flex_1()
-                        .min_w_0()
-                        .text_role(t, TextRole::Help)
-                        .tabular()
-                        .child(draw_cell(cell, false, t)),
-                )
-                .into_any_element();
+            let value = match &column.stack_says {
+                Some(says) => says(self.data(entry)).map(|words| div().min_w_0().truncate().child(words)),
+                None => {
+                    let cell = (column.cell)(self.data(entry), window, cx);
+                    let said = card || !matches!(cell.inside, Inside::Missing);
+                    said.then(|| draw_cell(cell, false, t))
+                }
+            };
+            return (card || value.is_some()).then(|| {
+                let value = row()
+                    .flex_1()
+                    .min_w_0()
+                    .text_role(t, TextRole::Help)
+                    .tabular()
+                    .children(value);
+                line.min_h(px(20.0)).child(value).into_any_element()
+            });
         }
+        let takes = self.takes_edit(entry, at);
         let (view, each, id) = (self.clone(), *entry, column.id.clone());
         let open = self.edits_now(entry, &id, cx);
         let (value, refused) = self.draw_value(entry, at, t, window, cx);
@@ -287,13 +477,13 @@ impl<R: 'static> View<R> {
                 .px(px(10.0))
                 .border_1()
                 .rounded(t.radius("control"))
-                .paint(paint)
+                .when(takes, |el| el.paint(paint).cursor_text())
+                .when(!takes, |el| el.border_color(gpui::transparent_black()))
                 .when(column.align == super::ColumnAlign::End, |el| el.justify_end().tabular())
                 .when(refused.is_some(), |el| {
                     el.bg(t.color_at("critical", 0.08))
                         .border_color(t.color_at("critical", 0.8))
                 })
-                .cursor_text()
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();
                     view.start_edit(&each, at, None, window, cx);
@@ -305,26 +495,37 @@ impl<R: 'static> View<R> {
                 None => field.into_any_element(),
             }
         };
-        line.h(height + px(4.0)).child(field).into_any_element()
+        Some(line.h(height + px(4.0)).child(field).into_any_element())
     }
 
     /// The quiet facts on a card's last line, a dot between them.
-    fn draw_facts(&self, entry: &Entry, t: &Tokens, window: &mut Window, cx: &mut App) -> Option<Div> {
+    fn draw_facts(self: &Rc<Self>, entry: &Entry, t: &Tokens, window: &mut Window, cx: &mut App) -> Option<Div> {
         let mut facts: Vec<Div> = Vec::new();
         for at in self.stacked(StackPlace::Secondary) {
             let column = self.column(at);
-            let cell = (column.cell)(self.data(entry), window, cx);
-            if matches!(cell.inside, Inside::Missing) {
-                continue;
-            }
-            let unit = match &column.stack_label {
-                StackLabel::Word(word) => Some(word.clone()),
-                _ => None,
+            let (value, unit) = if self.table.compact && self.takes_edit(entry, at) {
+                (self.draw_compact_value(entry, at, false, t, window, cx), None)
+            } else if let Some(says) = &column.stack_says {
+                let Some(words) = says(self.data(entry)) else {
+                    continue;
+                };
+                (div().min_w_0().truncate().child(words).into_any_element(), None)
+            } else {
+                let cell = (column.cell)(self.data(entry), window, cx);
+                if matches!(cell.inside, Inside::Missing) {
+                    continue;
+                }
+                let unit = match &column.stack_label {
+                    StackLabel::Word(word) => Some(word.clone()),
+                    StackLabel::After => Some(column.name()),
+                    _ => None,
+                };
+                (draw_cell(cell, false, t).into_any_element(), unit)
             };
             let fact = row()
                 .min_w_0()
                 .gap(px(4.0))
-                .child(draw_cell(cell, false, t))
+                .child(value)
                 .children(unit.map(|unit| div().flex_none().child(unit)));
             if !facts.is_empty() {
                 facts.push(div().flex_none().text_color(t.color("faint")).child("\u{b7}"));
@@ -332,6 +533,55 @@ impl<R: 'static> View<R> {
             facts.push(fact);
         }
         (!facts.is_empty()).then(|| quiet_row(t).children(facts))
+    }
+
+    /// A card or a listed row on its way, in the shape its rows will have.
+    pub(super) fn draw_card_on_its_way(&self, mode: Mode, wide: f32, layout: &Layout, t: &Tokens) -> Div {
+        let paint = t.paint("table.base.rest.placeholder");
+        let bar = |wide: f32| div().h(px(12.0)).w(gpui::relative(wide)).corner(t, "sm").paint(paint);
+        let line = |bars: Vec<Div>, tall: f32| row().h(px(tall)).gap(GAP).children(bars);
+        if let Mode::Grid(per) = mode {
+            let edge = t.paint("table.base.rest.card");
+            let height = self.table.card.as_ref().map_or(px(0.0), |card| card.height);
+            let card = || {
+                div()
+                    .flex_1()
+                    .h(height)
+                    .p(GAP)
+                    .border_1()
+                    .corner(t, "surface")
+                    .paint(edge)
+                    .child(bar(0.6))
+            };
+            return row()
+                .w_full()
+                .pb(CARD_GAP)
+                .gap(CARD_GAP)
+                .children((0..per).map(|_| card()));
+        }
+        let mut lines = vec![line(vec![bar(wide)], 24.0)];
+        lines.extend((0..self.stacked(StackPlace::Primary).len()).map(|_| line(vec![bar(0.8)], 22.0)));
+        lines.extend((0..self.stacked(StackPlace::Line).len()).map(|_| line(vec![bar(0.2), bar(wide / 2.0)], 20.0)));
+        if !self.stacked(StackPlace::Secondary).is_empty() {
+            lines.push(line(vec![bar(0.5)], 24.0));
+        }
+        let inside = col().w_full().children(lines);
+        if mode == Mode::Cards {
+            let card = inside
+                .w(layout.room - CARD_GAP * 2.0)
+                .px(GAP)
+                .py(px(8.0))
+                .border_1()
+                .corner(t, "surface")
+                .paint(t.paint("table.base.rest.card"));
+            return div().pb(CARD_GAP).child(card);
+        }
+        let rule = t.paint("table.base.rest.row").rule;
+        inside
+            .px(self.pad)
+            .py(px(10.0))
+            .border_b_1()
+            .when_some(rule, |el, rule| el.border_color(rule))
     }
 
     /// One line of the grid view.
@@ -361,6 +611,10 @@ impl<R: 'static> View<R> {
                 paint.ring
             };
             let inside = (card.draw)(self.data(entry), window, cx);
+            let menu = self
+                .actions(entry)
+                .and_then(|actions| self.draw_menu(entry, over || on, actions, t, cx));
+            let boxed = over || on || !self.selected.is_empty() || t.phone;
             let el = div()
                 .id(key.clone())
                 .role(Role::GridCell)
@@ -381,9 +635,20 @@ impl<R: 'static> View<R> {
                             .absolute()
                             .top(px(8.0))
                             .left(px(8.0))
+                            .p(px(4.0))
+                            .rounded(t.length("radius-md"))
+                            .bg(t.color_at("background", 0.85))
+                            .when(!boxed, |el| el.invisible())
                             .child(self.row_box(entry, cx)),
                     )
                 })
+                .children(menu.map(|menu| {
+                    menu.absolute()
+                        .top(px(8.0))
+                        .right(px(8.0))
+                        .rounded(ControlSize::Xs.radius(t))
+                        .bg(t.color("secondary"))
+                }))
                 .when_some(ring, |el, (color, width)| {
                     let around = div().absolute().inset(-width).rounded(t.radius("surface") + width);
                     el.child(around.border(width).border_color(color))
@@ -420,8 +685,11 @@ pub(super) fn guess<R: 'static>(view: &View<R>, mode: Mode) -> Pixels {
 
 /// A line's name on a card, if it has one.
 fn label<R>(column: &Column<R>) -> Option<gpui::SharedString> {
+    if column.stack_says.is_some() && column.edit.is_none() {
+        return None;
+    }
     match &column.stack_label {
-        StackLabel::Own => Some(column.name()),
+        StackLabel::Own | StackLabel::After => Some(column.name()),
         StackLabel::Unnamed => None,
         StackLabel::Word(word) => Some(word.clone()),
     }

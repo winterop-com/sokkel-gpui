@@ -162,7 +162,7 @@ impl RenderOnce for TimeField {
 }
 
 /// A clock with the catalog's words for the halves of a day.
-pub(super) fn clock_format(twelve: bool, seconds: bool, cx: &App) -> TimeFormat {
+pub(crate) fn clock_format(twelve: bool, seconds: bool, cx: &App) -> TimeFormat {
     TimeFormat {
         twelve,
         seconds,
@@ -175,13 +175,14 @@ const GAP: f32 = 2.0;
 const PAD: f32 = 6.0;
 const TALL: f32 = 256.0;
 
+/// The times to pick from, each `HH:mm`, in a time field's popup and a table cell's.
 #[derive(IntoElement)]
-struct TimeList {
-    times: Vec<String>,
-    chosen: Option<SharedString>,
-    format: TimeFormat,
-    focus: FocusHandle,
-    pick: Rc<dyn Fn(&str, &mut Window, &mut App)>,
+pub(crate) struct TimeList {
+    pub times: Vec<String>,
+    pub chosen: Option<SharedString>,
+    pub format: TimeFormat,
+    pub focus: FocusHandle,
+    pub pick: Rc<dyn Fn(&str, &mut Window, &mut App)>,
 }
 
 impl RenderOnce for TimeList {

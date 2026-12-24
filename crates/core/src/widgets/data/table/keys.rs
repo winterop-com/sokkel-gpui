@@ -204,10 +204,15 @@ impl<R: 'static> View<R> {
             state.revealed = Some(key);
         });
         let mut open = self.open.clone();
-        open.extend(above[1..].iter().map(|row| self.keys[*row].clone()));
+        // the row itself is the first of them
+        let from = usize::from(!self.table.reveal_opens);
+        open.extend(above[from..].iter().map(|row| self.keys[*row].clone()));
         let view = self.clone();
         // an app hears of it once this frame is drawn
         window.defer(cx, move |window, cx| {
+            if view.table.reveal_focuses {
+                window.focus(&view.focus, cx);
+            }
             if open != view.open {
                 view.set_opened(open, window, cx);
             }

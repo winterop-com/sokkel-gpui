@@ -24,8 +24,11 @@ use crate::{
 const LEVEL: Pixels = px(20.0);
 /// The narrowest a reader makes a column.
 const LEAST: Pixels = px(64.0);
-/// The rows held for ones that are on their way, before the first and after the last.
+/// The rows held for ones that are on their way, before the first and after the last. A table that
+/// fills its container holds as many as fit.
 const HELD: (usize, usize) = (6, 3);
+/// How much of its cell a placeholder's bar takes, in turn, so that they do not line up.
+const BARS: [f32; 4] = [0.4, 0.5, 0.33, 0.6];
 
 /// How wide a cell is on one line.
 pub(super) fn cell_width(cell: Cell, t: &Tokens, window: &mut Window, cx: &mut App) -> Pixels {
@@ -68,21 +71,28 @@ impl<R: 'static> View<R> {
         }
     }
 
-    fn after(&self, t: &Tokens) -> Pixels {
+    /// How tall one of them is, as its rows will be.
+    fn placeholder_height(&self, mode: Mode) -> Pixels {
+        match mode {
+            Mode::Columns => self.row,
+            Mode::Grid(_) => self.table.card.as_ref().map_or(px(0.0), |card| card.height) + super::CARD_GAP,
+            mode => super::cards::guess(self, mode),
+        }
+    }
+
+    /// How tall what stands after the rows is, its button being `button` tall.
+    fn after(&self, mode: Mode, button: Pixels) -> Pixels {
         let more = self.table.more.is_some() && self.table.more_button;
-        self.row * self.placeholders() as f32
-            + if more {
-                ControlSize::Sm.height(t) + GAP * 2.0
-            } else {
-                px(0.0)
-            }
+        let more = if more { button + GAP * 2.0 } else { px(0.0) };
+        self.placeholder_height(mode) * self.placeholders() as f32 + more
     }
 
     pub(super) fn draw_body(self: &Rc<Self>, t: &Tokens) -> AnyElement {
         let (tall, draw) = (self.clone(), self.clone());
-        let after = self.after(t);
+        let button = ControlSize::Sm.height(t);
         let height = move |width: Pixels, cx: &App| {
             let layout = tall.layout(width, cx);
+            let after = tall.after(layout.mode, button);
             let around = match layout.mode {
                 Mode::Cards | Mode::Grid(_) => super::CARD_GAP,
                 _ => px(0.0),
@@ -184,7 +194,7 @@ impl<R: 'static> View<R> {
                             .w(layout.total)
                             .when(cards, |el| el.p(super::CARD_GAP).pb_0())
                             .child(rows)
-                            .children(self.draw_after(&layout, t, cx)),
+                            .children(self.draw_after(&layout, size.height, t, cx)),
                     ),
             )
             .child(scrollbar("down", &self.scroll, t))
@@ -192,32 +202,33 @@ impl<R: 'static> View<R> {
     }
 
     /// Rows on their way, and the button that asks for more.
-    fn draw_after(self: &Rc<Self>, layout: &Layout, t: &Tokens, cx: &App) -> Vec<AnyElement> {
+    fn draw_after(self: &Rc<Self>, layout: &Layout, view: Pixels, t: &Tokens, cx: &App) -> Vec<AnyElement> {
         let mut after = Vec::new();
         let paint = t.paint("table.base.rest.placeholder");
         let rule = t.paint("table.base.rest.row").rule;
-        for nth in 0..self.placeholders() {
-            let bars: Vec<Div> = match layout.mode {
-                Mode::Columns => (0..self.shown.len())
-                    .map(|place| {
+        let fits = (view - layout.head) / self.placeholder_height(layout.mode);
+        let count = match self.placeholders() {
+            _ if self.table.loading && self.lines.is_empty() => HELD.0.max(fits.ceil() as usize),
+            count => count,
+        };
+        for nth in 0..count {
+            let line = match layout.mode {
+                Mode::Columns => {
+                    let bars = (0..self.shown.len()).map(|place| {
                         let bar = div().h(px(12.0)).w(gpui::relative(0.6)).corner(t, "sm").paint(paint);
                         self.aligned(place, layout.widths[place]).child(bar)
-                    })
-                    .collect(),
-                _ => vec![div().h(px(12.0)).w(gpui::relative(0.6)).corner(t, "sm").paint(paint)],
+                    });
+                    row()
+                        .h(self.row)
+                        .w_full()
+                        .when(self.table.list, |el| el.px(self.pad).gap(GAP))
+                        .border_b_1()
+                        .when_some(rule, |el, rule| el.border_color(rule))
+                        .when(self.table.selectable, |el| el.child(div().flex_none().w(SELECT)))
+                        .children(bars)
+                }
+                mode => self.draw_card_on_its_way(mode, BARS[nth % BARS.len()], layout, t),
             };
-            let line = row()
-                .h(self.row)
-                .w_full()
-                .when(self.table.list || layout.mode != Mode::Columns, |el| {
-                    el.px(self.pad).gap(GAP)
-                })
-                .border_b_1()
-                .when_some(rule, |el, rule| el.border_color(rule))
-                .when(self.table.selectable && layout.mode == Mode::Columns, |el| {
-                    el.child(div().flex_none().w(SELECT))
-                })
-                .children(bars);
             let pulse = Animation::new(std::time::Duration::from_secs(2)).repeat();
             let line = line.with_animation(("placeholder", nth), pulse, |line, at| {
                 line.opacity(0.75 + 0.25 * (at * std::f32::consts::TAU).cos())
@@ -612,8 +623,40 @@ impl<R: 'static> View<R> {
             _ if self.shown.is_empty() => div().into_any_element(),
             Line::Group { name, rows, folded } => self.draw_group(name, rows, *folded, layout, t, cx),
             Line::Detail(row) => self.draw_detail(*row, layout.room, t, window, cx),
+            Line::Refused(entry) => {
+                let start = if self.table.selectable { SELECT } else { px(0.0) };
+                self.draw_refused(entry, start, t, cx).h(self.row).into_any_element()
+            }
             Line::Row(entry) => self.draw_row(nth, entry, layout, t, window, cx),
         }
+    }
+
+    /// Under a branch whose children did not come: that they did not, and Try again.
+    pub(super) fn draw_refused(self: &Rc<Self>, entry: &Entry, start: Pixels, t: &Tokens, cx: &App) -> Stateful<Div> {
+        let (view, each) = (self.clone(), *entry);
+        let rule = t.paint("table.base.rest.row").rule;
+        row()
+            .id(SharedString::from(format!("{} refused", self.keys[entry.row])))
+            .w_full()
+            .pl(start + self.pad + LEVEL * (entry.depth + 1) as f32 + px(24.0))
+            .pr(self.pad)
+            .gap(px(8.0))
+            .border_b_1()
+            .when_some(rule, |el, rule| el.border_color(rule))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(t.color("critical"))
+                    .child(word(cx, "pageState.refused")),
+            )
+            .child(
+                Button::new("again", word(cx, "pageState.retry"))
+                    .icon(icons::ROTATE_CW)
+                    .ghost()
+                    .size(ControlSize::Xs)
+                    .on_click(move |_, window, cx| view.ask_again(&each, window, cx)),
+            )
     }
 
     fn draw_row(
@@ -667,15 +710,16 @@ impl<R: 'static> View<R> {
                 )
             })
             .child(first);
-        let end = (self.end > px(0.0)).then(|| {
+        // a menu asked for by a key opens at the row's end, whether or not it has a button there
+        let end = (self.end > px(0.0) || menu).then(|| {
             row()
                 .flex_none()
                 .h_full()
                 .when(auto, |el| el.h_auto().self_stretch())
                 .w(self.end)
                 .justify_end()
-                .when(!self.table.list, |el| el.pr(px(6.0)))
-                .child(self.draw_controls(entry, over || on, t, window, cx))
+                .when(!self.table.list && self.end > px(0.0), |el| el.pr(px(6.0)))
+                .child(self.draw_controls(entry, over || on, false, t, window, cx))
         });
         let line_el = div()
             .id(key.clone())
@@ -757,8 +801,7 @@ impl<R: 'static> View<R> {
             })
             .on_click(move |event, window, cx| view.press(&entry, event.modifiers(), window, cx))
             .child(crate::probe(self.row_name(&entry)));
-        let actions = self.table.actions.as_ref().map(|actions| actions(self.data(&entry)));
-        match actions.filter(|actions| !actions.is_empty()) {
+        match self.actions(&entry) {
             Some(actions) => {
                 let id = (gpui::ElementId::from(self.keys[entry.row].clone()), "menu");
                 context_menu(id, el, super::actions::menu_items(actions), window, cx).into_any_element()
@@ -807,13 +850,19 @@ impl<R: 'static> View<R> {
         let cell = (column.cell)(self.data(entry), window, cx);
         el.when(place == 0, |el| {
             el.children(self.draw_grip(entry, t, cx))
-                .children(self.draw_opener(entry, t, cx))
+                .children(self.draw_opener(entry, t, window, cx))
         })
         .child(draw_cell(cell, auto, t).when(auto, |el| el.flex_1()))
     }
 
     /// What opens a branch or a detail, stepped in by its level.
-    pub(super) fn draw_opener(self: &Rc<Self>, entry: &Entry, t: &Tokens, cx: &App) -> Option<Div> {
+    pub(super) fn draw_opener(
+        self: &Rc<Self>,
+        entry: &Entry,
+        t: &Tokens,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Div> {
         self.opens.then(|| {
             let (view, each) = (self.clone(), *entry);
             let icon = if entry.open {
@@ -821,15 +870,15 @@ impl<R: 'static> View<R> {
             } else {
                 icons::CHEVRON_RIGHT
             };
-            let words = word(
-                cx,
-                if entry.open {
-                    "dataTable.collapse"
-                } else {
-                    "dataTable.expand"
-                },
-            );
-            let named = format!("{words} {}", self.row_name(entry));
+            let words = match &self.table.expand_label {
+                Some(label) => label(self.data(entry), entry.open),
+                None if entry.open => word(cx, "dataTable.collapse"),
+                None => word(cx, "dataTable.expand"),
+            };
+            let named: SharedString = match self.table.expand_label {
+                Some(_) => words.clone(),
+                None => format!("{words} {}", self.row_name(entry)).into(),
+            };
             let room = row().flex_none().ml(LEVEL * entry.depth as f32).mr(px(4.0));
             if entry.waiting {
                 let turning = row()
@@ -841,26 +890,26 @@ impl<R: 'static> View<R> {
             if !entry.branch {
                 return room.child(div().square(px(20.0)));
             }
-            room.child(
-                row()
-                    .id("opener")
-                    .role(Role::Button)
-                    .aria_label(named.clone())
-                    .aria_expanded(entry.open)
-                    .relative()
-                    .square(px(20.0))
-                    .justify_center()
-                    .corner(t, "sm")
-                    .text_color(t.color("muted-foreground"))
-                    .cursor_pointer()
-                    .hover(|el| el.bg(t.color("hover")).text_color(t.color("foreground")))
-                    .on_click(move |_, window, cx| {
-                        cx.stop_propagation();
-                        view.set_open(&each, !each.open, window, cx);
-                    })
-                    .child(icon.size(px(14.0)))
-                    .child(crate::probe(named)),
-            )
+            let opener = row()
+                .id("opener")
+                .role(Role::Button)
+                .aria_label(named.clone())
+                .aria_expanded(entry.open)
+                .relative()
+                .square(px(20.0))
+                .justify_center()
+                .corner(t, "sm")
+                .text_color(t.color("muted-foreground"))
+                .cursor_pointer()
+                .hover(|el| el.bg(t.color("hover")).text_color(t.color("foreground")))
+                .on_click(move |_, window, cx| {
+                    cx.stop_propagation();
+                    view.set_open(&each, !each.open, window, cx);
+                })
+                .child(icon.size(px(14.0)))
+                .child(crate::probe(named));
+            let id = (ElementId::from(self.keys[entry.row].clone()), "opener");
+            room.child(Tooltip::new(words).on(id, false, opener, window, cx))
         })
     }
 
@@ -871,12 +920,18 @@ impl<R: 'static> View<R> {
         table.on_move.is_some() && self.sort.is_none() && one && !self.searching
     }
 
+    /// Whether a row is dragged by a grip: to be put in order, or out to another part.
+    fn grips(&self) -> bool {
+        let out = self.table.drag_kind.is_some() && self.table.group.is_none() && self.table.parent.is_none();
+        self.reorders() || out
+    }
+
     pub(super) fn draw_grip(&self, entry: &Entry, t: &Tokens, cx: &App) -> Option<Stateful<Div>> {
-        self.reorders().then(|| {
+        self.grips().then(|| {
             let name = self.row_name(entry);
             let words = phrase(cx, "dataTable.moveRow", &[("row", name.clone().into())]);
-            let drag =
-                DragData::new(self.table.drag_kind.clone(), self.keys[entry.row].clone(), name).from(&self.table.id);
+            let kind = self.table.drag_kind.clone().unwrap_or("row".into());
+            let drag = DragData::new(kind, self.keys[entry.row].clone(), name).from(&self.table.id);
             row()
                 .id("grip")
                 .role(Role::Button)

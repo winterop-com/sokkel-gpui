@@ -5,9 +5,10 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, App, Bounds, Canvas, ElementId, ImageSource, ImgResourceLoader, Pixels, RenderImage, Size, Window,
-    canvas, div, fill, point, prelude::*, px, size,
+    AnyElement, App, Bounds, Canvas, ElementId, ImageSource, Pixels, RenderImage, Size, Window, canvas, div, fill,
+    point, prelude::*, px, size,
 };
+pub(crate) use sokkel_gpui::parts::loaded_image as loaded;
 use sokkel_gpui::{col, row, tokens};
 
 use crate::VideoFollow;
@@ -55,16 +56,6 @@ impl PictureRegion {
             w: mix(self.w, to.w),
             h: mix(self.h, to.h),
         }
-    }
-}
-
-/// The image behind a source, once it is there.
-pub(crate) fn loaded(source: &ImageSource, window: &mut Window, cx: &mut App) -> Option<Arc<RenderImage>> {
-    match source {
-        ImageSource::Render(image) => Some(image.clone()),
-        ImageSource::Image(image) => image.clone().use_render_image(window, cx),
-        ImageSource::Resource(resource) => window.use_asset::<ImgResourceLoader>(resource, cx)?.ok(),
-        ImageSource::Custom(load) => load(window, cx)?.ok(),
     }
 }
 

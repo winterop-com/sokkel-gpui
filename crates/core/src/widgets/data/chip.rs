@@ -3,7 +3,10 @@
 
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, ClickEvent, Div, ElementId, Hsla, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, ClickEvent, Div, ElementId, Hsla, ImageSource, ObjectFit, Role, SharedString, Window, div, img,
+    prelude::*, px,
+};
 
 use super::pieces::follows;
 use super::{KindColor, finger, press};
@@ -88,6 +91,7 @@ pub struct Chip {
     icon: Option<Icon>,
     dot: Option<StatusLook>,
     mark: Option<Hsla>,
+    picture: Option<ImageSource>,
     title: Option<SharedString>,
     select_label: Option<SharedString>,
     selected: Option<bool>,
@@ -113,6 +117,7 @@ impl Chip {
             icon: None,
             dot: None,
             mark: None,
+            picture: None,
             title: None,
             select_label: None,
             selected: None,
@@ -185,6 +190,12 @@ impl Chip {
     /// A dot of this color before the words, as a map or a chart draws what it names.
     pub fn dot(mut self, color: Hsla) -> Self {
         self.mark = Some(color);
+        self
+    }
+
+    /// A small picture before the words, such as a file's.
+    pub fn picture(mut self, picture: impl Into<ImageSource>) -> Self {
+        self.picture = Some(picture.into());
         self
     }
 
@@ -291,6 +302,13 @@ impl RenderOnce for Chip {
                 .children(self.dot.map(|look| status_dot("dot", &look, px(8.0), t)))
                 .children(self.mark.map(|color| dot(px(8.0), color)))
                 .children(self.icon.map(|icon| icon.size(side)))
+                .children(self.picture.clone().map(|picture| {
+                    img(picture)
+                        .flex_none()
+                        .size(px(14.0))
+                        .rounded(t.radius("mini"))
+                        .object_fit(ObjectFit::Cover)
+                }))
                 .child(
                     div()
                         .min_w_0()

@@ -6,6 +6,7 @@ use std::rc::Rc;
 use gpui::{AnyElement, App, ElementId, Pixels, Size, Window, div, prelude::*, px, relative};
 
 use crate::widgets::values::Change;
+use crate::within::{innermost, within};
 use crate::{ResizeEdge, Side, tokens, word};
 
 /// What a split does once it is narrow.
@@ -23,6 +24,16 @@ pub enum SplitNarrow {
 pub enum SplitSide {
     First,
     Second,
+}
+
+/// The pane a split shows alone, as what is drawn in it reads it with [`split_alone`].
+#[derive(Clone, Copy)]
+struct Alone(Option<SplitSide>);
+
+/// Which of its panes the split around what is drawn now shows alone, `None` while it shows both:
+/// for a way back that stands in the second pane only while the first is out of sight.
+pub fn split_alone(cx: &App) -> Option<SplitSide> {
+    innermost::<Alone>(cx).and_then(|alone| alone.0)
 }
 
 /// It fills the box it is given, a flex column's child or one of a set height. What may be taller
@@ -153,6 +164,7 @@ impl RenderOnce for SplitPane {
                 SplitSide::First => self.first,
                 SplitSide::Second => self.second,
             };
+            let shown = within(Alone(alone), shown);
             return split.child(pane().flex_1().child(shown)).into_any_element();
         }
         let held = self.share.is_some();
@@ -200,11 +212,11 @@ impl RenderOnce for SplitPane {
                             first.h(relative(share)).w_full()
                         }
                     })
-                    .child(pane().size_full().child(self.first))
+                    .child(pane().size_full().child(within(Alone(None), self.first)))
                     .child(rule)
                     .children(edge),
             )
-            .child(pane().flex_1().child(self.second))
+            .child(pane().flex_1().child(within(Alone(None), self.second)))
             .into_any_element()
     }
 }

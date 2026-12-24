@@ -1,5 +1,6 @@
 //! The parts for fields that hold one value: checks, switches, numbers, sums, colors, codes.
 
+mod address_input;
 mod checkbox;
 mod choice_list;
 mod color_field;
@@ -26,6 +27,7 @@ mod tags_field;
 mod vector_field;
 mod yes_no_field;
 
+pub use address_input::*;
 pub use checkbox::{Checkbox, CheckboxField, CheckboxList, QuietWhen};
 pub use choice_list::*;
 pub use color_field::*;

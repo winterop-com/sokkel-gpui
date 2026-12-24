@@ -11,7 +11,7 @@ What sokkel-ui's packages hold that sokkel-design has no part for.
 ## Parts
 
 Built from sokkel-ui's own code because an app needed them. `make coverage` does not count them: one that gets a
-spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `records/` and `status/` under
+spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `records/`, `status/` and `mail/` under
 `examples/storybook/src/stories/`.
 
 | Part | sokkel-ui | What differs |
@@ -43,7 +43,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `appearance_commands` | `appearanceCommands` | The look's commands for the palette. |
 | `Search` | `Search` | `ask` answers with a task, which a later question drops. |
 | `SearchResults` | `SearchResults` | The app holds the words in an `InputState` and says how the answer stands with `answer`. `count_facets` and `filter_groups` do the narrowing for both. |
-| `SplitPane` | `SplitPane` | On a phone the panes share the height they are given: they do not grow with the page. A pane not shown is not drawn. |
+| `SplitPane` | `SplitPane` | On a phone the panes share the height they are given: they do not grow with the page. A pane not shown is not drawn. What is drawn in a pane reads which one stands alone with `split_alone`, the web's `useSplitPane`. |
 | `EditPreview` | `EditPreview` | |
 | `DocumentTabs` | `DocumentTabs` | |
 | `PaneHeader` | `PaneHeader` | |
@@ -62,3 +62,12 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `UptimeBar`, `format_uptime`, `overall_uptime` | `UptimeBar`, `formatUptime`, `overallUptime` | |
 | `DateTimeField` | `DateTimeField` | No seconds. Its value is the wall clock's words, `2026-11-18T09:00`; `instant` takes and gives a moment in a zone. |
 | `KpiRow` | `KpiRow` | In `sokkel-gpui-charts`. On a phone it always stands in rows; the web can have it scroll sideways instead. |
+| `MessageRow` | `MessageRow` | A `DragData` carries one id, so the app takes the whole selection when the row let go is in it. |
+| `StarButton` | `StarButton` | |
+| `SelectionBar` | `SelectionBar` | |
+| `AttachmentList` | `AttachmentList` | A sound's player comes from the app, as `sokkel-gpui-media`'s stands above the core. |
+| `FilePreview` | `FilePreview` | No PDF: gpui has no viewer for one. |
+| `ImageLightbox` | `ImageLightbox` | No boxes drawn on the image. |
+| `AddressInput` | `AddressInput` | |
+| `InlineField` | `InlineField` | The app gives the control's focus handle, which a press on the label goes to. |
+| `FileField` | `FileField` | Its compact form only. The app holds the files: `on_add` tells of those within the limits. |

@@ -191,6 +191,8 @@ pub struct Toolbar {
     end: bool,
     search: Option<AnyElement>,
     tail: Option<AnyElement>,
+    children: Vec<AnyElement>,
+    pane: bool,
 }
 
 /// Narrower than this, a toolbar's search takes a line of its own.
@@ -210,6 +212,8 @@ impl Toolbar {
             end: false,
             search: None,
             tail: None,
+            children: Vec::new(),
+            pane: false,
         }
     }
 
@@ -267,23 +271,40 @@ impl Toolbar {
         self.end = true;
         self
     }
+
+    /// The strip over a pane's content: its own padding, and a rule under it.
+    pub fn pane(mut self) -> Self {
+        self.pane = true;
+        self
+    }
+}
+
+/// Parts of the page's own between the search and the items, such as filter chips; they never fold,
+/// and go to more lines where the row has no room for them.
+impl ParentElement for Toolbar {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.children.extend(elements);
+    }
 }
 
 impl RenderOnce for Toolbar {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let (search, tail) = (self.search.take(), self.tail.take());
-        if search.is_none() && tail.is_none() {
+        let children = std::mem::take(&mut self.children);
+        let pane = self.pane;
+        if search.is_none() && tail.is_none() && children.is_empty() && !pane {
             return self.tools(window, cx).into_any_element();
         }
         let id = ElementId::from((self.id.clone(), "row"));
         let (width, ruler) = own_width(id.clone(), window, cx);
-        let narrow = width.map_or(tokens(window, cx).phone, |width| width < NARROW);
+        let t = tokens(window, cx);
+        let narrow = width.map_or(t.phone, |width| width < NARROW);
         let some = self.lead.is_some() || self.primary.is_some() || !self.items.is_empty() || !self.menu.is_empty();
         let field = div().flex_none().map(|field| match narrow {
             true => field.w_full(),
             false => field.w(px(256.0)),
         });
-        row()
+        let line = row()
             .id(id)
             .relative()
             .w_full()
@@ -293,8 +314,20 @@ impl RenderOnce for Toolbar {
             .gap_y(px(8.0))
             .child(ruler)
             .children(search.map(|search| field.child(search)))
+            .children(children)
             .children(some.then(|| self.tools(window, cx)))
-            .children(tail.map(|tail| row().ml_auto().min_w_0().flex_wrap().gap(px(GAP)).child(tail)))
+            .children(tail.map(|tail| row().ml_auto().min_w_0().flex_wrap().gap(px(GAP)).child(tail)));
+        if !pane {
+            return line.into_any_element();
+        }
+        div()
+            .flex_none()
+            .w_full()
+            .px(t.density("panel-pad"))
+            .py(px(8.0))
+            .border_b_1()
+            .border_color(t.color("border"))
+            .child(line.min_h(t.density("control")))
             .into_any_element()
     }
 }

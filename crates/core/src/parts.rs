@@ -1,8 +1,10 @@
 //! Drawing helpers the crates beside this one build their own parts with. Not for an app.
 
+use std::sync::Arc;
+
 use gpui::{
-    App, Div, ElementId, FocusHandle, Pixels, Point, Role, SharedString, Stateful, Subscription, Window, div,
-    prelude::*, px,
+    App, Div, ElementId, FocusHandle, ImageSource, ImgResourceLoader, Pixels, Point, RenderImage, Role, SharedString,
+    Stateful, Subscription, Window, div, prelude::*, px,
 };
 
 use crate::{Focus, focus, probe};
@@ -73,6 +75,16 @@ pub fn own_width<I: Into<ElementId>>(
     .absolute()
     .inset_0();
     (width, ruler)
+}
+
+/// The image behind a source, once it is there.
+pub fn loaded_image(source: &ImageSource, window: &mut Window, cx: &mut App) -> Option<Arc<RenderImage>> {
+    match source {
+        ImageSource::Render(image) => Some(image.clone()),
+        ImageSource::Image(image) => image.clone().use_render_image(window, cx),
+        ImageSource::Resource(resource) => window.use_asset::<ImgResourceLoader>(resource, cx)?.ok(),
+        ImageSource::Custom(load) => load(window, cx)?.ok(),
+    }
 }
 
 struct Keeper {

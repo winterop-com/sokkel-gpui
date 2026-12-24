@@ -3,10 +3,10 @@
 
 use std::rc::Rc;
 
-use gpui::{App, ElementId, Role, SharedString, Window, prelude::*, px};
+use gpui::{App, ElementId, Hsla, Role, SharedString, Window, prelude::*, px};
 
 use super::press;
-use crate::{Icon, PaintExt, TextExt, TextRole, focus, focus_outline, open_link, ring, row, tokens};
+use crate::{Icon, PaintExt, TextExt, TextRole, dot, focus, focus_outline, open_link, ring, row, tokens};
 
 /// The colors a label, a calendar or a person can wear, each one of the theme's own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -92,6 +92,7 @@ pub struct Badge {
     kind: Option<KindColor>,
     icon: Option<Icon>,
     icon_end: Option<Icon>,
+    dot: Option<Hsla>,
     href: Option<SharedString>,
 }
 
@@ -104,6 +105,7 @@ impl Badge {
             kind: None,
             icon: None,
             icon_end: None,
+            dot: None,
             href: None,
         }
     }
@@ -126,6 +128,12 @@ impl Badge {
 
     pub fn icon_end(mut self, icon: impl Into<Option<Icon>>) -> Self {
         self.icon_end = icon.into();
+        self
+    }
+
+    /// A small dot before the words, such as a label's own color.
+    pub fn dot(mut self, color: Hsla) -> Self {
+        self.dot = Some(color);
         self
     }
 
@@ -166,6 +174,7 @@ impl RenderOnce for Badge {
             .when_some(hover, |b, hover| {
                 b.hover(|b| if underlined { b.underline() } else { b.paint(hover) })
             })
+            .children(self.dot.map(|color| dot(px(6.0), color)))
             .children(self.icon.map(|icon| icon.size(px(12.0))))
             .child(self.label.clone())
             .children(self.icon_end.map(|icon| icon.size(px(12.0))));

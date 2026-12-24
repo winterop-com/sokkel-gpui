@@ -7,7 +7,7 @@ pub use gpui_base::input::{Input, InputEvent, InputState, TextareaState};
 use gpui_base::input::{InputAccessibility, InputBaseState, InputEditorStyle, InputModeKind, Textarea};
 
 use super::values::line::input_or_text;
-use crate::{ControlSize, Field, Fielded, Paint, TextExt, TextRole, Tokens, col, probe, tokens};
+use crate::{ControlSize, Field, Fielded, Paint, TextExt, TextRole, Tokens, col, probe, row, tokens};
 
 /// Dresses an input's own drawing (caret, selection, placeholder) in the tokens.
 pub fn style_input<M: InputModeKind>(state: &Entity<InputBaseState<M>>, paint: Paint, t: &Tokens, cx: &mut App) {
@@ -42,6 +42,7 @@ pub struct TextField {
     size: ControlSize,
     placeholder: Option<SharedString>,
     tall: bool,
+    bare: bool,
     lead: Option<AnyElement>,
     trail: Option<AnyElement>,
 }
@@ -63,6 +64,7 @@ impl TextField {
             size: ControlSize::Md,
             placeholder: None,
             tall: false,
+            bare: false,
             lead: None,
             trail: None,
         }
@@ -83,6 +85,7 @@ impl TextField {
             size: ControlSize::Md,
             placeholder: None,
             tall: false,
+            bare: false,
             lead: None,
             trail: None,
         }
@@ -139,6 +142,14 @@ impl TextField {
         self
     }
 
+    /// Without a frame and its label, for one in a frame of the page's, such as a letter being
+    /// written.
+    pub fn bare(mut self) -> Self {
+        self.bare = true;
+        self.field.hide_label = true;
+        self
+    }
+
     /// Inside the control before the text: an icon, a unit.
     pub fn lead(mut self, lead: impl IntoElement) -> Self {
         self.lead = Some(lead.into_any_element());
@@ -168,20 +179,29 @@ impl RenderOnce for TextField {
         let small = self.size != ControlSize::Md;
         let role = if small { TextRole::Xs } else { TextRole::Body };
         let size = t.typed(role).size;
-        let base = field
-            .control(focused, &t)
-            .when(small, |c| {
-                c.h(t.target(self.size.height(&t)))
-                    .pl(px(8.0))
-                    .pr(field.end_pad(px(8.0)))
-                    .text_size(px(size))
-            })
-            .when(self.tall, |c| c.h(px(44.0)).pl(px(14.0)))
-            .when(mono, |c| {
-                c.font_family(t.mono(400.0)).text_size(px(size * t.mono_scale(size)))
-            })
-            .when(self.numeric, |c| c.tabular())
-            .gap(px(8.0));
+        let base = match self.bare {
+            true => row()
+                .relative()
+                .w_full()
+                .min_w_0()
+                .h(t.density("control-xs"))
+                .pl(px(4.0))
+                .pr(field.end_pad(px(4.0)))
+                .text_spec(&t, t.typed(TextRole::Body)),
+            false => field.control(focused, &t),
+        }
+        .when(small, |c| {
+            c.h(t.target(self.size.height(&t)))
+                .pl(px(8.0))
+                .pr(field.end_pad(px(8.0)))
+                .text_size(px(size))
+        })
+        .when(self.tall, |c| c.h(px(44.0)).pl(px(14.0)))
+        .when(mono, |c| {
+            c.font_family(t.mono(400.0)).text_size(px(size * t.mono_scale(size)))
+        })
+        .when(self.numeric, |c| c.tabular())
+        .gap(px(8.0));
         let words = self.placeholder;
         let said = field.said(cx);
         let named = |role: Role| InputAccessibility::new(Some(role)).with_label(Some(said.clone()));
@@ -219,8 +239,13 @@ impl RenderOnce for TextField {
                     state.set_disabled(shut, cx);
                     state.set_readonly(held, cx);
                 });
-                let line = t.typed(TextRole::Body).line_height;
-                let tall = |lines: usize| px(lines as f32 * line + 18.0);
+                // a letter's lines stand further apart than a field's
+                let (line, pad) = match self.bare {
+                    true => (t.typed(TextRole::Body).size * 1.625, px(12.0)),
+                    false => (t.typed(TextRole::Body).line_height, px(8.0)),
+                };
+                let edges = pad * 2.0 + if self.bare { px(0.0) } else { px(2.0) };
+                let tall = |lines: usize| px(lines as f32 * line) + edges;
                 let least = rows.map_or(px(112.0), tall);
                 let text = if shut {
                     let value = state.read(cx).value();
@@ -245,7 +270,8 @@ impl RenderOnce for TextField {
                 base.h_auto()
                     .min_h(least)
                     .when_some(max_rows, |c, lines| c.max_h(tall(lines).max(least)))
-                    .py(px(8.0))
+                    .py(pad)
+                    .line_height(px(line))
                     .items_start()
                     .child(col().flex_1().min_w_0().h_full().child(text))
             }

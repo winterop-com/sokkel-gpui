@@ -1,16 +1,119 @@
 //! What the map's layers draw with: lines and shapes cut to the view, soft circles, and small tags
 //! of text.
 
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
     App, Bounds, BoxShadow, Corners, FontFeatures, Hsla, LineCap, LineJoin, Path, PathBuilder, PathStyle, Pixels,
-    Point, ShapedLine, SharedString, Size, StrokeOptions, TextAlign, Window, fill, point, px, size,
+    Point, RenderImage, ShapedLine, SharedString, Size, StrokeOptions, TextAlign, Window, fill, point, px, size,
 };
-use sokkel_gpui::{Paint, TextSpec, Tokens, one_line};
+use sokkel_gpui::{Paint, TextSpec, Tokens, TrackKind, one_line};
 
 /// How far past the view a shape is cut, so its cut edge never shows.
 const PAST: f32 = 64.0;
+
+/// Lines or a shape ready to be painted, with what they were made of: gpui does not say what is in a
+/// path, and a picture of the map is written from it.
+#[derive(Clone)]
+pub(crate) struct Sketch {
+    path: Path,
+    pub lines: Rc<[Vec<Point<Pixels>>]>,
+    /// How they are stroked; a filled shape without.
+    pub stroke: Option<Stroke>,
+}
+
+/// One thing painted on the map, as a picture of it is made from.
+pub(crate) enum Mark {
+    Sketch(Sketch, Hsla),
+    /// A circle filled, or stroked where it has a width.
+    Circle(Point<Pixels>, f32, Option<f32>, Hsla),
+    /// A circle and how far its edge is blurred.
+    Halo(Point<Pixels>, f32, f32, Hsla),
+    Box(Bounds<Pixels>, f32, Hsla),
+    /// The part of a picture that shows, and where the whole of it would lie.
+    Image(Bounds<Pixels>, Bounds<Pixels>, Arc<RenderImage>),
+}
+
+/// What the ground and the layers paint with: the window, and a list of it all while a picture of the
+/// map is wanted.
+pub(crate) struct Brush<'a> {
+    pub window: &'a mut Window,
+    pub kept: Option<Vec<Mark>>,
+}
+
+impl<'a> Brush<'a> {
+    pub fn new(window: &'a mut Window) -> Self {
+        Self { window, kept: None }
+    }
+
+    fn keep(&mut self, mark: impl FnOnce() -> Mark) {
+        if let Some(kept) = &mut self.kept {
+            kept.push(mark());
+        }
+    }
+
+    pub fn sketch(&mut self, sketch: Sketch, color: Hsla) {
+        self.keep(|| Mark::Sketch(sketch.clone(), color));
+        self.window.paint_path(sketch.path, color);
+    }
+
+    /// A track's symbol inside its halo.
+    pub fn glyph(
+        &mut self,
+        kind: TrackKind,
+        at: Point<Pixels>,
+        side: f32,
+        heading: f32,
+        halo: (f32, Hsla),
+        color: Hsla,
+    ) {
+        let (width, edge) = halo;
+        if let Some(path) = kind.halo(at, px(side), heading, px(width)) {
+            self.window.paint_path(path, edge);
+        }
+        if let Some(path) = kind.path(at, px(side), heading) {
+            self.window.paint_path(path, color);
+        }
+        let Some(kept) = &mut self.kept else {
+            return;
+        };
+        let unit = side / 48.0;
+        let outline = kind.outline();
+        if outline.is_empty() {
+            // a ring 5 wide round a dot
+            kept.extend([
+                Mark::Circle(at, unit * 14.0, Some(unit * 5.0 + width * 2.0), edge),
+                Mark::Circle(at, unit * 4.5 + width, None, edge),
+                Mark::Circle(at, unit * 14.0, Some(unit * 5.0), color),
+                Mark::Circle(at, unit * 4.5, None, color),
+            ]);
+            return;
+        }
+        let (sin, cos) = heading.to_radians().sin_cos();
+        let ring: Vec<_> = outline
+            .iter()
+            .map(|[x, y]| ((x - 24.0) * unit, (y - 24.0) * unit))
+            .map(|(x, y)| at + point(px(x * cos - y * sin), px(x * sin + y * cos)))
+            .collect();
+        let view = around(at, side);
+        let halo = lines([closed(&ring).as_slice()], Stroke::new(width * 2.0).round(), view);
+        kept.extend(halo.map(|halo| Mark::Sketch(halo, edge)));
+        kept.extend(shape([ring.as_slice()], view).map(|shape| Mark::Sketch(shape, color)));
+    }
+
+    pub fn fill(&mut self, bounds: Bounds<Pixels>, radius: f32, color: Hsla) {
+        self.keep(|| Mark::Box(bounds, radius, color));
+        self.window.paint_quad(fill(bounds, color).corner_radii(px(radius)));
+    }
+
+    pub fn image(&mut self, part: Bounds<Pixels>, whole: Bounds<Pixels>, image: Arc<RenderImage>) {
+        self.keep(|| Mark::Image(part, whole, image.clone()));
+        self.window
+            .paint_image(part, whole, Corners::default(), image, 0, false)
+            .ok();
+    }
+}
 
 /// A circle's box.
 pub(crate) fn around(center: Point<Pixels>, radius: f32) -> Bounds<Pixels> {
@@ -18,14 +121,18 @@ pub(crate) fn around(center: Point<Pixels>, radius: f32) -> Bounds<Pixels> {
     Bounds::from_corners(center - point(radius, radius), center + point(radius, radius))
 }
 
-pub(crate) fn disc(center: Point<Pixels>, radius: f32, color: Hsla, window: &mut Window) {
-    window.paint_quad(fill(around(center, radius), color).corner_radii(px(radius)));
+pub(crate) fn disc(center: Point<Pixels>, radius: f32, color: Hsla, brush: &mut Brush) {
+    brush.keep(|| Mark::Circle(center, radius, None, color));
+    brush
+        .window
+        .paint_quad(fill(around(center, radius), color).corner_radii(px(radius)));
 }
 
 /// A circle's line, its middle at `radius`.
-pub(crate) fn circle(center: Point<Pixels>, radius: f32, width: f32, color: Hsla, window: &mut Window) {
+pub(crate) fn circle(center: Point<Pixels>, radius: f32, width: f32, color: Hsla, brush: &mut Brush) {
+    brush.keep(|| Mark::Circle(center, radius, Some(width), color));
     let outer = radius + width / 2.0;
-    window.paint_quad(
+    brush.window.paint_quad(
         fill(around(center, outer), gpui::transparent_black())
             .corner_radii(px(outer))
             .border_widths(px(width))
@@ -34,13 +141,20 @@ pub(crate) fn circle(center: Point<Pixels>, radius: f32, width: f32, color: Hsla
 }
 
 /// A soft disc: full in the middle, gone at `radius`.
-pub(crate) fn glow(center: Point<Pixels>, radius: f32, color: Hsla, window: &mut Window) {
-    let core = radius * 0.45;
+pub(crate) fn glow(center: Point<Pixels>, radius: f32, color: Hsla, brush: &mut Brush) {
+    halo(center, radius * 0.45, radius * 0.28, color, brush);
+}
+
+/// A disc whose edge is blurred.
+pub(crate) fn halo(center: Point<Pixels>, core: f32, blur: f32, color: Hsla, brush: &mut Brush) {
+    brush.keep(|| Mark::Halo(center, core, blur, color));
     let shadow = BoxShadow {
-        blur_radius: px(radius * 0.28),
+        blur_radius: px(blur),
         ..BoxShadow::new(px(0.0), px(0.0), color)
     };
-    window.paint_drop_shadows(around(center, core), Corners::all(px(core)), &[shadow]);
+    brush
+        .window
+        .paint_drop_shadows(around(center, core), Corners::all(px(core)), &[shadow]);
 }
 
 /// The part of a ring inside a box, by the four edges in turn.
@@ -115,18 +229,25 @@ pub(crate) fn cut_line(line: &[Point<Pixels>], to: Bounds<Pixels>) -> Vec<Vec<Po
 }
 
 /// Rings, holes among them, as one shape cut to the view.
-pub(crate) fn shape<'a>(rings: impl IntoIterator<Item = &'a [Point<Pixels>]>, view: Bounds<Pixels>) -> Option<Path> {
+pub(crate) fn shape<'a>(rings: impl IntoIterator<Item = &'a [Point<Pixels>]>, view: Bounds<Pixels>) -> Option<Sketch> {
     let room = view.dilate(px(PAST));
     let mut path = PathBuilder::fill();
-    let mut any = false;
+    let mut kept = Vec::new();
     for ring in rings {
         let ring = cut_ring(ring, room);
         if ring.len() > 2 {
             path.add_polygon(&ring, true);
-            any = true;
+            kept.push(ring);
         }
     }
-    any.then(|| path.build().ok()).flatten()
+    if kept.is_empty() {
+        return None;
+    }
+    Some(Sketch {
+        path: path.build().ok()?,
+        lines: kept.into(),
+        stroke: None,
+    })
 }
 
 /// How a line is drawn.
@@ -163,7 +284,7 @@ pub(crate) fn lines<'a>(
     lines: impl IntoIterator<Item = &'a [Point<Pixels>]>,
     stroke: Stroke,
     view: Bounds<Pixels>,
-) -> Option<Path> {
+) -> Option<Sketch> {
     let room = view.dilate(px(PAST));
     let mut options = StrokeOptions {
         line_width: stroke.width,
@@ -177,7 +298,7 @@ pub(crate) fn lines<'a>(
     if let Some(dash) = stroke.dash {
         path = path.dash_array(&dash.map(|part| px(part * stroke.width)));
     }
-    let mut any = false;
+    let mut kept = Vec::new();
     for line in lines {
         for part in cut_line(line, room) {
             match part.as_slice() {
@@ -187,10 +308,17 @@ pub(crate) fn lines<'a>(
                 }
                 _ => path.add_polygon(&part, false),
             }
-            any = true;
+            kept.push(part);
         }
     }
-    any.then(|| path.build().ok()).flatten()
+    if kept.is_empty() {
+        return None;
+    }
+    Some(Sketch {
+        path: path.build().ok()?,
+        lines: kept.into(),
+        stroke: Some(stroke),
+    })
 }
 
 /// A ring with its first point said again at its end.
@@ -244,7 +372,7 @@ pub(crate) fn fading(
     (width, steps): (f32, usize),
     lit: impl Fn(f32) -> Hsla,
     view: Bounds<Pixels>,
-    window: &mut Window,
+    brush: &mut Brush,
 ) {
     let mut under = 0.0;
     let end = along[along.len() - 1];
@@ -259,7 +387,7 @@ pub(crate) fn fading(
             continue;
         }
         if let Some(path) = lines([part.as_slice()], Stroke::new(width).round(), view) {
-            window.paint_path(path, Hsla { a: alpha, ..color });
+            brush.sketch(path, Hsla { a: alpha, ..color });
         }
     }
 }

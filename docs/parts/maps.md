@@ -19,7 +19,7 @@ ones the map tells have an east past 180.
 
 | Part | State |
 |:--|:--|
-| map | Built (`MapView`, `MapState`, `Basemap`, `MapPart`). Not there: the globe, export as a picture, and the web's areas, routes, markers, heat and popups. gpui draws pictures upright only, so a turned map draws its tiles into one picture on the CPU, off the UI thread and a little softer than an upright one: while it turns the ground is coarse and a frame or two behind what stands on it, and it is drawn whole once it rests. The tracks, zones and links in view are one stop in the tab order after the map: the arrows go from one to the next that way, or move the map where there is none, Enter presses it and Escape goes back to the map. A link is named by its id, as it has no label. For a list to read through, give the reader one beside it, such as `TrackRoster`. |
+| map | Built (`MapView`, `MapState`, `Basemap`, `MapPart`). `MapControls` has the globe and the export off by default, as the web has. A map that becomes a globe rolls up in 1.1 seconds; it is seen straight from above, is lit alike all over, and flattens again from zoom 11 to 12. `MapState::picture` and the export button keep the map as a PNG with its credits, without labels and controls: gpui cannot read back what it drew, so the map draws the same marks again as an SVG, and what an app paints with `Drawn::paint` is not in it. `reveal` stands for the web's `flyToSelected`: the app calls it with what was picked in a list. `fallback` is the ground drawn while no tile of the chosen one can be had. Not there: `pitchWithZoom` and any other lean, `labelScale` and `basemapOpacity`, and a fit that keeps clear of what stands in the corners. gpui draws pictures upright only, so a turned map draws its tiles into one picture on the CPU, off the UI thread and a little softer than an upright one: while it turns the ground is coarse and a frame or two behind what stands on it, and it is drawn whole once it rests. The tracks, zones and links in view are one stop in the tab order after the map: the arrows go from one to the next that way, or move the map where there is none, Enter presses it and Escape goes back to the map. A link is named by its id, as it has no label. For a list to read through, give the reader one beside it, such as `TrackRoster`. |
 | map-area | Built (`MapArea`, `DrawnArea`). A box is taken the shorter way round the earth, so none is wider than half of it; across the date line its east is past 180. |
 | map-compass | Built (`MapCompass`). |
 | map-coordinates | Built (`MapCoordinates`). |
@@ -36,3 +36,15 @@ ones the map tells have an east past 180.
 | track-glyph | Built (`TrackGlyph`, `TrackKind`). |
 | track-card | Built (`TrackCard`). |
 | track-roster | Built (`TrackRoster`, `track_filter_fields`). An order the app holds is not there: `sort` is the one it starts in. |
+
+These are in sokkel-ui's `packages/maps` and have no spec in sokkel-design:
+
+| Part | State |
+|:--|:--|
+| BoundaryLayer, CountryLayer | Built (`BoundaryLayer`). `BoundaryLayer::countries()` is the web's `CountryLayer`: values by three-letter codes, and `unvalued(false)` leaves out the rest. |
+| PointLayer | Built (`PointLayer`, `PointSize`). Not there: `draggable`. |
+| GeoJsonLayer | Built (`ShapeLayer`), from `MapFeature`s; `MapFeature::collection` reads them from GeoJSON. |
+| MapLegend | Built (`MapLegend`, `LegendEntry`). `LegendEntry::zone`, `emphasis` and `affiliations` stand for the web's helpers. On a map narrower than 480 it starts as a button. |
+| MapPopup | Built (`MapPopup`). |
+| Scales | Built (`ColorScale`): categories, sequential and diverging. A color is a token's name, read again under each theme, or one of the app's own. |
+| GridLayer, MapLayerList, PeriodSlider | Not there. No example app uses them. |

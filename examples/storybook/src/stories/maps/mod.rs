@@ -1,4 +1,6 @@
+mod data;
 mod fleet;
+mod globes;
 mod glyphs;
 mod grounds;
 mod layers;
@@ -11,6 +13,8 @@ use crate::Story;
 pub fn stories() -> Vec<Story> {
     [
         grounds::stories(),
+        globes::stories(),
+        data::stories(),
         layers::stories(),
         tools::stories(),
         glyphs::stories(),

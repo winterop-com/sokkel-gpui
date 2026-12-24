@@ -5,14 +5,14 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{App, Bounds, Hsla, PathBuilder, Pixels, Point, SharedString, Window, fill, point, px};
+use gpui::{App, Bounds, Hsla, Pixels, Point, SharedString, Window, point, px};
 use sokkel_gpui::{TextRole, TextSpec, Tokens, TrackAffiliation, TrackKind, numbers::compact_number};
 
 use crate::coverage::readable;
 use crate::geodesy::bounds_of;
 use crate::layer::Crowd;
 use crate::motion::{Movers, Pace, RIPPLE, Spot};
-use crate::paint::{Stroke, Tag, around, circle, disc, fading, glow, lengths, lines};
+use crate::paint::{Brush, Stroke, Tag, around, circle, disc, fading, glow, lengths, lines, shape};
 use crate::tone::ToneColors;
 use crate::zone::small;
 use crate::{Drawn, LabelRank, MapBounds, MapFrame, MapHit, MapPart, MapStop, Position, TrackMotion};
@@ -27,24 +27,20 @@ pub enum TrackMark {
 
 impl TrackMark {
     /// Drawn `radius` round a point; a square and a diamond as large to the eye as the circle.
-    fn paint(self, center: Point<Pixels>, radius: f32, color: Hsla, window: &mut Window) {
+    pub(crate) fn paint(self, center: Point<Pixels>, radius: f32, color: Hsla, brush: &mut Brush) {
         match self {
-            Self::Circle => disc(center, radius, color, window),
-            Self::Square => window.paint_quad(fill(around(center, radius * 0.9), color)),
+            Self::Circle => disc(center, radius, color, brush),
+            Self::Square => brush.fill(around(center, radius * 0.9), 0.0, color),
             Self::Diamond => {
                 let reach = px(radius * 1.2);
-                let mut path = PathBuilder::fill();
-                path.add_polygon(
-                    &[
-                        center - point(px(0.0), reach),
-                        center + point(reach, px(0.0)),
-                        center + point(px(0.0), reach),
-                        center - point(reach, px(0.0)),
-                    ],
-                    true,
-                );
-                if let Ok(path) = path.build() {
-                    window.paint_path(path, color);
+                let corners = [
+                    center - point(px(0.0), reach),
+                    center + point(reach, px(0.0)),
+                    center + point(px(0.0), reach),
+                    center - point(reach, px(0.0)),
+                ];
+                if let Some(diamond) = shape([corners.as_slice()], around(center, radius)) {
+                    brush.sketch(diamond, color);
                 }
             }
         }
@@ -360,9 +356,9 @@ fn fade_at(share: f32) -> f32 {
 
 /// Tracks gathered into one count.
 #[derive(Clone, Debug, PartialEq)]
-struct Cluster {
-    members: Vec<usize>,
-    center: Point<Pixels>,
+pub(crate) struct Cluster {
+    pub members: Vec<usize>,
+    pub center: Point<Pixels>,
 }
 
 impl Cluster {
@@ -382,7 +378,7 @@ fn apart(a: Point<Pixels>, b: Point<Pixels>) -> f32 {
 
 /// Each place not yet taken gathers every later one within `radius` of it, in the order given; the
 /// count stands at their mean.
-fn gather(places: &[Point<Pixels>], radius: f32) -> Vec<Cluster> {
+pub(crate) fn gather(places: &[Point<Pixels>], radius: f32) -> Vec<Cluster> {
     let cell = |at: Point<Pixels>| {
         let along = |side: Pixels| (side.as_f32() / radius.max(1.0)).floor() as i64;
         (along(at.x), along(at.y))
@@ -472,7 +468,11 @@ impl TrackLayer {
                 let mover = movers.get(&track.id)?;
                 let spot = mover.spot;
                 let from = mover.reported();
-                let at = frame.map.at((spot.lat, spot.lon));
+                // the far side of a globe hides it
+                let at = frame
+                    .map
+                    .sees((spot.lat, spot.lon))
+                    .then(|| frame.map.at((spot.lat, spot.lon)))?;
                 Some(Placed {
                     nth,
                     spot,
@@ -615,13 +615,13 @@ impl MapPart for TrackLayer {
             drawn
         };
 
-        drawn.paint(move |window, _| {
+        drawn.ink(move |brush| {
             // the light is fainter the more tracks share the map
             let crowd = (300.0 / placed.len() as f32).sqrt().clamp(0.4, 1.0);
             let opacity = |key: &str| t.paint(key).opacity.unwrap_or(1.0);
             if self.trails {
                 for one in &placed {
-                    self.paint_trail(one, &map, &t, window);
+                    self.paint_trail(one, &map, &t, brush);
                 }
             }
             let hostile = self.side_color(&t, TrackAffiliation::Hostile);
@@ -630,14 +630,14 @@ impl MapPart for TrackLayer {
                 let color = hostile.opacity(opacity("track-layer.base.rest.pulse") * crowd * strength);
                 for one in alone.iter().map(|&i| &placed[i]) {
                     if self.track(one).affiliation == TrackAffiliation::Hostile {
-                        glow(one.at, side * (0.8 + 1.3 * swell), color, window);
+                        glow(one.at, side * (0.8 + 1.3 * swell), color, brush);
                     }
                 }
             }
             if effects.glow {
                 let light = opacity("track-layer.base.rest.glow") * crowd;
                 for one in alone.iter().map(|&i| &placed[i]) {
-                    glow(one.at, side * 1.1, one.color.opacity(light), window);
+                    glow(one.at, side * 1.1, one.color.opacity(light), brush);
                 }
             }
             for one in alone.iter().map(|&i| &placed[i]) {
@@ -645,8 +645,8 @@ impl MapPart for TrackLayer {
                     let spread = 1.0 - (1.0 - (age / RIPPLE).clamp(0.0, 1.0)).powi(2) as f32;
                     let radius = side * (0.45 + 1.9 * spread);
                     let left = 1.0 - spread;
-                    disc(one.at, radius, one.color.opacity(0.18 * left * left), window);
-                    circle(one.at, radius, 1.5, one.color.opacity(0.9 * left), window);
+                    disc(one.at, radius, one.color.opacity(0.18 * left * left), brush);
+                    circle(one.at, radius, 1.5, one.color.opacity(0.9 * left), brush);
                 }
             }
             for &i in &alone {
@@ -661,7 +661,7 @@ impl MapPart for TrackLayer {
                         };
                         // it loses six tenths of its light as it grows
                         let light = halo.opacity.unwrap_or(1.0) * (1.0 - 0.6 * breath);
-                        glow(one.at, side * (1.05 + 0.75 * breath), color.opacity(light), window);
+                        glow(one.at, side * (1.05 + 0.75 * breath), color.opacity(light), brush);
                     }
                 }
                 let ring = t.paint(match (one.selected, hovered == Some(i)) {
@@ -670,27 +670,21 @@ impl MapPart for TrackLayer {
                     _ => continue,
                 });
                 if let Some(ground) = ring.ground {
-                    disc(one.at, side * 0.75, ground, window);
+                    disc(one.at, side * 0.75, ground, brush);
                 }
                 if let Some(edge) = ring.edge {
-                    circle(one.at, side * 0.75, if one.selected { 2.0 } else { 1.25 }, edge, window);
+                    circle(one.at, side * 0.75, if one.selected { 2.0 } else { 1.25 }, edge, brush);
                 }
             }
             let card = t.color("card");
             for one in alone.iter().map(|&i| &placed[i]) {
                 let track = self.track(one);
                 let heading = track.heading.map_or(0.0, |_| one.spot.heading - map.camera.bearing) as f32;
-                let kind = track.kind;
-                if let Some(path) = kind.halo(one.at, px(side), heading, px(HALO)) {
-                    window.paint_path(path, card);
-                }
-                if let Some(path) = kind.path(one.at, px(side), heading) {
-                    window.paint_path(path, one.color);
-                }
+                brush.glyph(track.kind, one.at, side, heading, (HALO, card), one.color);
                 if let Some(mark) = track.mark {
                     let at = one.at + point(px(side * MARK_OUT), px(-side * MARK_OUT));
-                    mark.paint(at, side * MARK + HALO, card, window);
-                    mark.paint(at, side * MARK, one.color, window);
+                    mark.paint(at, side * MARK + HALO, card, brush);
+                    mark.paint(at, side * MARK, one.color, brush);
                 }
             }
             let look = t.paint("track-layer.base.rest.cluster");
@@ -704,12 +698,12 @@ impl MapPart for TrackLayer {
                 } else {
                     (2.0, look.edge.unwrap_or(card))
                 };
-                disc(cluster.center, cluster.radius() + width, edge, window);
+                disc(cluster.center, cluster.radius() + width, edge, brush);
                 disc(
                     cluster.center,
                     cluster.radius(),
                     look.ground.unwrap_or(t.color("foreground")),
-                    window,
+                    brush,
                 );
             }
         })
@@ -730,11 +724,14 @@ impl MapPart for TrackLayer {
 }
 
 impl TrackLayer {
-    fn paint_trail(&self, one: &Placed, map: &crate::Projection, t: &Tokens, window: &mut Window) {
+    fn paint_trail(&self, one: &Placed, map: &crate::Projection, t: &Tokens, brush: &mut Brush) {
         const WIDTH: f32 = 2.0;
         let near = one.spot.lon;
         let past = self.track(one).trail.iter().filter(|at| readable(**at));
-        let past: Vec<Point<Pixels>> = past.map(|at| map.at_near(*at, near)).collect();
+        // what of it has gone behind a globe is left out
+        let shown = past.rev().take_while(|at| map.sees(**at));
+        let mut past: Vec<Point<Pixels>> = shown.map(|at| map.at_near(*at, near)).collect();
+        past.reverse();
         let Some(&newest) = past.last() else {
             return;
         };
@@ -746,7 +743,7 @@ impl TrackLayer {
         if !self.effects.fade {
             let line: Vec<_> = past.iter().chain(&head[1..]).copied().collect();
             if let Some(path) = lines([line.as_slice()], Stroke::new(WIDTH).round(), view) {
-                window.paint_path(path, color.opacity(0.6));
+                brush.sketch(path, color.opacity(0.6));
             }
             return;
         }
@@ -759,10 +756,10 @@ impl TrackLayer {
             (WIDTH, 16),
             |back| color.opacity(light * fade_at(1.0 - back)),
             view,
-            window,
+            brush,
         );
         if let Some(path) = lines([head.as_slice()], Stroke::new(WIDTH), view) {
-            window.paint_path(path, color.opacity(light));
+            brush.sketch(path, color.opacity(light));
         }
     }
 

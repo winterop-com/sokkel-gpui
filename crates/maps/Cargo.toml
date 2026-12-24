@@ -19,6 +19,7 @@ gpui.workspace = true
 anyhow.workspace = true
 image = { workspace = true, features = ["jpeg"] }
 serde_json.workspace = true
+futures-channel = "0.3"
 futures-lite = { version = "2", optional = true }
 log = "0.4"
 smallvec = "1"

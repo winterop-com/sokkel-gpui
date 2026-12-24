@@ -4,12 +4,12 @@
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{App, Bounds, Hsla, Path, Pixels, Point, SharedString, Window, px};
+use gpui::{App, Bounds, Hsla, Pixels, Point, SharedString, Window, px};
 use sokkel_gpui::{TextRole, TextSpec};
 
 use crate::geodesy::{arc, joined_bounds, ring_distance, shape_bounds};
 use crate::layer::id_phase;
-use crate::paint::{Stroke, Tag, around, closed, lines, over, shape};
+use crate::paint::{Sketch, Stroke, Tag, around, closed, lines, over, shape};
 use crate::tone::{ToneColors, mix_white};
 use crate::{DistanceUnit, Drawn, MapBounds, MapFrame, MapPart, MapTone, Position, destination};
 
@@ -77,6 +77,9 @@ impl SensorCone {
 
     /// Whether any of its disc is in view.
     fn shows(&self, frame: &MapFrame) -> bool {
+        if !frame.map.sees(self.position) {
+            return false;
+        }
         let rim = arc(self.position, self.range, 0.0, 360.0, 16);
         let rim = rim.into_iter().map(|at| frame.map.at_near(at, self.position.1));
         let disc = rim.map(|at| around(at, 0.0)).reduce(|a, b| a.union(&b));
@@ -91,14 +94,11 @@ impl SensorCone {
     fn sector(&self, frame: &MapFrame, from: f64, upto: f64, meters: f64) -> Vec<Point<Pixels>> {
         let steps = ((upto - from) / 5.0).ceil().max(1.0) as usize;
         let rim = arc(self.position, meters, from, upto, steps);
-        let mut points: Vec<_> = rim
-            .into_iter()
-            .map(|at| frame.map.at_near(at, self.position.1))
-            .collect();
+        let mut points = rim;
         if upto - from < 360.0 {
-            points.push(frame.map.at(self.position));
+            points.push(self.position);
         }
-        points
+        frame.map.ring(&points, self.position.1)
     }
 }
 
@@ -276,7 +276,7 @@ impl CoverageLayer {
 
     /// The beam over a cone: sectors on each other, all from its leading edge, so that they come to
     /// a glow fading behind it and toward the range.
-    fn beam(&self, frame: &MapFrame, cone: &SensorCone, sweep: CoverageSweep, phase: f64) -> Vec<(Path, Hsla)> {
+    fn beam(&self, frame: &MapFrame, cone: &SensorCone, sweep: CoverageSweep, phase: f64) -> Vec<(Sketch, Hsla)> {
         let view = frame.map.bounds;
         let trail = if sweep.trail.is_finite() {
             sweep.trail.max(1.0)
@@ -347,7 +347,7 @@ impl MapPart for CoverageLayer {
         let view = frame.map.bounds;
         let cones = self.cones.iter().filter(|cone| cone.readable());
         let cones: Vec<&SensorCone> = cones.filter(|cone| cone.shows(frame)).collect();
-        let mut paths: Vec<(Path, Hsla)> = Vec::new();
+        let mut paths: Vec<(Sketch, Hsla)> = Vec::new();
         for cone in &cones {
             let color = self.colors.color(&t, cone.tone);
             let (from, upto) = (cone.from(), cone.from() + cone.width());
@@ -374,12 +374,9 @@ impl MapPart for CoverageLayer {
             let color = self.colors.color(&t, rings.tone);
             let circles: Vec<Vec<Point<Pixels>>> = rings
                 .reaches()
-                .map(|meters| {
+                .flat_map(|meters| {
                     let circle = arc(rings.position, meters, 0.0, 360.0, 120);
-                    circle
-                        .into_iter()
-                        .map(|at| frame.map.at_near(at, rings.position.1))
-                        .collect()
+                    frame.map.line(&circle, rings.position.1)
                 })
                 .collect();
             let stroke = Stroke::new(1.0).dash([2.0, 2.0]);
@@ -408,8 +405,9 @@ impl MapPart for CoverageLayer {
                 ..role
             };
             for (words, at) in self.ring_labels() {
+                let shows = frame.map.sees(at);
                 let at = frame.map.at(at);
-                if view.contains(&at) {
+                if shows && view.contains(&at) {
                     let tag = Tag::new(words, spec, look, &t, window);
                     let place = tag.centered(at);
                     tags.push((tag, place));
@@ -418,9 +416,9 @@ impl MapPart for CoverageLayer {
         }
         let opacity = self.opacity;
         Drawn::new()
-            .paint(move |window, _| {
+            .ink(move |brush| {
                 for (path, color) in paths {
-                    window.paint_path(path, color);
+                    brush.sketch(path, color);
                 }
             })
             .over(move |window, cx| {

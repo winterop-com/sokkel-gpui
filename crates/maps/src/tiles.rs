@@ -6,10 +6,12 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
-use gpui::{App, Bounds, Context, Corners, Pixels, Point, RenderImage, SharedString, Task, Window, point, px, size};
+use gpui::{App, Bounds, Context, Pixels, Point, RenderImage, SharedString, Task, Window, point, px, size};
 use image::{Frame, RgbaImage};
 
 use crate::Projection;
+use crate::globe::{cover, globe_box};
+use crate::paint::Brush;
 
 /// One square of the world: at depth `z` it is 2^z squares wide, `x` counted from the west and `y`
 /// from the north.
@@ -406,17 +408,17 @@ impl Tiles {
         laid
     }
 
-    pub fn paint(&mut self, basemap: &SharedString, map: &Projection, most: u8, window: &mut Window) {
-        if map.camera.bearing != 0.0 {
-            self.paint_turned(basemap, map, window);
+    pub fn paint(&mut self, basemap: &SharedString, map: &Projection, most: u8, brush: &mut Brush) {
+        if !is_plain(map) {
+            self.paint_turned(basemap, map, brush);
             return;
         }
         let laid = self.laid(basemap, map, most);
         self.turning = None;
         if let Some(old) = self.turned.take() {
-            window.drop_image(old.image).ok();
+            brush.window.drop_image(old.image).ok();
         }
-        let scale = window.scale_factor();
+        let scale = brush.window.scale_factor();
         // on whole device pixels, so neighbors share an edge and no line shows between them
         let place = |[left, top, right, bottom]: [f64; 4]| {
             let snap = |at: Pixels| px((at.as_f32() * scale).round() / scale);
@@ -437,9 +439,7 @@ impl Tiles {
                 part.origin - point(pixel.width * left as f32, pixel.height * top as f32),
                 size(pixel.width * of.width, pixel.height * of.height),
             );
-            window
-                .paint_image(part, whole, Corners::default(), tile.image, 0, false)
-                .ok();
+            brush.image(part, whole, tile.image);
         }
     }
 
@@ -453,7 +453,7 @@ impl Tiles {
         cx: &mut Context<V>,
         tiles: fn(&mut V) -> &mut Tiles,
     ) {
-        if map.camera.bearing == 0.0 || self.turning.is_some() {
+        if is_plain(map) || self.turning.is_some() {
             return;
         }
         let of_this = |one: &&Turned| one.view == *map && one.basemap == *basemap;
@@ -461,13 +461,22 @@ impl Tiles {
             Some(one) if !one.coarse && one.come == self.come => return,
             here => here.is_none(),
         };
-        let reach = px(if coarse { REACH } else { 0.0 });
-        let of = Projection::new(map.camera, map.bounds.dilate(reach));
+        let round = map.roundness() > 0.0;
+        let reach = px(if coarse && !round { REACH } else { 0.0 });
+        let of = if round {
+            *map
+        } else {
+            Projection::new(map.camera, map.bounds.dilate(reach))
+        };
         let laid = self.laid(basemap, map, most);
         let (view, basemap, come) = (*map, basemap.clone(), self.come);
         let drawn = cx.background_executor().spawn(async move {
             let every = if coarse { COARSE } else { 1.0 };
-            Arc::new(turned(&of, &laid, every))
+            Arc::new(if round {
+                rounded(&of, &laid, every)
+            } else {
+                turned(&of, &laid, every)
+            })
         });
         self.turning = Some(cx.spawn(async move |this, cx| {
             let image = drawn.await;
@@ -492,7 +501,7 @@ impl Tiles {
     }
 
     /// The last picture drawn, moved to where what it shows lies now.
-    fn paint_turned(&self, basemap: &SharedString, map: &Projection, window: &mut Window) {
+    fn paint_turned(&self, basemap: &SharedString, map: &Projection, brush: &mut Brush) {
         let Some(turned) = self.turned.as_ref().filter(|one| one.basemap == *basemap) else {
             return;
         };
@@ -503,11 +512,14 @@ impl Tiles {
         };
         let part = whole.intersect(&map.bounds);
         if part.size.width > px(0.0) && part.size.height > px(0.0) {
-            window
-                .paint_image(part, whole, Corners::default(), turned.image.clone(), 0, false)
-                .ok();
+            brush.image(part, whole, turned.image.clone());
         }
     }
+}
+
+/// Whether pictures can be laid under a view as they are: gpui draws them upright and flat.
+fn is_plain(map: &Projection) -> bool {
+    map.camera.bearing == 0.0 && map.roundness() == 0.0
 }
 
 /// The tiles in view, the nearest to its middle first.
@@ -536,6 +548,12 @@ fn wanted(map: &Projection, most: u8) -> Vec<(TileId, f64)> {
     let rows = (top.max(0.0) * across) as i64..=((bottom.min(1.0 - 1e-12) * across) as i64);
     let columns = (left * across).floor() as i64..=(right * across).floor() as i64;
     rows.flat_map(|y| columns.clone().map(move |x| (x, y)))
+        // of the box a globe's view spans, only what is on its near side
+        .filter(|(x, y)| {
+            let at = |step: i64, of: i64| (of as f64 + step as f64 / 2.0) / across;
+            let mut spots = (0..9).map(|nth| (at(nth % 3, *x), at(nth / 3, *y)));
+            map.roundness() == 0.0 || z == 0 || spots.any(|spot| map.sees_world(spot))
+        })
         .map(|(x, y)| {
             let id = TileId {
                 z,
@@ -623,6 +641,71 @@ fn turned(map: &Projection, laid: &[Laid], every: f32) -> RenderImage {
     RenderImage::new(smallvec::smallvec![Frame::new(image)])
 }
 
+/// The tiles as a globe shows them, sampled once for each `every` points of the map, clear round it.
+fn rounded(map: &Projection, laid: &[Laid], every: f32) -> RenderImage {
+    let samples = |side: Pixels| (side.as_f32() / every).ceil().max(1.0) as u32;
+    let (width, height) = (samples(map.bounds.size.width), samples(map.bounds.size.height));
+    let mut out = RgbaImage::new(width, height);
+    let radius = map.globe().unwrap_or(f32::MAX);
+    let (middle, origin) = (map.bounds.center(), map.bounds.origin);
+    // the tile over each spot of their depth, the last laid on top
+    let across = laid
+        .first()
+        .map_or(1.0, |tile| (1.0 / (tile.part[2] - tile.part[0])).round());
+    let spot = |x: f64, y: f64| ((x * across).floor() as i64, (y * across).floor() as i64);
+    let half = 0.5 / across;
+    let tiles: HashMap<_, _> = laid
+        .iter()
+        .filter_map(|tile| {
+            Some((
+                spot(tile.part[0] + half, tile.part[1] + half),
+                (tile, tile.image.as_bytes(0)?),
+            ))
+        })
+        .collect();
+    let shown = globe_box(map, radius);
+    let range = |from: Pixels, to: Pixels, first: Pixels, most: u32| {
+        let at = |side: Pixels| ((side - first).as_f32() / every).max(0.0);
+        at(from) as u32..(at(to).ceil() as u32).min(most)
+    };
+    for row in range(shown.top(), shown.bottom(), origin.y, height) {
+        for column in range(shown.left(), shown.right(), origin.x, width) {
+            let at = |nth: u32| px((nth as f32 + 0.5) * every);
+            let here = origin + point(at(column), at(row));
+            let share = cover(middle, radius, here);
+            if share <= 0.0 {
+                continue;
+            }
+            let (x, y) = map.unworld(here);
+            // the poles wear the last row there is
+            let y = y.clamp(0.0, 1.0 - 1e-9);
+            let Some((tile, bytes)) = tiles.get(&spot(x, y)) else {
+                continue;
+            };
+            let of = tile.image.size(0).map(|side| side.0 as usize);
+            let whole = tile.whole;
+            let along = |at: f64, from: f64, to: f64, side: usize| {
+                let at = (at - from) / (to - from) * (side - 2) as f64 + 0.5;
+                ((at as usize).min(side - 2), at.fract() as f32)
+            };
+            let (u, fu) = along(x, whole[0], whole[2], of.width);
+            let (v, fv) = along(y, whole[1], whole[3], of.height);
+            let upper = (v * of.width + u) * 4;
+            let lower = upper + of.width * 4;
+            let pixel = out.get_pixel_mut(column, row);
+            for channel in 0..4 {
+                let mix = |line: usize| {
+                    let (a, b) = (bytes[line + channel], bytes[line + 4 + channel]);
+                    f32::from(a) * (1.0 - fu) + f32::from(b) * fu
+                };
+                pixel.0[channel] = (mix(upper) * (1.0 - fv) + mix(lower) * fv).round() as u8;
+            }
+            pixel.0[3] = (f32::from(pixel.0[3]) * share).round() as u8;
+        }
+    }
+    RenderImage::new(smallvec::smallvec![Frame::new(out)])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -667,6 +750,22 @@ mod tests {
             let at = |x: usize, y: usize| bytes[(y / every * (300 / every) + x / every) * 4];
             assert_eq!((at(40, 100), at(260, 100)), (255, 0));
         }
+    }
+
+    #[test]
+    fn a_globe_shows_its_tiles_inside_its_rim() {
+        let world = RgbaImage::from_fn(256, 256, |_, y| image::Rgba([if y < 128 { 255 } else { 1 }, 0, 0, 255]));
+        let laid = [Laid {
+            image: Arc::new(render_image(edged(&world))),
+            whole: [0.0, 0.0, 1.0, 1.0],
+            edge: 1.0 / 256.0,
+            part: [0.0, 0.0, 1.0, 1.0],
+        }];
+        let globe = map((0.0, 0.0), 0.0, 0.0).round(1.0);
+        let image = rounded(&globe, &laid, 1.0);
+        let bytes = image.as_bytes(0).unwrap();
+        let at = |x: usize, y: usize| (bytes[(y * 300 + x) * 4 + 2], bytes[(y * 300 + x) * 4 + 3]);
+        assert_eq!((at(150, 60), at(150, 140), at(2, 2)), ((255, 255), (1, 255), (0, 0)));
     }
 
     #[test]

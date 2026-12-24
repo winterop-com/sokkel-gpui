@@ -5030,6 +5030,7 @@ name = "sokkel-gpui-maps"
 version = "0.46.0"
 dependencies = [
  "anyhow",
+ "futures-channel",
  "futures-lite",
  "gpui",
  "image",

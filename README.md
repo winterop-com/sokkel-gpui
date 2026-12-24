@@ -22,7 +22,7 @@ reaches the web and the desktop alike.
 | [`sokkel-gpui-fhir`](crates/fhir) | FHIRPath and CQL for the code editor. |
 | [`sokkel-gpui-maps`](crates/maps) | A small map, flat or a globe, and what stands on it. |
 | [`sokkel-gpui-graph`](crates/graph) | A pipeline, its editor and a run of it as graphs, a network of linked things, and the canvas any graph stands on. |
-| [`sokkel-gpui-media`](crates/media) | Playback and clip timelines, camera walls and detections. |
+| [`sokkel-gpui-media`](crates/media) | Playback and clip timelines, camera walls and detections, players, and a picture of sound. |
 | [`sokkel-gpui-presentation`](crates/presentation) | Slides, decks and titles over a picture. |
 | [`sokkel-gpui-scene`](crates/scene) | A 3D scene with its camera, gizmos and tools. |
 | [`sokkel-gpui-tracking`](crates/tracking) | What a tracking console follows, read from its feeds: aircraft, vessels, satellites, network flows, incidents and server checks, live or simulated. |

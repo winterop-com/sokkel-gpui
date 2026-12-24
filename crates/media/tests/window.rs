@@ -1,12 +1,16 @@
 //! What the parts for sound and video do in a window when what a hand holds goes away under it.
 //! `cargo test -p sokkel-gpui-media --test window -- camera` runs those whose name holds "camera".
 
+use std::time::Duration;
+
 use gpui::{
     Entity, KeyDownEvent, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput,
     Point, SharedString, div, point, prelude::*, px,
 };
+use sokkel_gpui::{MenuItem, ToolbarItem};
 use sokkel_gpui_media::{
-    CameraControl, CameraMove, ClipChange, ClipTimeline, ClipTrackKind, MediaSlider, TimelineClip, TimelineTrack,
+    CameraControl, CameraMove, ClipChange, ClipTimeline, ClipTrackKind, MediaActions, MediaRating, MediaSlider,
+    TimelineClip, TimelineTrack, Transcript, TranscriptLine, UpNext,
 };
 use sokkel_gpui_testkit::{Held, Stage, Test, run, stage};
 
@@ -27,6 +31,10 @@ const TESTS: &[Test] = &[
         "a_clip_moved_faster_than_a_frame_lands",
         a_clip_moved_faster_than_a_frame_lands,
     ),
+    ("up_next_plays_once_its_countdown_is_out", up_next_plays_once),
+    ("a_rating_pressed_again_is_taken_back", a_rating_is_taken_back),
+    ("actions_fold_into_more_and_back", actions_fold_into_more),
+    ("a_transcript_line_seeks_to_its_start", a_transcript_line_seeks),
 ];
 
 fn main() {
@@ -189,4 +197,94 @@ fn a_clip_moved_faster_than_a_frame_lands() {
         "{heard:?}"
     );
     assert!(changes[0].start.is_some_and(|start| start > 1.0));
+}
+
+struct Next {
+    title: &'static str,
+    paused: bool,
+    played: usize,
+}
+
+fn up_next_plays_once() {
+    let next = Next {
+        title: "Low Tide",
+        paused: false,
+        played: 0,
+    };
+    let (mut stage, view) = stage(next, |next, _, cx| {
+        let view = cx.entity();
+        UpNext::new("next", next.title)
+            .countdown(Duration::from_secs(3))
+            .paused(next.paused)
+            .on_play(move |_, cx| view.update(cx, |view, _| view.state.played += 1))
+    });
+    let played = |stage: &mut Stage| stage.update(|_, cx| view.read(cx).state.played);
+    stage.advance(Duration::from_secs(2));
+    stand(&mut stage, &view, |next| next.paused = true);
+    stage.advance(Duration::from_secs(9));
+    assert_eq!(played(&mut stage), 0);
+    stand(&mut stage, &view, |next| next.paused = false);
+    stage.advance(Duration::from_millis(1100));
+    stage.advance(Duration::from_secs(5));
+    assert_eq!(played(&mut stage), 1);
+    // another title counts from the start
+    stand(&mut stage, &view, |next| next.title = "Nightly Export");
+    stage.advance(Duration::from_secs(2));
+    assert_eq!(played(&mut stage), 1);
+    stage.advance(Duration::from_millis(1100));
+    assert_eq!(played(&mut stage), 2);
+}
+
+fn a_rating_is_taken_back() {
+    let (mut stage, view) = stage(None::<MediaRating>, |rating, _, cx| {
+        let rated = cx.listener(|view, rating: &Option<MediaRating>, _, cx| {
+            view.state = *rating;
+            cx.notify();
+        });
+        MediaActions::new("actions", []).rating(*rating).on_rating(rated)
+    });
+    let rating = |stage: &mut Stage| stage.update(|_, cx| view.read(cx).state);
+    for (press, then) in [
+        ("Like", Some(MediaRating::Like)),
+        ("Dislike", Some(MediaRating::Dislike)),
+        ("Dislike", None),
+    ] {
+        stage.click(press);
+        assert_eq!(rating(&mut stage), then);
+    }
+}
+
+fn actions_fold_into_more() {
+    let (mut stage, view) = stage(640.0, |width: &f32, _, _| {
+        let action = |name: &'static str| ToolbarItem::new(name, name, |_, _| {});
+        let actions = MediaActions::new("actions", ["Share", "Save", "Download"].map(action))
+            .likes(4120.0)
+            .menu([MenuItem::check("Stats", false, |_, _, _| {})])
+            .on_rating(|_, _, _| {});
+        div().w(px(*width)).child(actions)
+    });
+    stage.settle();
+    assert!(stage.has("Download") && stage.has("Like: 4.1K"));
+    stand(&mut stage, &view, |width| *width = 260.0);
+    stage.settle();
+    assert!(stage.has("Share") && !stage.has("Download"));
+    stage.click("More");
+    assert!(stage.has("Download") && stage.has("Stats"));
+}
+
+fn a_transcript_line_seeks() {
+    let (mut stage, view) = stage(None::<f64>, |sought, _, cx| {
+        let seek = cx.listener(|view, to: &f64, _, cx| {
+            view.state = Some(*to);
+            cx.notify();
+        });
+        let lines = [(0.0, "Welcome back."), (6.5, "The tide is out.")];
+        let lines = lines.map(|(start, text)| TranscriptLine::new(start, text));
+        let words = Transcript::new("said", lines)
+            .position(sought.unwrap_or(0.0))
+            .on_seek(seek);
+        div().size(px(320.0)).child(words)
+    });
+    stage.click("Play from 0:06: The tide is out.");
+    assert_eq!(stage.update(|_, cx| view.read(cx).state), Some(6.5));
 }

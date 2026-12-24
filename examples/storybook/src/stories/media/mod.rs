@@ -5,8 +5,10 @@ mod clips;
 mod detections;
 mod library;
 mod players;
+mod sound;
 mod street;
 mod timelines;
+mod watch;
 
 pub fn stories() -> Vec<Story> {
     [
@@ -16,6 +18,8 @@ pub fn stories() -> Vec<Story> {
         detections::stories(),
         library::stories(),
         players::stories(),
+        sound::stories(),
+        watch::stories(),
     ]
     .concat()
 }

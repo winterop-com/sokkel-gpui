@@ -309,8 +309,11 @@ impl RenderOnce for StatPanel {
             .text_role(&t, TextRole::Help)
             .when(arranged.is_some(), |el| el.flex_wrap())
             .child(
+                // where a word of the title has no room beside an arranged grid's tools, they take a
+                // line of their own
                 row()
-                    .flex_1()
+                    .flex_grow_1()
+                    .flex_basis(px(if arranged.is_some() { 44.0 } else { 0.0 }))
                     .min_w_0()
                     .flex_wrap()
                     .gap_x(px(4.0))
@@ -330,7 +333,7 @@ impl RenderOnce for StatPanel {
             // over the cover, so a press on them is theirs alone
             .children(info.map(|info| div().occlude().child(info)))
             .children(menu.map(|menu| div().occlude().child(menu)))
-            .children(arranged.map(|tools| div().occlude().child(tools)));
+            .children(arranged.map(|tools| div().occlude().ml_auto().child(tools)));
 
         let content = if let Some(words) = self.frame.failed.clone() {
             let retry = self.frame.retry.clone().map(|retry| {

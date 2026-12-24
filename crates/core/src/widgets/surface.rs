@@ -3,11 +3,12 @@
 use std::time::{Duration, Instant};
 
 use gpui::{
-    App, Bounds, Div, ElementId, FocusHandle, Pixels, Point, ScrollHandle, Stateful, Window, point, prelude::*, px,
+    App, Bounds, Div, ElementId, FocusHandle, Pixels, Point, ScrollHandle, Stateful, Window, canvas, point, prelude::*,
+    px,
 };
 use gpui_base::{ScrollbarMode, ScrollbarStyles};
 
-use crate::within::within;
+use crate::within::{innermost, within};
 use crate::{PaintExt, Tokens, col, tokens};
 
 /// The surface of a menu, a list or a picker: `popover`, its edge and its shadow.
@@ -84,6 +85,37 @@ pub fn scroll_area(
         .min_h_0()
         .child(within(handle.clone(), fill(area)))
         .child(scrollbar((id, "bar"), &handle, &t))
+}
+
+/// Scrolls the area around a box to show it in its middle, once each time `wanted` turns true: a
+/// child of the box, which is `relative()`.
+pub fn reveal<I: Into<ElementId>>(id: I, wanted: bool, window: &mut Window, cx: &mut App) -> impl IntoElement + use<I> {
+    // where it stood along the area when it was last scrolled to, and that it stayed there
+    let last = window.use_keyed_state((id.into(), "reveal"), cx, |_, _| (None::<Pixels>, false));
+    if !wanted {
+        last.update(cx, |last, _| *last = (None, false));
+    }
+    let waits = wanted && !last.read(cx).1;
+    canvas(
+        move |bounds, window, cx| {
+            let Some(area) = innermost::<ScrollHandle>(cx).filter(|_| waits) else {
+                return;
+            };
+            // what is above it may find its size a frame later, so it is looked at until it stays
+            let along = bounds.top() - area.offset().y;
+            let stays = last.read(cx).0 == Some(along);
+            last.update(cx, |last, _| *last = (Some(along), stays));
+            if !stays {
+                let spare = (area.bounds().size.height - bounds.size.height).max(px(0.0));
+                let by = area.bounds().top() + spare / 2.0 - bounds.top();
+                shift(&area, point(px(0.0), by));
+                window.defer(cx, |window, _| window.refresh());
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0()
 }
 
 /// The keys that scroll a page, on an area that has the focus itself: the arrows, the page keys,

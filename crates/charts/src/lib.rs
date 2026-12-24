@@ -40,8 +40,8 @@ pub use look::{
     ChartMark, ChartStep, ChartTarget, RUN_STATUSES, SERIES_ORDER, series_color, status_token, token_color,
 };
 pub use panels::{
-    BarGauge, ChartPanel, DashboardPanel, GaugePanel, HeatmapPanel, PanelFigure, PanelLegend, PanelSeries, PanelState,
-    PanelTools, StatColor, StatPanel, ThresholdLegend, TimeSeriesPanel, threshold_color,
+    BarGauge, BarPanel, ChartPanel, DashboardPanel, GaugePanel, HeatmapPanel, PanelFigure, PanelLegend, PanelSeries,
+    PanelState, PanelTools, StatColor, StatPanel, ThresholdLegend, TimeSeriesPanel, threshold_color,
 };
 pub use radial::{RingFigure, dial_splits, gauge_figure, ring_figures};
 pub use sparkline::Sparkline;

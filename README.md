@@ -53,6 +53,7 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 - [chat](examples/chat): a team's channels, threads and calls
 - [dashboard](examples/dashboard): live dashboards to arrange
 - [mail](examples/mail): a mailbox
+- [metrics](examples/metrics): live dashboards of time series, a panel editor and alerts
 - [notes](examples/notes): a vault of linked notes
 - [records](examples/records): survey records and their forms
 - [runs](examples/runs): a console for jobs

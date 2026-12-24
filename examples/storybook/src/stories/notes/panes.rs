@@ -234,6 +234,16 @@ pub fn stories() -> Vec<Story> {
             still(cx, |window, cx| edits(true, EditPreviewView::Both, window, cx))
         })
         .light_only(),
+        Story::new("edit preview", "options", (420.0, 420.0), |_, cx| {
+            still(cx, |window, cx| {
+                let options = words("Title, metric and thresholds.", window, cx);
+                let preview = words("The panel as it will be.", window, cx);
+                EditPreview::new("options", options, preview)
+                    .pane()
+                    .edit_label("Options")
+            })
+        })
+        .light_only(),
         Story::new("edit preview", "pane read", (860.0, 400.0), |_, cx| {
             still(cx, |window, cx| edits(true, EditPreviewView::Preview, window, cx))
         })

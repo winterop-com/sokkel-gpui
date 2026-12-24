@@ -1,6 +1,6 @@
 # values
 
-- segmented: built.
+- segmented: built. `Segment::dot_alone` is a color alone, its name in a tooltip, as an icon alone is.
 - checkbox-field: built, with the bare `Checkbox` and `CheckboxList`, whose `columns` stands short names side by side.
 - switch-field: built, with the bare `Switch`.
 - number-field: built on `TypedField`, which the other typed fields share.

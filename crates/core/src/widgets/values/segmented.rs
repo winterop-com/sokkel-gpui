@@ -50,6 +50,7 @@ pub struct Segment {
     pub count: Option<usize>,
     pub dot: Option<Hsla>,
     pub icon: Option<Icon>,
+    /// Its icon or its dot stands without the label.
     pub icon_only: bool,
 }
 
@@ -71,6 +72,15 @@ impl Segment {
     pub fn icon_alone(value: impl Into<SharedString>, icon: Icon, label: impl Into<SharedString>) -> Self {
         Self {
             icon: Some(icon),
+            icon_only: true,
+            ..Self::new(value, label)
+        }
+    }
+
+    /// A color alone, its label said in a tooltip.
+    pub fn dot_alone(value: impl Into<SharedString>, color: Hsla, label: impl Into<SharedString>) -> Self {
+        Self {
+            dot: Some(color),
             icon_only: true,
             ..Self::new(value, label)
         }
@@ -200,7 +210,10 @@ impl Segmented {
 fn face(option: &Segment, count: Option<Hsla>, t: &Tokens) -> Div {
     let icon = option.icon.map(|icon| icon.size(px(14.0)));
     if option.icon_only {
-        return row().children(icon);
+        let mark = row().min_w(px(14.0)).justify_center();
+        return mark
+            .children(option.dot.map(|color| dot(px(10.0), color)))
+            .children(icon);
     }
     row()
         .justify_center()

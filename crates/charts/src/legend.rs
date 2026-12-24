@@ -3,8 +3,8 @@
 
 use std::rc::Rc;
 
-use gpui::{App, ElementId, Hsla, Role, SharedString, Window, div, prelude::*, px};
-use sokkel_gpui::{PaintExt, TextExt, TextRole, Tokens, col, focus, probe, ring, row, tokens, word};
+use gpui::{App, ElementId, Hsla, Pixels, Role, SharedString, Window, div, prelude::*, px};
+use sokkel_gpui::{PaintExt, TextExt, TextRole, Tokens, code_width, col, focus, probe, ring, row, tokens, word};
 
 use crate::data::format_value;
 use crate::look::token_color;
@@ -442,7 +442,25 @@ impl ChartLegend {
     fn rows(self, stats: &[LegendStat], t: &Tokens, window: &mut Window, cx: &mut App) -> gpui::AnyElement {
         let muted = t.color("muted-foreground");
         let line = |el: gpui::Div| el.px(px(8.0)).gap(px(12.0)).min_w_0();
-        let figure = || div().w(px(64.0)).flex_none().text_right();
+        let written: Vec<Vec<SharedString>> = self
+            .items
+            .iter()
+            .map(|item| {
+                let figures = stats.iter().map(|stat| stat.of(&item.values));
+                figures
+                    .map(|value| value.map_or("\u{2014}".into(), |value| self.written(value).into()))
+                    .collect()
+            })
+            .collect();
+        // each column as wide as its widest figure, so a long unit keeps to one line
+        let widths: Vec<Pixels> = (0..stats.len())
+            .map(|at| {
+                let figures = written.iter();
+                let wide = figures.map(|row| code_width(&row[at], TextRole::Help, t, window).ceil());
+                wide.fold(px(64.0), Pixels::max)
+            })
+            .collect();
+        let figure = |at: usize| div().w(widths[at]).flex_none().text_right().whitespace_nowrap();
         let head = line(row())
             .h(px(28.0))
             .text_role(t, TextRole::Help)
@@ -450,7 +468,12 @@ impl ChartLegend {
             .border_b_1()
             .border_color(t.color("border"))
             .child(div().flex_1().min_w_0().child(word(cx, "chartLegend.series")))
-            .children(stats.iter().map(|stat| figure().child(word(cx, stat.word()))));
+            .children(
+                stats
+                    .iter()
+                    .enumerate()
+                    .map(|(at, stat)| figure(at).child(word(cx, stat.word()))),
+            );
         let mut table = col()
             .id(self.id.clone())
             .role(Role::Table)
@@ -460,37 +483,35 @@ impl ChartLegend {
         for (index, item) in self.items.iter().enumerate() {
             let off = self.hidden.contains(&item.key);
             let ink = if off { muted } else { t.color("foreground") };
-            table = table.child(
-                line(row())
-                    .h(t.target(px(28.0)))
-                    .text_color(ink)
-                    .child(
-                        self.entry(index, t, window, cx)
-                            .flex()
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .items_center()
-                            // the swatch clear of the ring, which stands inside the cell
-                            .mx(px(-6.0))
-                            .px(px(6.0))
-                            .gap(px(6.0))
-                            .rounded(t.radius("sm"))
-                            .child(self.swatch(index, t, ink))
-                            .child(
-                                div()
-                                    .truncate()
-                                    .when(off, |el| el.line_through())
-                                    .child(item.label.clone()),
-                            ),
-                    )
-                    .children(stats.iter().map(|stat| {
-                        let written = stat
-                            .of(&item.values)
-                            .map_or_else(|| "\u{2014}".to_owned(), |value| self.written(value));
-                        figure().code_role(t, TextRole::Help).tabular().child(written)
-                    })),
-            );
+            table =
+                table.child(
+                    line(row())
+                        .h(t.target(px(28.0)))
+                        .text_color(ink)
+                        .child(
+                            self.entry(index, t, window, cx)
+                                .flex()
+                                .flex_1()
+                                .min_w_0()
+                                .h_full()
+                                .items_center()
+                                // the swatch clear of the ring, which stands inside the cell
+                                .mx(px(-6.0))
+                                .px(px(6.0))
+                                .gap(px(6.0))
+                                .rounded(t.radius("sm"))
+                                .child(self.swatch(index, t, ink))
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .when(off, |el| el.line_through())
+                                        .child(item.label.clone()),
+                                ),
+                        )
+                        .children(written[index].iter().enumerate().map(|(at, written)| {
+                            figure(at).code_role(t, TextRole::Help).tabular().child(written.clone())
+                        })),
+                );
         }
         table.into_any_element()
     }

@@ -65,7 +65,8 @@ pub(crate) fn chart_frame(
     let actions = std::mem::take(&mut frame.actions);
     let arranged = arranged_tools(None, window, cx);
     let figure = frame.figure.take();
-    let wraps = arranged.is_some() || figure.is_some() || !actions.is_empty();
+    // on a phone the tools are a finger wide and always shown, which can leave the title no room
+    let wraps = arranged.is_some() || figure.is_some() || !actions.is_empty() || t.phone;
 
     let expand = frame
         .expandable
@@ -110,6 +111,7 @@ pub(crate) fn chart_frame(
             (Some(_), ..) => el.flex_shrink_1(),
             (None, false, _) => el.flex_grow_1().flex_basis(px(160.0)),
             (None, true, true) => el.flex_grow_1().flex_basis(px(96.0)),
+            (None, true, false) if t.phone && frame.subtitle.is_none() => el.flex_grow_1().flex_shrink_1(),
             (None, true, false) => el.flex_1(),
         })
         // the title keeps its whole width while the subtitle gives up room

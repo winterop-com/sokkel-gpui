@@ -5,7 +5,7 @@ use sokkel_gpui::{
     Banner, BannerTone, Button, CommandPalette, DialogClose, Moved, Notice, NotificationInbox, PageState,
     PaletteCommand, PaletteGroup, PaneTab, PaneTabs, Rail, RailBody, RailEntry, RailGroup, RefreshControl, Setting,
     SettingsDialog, SettingsGroup, SettingsSection, Shell, SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col,
-    desktop, scroll_area, tour_target,
+    desktop, reveal, scroll_area, scroll_state, tour_target,
 };
 
 use crate::{
@@ -31,6 +31,7 @@ pub const TESTS: &[Test] = &[
     ("a tab closed leaves the focus to the one shown", closed_tab),
     ("the shell takes the focus of what went", focus_home),
     ("a tour scrolls to its target", tour_scrolls),
+    ("a box revealed is scrolled to once", box_revealed),
     ("a panel folded leaves the focus on its toggle", folded_panel),
     ("a column folded leaves the focus on its edge", folded_column),
     ("a toast swiped far enough closes", swiped_toast),
@@ -200,6 +201,36 @@ fn tour_scrolls() {
     play.stage.advance(Duration::from_millis(16));
     let run = seen(&mut play);
     assert!(run.top() >= px(0.0) && run.bottom() <= px(500.0), "{run:?}");
+}
+
+fn box_revealed() {
+    let mut play = Play::new((800.0, 500.0), (false, false), |held, window, cx| {
+        let (wanted, back) = *held;
+        let tall = |id: &'static str| div().flex_none().h(px(900.0)).child(id);
+        if back {
+            scroll_state("page", window, cx).set_offset(gpui::point(px(0.0), px(0.0)));
+        }
+        let run = div()
+            .relative()
+            .flex_none()
+            .child(Button::new("run", "Run"))
+            .child(reveal("run", wanted, window, cx));
+        scroll_area("page", window, cx, |area| {
+            area.child(tall("above")).child(run).child(tall("below"))
+        })
+        .size_full()
+        .into_any_element()
+    });
+    let top = |play: &mut Play<(bool, bool)>| {
+        play.stage.advance(Duration::from_millis(16));
+        play.stage.find("Run").top()
+    };
+    assert!(top(&mut play) > px(500.0));
+    play.set(|held| held.0 = true);
+    let shown = top(&mut play);
+    assert!(shown > px(200.0) && shown < px(300.0), "{shown:?}");
+    play.set(|held| held.1 = true);
+    assert!(top(&mut play) > px(500.0), "the reader scrolls on by themselves");
 }
 
 fn folded_panel() {

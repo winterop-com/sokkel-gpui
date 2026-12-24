@@ -34,6 +34,7 @@ pub struct EditPreview {
     id: ElementId,
     edit: AnyElement,
     preview: AnyElement,
+    edit_label: Option<SharedString>,
     edit_actions: Vec<AnyElement>,
     preview_actions: Vec<AnyElement>,
     view: EditPreviewView,
@@ -53,6 +54,7 @@ impl EditPreview {
             id: id.into(),
             edit: edit.into_any_element(),
             preview: preview.into_any_element(),
+            edit_label: None,
             edit_actions: Vec::new(),
             preview_actions: Vec::new(),
             view: EditPreviewView::Both,
@@ -69,6 +71,12 @@ impl EditPreview {
     /// The two edge to edge with a rule between them that drags, filling a pane of the app's.
     pub fn pane(mut self) -> Self {
         self.pane = true;
+        self
+    }
+
+    /// What the editor is called where it is no text: "Options".
+    pub fn edit_label(mut self, words: impl Into<SharedString>) -> Self {
+        self.edit_label = Some(words.into());
         self
     }
 
@@ -152,7 +160,8 @@ impl RenderOnce for EditPreview {
             })
         };
         let switches = narrow && self.view == EditPreviewView::Both;
-        let words = [word(cx, "editPreview.edit"), word(cx, "editPreview.preview")];
+        let edit = self.edit_label.unwrap_or_else(|| word(cx, "editPreview.edit"));
+        let words = [edit, word(cx, "editPreview.preview")];
         let switch = switches.then(|| {
             Segmented::new(
                 "switch",

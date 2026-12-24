@@ -6,6 +6,7 @@ use crate::{Story, page};
 #[derive(Clone, Copy, PartialEq)]
 enum Shows {
     Nothing,
+    Leaving,
     Form,
     Question,
     Busy,
@@ -90,6 +91,9 @@ impl Render for Dialogs {
                 .detail("Its 214 runs are deleted with it. This cannot be undone.")
                 .on_close(cx.listener(shut)),
             ),
+            Shows::Leaving => {
+                page.child(ConfirmDialog::leaving("leave", cx.listener(done), cx).on_close(cx.listener(shut)))
+            }
             Shows::Busy => page.child(
                 ConfirmDialog::new(
                     "delete",
@@ -122,6 +126,10 @@ pub fn stories() -> Vec<Story> {
             dialogs(Shows::Question, w, cx)
         })
         .act("tab", |s| s.keys("tab")),
+        Story::new("Dialog", "Leaving", (560.0, 320.0), |w, cx| {
+            dialogs(Shows::Leaving, w, cx)
+        })
+        .light_only(),
         Story::new("Dialog", "Busy", (560.0, 320.0), |w, cx| dialogs(Shows::Busy, w, cx))
             .light_only()
             .act("released", |s| s.advance(std::time::Duration::from_secs(6))),

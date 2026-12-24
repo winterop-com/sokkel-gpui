@@ -6,9 +6,9 @@ use std::time::Duration;
 use gpui::{IntoElement, SharedString, div, prelude::*, px};
 use sokkel_gpui::{ChangeWay, MenuItem, TextExt, TextRole, col, icons, row, tokens};
 use sokkel_gpui_charts::{
-    BarGauge, ChartKind, ChartPanel, ChartSpec, ChartStep, ChartTarget, DashboardGrid, DashboardPanel, Fill,
-    GaugePanel, HeatmapPanel, LegendStat, PanelFigure, PanelLegend, PanelSeries, PanelSpan, StatColor, StatPanel,
-    ThresholdLegend, TimeSeriesPanel,
+    BarGauge, BarPanel, ChartKind, ChartPanel, ChartSpec, ChartStep, ChartTarget, DashboardGrid, DashboardPanel, Fill,
+    GaugePanel, HeatmapPanel, LegendStat, PanelFigure, PanelLegend, PanelSeries, PanelSpan, Stack, StatColor,
+    StatPanel, ThresholdLegend, TimeSeriesPanel,
 };
 
 use super::at;
@@ -55,6 +55,8 @@ pub fn stories() -> Vec<Story> {
             })
         })
         .phone(),
+        Story::new("Bar panel", "Panels", (1040.0, 600.0), |_, cx| still(cx, |_, _| bars()))
+            .act("hover", |s| s.move_to(at(300.0, 150.0))),
         Story::new("Heatmap panel", "Panels", (1040.0, 780.0), |_, cx| {
             still(cx, |_, _| heatmaps())
         })
@@ -239,6 +241,39 @@ fn time_series_states() -> impl IntoElement {
             )
             .subtitle("since midnight")
             .height(px(144.0)),
+        )
+}
+
+fn bars() -> impl IntoElement {
+    let runs = |id: &'static str| {
+        BarPanel::new(
+            id,
+            "Runs by project",
+            DAYS,
+            [
+                PanelSeries::new("harbor", [22.0, 26.0, 24.0, 31.0, 28.0, 9.0, 7.0]),
+                PanelSeries::new("juniper", [14.0, 12.0, 17.0, 15.0, 19.0, 6.0, 5.0]),
+                PanelSeries::new("larkspur", [8.0, 9.0, 7.0, 11.0, 10.0, 3.0, 2.0]),
+            ],
+        )
+    };
+    DashboardGrid::new("bars")
+        .panel(PanelSpan::Half, runs("grouped").subtitle("side by side"))
+        .panel(
+            PanelSpan::Half,
+            runs("stacked").subtitle("stacked").stack(Stack::Stacked),
+        )
+        .panel(
+            PanelSpan::Half,
+            runs("shares").subtitle("as shares").stack(Stack::Percent).horizontal(),
+        )
+        .panel(
+            PanelSpan::Half,
+            BarPanel::new("queue", "Queued runs", hours(12), [PanelSeries::new("queued", QUEUED)])
+                .subtitle("every hour")
+                .tight()
+                .decimals(0)
+                .label_every(3),
         )
 }
 

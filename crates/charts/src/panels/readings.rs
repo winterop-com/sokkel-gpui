@@ -1,4 +1,4 @@
-//! The dashboard's panels of readings: time series, heatmap, gauge and bar gauge (sokkel-design
+//! The dashboard's panels of readings: time series, bars, heatmap, gauge and bar gauge (sokkel-design
 //! `parts/time-series-panel`, `heatmap-panel`, `gauge-panel`, `bar-gauge`).
 
 use std::collections::HashMap;
@@ -10,11 +10,12 @@ use gpui::{
 use sokkel_gpui::{PaintExt, TextExt, TextRole, Tokens, Weight, col, tokens};
 
 use super::chart_panel::{ChartOptions, ChartPanel, PanelLegend, chart_frame, chart_options};
-use super::frame::{Frame, frame_options};
+use super::frame::{Frame, Hears, frame_options};
 use super::threshold_color;
 use crate::data::{Cell, Row, format_value, share_on};
 use crate::{
-    ChartKind, ChartSpec, ChartStep, ChartTarget, Fill, Format, SERIES_ORDER, Stack, min_step_of, token_color,
+    ChartExport, ChartKind, ChartSpec, ChartStep, ChartTarget, Fill, Format, SERIES_ORDER, Stack, min_step_of,
+    token_color,
 };
 
 const CATEGORY: &str = "category";
@@ -83,7 +84,7 @@ fn titled(title: impl Into<SharedString>) -> Frame {
     }
 }
 
-/// One line of a time series.
+/// One line of a time series, or the bars of one color.
 #[derive(Clone, Debug)]
 pub struct PanelSeries {
     name: String,
@@ -228,6 +229,30 @@ fn series_rows(x: &[String], series: &[PanelSeries]) -> Vec<Row> {
         .collect()
 }
 
+/// `spec` over a panel's series, each in its own color, or its place's.
+fn series_spec(mut spec: ChartSpec, x: Vec<String>, series: Vec<PanelSeries>) -> ChartSpec {
+    spec.rows = series_rows(&x, &series).into();
+    spec = spec
+        .x(CATEGORY)
+        .y(FIGURE)
+        .series(SERIES)
+        .order(x)
+        .series_order(series.iter().map(|one| one.name.clone()));
+    for (at, one) in series.into_iter().enumerate() {
+        let color = one
+            .color
+            .unwrap_or_else(|| SERIES_ORDER[at % SERIES_ORDER.len()].to_owned());
+        spec = spec.color(one.name.clone(), color);
+        if let Some(stack) = one.stack {
+            spec = spec.stacked_in(one.name.clone(), stack);
+        }
+        if one.dashed {
+            spec = spec.dashed(one.name);
+        }
+    }
+    spec
+}
+
 fn field_names(spec: ChartSpec, cx: &App) -> ChartSpec {
     [
         (CATEGORY, "panel.category"),
@@ -242,34 +267,15 @@ fn field_names(spec: ChartSpec, cx: &App) -> ChartSpec {
 
 impl RenderOnce for TimeSeriesPanel {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let mut spec = self.spec;
-        spec.rows = series_rows(&self.x, &self.series).into();
-        let mut spec = spec
-            .x(CATEGORY)
-            .y(FIGURE)
-            .series(SERIES)
-            .order(self.x)
-            .series_order(self.series.iter().map(|one| one.name.clone()))
-            // a stacked area is filled evenly, so each band reads against the one under it
-            .fill(match self.fill {
-                Fill::Gradient if self.stacked => Fill::Solid,
-                fill => fill,
-            });
+        // a stacked area is filled evenly, so each band reads against the one under it
+        let mut spec = self.spec.fill(match self.fill {
+            Fill::Gradient if self.stacked => Fill::Solid,
+            fill => fill,
+        });
         if self.stacked {
             spec = spec.stack(Stack::Stacked);
         }
-        for (at, one) in self.series.into_iter().enumerate() {
-            let color = one
-                .color
-                .unwrap_or_else(|| SERIES_ORDER[at % SERIES_ORDER.len()].to_owned());
-            spec = spec.color(one.name.clone(), color);
-            if let Some(stack) = one.stack {
-                spec = spec.stacked_in(one.name.clone(), stack);
-            }
-            if one.dashed {
-                spec = spec.dashed(one.name);
-            }
-        }
+        let spec = series_spec(spec, self.x, self.series);
         let kind = match self.fill {
             _ if self.step => ChartKind::Step,
             Fill::None => ChartKind::Line,
@@ -281,6 +287,84 @@ impl RenderOnce for TimeSeriesPanel {
             kind,
             spec: field_names(self.writing.over(spec), cx),
             options: self.options,
+        }
+    }
+}
+
+/// Bars over categories: a series' side by side, stacked, or as shares of each category's total.
+#[derive(IntoElement)]
+pub struct BarPanel {
+    id: ElementId,
+    frame: Frame,
+    options: ChartOptions,
+    writing: Writing,
+    x: Vec<String>,
+    series: Vec<PanelSeries>,
+    spec: ChartSpec,
+}
+
+impl BarPanel {
+    /// Over the categories in `x`, written for a reader.
+    pub fn new(
+        id: impl Into<ElementId>,
+        title: impl Into<SharedString>,
+        x: impl IntoIterator<Item = impl Into<String>>,
+        series: impl IntoIterator<Item = PanelSeries>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            frame: titled(title),
+            options: ChartOptions::default(),
+            writing: Writing::default(),
+            x: x.into_iter().map(Into::into).collect(),
+            series: series.into_iter().collect(),
+            spec: ChartSpec::default(),
+        }
+    }
+
+    frame_options!();
+    chart_options!();
+    writing_options!();
+
+    /// The series on top of each other, or as their shares.
+    pub fn stack(mut self, stack: Stack) -> Self {
+        self.spec = self.spec.stack(stack);
+        self
+    }
+
+    /// The bars lying down, the first category at the top.
+    pub fn horizontal(mut self) -> Self {
+        self.spec = self.spec.horizontal(true);
+        self
+    }
+
+    /// The bars all but touching, as a histogram's.
+    pub fn tight(mut self) -> Self {
+        self.spec = self.spec.tight(true);
+        self
+    }
+
+    /// Every how many categories one is written; as many as fit without it.
+    pub fn label_every(mut self, every: usize) -> Self {
+        self.spec = self.spec.label_every(every);
+        self
+    }
+}
+
+impl RenderOnce for BarPanel {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let mut options = self.options;
+        // a list of one says what the title says
+        if self.series.len() < 2 && options.legend == PanelLegend::List {
+            options.legend = PanelLegend::None;
+        }
+        let spec = series_spec(self.spec, self.x, self.series);
+        ChartPanel {
+            id: self.id,
+            frame: self.frame,
+            kind: ChartKind::Bar,
+            spec: field_names(self.writing.over(spec), cx),
+            options,
         }
     }
 }
@@ -408,6 +492,7 @@ pub struct GaugePanel {
     value: Option<f64>,
     color: String,
     height: Option<gpui::Pixels>,
+    export: Option<Hears<ChartExport>>,
     spec: ChartSpec,
 }
 
@@ -421,6 +506,7 @@ impl GaugePanel {
             value: value.into(),
             color: "chart-2".to_owned(),
             height: None,
+            export: None,
             spec: ChartSpec::default(),
         }
     }
@@ -466,6 +552,13 @@ impl GaugePanel {
         self.height = Some(height.into());
         self
     }
+
+    /// Offers the dial in the head as an SVG or a PNG, which `export` hears of;
+    /// [`ChartExport::save`] asks where to.
+    pub fn on_export(mut self, export: impl Fn(&ChartExport, &mut Window, &mut App) + 'static) -> Self {
+        self.export = Some(Rc::new(export));
+        self
+    }
 }
 
 impl RenderOnce for GaugePanel {
@@ -483,6 +576,7 @@ impl RenderOnce for GaugePanel {
                 legend: PanelLegend::None,
                 height: self.height.unwrap_or(px(if phone { 112.0 } else { 128.0 })),
                 data: false,
+                on_export: self.export,
                 ..ChartOptions::default()
             },
         }

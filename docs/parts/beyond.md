@@ -44,7 +44,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `Search` | `Search` | `ask` answers with a task, which a later question drops. |
 | `SearchResults` | `SearchResults` | The app holds the words in an `InputState` and says how the answer stands with `answer`. `count_facets` and `filter_groups` do the narrowing for both. |
 | `SplitPane` | `SplitPane` | On a phone the panes share the height they are given: they do not grow with the page. A pane not shown is not drawn. What is drawn in a pane reads which one stands alone with `split_alone`, the web's `useSplitPane`. |
-| `EditPreview` | `EditPreview` | |
+| `EditPreview` | `EditPreview` | `.edit_label` for an editor that is no text |
 | `DocumentTabs` | `DocumentTabs` | |
 | `PaneHeader` | `PaneHeader` | |
 | `WindowedPane`, `WindowedPaneButton` | `WindowedPane`, `WindowedPaneButton` | The content is made for the place it is drawn in, so two editors over one `SharedDocument` stand in the pane and in its window. No full screen, no button that sticks and no inset frame. |

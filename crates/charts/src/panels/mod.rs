@@ -14,6 +14,6 @@ pub use dashboard_panel::DashboardPanel;
 pub use figure::PanelFigure;
 pub(crate) use frame::Arranged;
 pub use frame::{PanelState, PanelTools};
-pub use readings::{BarGauge, GaugePanel, HeatmapPanel, PanelSeries, TimeSeriesPanel};
+pub use readings::{BarGauge, BarPanel, GaugePanel, HeatmapPanel, PanelSeries, TimeSeriesPanel};
 pub use stat_panel::{StatColor, StatPanel};
 pub use thresholds::{ThresholdLegend, threshold_color};

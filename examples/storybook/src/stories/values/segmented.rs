@@ -42,6 +42,8 @@ fn options(_: &mut Window, cx: &mut App) -> AnyView {
             Segment::icon_alone("find", icons::SEARCH, "Search"),
             Segment::icon_alone("more", icons::ELLIPSIS, "More"),
         ];
+        let colors = [("chart-1", "Blue"), ("chart-3", "Green"), ("chart-4", "Purple")]
+            .map(|(token, name)| Segment::dot_alone(token, t.color(token), name));
         let off = [
             Segment::new("day", "Day"),
             Segment::new("week", "Week"),
@@ -66,7 +68,8 @@ fn options(_: &mut Window, cx: &mut App) -> AnyView {
                         Segmented::new("layout-outline", "Layout, outlined", layouts)
                             .variant(SegmentedVariant::Outline)
                             .value(SharedString::from("find")),
-                    ),
+                    )
+                    .child(Segmented::new("color", "Color", colors).value(SharedString::from("chart-3"))),
             )
             .child(
                 shelf("Off", window, cx)
@@ -120,8 +123,9 @@ pub fn stories() -> Vec<Story> {
         Story::new("Segmented", "Variants", (720.0, 230.0), variants)
             .act("hover", |s| s.hover("Live"))
             .act("focus", |s| s.keys("tab tab enter")),
-        Story::new("Segmented", "Options", (560.0, 360.0), options)
-            .act("hint", |s| s.keys("tab tab tab tab tab tab tab tab tab tab tab tab")),
+        Story::new("Segmented", "Options", (560.0, 360.0), options).act("hint", |s| {
+            s.keys("tab tab tab tab tab tab tab tab tab tab tab tab tab tab tab")
+        }),
         Story::new("Segmented", "Phone", (360.0, 360.0), phone)
             .phone()
             .light_only(),

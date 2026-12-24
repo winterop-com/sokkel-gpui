@@ -681,6 +681,18 @@ impl ConfirmDialog {
         Self { dialog }
     }
 
+    /// Asks before a page whose changes are not saved is left: `leave` goes on without them.
+    pub fn leaving(
+        id: impl Into<ElementId>,
+        leave: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        cx: &App,
+    ) -> Self {
+        let leave = DialogConfirm::new(word(cx, "leave.discard"), leave).destructive();
+        Self::new(id, word(cx, "leave.question"), leave)
+            .detail(word(cx, "leave.detail"))
+            .cancel_label(word(cx, "leave.keep"))
+    }
+
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.dialog = self.dialog.description(detail);
         self

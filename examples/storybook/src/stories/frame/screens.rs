@@ -1,7 +1,7 @@
 use gpui::{AnyView, App, Context, Render, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{
     Button, DialogClose, NoAccess, Setting, SettingRow, SettingsDialog, SettingsGroup, SettingsSection, Side, Switch,
-    TextExt, TextRole, Tour, TourStep, col, icons, row, tokens, tour_target,
+    TextExt, TextRole, Tour, TourStep, col, desktop, icons, row, tokens, tour_target,
 };
 
 use crate::{Story, page, still};
@@ -165,17 +165,19 @@ fn settings(_: &mut Window, cx: &mut App) -> AnyView {
 /// The whole window, with none of a story's padding.
 struct Refused {
     busy: bool,
+    lights: bool,
 }
 
 impl Render for Refused {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        NoAccess::new("no-access", "grace@tidevann.example")
+        let page = NoAccess::new("no-access", "grace@tidevann.example")
             .on_sign_out(|_, _, _| {})
             .mark(icons::WAVES.size(px(16.0)))
             .name("Tidevann")
             .detail("Harbor team")
             .busy(self.busy)
-            .action(Button::new("ask", "Ask for access").on_click(|_, _, _| {}))
+            .action(Button::new("ask", "Ask for access").on_click(|_, _, _| {}));
+        desktop::buttons(self.lights, page)
     }
 }
 
@@ -215,10 +217,26 @@ pub fn stories() -> Vec<Story> {
         })
         .act("ended", |s| s.keys("escape")),
         Story::new("no access", "", (720.0, 520.0), |_, cx| {
-            cx.new(|_| Refused { busy: false }).into()
+            cx.new(|_| Refused {
+                busy: false,
+                lights: false,
+            })
+            .into()
         }),
+        Story::new("no access", "own title bar", (720.0, 520.0), |_, cx| {
+            cx.new(|_| Refused {
+                busy: false,
+                lights: true,
+            })
+            .into()
+        })
+        .light_only(),
         Story::new("no access", "phone", (390.0, 600.0), |_, cx| {
-            cx.new(|_| Refused { busy: true }).into()
+            cx.new(|_| Refused {
+                busy: true,
+                lights: false,
+            })
+            .into()
         })
         .phone()
         .light_only(),

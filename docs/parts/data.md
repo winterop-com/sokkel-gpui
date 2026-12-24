@@ -5,7 +5,7 @@
 - meter: built.
 - line-badge: built.
 - freshness: built.
-- tree: built. While a row's actions show, its words are cut before them, not faded: gpui has no mask. A refused name is said at once, not from a promise.
+- tree: built. While a row's actions show, its words are cut before them, not faded: gpui has no mask. `Tree::on_rename_later` is for a name refused by a server.
 - table: built. A table inside a card is `Section::flush()` with the table `unframed()` in it and its count in the section's `meta`, rather than an `inSection` of the table's own. A row that opens has one detail, drawn by the app; a column's head is words, not a drawing.
 - stat: built.
 - progress-cell: built.
@@ -20,7 +20,7 @@
 - status-wall: built.
 - agenda: built.
 - series-scope-dialog: built.
-- departure-board: built. The operator is a text, not a mark of the app's.
+- departure-board: built. `Departure::operator_mark` draws a mark in place of the operator's name; it is as wide as the app says.
 - run-timeline: built. A finger drags at once.
 - countdown: built.
 - alert-ticker: built.

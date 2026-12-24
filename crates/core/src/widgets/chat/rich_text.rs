@@ -13,14 +13,21 @@ use gpui::{
 };
 use gpui_base::{TextSelectionHandle, TextSelectionRegistration, TextSelectionRun};
 
+use super::formula::Formula;
 use crate::{Outline, TextSpec, Tokens, Tooltip, focus, focus_outline, one_line, probe, ring, tokens};
 
 /// A space no line breaks at, which holds the room beside a chip's words.
 const PAD: &str = "\u{a0}";
+/// How wide it is in the reading face, in ems.
+pub(super) const PAD_WIDTH: f32 = 0.236;
 
 /// A face's box over and under its baseline, in ems; the reading and the code face share it.
 const ASCENT: f32 = 1.025;
 const DESCENT: f32 = 0.275;
+
+/// The face whose space is only so many ems wide.
+const FINE_FACE: &str = "Sokkel Mo04 400";
+const FINE: f32 = 0.0375;
 
 /// How one stretch of words is set.
 #[derive(Clone)]
@@ -76,12 +83,13 @@ pub(crate) struct RichLink {
 pub(crate) struct RichText {
     id: ElementId,
     text: String,
-    /// Where the room beside chips stands, in bytes: no part of the words.
-    rooms: Vec<usize>,
+    /// Where room is held, beside a chip or for a formula, in bytes, and the words it stands for.
+    rooms: Vec<(Range<usize>, String)>,
     runs: Vec<TextRun>,
     washes: Vec<Wash>,
     links: Vec<RichLink>,
     raised: Vec<(Range<usize>, Hsla)>,
+    formulas: Vec<(Range<usize>, Formula, Hsla)>,
     size: f32,
     line_height: f32,
     align: TextAlign,
@@ -101,6 +109,7 @@ impl RichText {
             washes: Vec::new(),
             links: Vec::new(),
             raised: Vec::new(),
+            formulas: Vec::new(),
             size: spec.size,
             line_height: spec.line_height,
             align: TextAlign::Left,
@@ -148,7 +157,7 @@ impl RichText {
         self.text.is_empty()
     }
 
-    /// The words without the room beside chips.
+    /// The words, without the room beside chips and with a formula's source for its own.
     pub fn words(&self) -> String {
         self.words_in(0..self.text.len())
     }
@@ -156,10 +165,14 @@ impl RichText {
     fn words_in(&self, range: Range<usize>) -> String {
         let mut out = String::new();
         let mut from = range.start;
-        let first = self.rooms.partition_point(|room| *room < from);
-        for room in self.rooms[first..].iter().take_while(|room| **room < range.end) {
-            out.push_str(self.text.get(from..*room).unwrap_or_default());
-            from = room + PAD.len();
+        let first = self.rooms.partition_point(|(room, _)| room.end <= from);
+        for (room, words) in self.rooms[first..]
+            .iter()
+            .take_while(|(room, _)| room.start < range.end)
+        {
+            out.push_str(self.text.get(from..room.start).unwrap_or_default());
+            out.push_str(words);
+            from = room.end.min(range.end);
         }
         out + self.text.get(from..range.end).unwrap_or_default()
     }
@@ -201,8 +214,31 @@ impl RichText {
 
     /// Adds a quarter of an em of room in `family`, which is never copied or read out.
     pub fn push_room(&mut self, family: &SharedString) {
-        self.rooms.push(self.text.len());
-        self.push(PAD, &Face::new(family.clone(), gpui::transparent_black()));
+        let room = self.push(PAD, &Face::new(family.clone(), gpui::transparent_black()));
+        self.rooms.push((room, String::new()));
+    }
+
+    /// Adds a formula, read out and copied as `source`. Every line grows with the tallest one,
+    /// since a text has one line height.
+    pub fn push_formula(&mut self, formula: Formula, source: String, family: &SharedString, ink: Hsla) -> Range<usize> {
+        let (over, under) = formula.reach();
+        let above = self.size * (ASCENT - DESCENT) / 2.0;
+        let line = 2.0 * (over - above).max(under + above);
+        self.line_height = self.line_height.max(line.ceil());
+        // the text only holds its room: spaces of its own face, which keep the line's baseline, and
+        // the rest in finer ones
+        let own = (formula.width() / (self.size * PAD_WIDTH)).floor().max(1.0);
+        let rest = (formula.width() - own * self.size * PAD_WIDTH).max(0.0);
+        let fine = (rest / (self.size * FINE)).ceil();
+        let none = gpui::transparent_black();
+        let range = self.push(&PAD.repeat(own as usize), &Face::new(family.clone(), none));
+        let range = range.start
+            ..self
+                .push(&PAD.repeat(fine as usize), &Face::new(FINE_FACE.into(), none))
+                .end;
+        self.rooms.push((range.clone(), source));
+        self.formulas.push((range.clone(), formula, ink));
+        range
     }
 
     /// Adds a raised number, three quarters the size: `family` is the face at that size.
@@ -637,6 +673,11 @@ impl Element for RichText {
         for (range, ink) in &self.raised {
             self.paint_raised(&rows, range.clone(), *ink, &t, window, cx);
         }
+        for (range, formula, ink) in &self.formulas {
+            if let Some(row) = rows.of(range.clone()).first() {
+                formula.paint(point(row.left, row.baseline), *ink, window);
+            }
+        }
         for link in &mut placed.links {
             link.paint(window, cx);
         }
@@ -729,5 +770,28 @@ mod tests {
         assert_eq!(text.words(), "Runs nightly-export took 10\u{a0}000 rows");
         assert_eq!(text.words_in(chip.clone()), "nightly-export");
         assert_eq!(text.text[chip].chars().count(), "nightly-export".len() + 2);
+    }
+
+    #[gpui::test]
+    fn a_formula_is_read_and_copied_as_its_source(cx: &mut gpui::TestAppContext) {
+        let spec = TextSpec {
+            size: 14.0,
+            line_height: 22.0,
+            weight: 400.0,
+            tracking: 0.0,
+        };
+        let sans = Face::new("Sokkel Sans 400".into(), gpui::black());
+        let mut text = RichText::new("t", spec);
+        text.push("Of ", &sans);
+        let formula = cx.update(|cx| Formula::read("x^2", false, 14.0, cx)).unwrap();
+        let range = text.push_formula(formula, "x^2".into(), &sans.family, gpui::black());
+        text.push(" hours", &sans);
+        assert_eq!(text.words(), "Of x^2 hours");
+        // half of it is the whole
+        assert_eq!(text.words_in(1..range.end - PAD.len()), "f x^2");
+        assert_eq!(text.line_height, 22.0);
+        let tall = cx.update(|cx| Formula::read(r"\dfrac{a}{b}", false, 14.0, cx)).unwrap();
+        text.push_formula(tall, r"\dfrac{a}{b}".into(), &sans.family, gpui::black());
+        assert!(text.line_height > 30.0);
     }
 }

@@ -14,8 +14,8 @@ use super::writing::{
 use crate::within::{Round, within};
 use crate::{
     BroughtFile, ButtonVariant, Chip, ChipSize, ChipTone, ControlSize, Dialog, DialogWidth, Icon, IconButton, Outline,
-    PaintExt, TextExt, TextRole, Tokens, Weight, col, dot, icons, live, own_width, ring, row, spinner, spoken, tokens,
-    word,
+    PaintExt, TextExt, TextRole, Tokens, Weight, col, dot, eased, icons, live, own_width, ring, row, spinner, spoken,
+    tokens, word,
 };
 
 /// How a composer lays out.
@@ -325,6 +325,8 @@ impl Composer {
         } else {
             t.radius("composer")
         };
+        let eases = gpui::ElementId::from(("corners", state.entity_id()));
+        let radius = px(eased(eases, radius.into(), window, cx));
 
         let send: Act = {
             let (state, send) = (state.clone(), self.send);

@@ -7,6 +7,9 @@ Apache-2.0, and theirs) come from crates.io under their own licenses.
   `crates/core/assets/fonts/IBMPlexSans-OFL.txt` and `IBMPlexMono-OFL.txt`. `scripts/fonts.py` cuts static
   faces from the files `@fontsource-variable/ibm-plex-sans` and `@fontsource/ibm-plex-mono` ship and names them
   Sokkel Sans and Sokkel Mono, since "Plex" is a reserved font name.
+- KaTeX's faces, Copyright (c) 2009-2010 Design Science, Inc., 2014-2018 Khan Academy, under the SIL Open Font
+  License 1.1, as the crate `ratex-katex-fonts` carries them; a program that shows a formula loads them with an `m`
+  added to those without one.
 - Lucide icons (`crates/core/assets/lucide.tsv`), as lucide-react 1.94.0 ships them, under the ISC license,
   Copyright (c) Lucide Contributors; parts of them from Feather, Copyright (c) Cole Bemis, under the MIT license.
 - The emoji list (`crates/core/data/emoji-en.json`): the English names, keywords, groups and skin tones of

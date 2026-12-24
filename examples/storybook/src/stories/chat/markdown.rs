@@ -96,6 +96,28 @@ const HTML: &str =
 <ul><li><input type=\"checkbox\" checked disabled> Export paused</li><li><input type=\"checkbox\" disabled> Retry \
 checked</li></ul>";
 
+const FORMULAS: &str = r"The share that fails is $p = \frac{n_\text{failed}}{n}$, so a run of $k$ steps is done with \
+$(1 - p)^k$, about **one in three** of the nights that $\color{red}{p}$ is over a tenth.
+
+$$
+\bar{t} = \frac{1}{n} \sum_{i=1}^{n} t_i \qquad \sigma = \sqrt{\frac{1}{n - 1} \sum_{i=1}^{n} (t_i - \bar{t})^2}
+$$
+
+$$
+\begin{pmatrix} a & b \\ c & d \end{pmatrix}^{-1} = \frac{1}{ad - bc} \begin{pmatrix} d & -b \\ -c & a \end{pmatrix}
+$$
+
+| Step | Time |
+|:--|--:|
+| Fetch | $\mathcal{O}(n \log n)$ |
+| Merge | $\int_0^T \lambda(t)\,dt \le \hat{\beta}$ |
+
+Where $\alpha \in \mathbb{R}$; one that is not a formula, $\frac{1$, is its source, and a price of $5 or $10 is words.
+
+$$
+\left\lceil \frac{a_1 + a_2 + a_3 + a_4 + a_5 + a_6 + a_7 + a_8 + a_9 + a_{10} + a_{11} + a_{12} + a_{13}}{2} \right\rceil
+$$";
+
 fn people() -> Rc<[MentionPerson]> {
     [
         MentionPerson::new("ada", "Ada Berg"),
@@ -235,6 +257,14 @@ pub fn stories() -> Vec<Story> {
         })
         .act("footnote", |s| s.click("1"))
         .light_only(),
+        Story::new("Markdown", "Formulas", (496.0, 456.0), |_, cx| {
+            still(cx, |_, _| {
+                div().w(px(448.0)).child(MarkdownView::new("formulas", FORMULAS))
+            })
+        })
+        .act("selected", |s| {
+            s.drag(point(px(200.0), px(30.0)), point(px(300.0), px(80.0)))
+        }),
         Story::new("Markdown", "Rest", (496.0, 660.0), rest),
         Story::new("Code", "Blocks", (496.0, 470.0), code).act("copy", |s| s.hover("Copy")),
     ]

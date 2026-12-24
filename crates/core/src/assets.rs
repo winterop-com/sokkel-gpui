@@ -117,7 +117,7 @@ pub(crate) fn add_fonts(cx: &App) {
 
 /// The faces that stand smaller than the size they are asked for, since gpui sets one size for a
 /// whole text: code among words at 0.872 and 0.95 of their size, as `Tokens::mono_scale` has it.
-const SMALLER: [(&[u8], &str, &str, u16); 7] = [
+const SMALLER: [(&[u8], &str, &str, u16); 8] = [
     (
         include_bytes!("../assets/fonts/SokkelMono-400.ttf"),
         "Mono",
@@ -159,6 +159,13 @@ const SMALLER: [(&[u8], &str, &str, u16); 7] = [
         "Sans",
         "Sa75",
         1333,
+    ),
+    // only for its space, to hold the room of a formula among words
+    (
+        include_bytes!("../assets/fonts/SokkelMono-400.ttf"),
+        "Mono",
+        "Mo04",
+        16000,
     ),
 ];
 

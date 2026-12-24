@@ -12,8 +12,8 @@ use gpui_base::input::{Enter, Input};
 use super::field::{Field, halo};
 use crate::{
     Button, CellSave, ControlSize, DateField, Day, Fielded, InputEvent, InputState, Issue, NumberField, Select,
-    SelectOption, TextExt, TextField, TextRole, TextareaState, TimeField, Tokens, Typed, col, focus, icons,
-    numbers::locale_number, pressable, row, spinner, style_input, tokens, word,
+    SelectOption, TextExt, TextField, TextRole, TextareaState, TimeField, Tokens, Typed, col, focus, icons, numbers,
+    pressable, row, spinner, style_input, tokens, word,
 };
 
 /// A value of a kind an editor edits, a text where nothing is typed into one of its own.
@@ -213,7 +213,7 @@ impl<V: Edited> InlineEdit<V> {
         self
     }
 
-    fn said(&self) -> Option<SharedString> {
+    fn said(&self, cx: &App) -> Option<SharedString> {
         let held = self.value.hold();
         let given = match &held {
             EditValue::Text(text) => !text.is_empty(),
@@ -233,7 +233,7 @@ impl<V: Edited> InlineEdit<V> {
                 Some(label.map_or(text, |(_, label)| label.clone()))
             }
             (EditValue::Text(text), _) => Some(text),
-            (EditValue::Number(number), _) => number.map(|number| locale_number(number).into()),
+            (EditValue::Number(number), _) => number.map(|number| numbers::number(number, cx).into()),
             (EditValue::Date(day), _) => day.map(|day| day.to_string().into()),
             (EditValue::Time(time), _) => time,
         }
@@ -273,7 +273,7 @@ impl<V: Edited> InlineEdit<V> {
             .when(!self.title, |words| words.flex_1())
             .when(!self.title && !lines, |words| words.truncate())
             .when(figures, |words| words.tabular());
-        match self.said() {
+        match self.said(cx) {
             Some(said) => base.child(said),
             None => base
                 .text_color(t.color("muted-foreground"))

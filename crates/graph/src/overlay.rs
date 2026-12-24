@@ -4,11 +4,13 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, AvailableSpace, Bounds, ClickEvent, ElementId, IntoElement, Pixels, Point, Role, SharedString,
-    Size, Window, canvas, div, point, prelude::*, px, size,
+    AnyElement, App, AvailableSpace, Bounds, ClickEvent, ElementId, IntoElement, Pixels, Point, SharedString, Size,
+    Window, canvas, div, point, prelude::*, px, size,
 };
 use sokkel_gpui::parts::pressable;
-use sokkel_gpui::{DialogClose, Outline, PaintExt, TextExt, TextRole, focus_outline, icons, ring, row, tokens, word};
+use sokkel_gpui::{
+    DialogClose, Outline, PaintExt, TextExt, TextRole, focus_outline, icons, ring, row, spoken, tokens, word,
+};
 
 use crate::canvas::bend;
 use crate::controls::{CanvasState, GraphControls};
@@ -322,7 +324,6 @@ impl RenderOnce for GraphNotice {
         });
         let said = row()
             .id(self.id)
-            .role(Role::Status)
             .occlude()
             .max_w_full()
             .items_start()
@@ -343,7 +344,13 @@ impl RenderOnce for GraphNotice {
                     .mt(px(3.0))
                     .child(icon.size(px(16.0)).ink(t.color(ink))),
             )
-            .child(div().min_w_0().py(px(1.0)).child(self.words))
+            .child(
+                div().min_w_0().py(px(1.0)).child(
+                    spoken("said", self.words.clone())
+                        .urgent(self.critical)
+                        .around(self.words),
+                ),
+            )
             .children(close);
         div()
             .absolute()

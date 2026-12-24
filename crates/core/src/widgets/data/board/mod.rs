@@ -18,7 +18,7 @@ use gpui::{
 
 use super::pieces::grip;
 use super::{DragData, DragPreview};
-use crate::numbers::locale_number;
+use crate::numbers::number;
 use crate::parts::keep_focus;
 use crate::widgets::surface::{Glide, bring_into_view};
 use crate::{
@@ -994,8 +994,8 @@ fn draw_head(
     let count = column.count.unwrap_or(count);
     let over = column.limit.is_some_and(|limit| count > limit);
     let words = match column.limit {
-        Some(limit) => format!("{} / {}", locale_number(count as f64), locale_number(limit as f64)),
-        None => locale_number(count as f64),
+        Some(limit) => format!("{} / {}", number(count as f64, cx), number(limit as f64, cx)),
+        None => number(count as f64, cx),
     };
     let chip = div()
         .id("count")
@@ -1277,7 +1277,7 @@ fn draw_lanes(
                         .text_role(t, TextRole::Xs)
                         .tabular()
                         .text_color(t.color("muted-foreground"))
-                        .child(locale_number(count as f64)),
+                        .child(number(count as f64, cx)),
                 );
             let cells = (!lane.collapsed).then(|| {
                 row().items_stretch().gap(GAP).children(columns.iter().map(|column| {

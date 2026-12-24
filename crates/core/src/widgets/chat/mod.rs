@@ -9,6 +9,7 @@ mod code_editor;
 mod composer;
 mod composer_files;
 mod emoji_picker;
+mod formula;
 mod markdown;
 mod message_composer;
 mod reaction_bar;
@@ -25,7 +26,7 @@ pub use code::{
 pub use code_block::{CodeBlock, CodeText, CopyButton};
 pub use code_editor::{
     ActiveLine, CodeCompletion, CodeEditor, CodeEditorEvent, CodeEditorState, CodeMark, CodeProblem, CodeSize,
-    CodeVariant, CompletionKind, MarkPlace,
+    CodeVariant, CompletionKind, MarkPlace, SharedDocument, SharedDocumentChange,
 };
 pub use composer::{Composer, ComposerContext, ComposerLayout, Dictation, DictationAsk, DictationProblem};
 pub use composer_files::ComposerAttachment;

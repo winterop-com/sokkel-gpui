@@ -3,7 +3,7 @@
 use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
 use super::pieces::bar;
-use crate::{PaintExt, TextExt, TextRole, Weight, col, numbers::locale_number, row, tokens};
+use crate::{PaintExt, TextExt, TextRole, Weight, col, numbers::percent, row, tokens};
 
 /// Which end of the scale is the good one.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -134,9 +134,7 @@ impl RenderOnce for Meter {
             t.try_paint(&format!("meter.base.{}.{piece}", tone.key()))
                 .unwrap_or_else(|| t.paint(&format!("meter.base.rest.{piece}")))
         };
-        let said = self
-            .said
-            .unwrap_or_else(|| format!("{}%", locale_number((share * 100.0).round())).into());
+        let said = self.said.unwrap_or_else(|| percent(share, cx).into());
         let name = self.label.clone().unwrap_or_else(|| said.clone());
         col()
             .id(self.id)

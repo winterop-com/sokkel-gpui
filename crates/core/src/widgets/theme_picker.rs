@@ -111,6 +111,7 @@ impl ThemePicker {
             }
         };
         let select = Select::new((self.id.clone(), "theme"), say("theme"), options)
+            .under()
             .value(SharedString::from(now.theme.clone()))
             .detail_below()
             .on_change(picked);

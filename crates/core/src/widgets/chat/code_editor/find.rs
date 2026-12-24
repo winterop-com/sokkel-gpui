@@ -1,6 +1,6 @@
 //! The find and replace bar over an editor's text.
 
-use gpui::{App, Context, Div, Entity, Focusable as _, Role, Subscription, Window, div, prelude::*, px};
+use gpui::{App, Context, Div, Entity, Focusable as _, Role, SharedString, Subscription, Window, div, prelude::*, px};
 use gpui_base::input::{Input, InputEvent, InputState};
 
 use super::super::code::edit::{self, Query};
@@ -37,8 +37,9 @@ impl CodeEditorState {
             cx.notify();
             return;
         }
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Find"));
-        let replace = cx.new(|cx| InputState::new(window, cx).placeholder("Replace"));
+        let [find, put] = ["Find", "Replace"].map(|words| self.phrase(words));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(find));
+        let replace = cx.new(|cx| InputState::new(window, cx).placeholder(put));
         search.update(cx, |input, cx| {
             input.set_value(words.clone().unwrap_or_default(), window, cx);
             input.focus(window, cx);
@@ -172,7 +173,7 @@ impl CodeEditorState {
     }
 }
 
-fn field(input: &Entity<InputState>, name: &'static str, t: &Tokens, window: &Window, cx: &mut App) -> Div {
+pub(super) fn field(input: &Entity<InputState>, name: SharedString, t: &Tokens, window: &Window, cx: &mut App) -> Div {
     let focused = input.focus_handle(cx).is_focused(window);
     let paint = t.paint(if focused {
         "code-editor.base.focus.searchField"
@@ -192,44 +193,56 @@ fn field(input: &Entity<InputState>, name: &'static str, t: &Tokens, window: &Wi
         .child(probe(name))
 }
 
+/// A small button of the editor's bars, `words` on it.
+pub(super) fn press_button(
+    id: &'static str,
+    words: SharedString,
+    t: &Tokens,
+    press: impl Fn(&mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    let paint = t.paint("code-editor.base.rest.searchButton");
+    let hover = t.paint("code-editor.base.hover.searchButton");
+    let outline = t.color("ring");
+    div()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(words.clone())
+        .relative()
+        .px(px(8.0))
+        .py(px(2.0))
+        .border_1()
+        .corner(t, "control")
+        .paint(paint)
+        .when_some(hover.ground, |el, ground| el.hover(|el| el.bg(ground)))
+        .tab_index(0)
+        .focus_visible(|el| el.border_color(outline))
+        .cursor_pointer()
+        .child(words.clone())
+        .child(probe(words))
+        .on_click(move |_, window, cx| press(window, cx))
+}
+
 /// Finding, with replacing under it unless the text is only read.
 pub(super) fn bar(state: &Entity<CodeEditorState>, t: &Tokens, window: &Window, cx: &mut App) -> Option<Div> {
     let this = state.read(cx);
     let read_only = this.config.read_only;
     let find = this.find.as_ref().filter(|find| find.shown)?;
     let (search, replace, query) = (find.search.clone(), find.replace.clone(), find.query.clone());
-    let outline = t.color("ring");
+    let phrases = this.config.phrases.clone();
+    let said = move |words: &'static str| phrases.get(words).cloned().unwrap_or(words.into());
     type Press = fn(&mut CodeEditorState, &mut Window, &mut Context<CodeEditorState>);
     let button = |name: &'static str, press: Press| {
-        let paint = t.paint("code-editor.base.rest.searchButton");
-        let hover = t.paint("code-editor.base.hover.searchButton");
-        div()
-            .id(name)
-            .role(Role::Button)
-            .aria_label(name)
-            .relative()
-            .px(px(8.0))
-            .py(px(2.0))
-            .border_1()
-            .corner(t, "control")
-            .paint(paint)
-            .when_some(hover.ground, |el, ground| el.hover(|el| el.bg(ground)))
-            .tab_index(0)
-            .focus_visible(|el| el.border_color(outline))
-            .cursor_pointer()
-            .child(name)
-            .child(probe(name))
-            .on_click({
-                let state = state.clone();
-                move |_, window, cx| state.update(cx, |state, cx| press(state, window, cx))
-            })
+        let state = state.clone();
+        press_button(name, said(name), t, move |window, cx| {
+            state.update(cx, |state, cx| press(state, window, cx))
+        })
     };
     type Turn = fn(&mut Query);
     let check = |name: &'static str, on: bool, turn: Turn| {
         let state = state.clone();
         row()
             .gap(px(4.0))
-            .child(Checkbox::new(name, name).checked(on).on_change(move |_, _, cx| {
+            .child(Checkbox::new(name, said(name)).checked(on).on_change(move |_, _, cx| {
                 state.update(cx, |state, cx| {
                     if let Some(find) = &mut state.find {
                         turn(&mut find.query);
@@ -237,7 +250,7 @@ pub(super) fn bar(state: &Entity<CodeEditorState>, t: &Tokens, window: &Window, 
                     state.looked(cx);
                 })
             }))
-            .child(name)
+            .child(said(name))
     };
     let paint = t.paint("code-editor.base.rest.searchPanel");
     let line = || row().flex_wrap().gap_x(px(8.0)).gap_y(px(4.0));
@@ -256,7 +269,7 @@ pub(super) fn bar(state: &Entity<CodeEditorState>, t: &Tokens, window: &Window, 
             .text_role(t, TextRole::Xs)
             .child(
                 line()
-                    .child(field(&search, "Find", t, window, cx))
+                    .child(field(&search, said("Find"), t, window, cx))
                     .child(button("next", |state, _, cx| state.go(true, cx)))
                     .child(button("previous", |state, _, cx| state.go(false, cx)))
                     .child(button("all", CodeEditorState::select_all_matches))
@@ -267,14 +280,14 @@ pub(super) fn bar(state: &Entity<CodeEditorState>, t: &Tokens, window: &Window, 
             .when(!read_only, |el| {
                 el.child(
                     line()
-                        .child(field(&replace, "Replace", t, window, cx))
+                        .child(field(&replace, said("Replace"), t, window, cx))
                         .child(button("replace", CodeEditorState::replace_one))
                         .child(button("replace all", CodeEditorState::replace_all)),
                 )
             })
             .child(
                 div().absolute().top(px(6.0)).right(px(8.0)).child(
-                    IconButton::new("close", icons::X, "close")
+                    IconButton::new("close", icons::X, said("close"))
                         .size(ControlSize::Xs)
                         .no_tooltip()
                         .on_click({

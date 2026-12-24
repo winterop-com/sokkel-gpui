@@ -1,13 +1,17 @@
 //! Departure board (sokkel-design `parts/departure-board`): a station's departures as its board
 //! shows them.
 
-use gpui::{App, Div, ElementId, Pixels, Role, SharedString, Window, canvas, div, prelude::*, px};
+use std::rc::Rc;
+
+use gpui::{AnyElement, App, Div, ElementId, Pixels, Role, SharedString, Window, canvas, div, prelude::*, px};
 
 use super::{LineBadge, line_badge::badge_width};
 use crate::widgets::frame::own_width;
 use crate::{
     ControlSize, Icon, PaintExt, TextExt, TextRole, Tokens, Weight, col, icons, live, phrase, probe, row, tokens, word,
 };
+
+type Mark = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
 /// From this width of its own each row lays its status, stops and operator out in columns.
 const WIDE: f32 = 672.0;
@@ -48,6 +52,7 @@ pub struct Departure {
     status: DepartureStatus,
     note: Option<SharedString>,
     operator: Option<SharedString>,
+    mark: Option<(Pixels, Mark)>,
     tone: Option<DepartureTone>,
     status_word: Option<SharedString>,
 }
@@ -65,6 +70,7 @@ impl Departure {
             status: DepartureStatus::default(),
             note: None,
             operator: None,
+            mark: None,
             tone: None,
             status_word: None,
         }
@@ -109,6 +115,17 @@ impl Departure {
     /// Who runs it, at the row's end once the board is wide.
     pub fn operator(mut self, operator: impl Into<SharedString>) -> Self {
         self.operator = Some(operator.into());
+        self
+    }
+
+    /// The operator's mark, `width` wide, drawn in place of its name, which is still said.
+    pub fn operator_mark<E: IntoElement>(
+        mut self,
+        width: impl Into<Pixels>,
+        mark: impl Fn(&mut Window, &mut App) -> E + 'static,
+    ) -> Self {
+        let mark: Mark = Rc::new(move |window, cx| mark(window, cx).into_any_element());
+        self.mark = Some((width.into(), mark));
         self
     }
 
@@ -372,7 +389,10 @@ impl Set {
         let track = track.max(head).max(px(40.0));
         let operator = widest(&|one| {
             let words = |operator| words(operator, self.aside, Weight::Regular);
-            one.operator.as_ref().map_or(px(0.0), words)
+            match &one.mark {
+                Some((width, _)) => *width,
+                None => one.operator.as_ref().map_or(px(0.0), words),
+            }
         });
         let set = lead + status + track + operator;
         let gaps = 1 + [status, track, operator]
@@ -507,7 +527,7 @@ impl RenderOnce for DepartureBoard {
             .enumerate()
             .map(|(nth, (one, height))| {
                 let ruled = nth + 1 < count || hidden > 0;
-                draw_row(&self, &set, one, nth, wide, &columns, &t, cx)
+                draw_row(&self, &set, one, nth, wide, &columns, &t, window, cx)
                     .h(px(*height))
                     .px(side)
                     .when(ruled, |el| {
@@ -571,7 +591,8 @@ fn draw_row(
     wide: bool,
     columns: &Columns,
     t: &Tokens,
-    cx: &App,
+    window: &mut Window,
+    cx: &mut App,
 ) -> gpui::Stateful<Div> {
     let paint = |state: &str, piece: &str| t.paint(&format!("departure-board.base.{state}.{piece}"));
     let state = match one.tone {
@@ -707,7 +728,10 @@ fn draw_row(
             .w(columns.operator)
             .text_right()
             .text_role(t, set.aside)
-            .children(one.operator.clone())
+            .map(|cell| match &one.mark {
+                Some((_, mark)) => cell.flex().justify_end().child(mark(window, cx)),
+                None => cell.children(one.operator.clone()),
+            })
     });
     drawn
         .children(status)

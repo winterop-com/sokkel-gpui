@@ -7,8 +7,8 @@ use gpui::{
     px, size,
 };
 
-use crate::dates::{clock_time, on_clock};
-use crate::{Day, TextRole, Tokens, Zone, one_line, tokens};
+use crate::dates::{clock_time, on_clock, short_day};
+use crate::{Day, TextRole, Tokens, Zone, locale, one_line, tokens};
 
 const MINUTE: i64 = 60_000;
 const HOUR: i64 = 60 * MINUTE;
@@ -105,11 +105,11 @@ impl TimeAxis {
     }
 
     /// A tick's label: the day (`Nov 17`) at midnight or for a step of a day or more, else the time
-    /// (`14:00`).
-    pub fn label(&self, at: i64, step: i64) -> String {
+    /// (`14:00`), as `locale` writes it.
+    pub fn label(&self, at: i64, step: i64, locale: &str) -> String {
         let (day, minutes) = on_clock(at, &self.zone);
         if minutes == 0 || step >= DAY {
-            day.short()
+            short_day(day, locale)
         } else {
             clock_time(at, &self.zone)
         }
@@ -162,7 +162,14 @@ impl TimeAxis {
                     let share = axis.share(tick);
                     if share > 0.02 && share < 0.98 && mark.is_none_or(|mark| clear_of(share, mark, width)) {
                         let ink = t.color("muted-foreground");
-                        let line = code_line(&t, axis.label(tick, step), TextRole::TwoXs, None, ink, window);
+                        let line = code_line(
+                            &t,
+                            axis.label(tick, step, locale(cx)),
+                            TextRole::TwoXs,
+                            None,
+                            ink,
+                            window,
+                        );
                         let left = bounds.left() + width * share - line.width() / 2.0;
                         paint_line(&line, left, bounds.center().y, window, cx);
                     }
@@ -239,11 +246,11 @@ mod tests {
     #[test]
     fn ticks_name_the_day_at_midnight_and_the_time_between() {
         let axis = TimeAxis::new(0, DAY);
-        assert_eq!(axis.label(0, HOUR), "Jan 1");
-        assert_eq!(axis.label(14 * HOUR, HOUR), "14:00");
-        assert_eq!(axis.label(14 * HOUR, DAY), "Jan 1");
+        assert_eq!(axis.label(0, HOUR, "en-US"), "Jan 1");
+        assert_eq!(axis.label(14 * HOUR, HOUR, "en-US"), "14:00");
+        assert_eq!(axis.label(14 * HOUR, DAY, "en-US"), "Jan 1");
         let ahead = axis.zone(Zone::fixed("CET", 60));
-        assert_eq!(ahead.label(23 * HOUR, HOUR), "Jan 2");
+        assert_eq!(ahead.label(23 * HOUR, HOUR, "en-US"), "Jan 2");
     }
 
     #[test]
@@ -256,7 +263,7 @@ mod tests {
         for tick in ticks {
             assert_eq!((tick + axis.zone.offset_at(tick)).rem_euclid(DAY), 0);
         }
-        assert_eq!(axis.label(2 * DAY - HOUR, HOUR), "Jan 3");
+        assert_eq!(axis.label(2 * DAY - HOUR, HOUR, "en-US"), "Jan 3");
     }
 
     #[test]

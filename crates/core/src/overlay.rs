@@ -98,6 +98,20 @@ impl Place {
         self
     }
 
+    /// Laid over the trigger, `level` down the popup on the trigger's middle, where that fits.
+    fn over(
+        &self,
+        level: Pixels,
+        trigger: Bounds<Pixels>,
+        popup: Size<Pixels>,
+        window: Size<Pixels>,
+    ) -> Option<Point<Pixels>> {
+        let left = (trigger.left() + self.shift).min(window.width - self.margin - popup.width);
+        let top = trigger.center().y - level;
+        let fits = top >= self.margin && top + popup.height <= window.height - self.margin;
+        fits.then_some(point(left.max(self.margin), top))
+    }
+
     fn resolve(&self, trigger: Bounds<Pixels>, popup: Size<Pixels>, window: Size<Pixels>) -> (Side, Point<Pixels>) {
         let room = |side| match side {
             Side::Top => trigger.top(),
@@ -187,6 +201,7 @@ pub fn attach(trigger: impl IntoElement) -> Attach {
         hover: None,
         long_press: None,
         bounds: None,
+        level: Rc::default(),
     }
 }
 
@@ -199,6 +214,8 @@ pub struct Attach {
     hover: Option<Rc<dyn Fn(&bool, &mut Window, &mut App)>>,
     long_press: Option<Rc<dyn Fn(&mut Window, &mut App)>>,
     bounds: Option<Rc<Cell<Bounds<Pixels>>>>,
+    /// Set as the popup is built: how far down it lies level with its trigger's middle.
+    level: Rc<Cell<Option<Pixels>>>,
 }
 
 impl Attach {
@@ -293,6 +310,9 @@ impl Element for Attach {
                 popup.layout_as_root(size(most(room.window.width), AvailableSpace::MaxContent), window, cx)
             };
             let (side, origin) = self.place.resolve(trigger, taken, room.window);
+            let over = self.level.take();
+            let over = over.and_then(|level| self.place.over(level, trigger, taken, room.window));
+            let origin = over.unwrap_or(origin);
             window.defer_draw(popup, origin, self.layer.priority(), None);
             if let Some(ground) = self.arrow {
                 let mut arrow = arrow(side, trigger, Bounds::new(origin, taken), ground).into_any_element();
@@ -519,6 +539,7 @@ pub struct PopoverState {
     before: Option<FocusHandle>,
     trigger: Rc<Cell<Bounds<Pixels>>>,
     popup: Rc<Cell<Bounds<Pixels>>>,
+    level: Rc<Cell<Option<Pixels>>>,
     /// Those opened from inside this one: a press in them is not a press outside it.
     inner: Vec<WeakEntity<PopoverState>>,
     /// The focus stays where it is, as in a field whose list opens under it.
@@ -534,6 +555,7 @@ impl PopoverState {
             before: None,
             trigger: Rc::default(),
             popup: Rc::default(),
+            level: Rc::default(),
             inner: Vec::new(),
             keeps_focus: false,
             change: None,
@@ -627,6 +649,12 @@ impl PopoverHandle {
 
     pub fn focus_handle(&self, cx: &App) -> FocusHandle {
         self.0.read(cx).focus.clone()
+    }
+
+    /// Lays the popup over its trigger where there is room, what stands `down` it level with the
+    /// trigger's middle; for its content to say each time it is built.
+    pub(crate) fn lay_over(&self, down: Pixels, cx: &App) {
+        self.0.read(cx).level.set(Some(down));
     }
 
     pub fn state(&self) -> &Entity<PopoverState> {
@@ -763,11 +791,12 @@ impl RenderOnce for Popover {
             Some(trigger) => trigger(&handle, window, cx),
             None => div().into_any_element(),
         };
-        let (tracked, popup) = {
+        let (tracked, popup, level) = {
             let state = handle.0.read(cx);
-            (state.trigger.clone(), state.popup.clone())
+            (state.trigger.clone(), state.popup.clone(), state.level.clone())
         };
-        let attached = attach(trigger).place(self.place).track(tracked);
+        let mut attached = attach(trigger).place(self.place).track(tracked);
+        attached.level = level;
         let (Some(content), true) = (self.content, handle.is_open(cx)) else {
             return attached;
         };

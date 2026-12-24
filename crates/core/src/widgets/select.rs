@@ -5,8 +5,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Div, ElementId, FocusHandle, KeyDownEvent, Pixels, Role, ScrollHandle, SharedString, Stateful,
-    Task, Window, div, prelude::*, px,
+    AnyElement, App, AvailableSpace, Bounds, ClickEvent, Div, ElementId, FocusHandle, KeyDownEvent, Pixels, Role,
+    ScrollHandle, SharedString, Stateful, Task, Window, div, point, prelude::*, px, size,
 };
 
 use super::field::halo;
@@ -338,6 +338,105 @@ enum Line {
     Option(usize),
 }
 
+impl Line {
+    /// The rows a list is drawn in, group labels and rules between the options.
+    fn all(options: &[SelectOption]) -> Vec<Self> {
+        let mut lines = Vec::with_capacity(options.len());
+        let mut last: Option<&SharedString> = None;
+        for (i, option) in options.iter().enumerate() {
+            let new = option.group.as_ref() != last;
+            if (new && i > 0) || (!new && option.rule) {
+                lines.push(Self::Rule);
+            }
+            if new {
+                last = option.group.as_ref();
+                lines.extend(last.cloned().map(Self::Group));
+            }
+            lines.push(Self::Option(i));
+        }
+        lines
+    }
+
+    fn rule(t: &Tokens) -> Div {
+        let rule = div()
+            .h(px(1.0))
+            .mx(px(-4.0))
+            .paint(t.paint("select.base.rest.separator"));
+        div().flex_none().py(px(4.0)).child(rule)
+    }
+
+    fn group(label: &SharedString, t: &Tokens) -> Div {
+        div()
+            .flex_none()
+            .px(px(6.0))
+            .py(px(4.0))
+            .text_role(t, TextRole::Help)
+            .paint(t.paint("select.base.rest.groupLabel"))
+            .child(label.clone())
+    }
+}
+
+/// How a list lies over its trigger: as tall as the window lets it be there, scrolled so far, and
+/// the middle of the chosen row so far down it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Laid {
+    height: Pixels,
+    scrolled: Pixels,
+    level: Pixels,
+}
+
+impl Laid {
+    /// `whole` is the list's height with nothing cut, and `level` the middle of the chosen row in
+    /// it. `None` where it would be a sliver, or the trigger stands at the window's very edge.
+    fn new(whole: Pixels, level: Pixels, trigger: Bounds<Pixels>, window: Pixels) -> Option<Self> {
+        let (margin, edge) = (px(5.0), px(20.0));
+        if trigger.top() < edge || trigger.bottom() > window - edge {
+            return None;
+        }
+        let start = trigger.center().y - level;
+        let top = start.max(margin);
+        let height = (start + whole).min(window - margin) - top;
+        let scrolled = top - start;
+        (height >= whole.min(px(100.0))).then_some(Self {
+            height,
+            scrolled,
+            level: level - scrolled,
+        })
+    }
+
+    /// Measured from the rows as they are drawn.
+    fn measure(
+        options: &[SelectOption],
+        chosen: usize,
+        look: RowLook,
+        room: &Room,
+        width: Pixels,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Self> {
+        let t = tokens(window, cx);
+        let lines = Line::all(options);
+        if lines.len() > LONG {
+            return None;
+        }
+        let (mut whole, mut level) = (px(5.0), px(5.0));
+        for line in &lines {
+            let mut row = match line {
+                Line::Rule => Line::rule(&t).into_any_element(),
+                Line::Group(label) => Line::group(label, &t).into_any_element(),
+                Line::Option(i) => option_row(*i, &options[*i], false, false, look, &t).into_any_element(),
+            };
+            let space = size(AvailableSpace::Definite(width), AvailableSpace::MaxContent);
+            let height = row.layout_as_root(space, window, cx).height;
+            if matches!(line, Line::Option(i) if *i == chosen) {
+                level = whole + height / 2.0;
+            }
+            whole += height;
+        }
+        Self::new(whole + px(5.0), level, room.trigger, room.window.height)
+    }
+}
+
 /// The rows of a select, and of what else picks from a list: the arrows, Home, End and typing move
 /// the highlight, Enter, Space or a press picks.
 #[derive(IntoElement)]
@@ -350,6 +449,7 @@ pub struct OptionList {
     mono: bool,
     small: bool,
     height: Pixels,
+    scrolled: Pixels,
     focus: Option<FocusHandle>,
     pick: Pick,
 }
@@ -369,6 +469,7 @@ impl OptionList {
             mono: false,
             small: false,
             height: px(320.0),
+            scrolled: px(0.0),
             focus: None,
             pick: Rc::new(pick),
         }
@@ -408,6 +509,12 @@ impl OptionList {
         self
     }
 
+    /// Scrolled so far as it opens.
+    fn scrolled(mut self, scrolled: Pixels) -> Self {
+        self.scrolled = scrolled;
+        self
+    }
+
     /// What it hears its keys through: the popover's handle.
     pub fn focus(mut self, focus: FocusHandle) -> Self {
         self.focus = Some(focus);
@@ -420,23 +527,13 @@ impl RenderOnce for OptionList {
         let t = tokens(window, cx);
         let id = self.id;
         let scroll = scroll_state((id.clone(), "rows"), window, cx);
-        // the rows as they are drawn, group labels and rules between the options
-        let mut lines = Vec::with_capacity(self.options.len());
-        let mut last: Option<&SharedString> = None;
-        for (i, option) in self.options.iter().enumerate() {
-            let new = option.group.as_ref() != last;
-            if (new && i > 0) || (!new && option.rule) {
-                lines.push(Line::Rule);
-            }
-            if new {
-                last = option.group.as_ref();
-                lines.extend(last.cloned().map(Line::Group));
-            }
-            lines.push(Line::Option(i));
-        }
+        let lines = Line::all(&self.options);
 
         let start = self.options.iter().position(|o| self.chosen.contains(&o.value));
-        let highlight = window.use_keyed_state((id.clone(), "highlight"), cx, |_, _| Highlight::standing(start));
+        let highlight = window.use_keyed_state((id.clone(), "highlight"), cx, |_, _| {
+            scroll.set_offset(point(px(0.0), -self.scrolled));
+            Highlight::standing(start)
+        });
         // options taken away since: a highlight past the last stands nowhere
         let count = self.options.len();
         if highlight.read(cx).at.is_some_and(|at| at >= count) {
@@ -496,22 +593,9 @@ impl RenderOnce for OptionList {
         let widest = self.options.iter().max_by_key(|option| letters(option)).cloned();
         let (options, picked, pick, t) = (self.options, self.chosen, self.pick, t.clone());
         let draw = move |place: usize| {
-            let paint = |piece: &str| t.paint(&format!("select.base.rest.{piece}"));
             let i = match &lines[place] {
-                Line::Rule => {
-                    let rule = div().h(px(1.0)).mx(px(-4.0)).paint(paint("separator"));
-                    return div().flex_none().py(px(4.0)).child(rule).into_any_element();
-                }
-                Line::Group(label) => {
-                    return div()
-                        .flex_none()
-                        .px(px(6.0))
-                        .py(px(4.0))
-                        .text_role(&t, TextRole::Help)
-                        .paint(paint("groupLabel"))
-                        .child(label.clone())
-                        .into_any_element();
-                }
+                Line::Rule => return Line::rule(&t).into_any_element(),
+                Line::Group(label) => return Line::group(label, &t).into_any_element(),
                 Line::Option(i) => *i,
             };
             let option = &options[i];
@@ -578,6 +662,7 @@ pub struct Select {
     open: Option<bool>,
     default_open: bool,
     open_change: Option<OpenChange>,
+    under: bool,
     focus: Option<FocusHandle>,
     change: Option<Pick>,
     search: Option<(SearchSource<SelectOption>, OptionPick)>,
@@ -617,6 +702,7 @@ impl Select {
             open: None,
             default_open: false,
             open_change: None,
+            under: false,
             focus: None,
             change: None,
             search: None,
@@ -658,6 +744,13 @@ impl Select {
     /// As wide as its container.
     pub fn full(mut self) -> Self {
         self.full = true;
+        self
+    }
+
+    /// The list always opens under it. Without this one the pointer opens lies over it, the chosen
+    /// row level with the value, where there is room.
+    pub fn under(mut self) -> Self {
+        self.under = true;
         self
     }
 
@@ -889,6 +982,11 @@ impl RenderOnce for Select {
         }
 
         let place = Place::new(Side::Bottom, Align::Start);
+        let pressed = window.use_keyed_state((self.id.clone(), "pressed"), cx, |_, _| false);
+        let over = !self.under && *pressed.read(cx);
+        if !open && over {
+            pressed.update(cx, |pressed, _| *pressed = false);
+        }
         let options = Rc::new(self.options);
         let (value, change) = (self.value, self.change);
         let takes = !self.read_only;
@@ -933,11 +1031,15 @@ impl RenderOnce for Select {
                 list.on_open_change(move |open, window, cx| change(open, window, cx))
             })
             .trigger(move |list, _, _| {
-                let keys = list.clone();
+                let (keys, toggles) = (list.clone(), list.toggles());
+                let opens = move |event: &ClickEvent, window: &mut Window, cx: &mut App| {
+                    pressed.update(cx, |pressed, _| *pressed = matches!(event, ClickEvent::Mouse(_)));
+                    toggles(event, window, cx);
+                };
                 div()
                     .when(full, |d| d.w_full())
                     .min_w_0()
-                    .child(trigger.on_click(list.toggles()))
+                    .child(trigger.on_click(opens))
                     .on_key_down(move |event: &KeyDownEvent, window, cx| {
                         if keys.is_open(cx) {
                             return;
@@ -984,13 +1086,22 @@ impl RenderOnce for Select {
                         change(picked, window, cx);
                     }
                 };
-                popup.min_w(room.trigger.size.width.max(px(144.0))).child(
+                let least = room.trigger.size.width.max(px(144.0));
+                let chosen = value.as_ref().and_then(|v| options.iter().position(|o| o.value == *v));
+                let chosen = chosen.or((!options.is_empty()).then_some(0)).filter(|_| over);
+                let laid = chosen.and_then(|at| Laid::measure(&options, at, look, room, least, window, cx));
+                if let Some(laid) = laid {
+                    list.lay_over(laid.level, cx);
+                }
+                let (height, scrolled) = laid.map_or((height, px(0.0)), |laid| (laid.height - px(2.0), laid.scrolled));
+                popup.min_w(least).child(
                     OptionList::new((part, "options"), options.iter().cloned(), pick)
                         .chosen(value)
                         .detail_below(below)
                         .codes(codes)
                         .mono(mono)
                         .max_height(height)
+                        .scrolled(scrolled)
                         .focus(list.focus_handle(cx)),
                 )
             });

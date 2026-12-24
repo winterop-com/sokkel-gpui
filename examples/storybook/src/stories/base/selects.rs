@@ -109,6 +109,7 @@ pub fn stories() -> Vec<Story> {
             .act("focus", |s| s.keys("tab"))
             .act("typed", |s| s.keys("tab w"))
             .act("open_by_key", |s| s.keys("tab down down"))
+            .act("pressed", |s| s.click("Schedule"))
             .act("picked", |s| {
                 s.click("Schedule");
                 s.click("Hourly");

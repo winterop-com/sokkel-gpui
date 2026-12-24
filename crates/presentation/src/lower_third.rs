@@ -7,8 +7,8 @@ use gpui::{App, ElementId, Role, SharedString, Window, container_query, div, pre
 use sokkel_gpui::{PaintExt, TextRole, VideoOverlayTone, Weight, col, in_the_dark, tokens};
 
 use crate::lines::Lines;
-use crate::motion::eased;
 use crate::overlay::{LG, MD, Steps, Under, VideoOverlaySize, XL, XL3, XL4, XL6, XL7, stepped, toned};
+use sokkel_gpui::eased;
 
 /// How far it slides in from its start edge.
 const SLIDE: f32 = 16.0;

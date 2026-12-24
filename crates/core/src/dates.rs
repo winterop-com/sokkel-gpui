@@ -6,6 +6,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::Day;
+use crate::tongue::tongue;
 
 /// The way a field writes a day unless told otherwise.
 pub const ISO_DATE: &str = "YYYY-MM-DD";
@@ -416,96 +417,24 @@ pub fn clock_time(at: i64, zone: &Zone) -> String {
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
-/// A locale's language, and whether it is Britain's English.
-fn language(locale: &str) -> (String, bool) {
-    let lower = locale.to_ascii_lowercase().replace('_', "-");
-    let british = lower == "en-gb";
-    (lower.split('-').next().unwrap_or("").to_owned(), british)
-}
-
-/// The short months of the languages the library knows besides American English, as CLDR writes
-/// them inside a date.
-fn short_months(language: &str, british: bool) -> Option<[&'static str; 12]> {
-    Some(match language {
-        "en" if british => [
-            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec",
-        ],
-        "nb" | "no" | "nn" => [
-            "jan.", "feb.", "mars", "apr.", "mai", "juni", "juli", "aug.", "sep.", "okt.", "nov.", "des.",
-        ],
-        "sv" => [
-            "jan.", "feb.", "mars", "apr.", "maj", "juni", "juli", "aug.", "sep.", "okt.", "nov.", "dec.",
-        ],
-        "da" => [
-            "jan.", "feb.", "mar.", "apr.", "maj", "jun.", "jul.", "aug.", "sep.", "okt.", "nov.", "dec.",
-        ],
-        "de" => [
-            "Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez.",
-        ],
-        "fr" => [
-            "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.",
-        ],
-        _ => return None,
-    })
-}
-
 /// A day of this year as `Intl.DateTimeFormat`'s short month and day in `locale`: `Nov 20`,
-/// `20 Nov` in en-GB, `20. nov.` in nb-NO, for the locales [`moment`] knows.
+/// `20 Nov` in en-GB, `20. nov.` in nb-NO.
 pub fn short_day(day: Day, locale: &str) -> String {
-    let (language, british) = language(locale);
-    let (_, month, dom) = day.ymd();
-    let Some(months) = short_months(&language, british) else {
-        return match language.as_str() {
-            "ja" => format!("{month}月{dom}日"),
-            _ => day.short(),
-        };
-    };
-    let dot = if matches!(language.as_str(), "nb" | "no" | "nn" | "da" | "de") {
-        "."
-    } else {
-        ""
-    };
-    format!("{dom}{dot} {}", months[month as usize - 1])
+    tongue(locale).day(day, "MMMd")
+}
+
+/// A day as `Intl.DateTimeFormat`'s medium date in `locale`: `Nov 20, 2026`, `20. nov. 2026` in nb-NO.
+pub fn medium_day(day: Day, locale: &str) -> String {
+    tongue(locale).day(day, "MMMdyyyy")
 }
 
 /// A moment in milliseconds since the epoch as `Intl.DateTimeFormat`'s medium time in `locale` on
-/// `zone`'s wall clock, and its medium date before it with `date`, as CLDR writes them for the
-/// locales the library knows: en-US (`Nov 20, 2026, 2:29:59 PM`, also any other tag), en-GB
-/// (`20 Nov 2026, 14:29:59`), nb-NO (also `nb`, `no` and `nn`: `20. nov. 2026, 14:29:59`), sv-SE
-/// (`20 nov. 2026 14:29:59`), da-DK (`20. nov. 2026, 14.29.59`), de-DE (`20.11.2026, 14:29:59`),
-/// fr-FR (`20 nov. 2026, 14:29:59`) and ja-JP (`2026/11/20 14:29:59`).
+/// `zone`'s wall clock, and its medium date before it with `date`: `Nov 20, 2026, 2:29:59 PM` in
+/// en-US, `20. nov. 2026, 14:29:59` in nb-NO.
 pub fn moment(at: i64, date: bool, locale: &str, zone: &Zone) -> String {
-    let at = at + zone.offset_at(at);
-    let seconds = at.div_euclid(1000);
+    let seconds = (at + zone.offset_at(at)).div_euclid(1000);
     let day = Day(seconds.div_euclid(86_400) as i32);
-    let of_day = seconds.rem_euclid(86_400);
-    let (hour, minute, second) = (of_day / 3600, of_day / 60 % 60, of_day % 60);
-    let (year, month, dom) = day.ymd();
-    let (language, british) = language(locale);
-    let american = short_months(&language, british).is_none() && language != "ja";
-    let time = match language.as_str() {
-        "da" => format!("{hour:02}.{minute:02}.{second:02}"),
-        "ja" => format!("{hour}:{minute:02}:{second:02}"),
-        _ if american => {
-            let half = if hour < 12 { "AM" } else { "PM" };
-            format!("{}:{minute:02}:{second:02} {half}", (hour + 11) % 12 + 1)
-        }
-        _ => format!("{hour:02}:{minute:02}:{second:02}"),
-    };
-    if !date {
-        return time;
-    }
-    let written = match language.as_str() {
-        "de" => format!("{dom:02}.{month:02}.{year}"),
-        "ja" => format!("{year}/{month:02}/{dom:02}"),
-        _ if american => day.medium(),
-        _ => format!("{} {year}", short_day(day, locale)),
-    };
-    // Swedish and Japanese join the date and the time with a space, the others with a comma
-    match language.as_str() {
-        "sv" | "ja" => format!("{written} {time}"),
-        _ => format!("{written}, {time}"),
-    }
+    tongue(locale).moment(day, seconds.rem_euclid(86_400) as u32, date)
 }
 
 #[cfg(test)]
@@ -618,7 +547,7 @@ mod tests {
         );
         assert_eq!(moment(at, true, "en-GB", &utc), "20 Nov 2026, 14:29:59");
         assert_eq!(moment(at, true, "de-DE", &utc), "20.11.2026, 14:29:59");
-        assert_eq!(moment(0, true, "pt-BR", &utc), "Jan 1, 1970, 12:00:00 AM");
+        assert_eq!(moment(0, true, "pt-BR", &utc), "1 de jan. de 1970, 00:00:00");
         let day = Day::from_ymd(2026, 11, 20);
         assert_eq!(short_day(day, "en-US"), "Nov 20");
         assert_eq!(short_day(day, "nb"), "20. nov.");

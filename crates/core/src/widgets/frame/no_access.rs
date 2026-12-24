@@ -6,8 +6,8 @@ use std::rc::Rc;
 use gpui::{AnyElement, App, ClickEvent, ElementId, ImageSource, Role, SharedString, Window, div, img, prelude::*, px};
 
 use crate::{
-    Button, Crumb, Icon, PaintExt, TextExt, TextRole, TopBar, Weight, col, icons, initials, prose, row, tokens,
-    widgets::button::Click, word,
+    Button, Crumb, Icon, PaintExt, TextExt, TextRole, TopBar, Weight, col, desktop, icons, initials, prose, row,
+    tokens, widgets::button::Click, word,
 };
 
 #[derive(IntoElement)]
@@ -204,6 +204,10 @@ impl RenderOnce for NoAccess {
             .child(account.text_left())
             .child(actions);
         let mut bar = TopBar::new("bar").palette(false);
+        bar.drags = desktop::buttons_over(window, cx);
+        if bar.drags {
+            bar.start = t.length("spacing-traffic-lights");
+        }
         if let Some(mark) = self.mark {
             bar = bar.mark(mark);
         }

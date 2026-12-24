@@ -4,7 +4,7 @@
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{App, ElementId, SharedString, Task, Window, div, prelude::*, px};
+use gpui::{App, ElementId, Entity, SharedString, Subscription, Task, Window, div, prelude::*, px};
 
 use super::Breakpoint;
 use crate::{
@@ -111,7 +111,25 @@ struct Ticks {
     every: Duration,
     refreshing: bool,
     refresh: Option<Change<RefreshBy>>,
+    /// One fell due while no part of the window was to be seen.
+    due: bool,
     task: Option<Task<()>>,
+    shown: Option<Subscription>,
+}
+
+impl Ticks {
+    /// Refreshes, or once the window is seen again; one that falls while the last still runs is
+    /// dropped.
+    fn fall_due(ticks: &Entity<Self>, window: &mut Window, cx: &mut App) {
+        let seen = window.is_visible();
+        let act = ticks.update(cx, |ticks, _| {
+            ticks.due = !seen && !ticks.refreshing;
+            ticks.refresh.clone().filter(|_| seen && !ticks.refreshing)
+        });
+        if let Some(act) = act {
+            act(&RefreshBy::Interval, window, cx);
+        }
+    }
 }
 
 fn interval_words(interval: Duration, cx: &App) -> SharedString {
@@ -146,20 +164,25 @@ impl RefreshControl {
         ticks.update(cx, |ticks, cx| {
             ticks.refresh = Some(self.refresh.clone());
             ticks.refreshing = self.refreshing;
+            if ticks.shown.is_none() {
+                ticks.shown = Some(cx.observe_window_visibility(window, |ticks, _, window, cx| {
+                    if std::mem::take(&mut ticks.due) {
+                        let ticks = cx.entity();
+                        window.defer(cx, move |window, cx| Ticks::fall_due(&ticks, window, cx));
+                    }
+                }));
+            }
             if ticks.every == every {
                 return;
             }
             ticks.every = every;
+            ticks.due = false;
             ticks.task = (!every.is_zero()).then(|| {
                 cx.spawn_in(window, async move |ticks, cx| {
                     loop {
                         cx.background_executor().timer(every).await;
-                        // one that falls while the last still runs is dropped
-                        let act = ticks.update(cx, |ticks, _| ticks.refresh.clone().filter(|_| !ticks.refreshing));
-                        let Ok(act) = act else { return };
-                        if let Some(act) = act
-                            && cx.update(|window, cx| act(&RefreshBy::Interval, window, cx)).is_err()
-                        {
+                        let Some(ticks) = ticks.upgrade() else { return };
+                        if cx.update(|window, cx| Ticks::fall_due(&ticks, window, cx)).is_err() {
                             return;
                         }
                     }
@@ -250,5 +273,46 @@ impl RefreshControl {
                     .child(rule("rest", "interval"))
                     .child(div().tabular().child(interval)),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use gpui::{Context, Render, TestAppContext, WindowVisibility};
+
+    use super::*;
+
+    struct Page(Rc<Cell<usize>>);
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let count = self.0.clone();
+            RefreshControl::new("refresh")
+                .interval(Duration::from_secs(10))
+                .on_refresh(move |_, _, _| count.set(count.get() + 1))
+        }
+    }
+
+    #[gpui::test]
+    fn a_hidden_window_waits_and_then_refreshes_once(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let count = Rc::new(Cell::new(0));
+        let held = count.clone();
+        let (_page, cx) = cx.add_window_view(|_, _| Page(held));
+        let wait = |cx: &mut gpui::VisualTestContext, seconds| {
+            cx.executor().advance_clock(Duration::from_secs(seconds));
+            cx.run_until_parked();
+            count.get()
+        };
+        assert_eq!(wait(cx, 10), 1);
+        cx.simulate_visibility_change(WindowVisibility::Hidden);
+        assert_eq!(wait(cx, 35), 1, "none while hidden");
+        cx.simulate_visibility_change(WindowVisibility::Visible);
+        assert_eq!(wait(cx, 0), 2, "the one that fell due");
+        cx.simulate_visibility_change(WindowVisibility::Hidden);
+        cx.simulate_visibility_change(WindowVisibility::Visible);
+        assert_eq!(wait(cx, 0), 2, "none was due");
     }
 }

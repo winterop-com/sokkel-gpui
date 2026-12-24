@@ -282,7 +282,7 @@ mod tests {
     #[test]
     fn initials_are_the_first_letters_of_a_name() {
         assert_eq!(initials("Ada Berg", 2), "AB");
-        assert_eq!(initials("grace.lind@tidevann.no", 2), "GL");
+        assert_eq!(initials("grace.lind@tidevann.example", 2), "GL");
         assert_eq!(initials("linus", 2), "L");
         assert_eq!(initials("margaret holm", 1), "M");
         assert_eq!(initials("", 2), "");

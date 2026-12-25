@@ -273,8 +273,8 @@ impl RenderOnce for Chip {
         let rest = paint("rest", "container").unwrap_or_default();
         let worn = paint("selected", "container").filter(|_| on).unwrap_or(rest);
         let (height, pad, side, role) = match self.size {
-            ChipSize::Sm => (px(20.0), px(6.0), px(12.0), TextRole::Badge),
-            ChipSize::Md => (t.target(t.density("control")), px(10.0), px(14.0), TextRole::Xs),
+            ChipSize::Sm => (t.px(20.0), t.px(6.0), t.px(12.0), TextRole::Badge),
+            ChipSize::Md => (t.target(t.density("control")), t.px(10.0), t.px(14.0), TextRole::Xs),
         };
         let radius = t.radius("chip");
         let external = self.href.as_ref().is_some_and(|(_, external)| *external);
@@ -298,14 +298,14 @@ impl RenderOnce for Chip {
                 .m(px(-1.0))
                 .pl(pad)
                 .pr(if has_remove { px(0.0) } else { pad })
-                .gap(px(4.0))
-                .children(self.dot.map(|look| status_dot("dot", &look, px(8.0), t)))
-                .children(self.mark.map(|color| dot(px(8.0), color)))
+                .gap(t.px(4.0))
+                .children(self.dot.map(|look| status_dot("dot", &look, t.px(8.0), t)))
+                .children(self.mark.map(|color| dot(t.px(8.0), color)))
                 .children(self.icon.map(|icon| icon.size(side)))
                 .children(self.picture.clone().map(|picture| {
                     img(picture)
                         .flex_none()
-                        .size(px(14.0))
+                        .size(t.px(14.0))
                         .rounded(t.radius("mini"))
                         .object_fit(ObjectFit::Cover)
                 }))

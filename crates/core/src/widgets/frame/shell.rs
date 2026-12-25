@@ -499,13 +499,13 @@ struct ShellState {
 
 /// Where the focus goes when what held it is drawn no more and nothing nearer takes it: the page's
 /// start, so that the shell's keys are heard and Tab goes on from there.
-struct Home {
-    at: FocusHandle,
+pub(super) struct Home {
+    pub(super) at: FocusHandle,
     _lost: Subscription,
 }
 
 impl Home {
-    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(super) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let lost = cx.on_focus_lost(window, |_, window, cx| {
             // first of those that take it, so that a nearer one has its way
             cx.defer_in(window, |home, window, cx| window.focus(&home.at, cx));
@@ -548,7 +548,8 @@ impl RenderOnce for Shell {
             .paint(paint)
             .text_role(&t, TextRole::Body);
         Framed {
-            page: Some(page.into_any_element()),
+            // the window's buttons stand over the shell's head, never over its page
+            page: Some(crate::desktop::buttons(false, page).into_any_element()),
             build: Some(Box::new(move |stated, page, (head, bar), window, cx| {
                 if let Some(heading) = stated.heading.clone().filter(|_| moved) {
                     window.defer(cx, move |window, cx| window.focus(&heading, cx));

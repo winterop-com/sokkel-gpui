@@ -217,12 +217,12 @@ impl RenderOnce for Stat {
             };
             row()
                 .flex_none()
-                .gap(px(2.0))
+                .gap(t.px(2.0))
                 .text_role(&t, TextRole::Xs)
                 .weight(&t, Weight::Medium)
                 .tabular()
                 .paint(piece(state, "change"))
-                .child(icon.size(px(14.0)))
+                .child(icon.size(t.px(14.0)))
                 .child(change)
         });
         let unit = self.unit.take().map(|unit| {
@@ -241,18 +241,18 @@ impl RenderOnce for Stat {
         let below = |role: TextRole| t.role(first).baseline() - t.role(role).baseline();
         let label = row()
             .min_w_0()
-            .gap(px(8.0))
+            .gap(t.px(8.0))
             .text_role(&t, if tile { TextRole::Label } else { TextRole::Xs })
             .when(!tile, |el| el.paint(piece("rest", "label")))
-            .children(self.dot.map(|color| dot(px(if tile { 10.0 } else { 6.0 }), color)))
+            .children(self.dot.map(|color| dot(t.px(if tile { 10.0 } else { 6.0 }), color)))
             .child(div().min_w_0().truncate().child(self.label.clone()));
         let (unit_down, change_down) = (below(TextRole::Sm), below(TextRole::Xs));
         let numbers = row()
             .items_start()
             .min_w_0()
             .flex_wrap()
-            .gap_x(px(8.0))
-            .when(tile, |el| el.mt(px(4.0)))
+            .gap_x(t.px(8.0))
+            .when(tile, |el| el.mt(t.px(4.0)))
             .child(figure)
             .children(unit.map(|unit| unit.mt(unit_down)))
             .children(change.map(|change| change.mt(change_down)));
@@ -267,11 +267,11 @@ impl RenderOnce for Stat {
             .id(self.id)
             .relative()
             .min_w_0()
-            .gap(px(4.0))
+            .gap(t.px(4.0))
             .when(tile, |el| {
                 // side by side they share the line evenly
                 el.w_full()
-                    .p(px(16.0))
+                    .p(t.px(16.0))
                     .border_1()
                     .rounded(radius)
                     .paint(paint)
@@ -280,7 +280,7 @@ impl RenderOnce for Stat {
             .child(label)
             .child(numbers)
             .children(note)
-            .children(self.trend.take().map(|trend| div().mt(px(4.0)).child(trend)));
+            .children(self.trend.take().map(|trend| div().mt(t.px(4.0)).child(trend)));
         let Some(press) = self.press else {
             return body;
         };

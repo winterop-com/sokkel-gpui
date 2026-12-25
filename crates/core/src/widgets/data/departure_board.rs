@@ -347,7 +347,7 @@ impl Set {
         let widest =
             |of: &dyn Fn(&Departure) -> Pixels| board.departures.iter().map(of).max_by(Pixels::cmp).unwrap_or_default();
         let words = |words: &SharedString, role, weight| self.wide(words, role, weight, t, window);
-        let gap = px(GAP);
+        let gap = t.px(GAP);
         let time = widest(&|one| {
             let planned = words(&one.time, self.time, Weight::Regular);
             one.late()
@@ -359,13 +359,13 @@ impl Set {
                 .map_or(px(0.0), |line| badge_width(line, self.badge, t, window))
         });
         let track = widest(&|one| words(&one.track, self.time, Weight::Semibold));
-        let mark = |one: &Departure| one.mark().map_or(px(0.0), |_| px(self.mark));
+        let mark = |one: &Departure| one.mark().map_or(px(0.0), |_| t.px(self.mark));
         let lead = [time, badge].into_iter().filter(|width| *width > px(0.0));
         let lead = lead.fold(px(0.0), |sum, width| sum + width + gap);
-        if width < px(WIDE) {
+        if width < t.px(WIDE) {
             let status = widest(&|one| {
                 let mark = mark(one);
-                let apart = if mark > px(0.0) { px(8.0) } else { px(0.0) };
+                let apart = if mark > px(0.0) { t.px(8.0) } else { px(0.0) };
                 mark + apart + words(&one.track, self.time, Weight::Semibold)
             });
             return Columns {
@@ -381,12 +381,12 @@ impl Set {
                 .said(cx)
                 .map(|said| words(&said, self.destination, Weight::Semibold));
             match (said, mark(one)) {
-                (Some(said), mark) if mark > px(0.0) => said + px(8.0) + mark,
+                (Some(said), mark) if mark > px(0.0) => said + t.px(8.0) + mark,
                 (said, mark) => said.unwrap_or(mark),
             }
         });
         let head = words(&word(cx, "departureBoard.track"), self.track_head, Weight::Regular);
-        let track = track.max(head).max(px(40.0));
+        let track = track.max(head).max(t.px(40.0));
         let operator = widest(&|one| {
             let words = |operator| words(operator, self.aside, Weight::Regular);
             match &one.mark {
@@ -420,8 +420,8 @@ impl Set {
         };
         let destination = t.role(self.destination).line_height + under;
         // the rule under it
-        (time.max(destination).max(self.mark) + self.pad * 2.0)
-            .max(self.least)
+        (time.max(destination).max(self.mark * t.zoom) + self.pad * t.zoom * 2.0)
+            .max(self.least * t.zoom)
             .ceil()
             + 1.0
     }
@@ -431,9 +431,9 @@ impl RenderOnce for DepartureBoard {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);
         let (own, ruler) = own_width(self.id.clone(), window, cx);
-        let own = own.unwrap_or(px(WIDE));
-        let wide = own >= px(WIDE);
-        let side = px(if own >= px(ROOMY) { 16.0 } else { 12.0 });
+        let own = own.unwrap_or(t.px(WIDE));
+        let wide = own >= t.px(WIDE);
+        let side = t.px(if own >= t.px(ROOMY) { 16.0 } else { 12.0 });
         let set = match self.size {
             DepartureBoardSize::Md => MD,
             DepartureBoardSize::Lg => LG,
@@ -444,7 +444,7 @@ impl RenderOnce for DepartureBoard {
         let title = word(cx, "departureBoard.title");
         let heading = row()
             .min_w_0()
-            .gap(px(8.0))
+            .gap(t.px(8.0))
             .text_role(&t, set.head)
             .child(div().flex_none().weight(&t, Weight::Semibold).child(title.clone()))
             .children(self.subtitle.clone().map(|words| {
@@ -466,24 +466,28 @@ impl RenderOnce for DepartureBoard {
         let head = row()
             .flex_none()
             .px(side)
-            .py(px(8.0))
-            .gap(px(GAP))
+            .py(t.px(8.0))
+            .gap(t.px(GAP))
             .rounded_t(t.radius("surface"))
             .paint(paint("rest", "head"));
         let head = if wide && !self.departures.is_empty() {
             let spans = [columns.time, columns.badge, columns.destination, columns.status];
             let shown = spans.iter().filter(|width| **width > px(0.0)).count();
             let before = spans.into_iter().fold(px(0.0), |sum, width| sum + width);
-            head.child(heading.flex_none().w(before + px(GAP) * shown.saturating_sub(1) as f32))
-                .child(
-                    div()
-                        .flex_none()
-                        .w(columns.track)
-                        .text_role(&t, set.track_head)
-                        .text_center()
-                        .child(word(cx, "departureBoard.track")),
-                )
-                .child(row().flex_1().min_w_0().justify_end().children(clock))
+            head.child(
+                heading
+                    .flex_none()
+                    .w(before + t.px(GAP) * shown.saturating_sub(1) as f32),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .w(columns.track)
+                    .text_role(&t, set.track_head)
+                    .text_center()
+                    .child(word(cx, "departureBoard.track")),
+            )
+            .child(row().flex_1().min_w_0().justify_end().children(clock))
         } else {
             head.child(heading.flex_1()).children(clock)
         };
@@ -493,7 +497,7 @@ impl RenderOnce for DepartureBoard {
             .iter()
             .map(|one| set.row_height(one, wide, self.show_via, &t, cx))
             .collect();
-        let last = t.role(set.aside).line_height + 12.0;
+        let last = t.role(set.aside).line_height + 12.0 * t.zoom;
         let room = window.use_keyed_state((self.id.clone(), "room"), cx, |_, _| None::<Pixels>);
         let shown = match *room.read(cx) {
             Some(room) if self.fit => rows_that_fit(&heights, room.into(), last, self.more),
@@ -539,7 +543,7 @@ impl RenderOnce for DepartureBoard {
         let counted = (hidden > 0).then(|| {
             div()
                 .px(side)
-                .py(px(6.0))
+                .py(t.px(6.0))
                 .text_role(&t, set.aside)
                 .paint(paint("rest", "more"))
                 .child(phrase(cx, "departureBoard.more", &[("count", hidden.into())]))
@@ -547,7 +551,7 @@ impl RenderOnce for DepartureBoard {
         let body = if self.departures.is_empty() {
             div()
                 .px(side)
-                .py(px(24.0))
+                .py(t.px(24.0))
                 .text_center()
                 .text_role(&t, TextRole::Body)
                 .paint(paint("rest", "empty"))
@@ -559,7 +563,10 @@ impl RenderOnce for DepartureBoard {
                 .role(Role::List)
                 .relative()
                 .min_w_0()
-                .when(self.fit, |el| el.flex_1().min_h_0().overflow_hidden())
+                // a box shorter than its rows cuts them
+                .min_h_0()
+                .overflow_hidden()
+                .when(self.fit, |el| el.flex_1())
                 .children(measure)
                 .children(rows)
                 .children(counted)
@@ -666,10 +673,10 @@ fn draw_row(
         let mark = row()
             .flex_none()
             .justify_center()
-            .size(px(set.mark))
+            .size(t.px(set.mark))
             .rounded_full()
             .paint(look)
-            .child(icon.size(px(set.glyph)));
+            .child(icon.size(t.px(set.glyph)));
         if one.tone == Some(DepartureTone::Critical) {
             live(("mark", nth), mark).into_any_element()
         } else {
@@ -689,7 +696,7 @@ fn draw_row(
             .flex_none()
             .w(columns.status)
             .justify_end()
-            .gap(px(8.0))
+            .gap(t.px(8.0))
             .children(word)
             .children(mark)
     });
@@ -711,7 +718,7 @@ fn draw_row(
         .relative()
         .flex_none()
         .min_w_0()
-        .gap(px(GAP))
+        .gap(t.px(GAP))
         .child(probe(name))
         .child(time)
         .children(badge)

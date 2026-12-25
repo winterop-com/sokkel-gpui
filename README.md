@@ -53,6 +53,7 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 - [casework](examples/casework): an analyst's workbench for public information
 - [chat](examples/chat): a team's channels, threads and calls
 - [dashboard](examples/dashboard): live dashboards to arrange
+- [departures](examples/departures): a station's departure board, and the screen on its wall
 - [mail](examples/mail): a mailbox
 - [metrics](examples/metrics): live dashboards of time series, a panel editor and alerts
 - [network](examples/network): a machine's connections, on a map and over time

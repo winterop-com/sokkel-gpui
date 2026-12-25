@@ -11,7 +11,9 @@ use gpui::{
 use super::pieces::follows;
 use super::{Chip, ChipTone, Freshness, press};
 use crate::widgets::{button::Click, field::halo, frame::own_width};
-use crate::{ControlSize, Icon, PaintExt, TextExt, TextRole, col, dot, focus, live, probe, ring, row, tokens, word};
+use crate::{
+    ControlSize, Icon, PaintExt, TextExt, TextRole, Tokens, col, dot, focus, live, probe, ring, row, tokens, word,
+};
 
 const GAP: f32 = 12.0;
 
@@ -193,7 +195,7 @@ fn series_points(series: &[f64], at: Bounds<Pixels>) -> Vec<Point<Pixels>> {
     }
 }
 
-fn draw_series(series: Vec<f64>, tone: Hsla, radius: Pixels) -> Div {
+fn draw_series(series: Vec<f64>, tone: Hsla, radius: Pixels, t: &Tokens) -> Div {
     let drawn = canvas(
         |_, _, _| {},
         move |at, _, window, _| {
@@ -219,9 +221,9 @@ fn draw_series(series: Vec<f64>, tone: Hsla, radius: Pixels) -> Div {
     );
     div()
         .flex_none()
-        .mx(px(-12.0))
-        .mb(px(-12.0))
-        .h(px(32.0))
+        .mx(t.px(-12.0))
+        .mb(t.px(-12.0))
+        .h(t.px(32.0))
         .child(drawn.size_full())
 }
 
@@ -242,7 +244,7 @@ impl RenderOnce for StatusTile {
 
         let head = col()
             .min_w_0()
-            .gap(px(2.0))
+            .gap(t.px(2.0))
             .when(self.caption.is_some() || self.flag.is_some(), |head| {
                 let caption = div()
                     .flex_1()
@@ -255,22 +257,22 @@ impl RenderOnce for StatusTile {
                     let chip = Chip::new((self.id.clone(), "flag"), flag).tone(ChipTone::Outline);
                     div().flex_none().child(chip)
                 });
-                head.child(row().min_w_0().gap(px(8.0)).child(caption).children(flag))
+                head.child(row().min_w_0().gap(t.px(8.0)).child(caption).children(flag))
             })
             .child(
                 row()
                     .min_w_0()
-                    .gap(px(6.0))
+                    .gap(t.px(6.0))
                     .text_role(&t, TextRole::Label)
-                    .children(self.icon.map(|icon| icon.size(px(16.0))))
+                    .children(self.icon.map(|icon| icon.size(t.px(16.0))))
                     .child(div().min_w_0().truncate().child(self.name)),
             );
         let mark = if known {
-            dot(px(10.0), tone)
+            dot(t.px(10.0), tone)
         } else {
             div()
                 .flex_none()
-                .size(px(10.0))
+                .size(t.px(10.0))
                 .rounded_full()
                 .border_1()
                 .border_color(tone)
@@ -282,7 +284,7 @@ impl RenderOnce for StatusTile {
         };
         let status = row()
             .min_w_0()
-            .gap(px(6.0))
+            .gap(t.px(6.0))
             .text_role(&t, TextRole::Label)
             .when_some(marks.ink, |el, ink| el.text_color(ink))
             .child(mark)
@@ -293,7 +295,7 @@ impl RenderOnce for StatusTile {
             row()
                 .min_w_0()
                 .items_start()
-                .gap(px(6.0))
+                .gap(t.px(6.0))
                 .children(self.value.map(|value| {
                     div()
                         .min_w_0()
@@ -326,7 +328,7 @@ impl RenderOnce for StatusTile {
             row().mt_auto().min_w_0().justify_end().child(fresh)
         });
         let series = self.series.iter().any(|value| value.is_finite()).then(|| {
-            let drawn = draw_series(self.series, tone, radius - px(1.0)).when(!fresh, |el| el.mt_auto());
+            let drawn = draw_series(self.series, tone, radius - px(1.0), &t).when(!fresh, |el| el.mt_auto());
             match self.series_label {
                 Some(label) => drawn
                     .id("series")
@@ -348,7 +350,7 @@ impl RenderOnce for StatusTile {
                 .top_0()
                 .left_0()
                 .right_0()
-                .h(px(64.0))
+                .h(t.px(64.0))
                 .rounded_t(radius - px(1.0))
                 .bg(fades);
             if down {
@@ -372,8 +374,8 @@ impl RenderOnce for StatusTile {
             .relative()
             .flex_1()
             .min_w_0()
-            .gap(px(8.0))
-            .p(px(12.0))
+            .gap(t.px(8.0))
+            .p(t.px(12.0))
             .border_1()
             .rounded(radius)
             .when(!known && !chosen, |el| el.border_dashed())
@@ -462,6 +464,7 @@ impl StatusWall {
 
 impl RenderOnce for StatusWall {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = tokens(window, cx);
         let (width, ruler) = own_width(self.id.clone(), window, cx);
         let least = match self.size {
             ControlSize::Xs | ControlSize::Sm => 160.0,
@@ -469,7 +472,9 @@ impl RenderOnce for StatusWall {
             ControlSize::Lg => 288.0,
         };
         let count = self.tiles.len();
-        let columns = width.map_or(1, |width| wall_columns(width, least, self.columns, self.fill, count));
+        let columns = width.map_or(1, |width| {
+            wall_columns(width / t.zoom, least, self.columns, self.fill, count)
+        });
         div()
             .id(self.id)
             .role(Role::Group)
@@ -479,7 +484,7 @@ impl RenderOnce for StatusWall {
             .min_w_0()
             .grid()
             .grid_cols(columns as u16)
-            .gap(px(GAP))
+            .gap(t.px(GAP))
             .children(self.tiles.into_iter().map(|tile| div().flex().min_w_0().child(tile)))
             .child(ruler)
     }

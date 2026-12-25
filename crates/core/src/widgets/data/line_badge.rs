@@ -1,6 +1,6 @@
 //! Line badge (sokkel-design `parts/line-badge`): a transit line's code in its color.
 
-use gpui::{App, ElementId, Hsla, Pixels, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{App, ElementId, Hsla, Pixels, Role, SharedString, Window, div, prelude::*};
 
 use super::Hue;
 use crate::{ControlSize, PaintExt, TextExt, TextRole, Tokens, Tooltip, Weight, probe, row, tokens};
@@ -76,9 +76,9 @@ pub(super) fn badge_width(badge: &LineBadge, size: ControlSize, t: &Tokens, wind
     let (_, least, pad, role) = set(size);
     let mut spec = t.role(role);
     spec.weight = t.weight(Weight::Semibold);
-    (spec.width(&badge.code, t, window) + px(pad * 2.0))
+    (spec.width(&badge.code, t, window) + t.px(pad * 2.0))
         .ceil()
-        .max(px(least))
+        .max(t.px(least))
 }
 
 impl RenderOnce for LineBadge {
@@ -94,9 +94,9 @@ impl RenderOnce for LineBadge {
             .relative()
             .flex_none()
             .justify_center()
-            .h(px(height))
-            .min_w(px(least))
-            .px(px(pad))
+            .h(t.px(height))
+            .min_w(t.px(least))
+            .px(t.px(pad))
             .corner(&t, "mini")
             .text_role(&t, role)
             .weight(&t, Weight::Semibold)

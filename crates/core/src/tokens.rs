@@ -289,6 +289,8 @@ pub struct Tokens {
     /// text keeps the theme's own sizes.
     pub phone: bool,
     pub density_level: String,
+    /// How much larger everything is drawn here than the tokens have it, as [`crate::zoomed`] sets it.
+    pub zoom: f32,
     colors: HashMap<String, Hsla>,
     lengths: HashMap<String, f32>,
     color_order: Vec<String>,
@@ -333,6 +335,7 @@ impl Tokens {
             dark,
             phone,
             density_level: level.clone(),
+            zoom: 1.0,
             colors: scheme
                 .colors
                 .iter()
@@ -367,6 +370,29 @@ impl Tokens {
             easings: scheme.easings.clone(),
             paints: &catalog.paints[&info.name][if dark { "dark" } else { "light" }],
         }
+    }
+
+    /// The same with its text, its heights and its spaces `by` times as large. What the web writes in
+    /// pixels stays: corners, rings, scrollbars, the window's own strips and a finger's reach.
+    pub(crate) fn zoomed(mut self, by: f32) -> Self {
+        const STAY: [&str; 6] = ["radius", "ring", "scrollbar", "shell", "traffic-lights", "finger"];
+        self.zoom = by;
+        for (key, length) in &mut self.lengths {
+            if !key.starts_with("breakpoint") && !STAY.iter().any(|stays| key.contains(stays)) {
+                *length *= by;
+            }
+        }
+        self.density.values_mut().for_each(|length| *length *= by);
+        for spec in self.text.values_mut() {
+            (spec.size, spec.line_height) = (spec.size * by, spec.line_height * by);
+        }
+        self
+    }
+
+    /// A length of a part's own, such as the space between two of its pieces, as large as the text
+    /// around it is drawn.
+    pub fn px(&self, length: f32) -> Pixels {
+        px(length * self.zoom)
     }
 
     pub fn compact(&self) -> bool {
@@ -621,6 +647,19 @@ mod tests {
             "#+0+0+0",
         ] {
             assert_eq!(parse_hex(value), None, "{value}");
+        }
+    }
+
+    #[test]
+    fn a_zoom_grows_what_the_web_has_in_rem() {
+        let plain = Tokens::resolve(&Appearance::default(), false, false);
+        let zoomed = Tokens::resolve(&Appearance::default(), false, false).zoomed(1.25);
+        assert_eq!(zoomed.text("statistic").size, plain.text("statistic").size * 1.25);
+        assert_eq!(zoomed.density("control"), plain.density("control") * 1.25);
+        assert_eq!(zoomed.length("leading-code"), plain.length("leading-code") * 1.25);
+        assert_eq!(zoomed.px(12.0), px(15.0));
+        for stays in ["radius-surface", "focus-ring-width", "spacing-finger", "breakpoint-md"] {
+            assert_eq!(zoomed.length(stays), plain.length(stays), "{stays}");
         }
     }
 

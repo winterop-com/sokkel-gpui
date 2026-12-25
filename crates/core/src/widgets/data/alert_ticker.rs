@@ -212,11 +212,11 @@ impl RenderOnce for AlertTicker {
                 let mark = match mark.edge {
                     Some(edge) if item.tone == AlertTone::Quiet => div()
                         .flex_none()
-                        .size(px(8.0))
+                        .size(t.px(8.0))
                         .rounded_full()
                         .border_1()
                         .border_color(edge),
-                    _ => dot(px(8.0), mark.mark.unwrap_or_default()),
+                    _ => dot(t.px(8.0), mark.mark.unwrap_or_default()),
                 };
                 let mark = if item.tone == AlertTone::Critical {
                     live((self.id.clone(), "dot"), mark).into_any_element()
@@ -228,9 +228,9 @@ impl RenderOnce for AlertTicker {
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .gap(px(8.0))
+                    .gap(t.px(8.0))
                     .child(mark)
-                    .children(item.icon.map(|icon| icon.size(px(16.0))))
+                    .children(item.icon.map(|icon| icon.size(t.px(16.0))))
                     .child(div().min_w_0().truncate().child(item.text.clone()));
                 let line = match self.select {
                     None => line.id((self.id.clone(), "item")).child(probe(item.text)),
@@ -279,9 +279,9 @@ impl RenderOnce for AlertTicker {
             .flex_none()
             .w_full()
             .min_w_0()
-            .h(px(40.0))
-            .px(px(12.0))
-            .gap(px(12.0))
+            .h(t.px(40.0))
+            .px(t.px(12.0))
+            .gap(t.px(12.0))
             .overflow_hidden()
             .border_1()
             .rounded(t.radius("surface"))

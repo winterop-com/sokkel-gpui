@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*};
 
 use crate::{
     PaintExt, TextExt, TextRole, Tooltip, Zone, clock, dates::moment, live, locale, phrase, row, tokens, word,
@@ -158,7 +158,7 @@ impl RenderOnce for Freshness {
         let mark = (self.dot && (dot.ground.is_some() || dot.edge.is_some())).then(|| {
             let mark = div()
                 .flex_none()
-                .size(px(6.0))
+                .size(t.px(6.0))
                 .rounded_full()
                 .when(dot.ground.is_none(), |mark| mark.border_1())
                 .paint(dot);
@@ -173,7 +173,7 @@ impl RenderOnce for Freshness {
             .role(Role::Time)
             .aria_label(words.clone())
             .flex_none()
-            .gap(px(6.0))
+            .gap(t.px(6.0))
             .text_role(&t, TextRole::Help)
             .tabular()
             .whitespace_nowrap()

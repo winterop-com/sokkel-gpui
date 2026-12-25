@@ -506,7 +506,7 @@ pub(crate) fn init(cx: &mut App) {
     cx.set_global(TipClock::default());
 }
 
-/// A popup keeps the theme and the popover it was built in, though it is drawn after both; its
+/// A popup keeps the theme, the zoom and the popover it was built in, though it is drawn after both; its
 /// controls keep their own corners.
 fn scoped(popup: AnyElement, cx: &App) -> AnyElement {
     let popup = if is_round(cx) {
@@ -517,6 +517,10 @@ fn scoped(popup: AnyElement, cx: &App) -> AnyElement {
     let owner = cx.global::<Open>().0.borrow().last().cloned();
     let popup = match owner {
         Some(owner) => Owned { owner, child: popup }.into_any_element(),
+        None => popup,
+    };
+    let popup = match crate::theme::zoom(cx) {
+        Some(zoom) => within(zoom, popup).into_any_element(),
         None => popup,
     };
     match crate::theme::worn(cx) {

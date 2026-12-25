@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
-use gpui::{Context, Entity, SharedString, Window};
+use gpui::{App, Context, Entity, SharedString, Window};
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::{InputEvent, InputState, Toast, ToastKind, now};
+use sokkel_gpui_sound::play_aloud;
 use tidevann_shared::backend::Collection;
 use tidevann_shared::{Demo, Frame};
 
@@ -52,6 +53,10 @@ impl Demo for Cut {
     const NAME: &'static str = "cut";
     const THEMES: &'static [&'static str] = &["tidevann", "paper", "contrast", "ocean"];
     type Kept = Kept;
+
+    fn opened(cx: &mut App) {
+        play_aloud(cx);
+    }
 
     fn start(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let name = Frame::input(window, cx);

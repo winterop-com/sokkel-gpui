@@ -96,7 +96,7 @@ pub fn draw(app: &Podcast, episode: &'static Episode, hand: &Hand, window: &Wind
         .action(episode_menu(app, episode, false, hand));
 
     let state = match &app.speaking {
-        Some(speaking) if speaking.made => SpeakState::Playing,
+        Some(speaking) if speaking.heard() => SpeakState::Playing,
         Some(_) => SpeakState::Loading,
         None => SpeakState::Idle,
     };

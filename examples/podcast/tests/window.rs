@@ -328,7 +328,7 @@ fn the_summary_is_heard_alone_and_stops_with_its_page() {
     // made off the window's thread, then heard
     room.wait(200);
     assert!(!room.playing(), "one sound at a time");
-    assert!(room.read(|app| app.speaking.as_ref().is_some_and(|speaking| speaking.made)));
+    assert!(room.read(|app| app.speaking.as_ref().is_some_and(|speaking| speaking.heard())));
     room.does(|podcasts| podcasts.set_playing(true));
     assert!(room.read(|app| app.speaking.is_none()));
     room.stage.click("Hear the summary");

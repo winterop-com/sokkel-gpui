@@ -1,6 +1,5 @@
 //! A live or still picture of sound: a spectrum of bars, an area, a wave or a ring, in one color or
-//! along a ramp of them. gpui plays no sound, so the app gives what is heard, most simply through a
-//! [`SoundMeter`].
+//! along a ramp of them. The app gives what is heard, most simply through a [`SoundMeter`].
 
 use std::collections::VecDeque;
 use std::f32::consts::PI;

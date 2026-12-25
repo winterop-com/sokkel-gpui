@@ -1,16 +1,18 @@
-//! The app's state: the podcasts, what each page has open, and the clock the playhead runs on.
+//! The app's state: the podcasts, what each page has open, and the playhead, which goes by what is
+//! heard.
 
 use std::time::Duration;
 
-use gpui::{Context, Entity, SharedString, Task, Window, prelude::*};
+use gpui::{App, Context, Entity, SharedString, Task, Window, prelude::*};
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::{InputEvent, InputState, Toast, now, zone};
-use tidevann_shared::{Demo, Frame};
+use sokkel_gpui_sound::{Sound, SoundEvent, SoundPlayer, play_aloud};
+use tidevann_shared::{Demo, Frame, say_silent};
 
 use crate::backend::{EpisodeState, Listen, Player, Prefs, ShowState};
 use crate::pages::Page;
 use crate::pages::show::Shown;
-use crate::sounds::{Sounds, summary_length};
+use crate::sounds::{Sounds, summary_sound};
 use crate::state::{Podcasts, Told};
 
 pub type Hand = tidevann_shared::Hand<Podcast>;
@@ -36,8 +38,16 @@ pub enum Asked {
 /// The summary read out on an episode's page: made first, then heard for as long as it lasts.
 pub struct Speaking {
     pub episode: SharedString,
-    pub made: bool,
+    /// Its sound as it plays, once it is made; silent as soon as this is let go.
+    voice: Option<SoundPlayer>,
     _done: Task<()>,
+}
+
+impl Speaking {
+    /// Whether it is heard, and no longer made.
+    pub fn heard(&self) -> bool {
+        self.voice.is_some()
+    }
 }
 
 /// Every row the listener's podcasts are kept in.
@@ -60,6 +70,8 @@ pub struct Podcast {
     pub frame: Frame,
     pub podcasts: Podcasts,
     pub sounds: Sounds,
+    /// What is heard of the episodes.
+    pub output: SoundPlayer,
     /// The words in Discover's field, which its address holds as well.
     pub query: Entity<InputState>,
     /// The filter on a show's page, and the show it was set on.
@@ -78,6 +90,10 @@ impl Demo for Podcast {
 
     fn title() -> String {
         "Podcasts".to_owned()
+    }
+
+    fn opened(cx: &mut App) {
+        play_aloud(cx);
     }
 
     fn start(window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -100,6 +116,7 @@ impl Demo for Podcast {
             frame: Frame::new("playback", window, cx),
             podcasts: Podcasts::new(now(cx), zone(cx)),
             sounds: Sounds::default(),
+            output: SoundPlayer::new(cx),
             query,
             shown: Default::default(),
             asked: None,
@@ -203,30 +220,48 @@ impl Podcast {
     /// Has a summary's sound made, then hears it to its end. One sound at a time: the episode
     /// pauses for it.
     pub fn speak(&mut self, episode: &'static crate::catalog::Episode, window: &Window, cx: &mut Context<Self>) {
-        let length = cx.background_executor().spawn(async move { summary_length(episode) });
+        let sound = cx.background_executor().spawn(async move { summary_sound(episode) });
         let done = cx.spawn_in(window, async move |app, cx| {
-            let length = length.await;
-            let heard = app.update_in(cx, |app, window, cx| {
+            let sound = sound.await;
+            let begun = app.update_in(cx, |app, window, cx| {
                 app.act(window, cx, |podcasts| podcasts.set_playing(false));
-                if let Some(speaking) = &mut app.speaking {
-                    speaking.made = true;
-                }
-                cx.notify();
+                app.hear_summary(&sound, cx);
             });
-            if heard.is_ok() {
-                cx.background_executor().timer(length).await;
-                app.update(cx, |app, cx| {
-                    app.speaking = None;
-                    cx.notify();
-                })
-                .ok();
+            let mut speaks = begun.is_ok();
+            while speaks {
+                cx.background_executor().timer(BEAT).await;
+                speaks = app.update(cx, |app, cx| app.speak_on(cx)).unwrap_or(false);
             }
         });
         self.speaking = Some(Speaking {
             episode: episode.id.clone(),
-            made: false,
+            voice: None,
             _done: done,
         });
+    }
+
+    fn hear_summary(&mut self, sound: &Sound, cx: &mut Context<Self>) {
+        if let Some(speaking) = &mut self.speaking {
+            let voice = speaking.voice.insert(SoundPlayer::new(cx));
+            voice.cue(sound, 0.0);
+            voice.set_playing(true);
+        }
+        cx.notify();
+    }
+
+    /// Says whether the summary goes on, and lets go of it at its end.
+    fn speak_on(&mut self, cx: &mut Context<Self>) -> bool {
+        let voice = self.speaking.as_mut().and_then(|speaking| speaking.voice.as_mut());
+        let told = voice.map(SoundPlayer::tick).unwrap_or_default();
+        if told.contains(&SoundEvent::NoOutput) {
+            say_silent(cx);
+        }
+        let ended = told.contains(&SoundEvent::Ended);
+        if ended {
+            self.speaking = None;
+            cx.notify();
+        }
+        !ended
     }
 
     /// Whether a picture of the sound is before the listener.
@@ -234,21 +269,40 @@ impl Podcast {
         self.fullscreen || self.bar_size > ONE_LINE
     }
 
-    /// Tells what the podcasts have to tell, has the sound of what plays made, and keeps the clock
-    /// going while it changes anything.
-    fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Tells what the podcasts have to tell, has the sound of what plays made and heard, and keeps
+    /// the clock going while it changes anything.
+    pub fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         for told in std::mem::take(&mut self.podcasts.told) {
             self.tell(told, window, cx);
         }
         if self.podcasts.playing {
-            self.speaking.take_if(|speaking| speaking.made);
+            self.speaking.take_if(|speaking| speaking.heard());
         }
         if let Some(id) = self.podcasts.current().filter(|_| self.podcasts.sounds()).cloned() {
-            self.sounds.want(&id, cx);
+            self.sounds.want(&id, window, cx);
         }
+        self.sound_on();
         if self.podcasts.moves() && self.beating.is_none() {
             self.beating = Some(Self::beat(window, cx));
         }
+    }
+
+    /// Has the output play what the podcasts do, as loud and as fast. An episode waits at its place
+    /// until its sound is made.
+    fn sound_on(&mut self) {
+        let podcasts = &mut self.podcasts;
+        let player = &podcasts.player;
+        self.output.set_volume(player.volume as f32);
+        self.output.set_muted(player.muted);
+        self.output.set_speed(player.rate);
+        if podcasts.placed {
+            match podcasts.current().and_then(|id| self.sounds.of(id)) {
+                Some(sound) => self.output.cue(sound, podcasts.position()),
+                None => self.output.clear(),
+            }
+            podcasts.placed = !self.output.is_loaded();
+        }
+        self.output.set_playing(podcasts.playing);
     }
 
     fn tell(&mut self, told: Told, window: &mut Window, cx: &mut Context<Self>) {
@@ -289,7 +343,7 @@ impl Podcast {
                 last += elapsed;
                 let moves = app.update_in(cx, |app, window, cx| {
                     cx.notify();
-                    app.podcasts.run(app.podcasts.now + elapsed.as_millis() as i64);
+                    app.play_on(elapsed, cx);
                     app.follow(window, cx);
                     let moves = app.hear(elapsed) || app.podcasts.moves();
                     if !moves {
@@ -304,16 +358,34 @@ impl Podcast {
         })
     }
 
-    /// Has the picture of the sound hear what is at the playhead. Says whether it still moves.
+    /// Has the podcasts' clock go on by `elapsed`, and the playhead to what is heard now.
+    fn play_on(&mut self, elapsed: Duration, cx: &mut Context<Self>) {
+        let told = self.output.tick();
+        if told.contains(&SoundEvent::NoOutput) {
+            say_silent(cx);
+        }
+        let podcasts = &mut self.podcasts;
+        podcasts.advance(podcasts.now + elapsed.as_millis() as i64);
+        // until its sound is made an episode stands
+        if !podcasts.playing || podcasts.placed {
+            return;
+        }
+        if told.contains(&SoundEvent::Ended) {
+            podcasts.ended();
+        } else {
+            podcasts.played_to(self.output.position());
+        }
+    }
+
+    /// Has the picture of the sound hear what is heard. Says whether it still moves.
     fn hear(&mut self, elapsed: Duration) -> bool {
         if !self.sound_shown() {
             return false;
         }
-        let podcasts = &self.podcasts;
-        let player = &podcasts.player;
-        let volume = if player.muted { 0.0 } else { player.volume as f32 };
-        let heard = podcasts.current().filter(|_| podcasts.playing).cloned();
-        let heard = heard.as_deref().map(|id| (id, podcasts.position()));
-        self.sounds.hear(heard, volume, elapsed)
+        let heard = match self.podcasts.playing {
+            true => self.output.heard(Duration::ZERO),
+            false => Vec::new(),
+        };
+        self.sounds.meter.hear(&heard, self.output.heard_rate(), elapsed)
     }
 }

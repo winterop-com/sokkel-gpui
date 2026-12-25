@@ -1,11 +1,13 @@
 //! The video that plays: where it is, what the viewer asks of it, and what it leaves in the history.
-//! No sound comes of it: the playhead goes by the clock.
+//! The playhead goes by what is heard of its sound.
 
 use std::time::Duration;
 
 use gpui::{Context, SharedString, Task};
 use sokkel_gpui::{CaptionChoice, now};
 use sokkel_gpui_media::VideoChange;
+use sokkel_gpui_sound::SoundEvent;
+use tidevann_shared::say_silent;
 
 use crate::app::VideoSite;
 use crate::catalog::{Video, video_by_id};
@@ -26,6 +28,8 @@ pub struct Playing {
     pub started: bool,
     pub ended: bool,
     pub position: f64,
+    /// Its sound is yet to be put at the position.
+    placed: bool,
     pub rate: f64,
     pub fullscreen: bool,
     /// Its view was counted.
@@ -42,6 +46,7 @@ impl VideoSite {
             return;
         }
         self.playing = None;
+        self.output.clear();
         let mut parts = path.iter().map(String::as_str);
         let (Some("watch"), Some(id)) = (parts.next(), parts.next()) else {
             return;
@@ -67,6 +72,7 @@ impl VideoSite {
             started: true,
             ended: false,
             position,
+            placed: true,
             rate: self.prefs.rate,
             fullscreen: false,
             counted: false,
@@ -76,7 +82,7 @@ impl VideoSite {
         self.screen.count_anew();
     }
 
-    /// Counts the view of what plays and moves it on with the clock, as it is drawn.
+    /// Counts the view of what plays, and has it heard and move on, as it is drawn.
     pub fn keep_playing(&mut self, cx: &mut Context<Self>) {
         let Some(playing) = self.playing.as_mut().filter(|playing| playing.on) else {
             return;
@@ -88,18 +94,25 @@ impl VideoSite {
                 row.finished = false;
             });
         }
-        if playing.clock.is_some() {
-            return;
+        let (video, starts) = (playing.video, playing.clock.is_none());
+        if starts {
+            // the one after it is made ahead
+            for video in self.next_video().into_iter().chain([video]) {
+                self.sounds.want(video, cx);
+            }
         }
+        self.sound_on();
+        let Some(playing) = self.playing.as_mut().filter(|_| starts) else {
+            return;
+        };
         playing.clock = Some(cx.spawn(async move |app, cx| {
-            let mut last = cx.background_executor().now();
             loop {
-                cx.background_executor().timer(Duration::from_secs_f64(1.0 / FPS)).await;
-                let now = cx.background_executor().now();
-                let gone = now.duration_since(last).as_secs_f64();
-                last = now;
+                let Ok(wait) = app.read_with(cx, |app, _| app.next_picture()) else {
+                    break;
+                };
+                cx.background_executor().timer(wait).await;
                 let plays = app.update(cx, |app, cx| {
-                    app.play_on(gone, cx);
+                    app.play_on(cx);
                     cx.notify();
                 });
                 if plays.is_err() {
@@ -109,15 +122,52 @@ impl VideoSite {
         }));
     }
 
-    /// Plays `seconds` of the clock on.
-    fn play_on(&mut self, seconds: f64, cx: &mut Context<Self>) {
+    /// Has the output play what plays here, as loud and as fast. It waits at its place until its
+    /// sound is made.
+    fn sound_on(&mut self) {
         let Some(playing) = &mut self.playing else { return };
-        playing.position += seconds * playing.rate;
+        self.output.set_volume(self.volume);
+        self.output.set_muted(self.muted);
+        self.output.set_speed(playing.rate);
+        if playing.placed {
+            match self.sounds.of(playing.video) {
+                Some(sound) => self.output.cue(sound, playing.position),
+                None => self.output.clear(),
+            }
+            playing.placed = !self.output.is_loaded();
+        }
+        self.output.set_playing(playing.on);
+    }
+
+    /// How long until the picture after the one shown is due, by the sound: each is shown once.
+    fn next_picture(&self) -> Duration {
+        let playing = self.playing.as_ref().filter(|playing| !playing.placed);
+        let wait = playing.map_or(1.0 / FPS, |playing| {
+            let next = ((playing.position * FPS).floor() + 1.0) / FPS;
+            (next - playing.position) / playing.rate.max(0.25)
+        });
+        // a little after, for what the sound's own clock is off by
+        Duration::from_secs_f64(wait + 0.001)
+    }
+
+    /// Goes on to what is heard now.
+    fn play_on(&mut self, cx: &mut Context<Self>) {
+        let told = self.output.tick();
+        if told.contains(&SoundEvent::NoOutput) {
+            say_silent(cx);
+        }
+        let Some(playing) = &mut self.playing else { return };
+        if playing.placed {
+            self.sounds.want(playing.video, cx);
+            return;
+        }
+        playing.position = self.output.position();
         let (video, position) = (playing.video, playing.position);
-        if position >= video.duration {
+        if told.contains(&SoundEvent::Ended) {
             playing.position = video.duration;
             (playing.on, playing.ended) = (false, true);
             playing.clock = None;
+            self.output.set_playing(false);
             if self.prefs.history {
                 self.keeps.watch(video, now(cx), |row| {
                     (row.position, row.finished) = (0.0, true);
@@ -141,10 +191,11 @@ impl VideoSite {
         if on {
             playing.ended = false;
             if playing.position >= playing.video.duration {
-                playing.position = 0.0;
+                (playing.position, playing.placed) = (0.0, true);
             }
             return;
         }
+        self.output.set_playing(false);
         playing.clock = None;
         let (video, position) = (playing.video, playing.position);
         if self.prefs.history && position > 0.0 && position < video.duration - 0.5 {
@@ -160,6 +211,7 @@ impl VideoSite {
     pub fn seek(&mut self, to: f64) {
         if let Some(playing) = &mut self.playing {
             playing.position = to.clamp(0.0, playing.video.duration);
+            playing.placed = true;
         }
     }
 

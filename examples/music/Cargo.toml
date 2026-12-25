@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 sokkel-gpui.workspace = true
 sokkel-gpui-media.workspace = true
+sokkel-gpui-sound.workspace = true
 tidevann-shared.workspace = true
 gpui.workspace = true
 serde.workspace = true

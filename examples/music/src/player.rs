@@ -1,6 +1,6 @@
 //! The player: the queue it plays from, where along the song it stands, and radio, which keeps
-//! making the next song. Nothing sounds: the app moves the position on by the clock and says here
-//! when a song has ended. Where the web draws from `Math.random`, the caller passes the draw.
+//! making the next song. The app says here how far a song has been heard and when it has ended.
+//! Where the web draws from `Math.random`, the caller passes the draw.
 
 use gpui::SharedString;
 use sokkel_gpui_media::{Queue, QueueOptions, QueueWhere, RepeatMode, Seed, ShuffleOptions};
@@ -28,8 +28,19 @@ pub struct Player {
     pub playing: bool,
     /// Seconds into the song.
     pub position: f64,
+    /// Where the song's sound is yet to be put, until the app has put it there.
+    pub placed: Option<Placed>,
     /// When the position was last kept.
     last_kept: i64,
+}
+
+/// How the sound comes to the player's position.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Placed {
+    /// At once.
+    There,
+    /// Under the song before, which goes in so many seconds as this one comes up.
+    Fading(f64),
 }
 
 /// Where a list of songs starts.
@@ -68,6 +79,7 @@ impl Player {
             radio: left.radio,
             playing: false,
             position: 0.0,
+            placed: Some(Placed::There),
             last_kept: 0,
         };
         if resume {
@@ -106,9 +118,13 @@ impl Player {
         self.keep(library, now + KEEP_QUIET);
     }
 
+    fn place(&mut self, position: f64) {
+        (self.position, self.placed) = (position, Some(Placed::There));
+    }
+
     /// Stands at the current song's start, and plays it if asked.
     fn cue(&mut self, library: &mut Library, play: bool, now: i64) {
-        self.position = 0.0;
+        self.place(0.0);
         self.playing &= play;
         let Some(song) = self.song(library) else {
             self.playing = false;
@@ -206,7 +222,7 @@ impl Player {
 
     /// Goes to `seconds` into the song.
     pub fn seek(&mut self, library: &mut Library, seconds: f64, now: i64) {
-        self.position = seconds.min(self.duration(library)).max(0.0);
+        self.place(seconds.min(self.duration(library)).max(0.0));
         self.keep_soon(library, now);
     }
 
@@ -292,19 +308,18 @@ impl Player {
         self.dequeue(library, &after, now);
     }
 
-    /// Plays on by `seconds` of the song. Songs that fade into each other start the next one
-    /// `crossfade` seconds before this one's end.
-    pub fn advance(&mut self, library: &mut Library, seconds: f64, crossfade: f64, now: i64) {
+    /// The song was heard up to second `at`, or to its end. Songs that fade into each other start
+    /// the next one `crossfade` seconds before this one's end.
+    pub fn played_to(&mut self, library: &mut Library, at: f64, ended: bool, crossfade: f64, now: i64) {
         if !self.playing {
             return;
         }
-        let duration = self.duration(library);
-        let at = self.position + seconds;
-        let fades = crossfade > 0.0 && duration - at <= crossfade;
+        let fades = crossfade > 0.0 && self.duration(library) - at <= crossfade;
         let next = self.queue.ended().filter(|next| fades && next.at() != self.queue.at());
         if let Some(next) = next {
             self.go(library, next, now);
-        } else if at >= duration {
+            self.placed = Some(Placed::Fading(crossfade));
+        } else if ended {
             self.ended(library, now);
         } else {
             self.position = at;
@@ -318,9 +333,10 @@ impl Player {
     pub fn ended(&mut self, library: &mut Library, now: i64) {
         match self.queue.ended() {
             Some(next) if next.at() != self.queue.at() => self.go(library, next, now),
-            Some(_) => self.position = 0.0,
+            Some(_) => self.place(0.0),
             None => {
-                (self.playing, self.position) = (false, 0.0);
+                self.playing = false;
+                self.place(0.0);
                 self.keep(library, now);
             }
         }

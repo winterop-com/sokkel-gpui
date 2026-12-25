@@ -13,13 +13,13 @@ make app NAME=podcast       # the app in a window
 make snap NAME=podcast      # its pictures
 ```
 
-## No sound
+## Sound
 
-The library has no sound output yet, so nothing is heard, "Hear the summary" included. All the rest of the player
-works: the playhead moves with the clock at the speed set, an episode ends in the queue's next, the skips, the chapters
-and the sleep timer act on it, the place is kept every five seconds, and the picture of the sound reads the episode's own
-voices at the playhead, louder and quieter with the volume. "Hear the summary" makes the voice's sound, says for as long
-as it would be heard that it is, and pauses the episode meanwhile.
+An episode plays through the system's output with `sokkel-gpui-sound` ([sound.md](../sound.md)), at the speed set with
+the voices' pitch kept. The playhead goes by what is heard, so the skips, the chapters, the sleep timer and the
+transcript do; it waits until an episode's voices are made. The sleep timer pauses, with no fade, as the web's does.
+"Hear the summary" plays through a player of its own and pauses the episode meanwhile. Nobody has listened to it yet:
+[by-hand.md](../by-hand.md) says what to listen for.
 
 An episode's voices, a minute or two at 16,000 samples a second, are made on a thread of their own, and the bar draws a
 line until its waveform is there; the last two stay made. Built for release on an Apple laptop with other builds
@@ -30,7 +30,7 @@ sound over the whole window included. That leaves out what the graphics card doe
 
 | Where | What | Why |
 |:--|:--|:--|
-| Everywhere | No sound is played. | The library has no sound output yet. |
+| Everywhere | Where the system has no sound output, a note says so once and the episode goes on in silence. | The browser sees to the output itself. |
 | Everywhere | What plays is not told to the system, so its media keys and its lock screen do not move it, and the skip setting's description leaves the lock screen out. | gpui has nothing for it. |
 | Everywhere | The shows, the episodes, the queue, the settings, the time listened, the look and the rail are kept in `sokkel-gpui-podcast/settings.json` under the person's config folder; the pictures and the tests never read or write it. | The web keeps them in the browser's storage. |
 | Everywhere | No address bar: a page has an address, `episode/low-tide-hours-3`, but it can only be gone to from inside. | A window has none. |

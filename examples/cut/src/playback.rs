@@ -1,5 +1,5 @@
 //! The playhead: still, or played at a rate (backward below zero) from where it stood, by a clock
-//! handed to it in milliseconds.
+//! handed to it in milliseconds, or as far as its sound is heard.
 
 use crate::model::{FRAME, on_frame};
 
@@ -16,6 +16,9 @@ pub struct Playback {
     /// As far as the playhead runs: the edit's length, a frame at least.
     limit: f64,
     looping: bool,
+    /// It was put where it is or began to play, so its sound is yet to be put there; whoever plays
+    /// the sound takes this back.
+    pub placed: bool,
 }
 
 impl Playback {
@@ -26,6 +29,7 @@ impl Playback {
             from: (0.0, 0.0),
             limit: length.max(FRAME),
             looping,
+            placed: false,
         }
     }
 
@@ -46,7 +50,13 @@ impl Playback {
         if rate != self.rate {
             self.rate = rate;
             self.from = (self.playhead, now);
+            self.placed = true;
         }
+    }
+
+    /// Its sound was heard up to `seconds` at `now`, from where the clock goes on.
+    pub fn heard(&mut self, seconds: f64, now: f64) {
+        self.from = (seconds, now);
     }
 
     /// Moves the playhead to where it is at `now`.
@@ -60,6 +70,7 @@ impl Playback {
             if self.looping && self.rate == 1.0 {
                 self.from = (0.0, now);
                 self.playhead = 0.0;
+                self.placed = true;
             } else {
                 self.playhead = on_frame(self.limit);
                 self.rate = 0.0;
@@ -74,6 +85,7 @@ impl Playback {
     pub fn seek(&mut self, seconds: f64, now: f64) {
         self.playhead = seconds.min(self.limit).max(0.0);
         self.from = (self.playhead, now);
+        self.placed = true;
     }
 
     /// Plays from the playhead, from the start once at the end; or stops.

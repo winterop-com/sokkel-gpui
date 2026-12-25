@@ -7,8 +7,10 @@ use music::Music;
 use music::player::Start;
 use sokkel_gpui::{now, set_now};
 use sokkel_gpui_media::RepeatMode;
+use sokkel_gpui_sound::SoundPlayer;
 use sokkel_gpui_testkit::run;
 use tidevann_shared::Demo as _;
+use tidevann_shared::say_silent;
 use tidevann_shared::shots::{NOW, Stage, put, stage};
 
 struct Room {
@@ -124,8 +126,45 @@ fn songs_fade_into_each_other_and_run_at_the_speed_set() {
     // 33 of its 41 seconds, played twice as fast
     room.wait(16_000);
     assert_eq!(room.song(), "Low Lagoon");
-    room.wait(1_000);
+    let (at, length) = room.read(|app| (app.player.position, app.song().expect("a song").duration));
+    // the first sixth of a second was made before the speed was set
+    assert!((31.7..32.0).contains(&at), "{at} of {length}");
+    room.wait(((length - 8.0 - at) / 2.0 * 1000.0) as u64 + 200);
     assert_eq!(room.song(), "Silver High Water");
+}
+
+/// How loud a sound was just now: nothing where none was heard.
+fn loudest(output: &SoundPlayer) -> f32 {
+    let heard = output.heard(Duration::ZERO);
+    heard.into_iter().fold(0.0, |most, sample| most.max(sample.abs()))
+}
+
+fn what_is_heard_follows_the_player() {
+    let mut room = Room::playing("");
+    room.wait(4_000);
+    let whole = room.read(|app| loudest(&app.output));
+    assert!(whole > 0.02, "{whole}");
+    room.have(|app, _| app.library.settings.muted = true);
+    room.wait(300);
+    assert_eq!(room.read(|app| loudest(&app.output)), 0.0);
+    room.have(|app, _| app.library.settings.muted = false);
+    // the one that comes is put under the one that goes, each heard as it plays
+    room.have(|app, _| app.library.settings.crossfade = 8.0);
+    room.wait(31_000);
+    assert_eq!(room.song(), "Silver High Water");
+    let at = room.position();
+    assert!((0.5..5.0).contains(&at), "{at}");
+    assert!(room.read(|app| loudest(&app.output)) > 0.01);
+    room.stage.keys("space");
+    let held = room.position();
+    room.wait(400);
+    assert_eq!(room.read(|app| loudest(&app.output)), 0.0, "a pause is silent");
+    assert_eq!(room.position(), held);
+
+    room.stage.heard();
+    room.stage.update(|_, cx| say_silent(cx));
+    room.stage.settle();
+    assert!(room.stage.heard().iter().any(|told| told.contains("No sound output")));
 }
 
 fn the_keys_drive_the_player() {
@@ -333,6 +372,7 @@ fn main() {
             "songs fade into each other and run at the speed set",
             songs_fade_into_each_other_and_run_at_the_speed_set,
         ),
+        ("what is heard follows the player", what_is_heard_follows_the_player),
         ("the keys drive the player", the_keys_drive_the_player),
         (
             "a station never runs out and takes no way back",

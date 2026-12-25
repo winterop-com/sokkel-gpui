@@ -1,12 +1,13 @@
-//! What someone does who cuts an edit, pressed and typed in a window. No sound is played and no
-//! save dialog is opened.
+//! What someone does who cuts an edit, pressed and typed in a window. The sound is played to
+//! nobody, and no save dialog is opened.
 
 use std::time::Duration;
 
-use cut::model::ExportSize;
+use cut::model::{ExportSize, TrackKind};
 use cut::{Asking, Cut};
 use gpui::{Bounds, Entity, Pixels, Point, point, px};
 use serde_json::{Value, json};
+use sokkel_gpui_media::TrackChange;
 use sokkel_gpui_testkit::{Stage, run};
 use tidevann_shared::Demo as _;
 use tidevann_shared::backend::Saving;
@@ -381,12 +382,12 @@ fn the_playhead_plays_by_the_clock() {
     // once for a press, however long
     room.stage.hold_key("space", 3);
     room.wait(1_500);
-    assert!((room.playhead() - 1.5).abs() < 1e-6, "{}", room.playhead());
+    assert!((room.playhead() - 1.5).abs() < 1e-3, "{}", room.playhead());
     room.stage.keys("l");
     assert_eq!(room.rate(), 2.0);
     assert_eq!(room.speed().as_deref(), Some("2x"));
     room.wait(1_000);
-    assert!((room.playhead() - 3.5).abs() < 1e-6, "{}", room.playhead());
+    assert!((room.playhead() - 3.5).abs() < 1e-3, "{}", room.playhead());
     room.stage.keys("k");
     assert_eq!(room.rate(), 0.0);
     room.stage.keys("j j");
@@ -406,11 +407,59 @@ fn the_playhead_plays_by_the_clock() {
     room.stage.keys("space");
     room.wait(600);
     room.wait(400);
-    assert!((room.playhead() - 0.4).abs() < 1e-6, "{}", room.playhead());
+    assert!((room.playhead() - 0.4).abs() < 1e-3, "{}", room.playhead());
     room.stage.click("Pause");
     assert_eq!(room.rate(), 0.0);
     room.stage.click("Play");
     assert_eq!(room.rate(), 1.0);
+}
+
+fn an_edit_is_heard_forward_at_its_own_speed() {
+    let mut room = Room::at("p/harbor");
+    let loudest = |room: &mut Room| {
+        let heard = room.read(|app| {
+            let editor = app.editor.as_ref().expect("a project is open");
+            editor.sound.output.heard(Duration::ZERO)
+        });
+        heard.into_iter().fold(0.0, |most: f32, sample| most.max(sample.abs()))
+    };
+    room.stage.keys("space");
+    room.wait(3_000);
+    room.wait(100);
+    let whole = loudest(&mut room);
+    assert!(whole > 0.01, "{whole}");
+    // a change while it plays: with its tracks of sound muted nothing is left of it
+    let tracks: Vec<_> = room.read(|app| {
+        let edit = app.editor.as_ref().expect("a project is open").edit();
+        let heard = edit.tracks.iter().filter(|track| track.kind == TrackKind::Audio);
+        heard.map(|track| track.id.clone()).collect()
+    });
+    let mute = |room: &mut Room, on: bool| {
+        put(&mut room.stage, &room.app, |app| {
+            let history = &mut app.editor.as_mut().expect("a project is open").history;
+            let edit = tracks.iter().fold((**history.edit()).clone(), |edit, id| {
+                edit.turn_track(id, TrackChange::Muted(on))
+            });
+            history.apply(Some(edit), None, NOW);
+        });
+    };
+    mute(&mut room, true);
+    let at = room.playhead();
+    room.wait(300);
+    assert_eq!(loudest(&mut room), 0.0);
+    assert!((room.playhead() - at - 0.3).abs() < 0.02, "{}", room.playhead());
+    mute(&mut room, false);
+    room.wait(300);
+    assert!(loudest(&mut room) > 0.01);
+    room.stage.click("Mute");
+    room.wait(100);
+    assert_eq!(loudest(&mut room), 0.0);
+    room.stage.click("Unmute");
+    room.wait(100);
+    assert!(loudest(&mut room) > 0.01);
+    room.stage.keys("l");
+    room.wait(500);
+    assert_eq!(loudest(&mut room), 0.0, "silent at twice its speed");
 }
 
 fn an_edit_is_saved_once_it_rests_or_is_left() {
@@ -515,6 +564,10 @@ fn main() {
             the_inspector_changes_the_clip_chosen,
         ),
         ("the playhead plays by the clock", the_playhead_plays_by_the_clock),
+        (
+            "an edit is heard forward at its own speed",
+            an_edit_is_heard_forward_at_its_own_speed,
+        ),
         (
             "an edit is saved once it rests or is left",
             an_edit_is_saved_once_it_rests_or_is_left,

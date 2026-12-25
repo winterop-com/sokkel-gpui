@@ -3,6 +3,7 @@
 
 use std::rc::Rc;
 
+use crate::numbers::percent;
 use crate::{
     Align, ControlSize, IconButton, Menu, MenuItem, PaintExt, Side, TextExt, TextRole, Tokens, icons, row, tokens, word,
 };
@@ -404,7 +405,7 @@ impl RenderOnce for CaptionsMenu {
         }
         let style = self.style;
         let named = |group: &str, key: &str| word(cx, &format!("videoPlayer.{group}.{key}"));
-        let sizes = CAPTION_SIZES.map(|size| (size, format!("{}%", (size * 100.0).round()).into()));
+        let sizes = CAPTION_SIZES.map(|size| (size, percent(f64::from(size), cx).into()));
         let colors = CaptionColor::ALL
             .iter()
             .map(|one| (*one, named("captionColors", one.key())));

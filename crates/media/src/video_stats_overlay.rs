@@ -3,8 +3,8 @@
 use std::rc::Rc;
 
 use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
-use sokkel_gpui::numbers::{locale_number, to_fixed};
-use sokkel_gpui::{IconButton, PaintExt, TextExt, TextRole, Weight, col, icons, row, tokens, word};
+use sokkel_gpui::numbers::{number, number_to};
+use sokkel_gpui::{IconButton, PaintExt, TextExt, TextRole, Weight, col, icons, locale, row, tokens, word};
 
 /// A reading of what plays. What nobody can tell is `None`, and is written as a dash, never a zero.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -44,11 +44,17 @@ impl VideoStatsTone {
     }
 }
 
-/// A rate of bits a second: `4.2 Mbit/s`, `850 kbit/s`; `none` when nobody can tell.
+/// [`format_bitrate_in`] American English.
 pub fn format_bitrate(bits: Option<f64>, none: &str) -> String {
+    format_bitrate_in(bits, none, "en-US")
+}
+
+/// A rate of bits a second as `locale` writes its figure: `4.2 Mbit/s`, `850 kbit/s`; `none` when
+/// nobody can tell.
+pub fn format_bitrate_in(bits: Option<f64>, none: &str, locale: &str) -> String {
     match bits.filter(|bits| bits.is_finite()) {
         None => none.to_owned(),
-        Some(bits) if bits >= 1e6 => format!("{} Mbit/s", to_fixed(bits / 1e6, 1)),
+        Some(bits) if bits >= 1e6 => format!("{} Mbit/s", number_to(bits / 1e6, 1..=1, locale)),
         Some(bits) => format!("{} kbit/s", (bits / 1e3).round()),
     }
 }
@@ -106,14 +112,23 @@ impl VideoStatsOverlay {
         let mut facts = Vec::new();
         if let Some(stats) = &self.stats {
             facts.push((said("resolution"), format_resolution(stats.resolution, &none).into()));
-            facts.push((said("bitrate"), format_bitrate(stats.bitrate, &none).into()));
+            facts.push((
+                said("bitrate"),
+                format_bitrate_in(stats.bitrate, &none, locale(cx)).into(),
+            ));
             if let Some((level, count)) = stats.level.filter(|(_, count)| *count > 1) {
                 facts.push((said("level"), format!("{} {of} {count}", level + 1).into()));
             }
-            facts.push((said("bandwidth"), format_bitrate(stats.bandwidth, &none).into()));
-            facts.push((said("buffer"), format!("{} s", to_fixed(stats.buffer_ahead, 1)).into()));
+            facts.push((
+                said("bandwidth"),
+                format_bitrate_in(stats.bandwidth, &none, locale(cx)).into(),
+            ));
+            facts.push((
+                said("buffer"),
+                format!("{} s", number_to(stats.buffer_ahead, 1..=1, locale(cx))).into(),
+            ));
             let dropped = stats.dropped_frames.map_or(none.to_string(), |dropped| {
-                let count = |frames: u64| locale_number(frames as f64);
+                let count = |frames: u64| number(frames as f64, cx);
                 format!("{} {of} {}", count(dropped), count(stats.total_frames.unwrap_or(0)))
             });
             facts.push((said("droppedFrames"), dropped.into()));

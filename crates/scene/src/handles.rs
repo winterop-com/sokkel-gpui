@@ -49,7 +49,8 @@ impl Default for SceneSnap {
 
 /// One handle: an axis's arrows (or a scale handle's boxes), a plane between two axes (named by the
 /// third), a ring about an axis, the ring about the line of sight, the rotate tool's middle that
-/// turns freely (three's trackball, `XYZE`), or the scale handle's middle.
+/// turns freely (three's trackball, `XYZE`), or the middle of the others (`XYZ`), which moves the
+/// object across the view or scales it whole.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Handle {
     Axis(usize),
@@ -57,7 +58,20 @@ pub(crate) enum Handle {
     Ring(usize),
     View,
     Free,
-    Uniform,
+    Middle,
+}
+
+impl Handle {
+    /// Whether the axis's own handle lights with this one, as three lights every axis a handle works
+    /// along.
+    fn takes(self, axis: usize) -> bool {
+        match self {
+            Self::Axis(own) | Self::Ring(own) => own == axis,
+            Self::Plane(normal) => normal != axis,
+            Self::Free | Self::Middle => true,
+            Self::View => false,
+        }
+    }
 }
 
 /// One piece of the handles as drawn: a line through its points, or the shape they bound.
@@ -202,20 +216,18 @@ impl Handles {
                         offer(segment_distance(pointer, center, end), Handle::Axis(axis));
                     }
                 }
-                if self.tool == SceneTool::Move {
-                    for normal in 0..3 {
-                        if !self.plane_shows(normal) {
-                            continue;
-                        }
-                        if self
-                            .plane_quad(camera, room, normal)
-                            .is_some_and(|quad| inside(pointer, &quad))
-                        {
-                            offer(0.0, Handle::Plane(normal));
-                        }
+                // three's middle is taken as far out as its larger picker stands before the axes'
+                let middle = if self.tool == SceneTool::Move { 0.12 } else { 0.08 };
+                if (pointer - center).length() <= middle * self.unit * self.scale + 2.0 {
+                    offer(-0.5, Handle::Middle);
+                }
+                for normal in (0..3).filter(|&normal| self.plane_shows(normal)) {
+                    if self
+                        .plane_quad(camera, room, normal)
+                        .is_some_and(|quad| inside(pointer, &quad))
+                    {
+                        offer(-1.0, Handle::Plane(normal));
                     }
-                } else if (pointer - center).length() <= 0.08 * self.unit * self.scale + 2.0 {
-                    offer(0.0, Handle::Uniform);
                 }
             }
             SceneTool::Rotate => {
@@ -257,6 +269,19 @@ impl Handles {
         ])
     }
 
+    /// The sides of the move handles' middle that face the viewer: three's octahedron, a tenth out
+    /// along each axis.
+    fn middle(&self, camera: &Camera, room: Room) -> Vec<Vec<Vec2>> {
+        let sides = (0..8).map(|side| {
+            let end = |axis: usize| self.axes[axis] * if side >> axis & 1 == 0 { 0.1 } else { -0.1 };
+            [end(0), end(1), end(2)]
+        });
+        sides
+            .filter(|[a, b, c]| (*a + *b + *c).dot(self.eye) > 0.0)
+            .filter_map(|side| side.map(|corner| self.at(camera, room, corner)).into_iter().collect())
+            .collect()
+    }
+
     /// The handles as marks to draw in order, `hot` the one under the pointer or in a drag.
     pub fn marks(&self, t: &Tokens, camera: &Camera, room: Room, hot: Option<Handle>) -> Vec<Mark> {
         let mut marks = Vec::new();
@@ -265,11 +290,24 @@ impl Handles {
         };
         let active = t.color("warning");
         let color = |handle: Handle, axis: usize| {
-            if hot == Some(handle) {
-                active
-            } else {
-                t.color(AXIS_KEYS[axis])
-            }
+            let lit = match handle {
+                Handle::Plane(_) => hot == Some(handle),
+                _ => hot.is_some_and(|hot| hot.takes(axis)),
+            };
+            if lit { active } else { t.color(AXIS_KEYS[axis]) }
+        };
+        let middle = if hot == Some(Handle::Middle) {
+            active
+        } else {
+            t.color("foreground").opacity(0.25)
+        };
+        let planes = || {
+            let shown = (0..3).filter(|&normal| self.plane_shows(normal));
+            shown.filter_map(|normal| {
+                let handle = Handle::Plane(normal);
+                let ink = color(handle, normal).opacity(if hot == Some(handle) { 1.0 } else { 0.5 });
+                Some(Mark::Fill(self.plane_quad(camera, room, normal)?.to_vec(), ink))
+            })
         };
         let width = 2.0;
         let half = (0.04 * self.unit * self.scale).max(3.0);
@@ -284,12 +322,7 @@ impl Handles {
         };
         match self.tool {
             SceneTool::Move => {
-                for normal in (0..3).filter(|&normal| self.plane_shows(normal)) {
-                    if let Some(quad) = self.plane_quad(camera, room, normal) {
-                        let ink = color(Handle::Plane(normal), normal).opacity(0.5);
-                        marks.push(Mark::Fill(quad.to_vec(), ink));
-                    }
-                }
+                marks.extend(planes());
                 for axis in self.order().into_iter().filter(|&axis| self.axis_shows(axis)) {
                     let ink = color(Handle::Axis(axis), axis);
                     marks.extend(stem(axis, ink));
@@ -298,20 +331,18 @@ impl Handles {
                         marks.push(Mark::Fill(vec![tip, base + across, base - across], ink));
                     }
                 }
+                let sides = self.middle(camera, room);
+                marks.extend(sides.into_iter().map(|side| Mark::Fill(side, middle)));
             }
             SceneTool::Scale => {
+                marks.extend(planes());
                 for axis in self.order().into_iter().filter(|&axis| self.axis_shows(axis)) {
                     let ink = color(Handle::Axis(axis), axis);
                     marks.extend(stem(axis, ink));
                     let ends = self.ends(camera, room, axis, [0.5]);
                     marks.extend(ends.into_iter().map(|[end]| block(end, ink)));
                 }
-                let ink = if hot == Some(Handle::Uniform) {
-                    active
-                } else {
-                    t.color("foreground").opacity(0.6)
-                };
-                marks.push(block(center, ink));
+                marks.push(block(center, middle));
             }
             SceneTool::Rotate => {
                 // the sphere's outline the rings lie on, as three's gray `XYZE` circle: in the
@@ -343,7 +374,7 @@ impl Handles {
                     }
                 }
                 // the ring about the line of sight, faint as three's yellow `E` until it is hot
-                let ink = if hot == Some(Handle::View) {
+                let ink = if matches!(hot, Some(Handle::View | Handle::Free)) {
                     active
                 } else {
                     t.paint("scene-canvas.base.rest.viewRing").ink.unwrap_or(active)
@@ -386,7 +417,9 @@ impl Handles {
             Handle::View | Handle::Free => {
                 drag.from = meet(self.pivot, self.eye, origin, direction).unwrap_or(self.pivot);
             }
-            Handle::Uniform => {}
+            Handle::Middle => {
+                drag.from = meet(self.pivot, camera.axes().2, origin, direction).unwrap_or(self.pivot);
+            }
         }
         drag
     }
@@ -461,6 +494,13 @@ impl Drag {
                     None => position += moved,
                 }
             }
+            (SceneTool::Move, Handle::Middle) => {
+                position += meet(self.pivot, camera.axes().2, origin, direction)? - self.from;
+                // on the world's steps, whichever axes the others use
+                if let Some(snap) = snap {
+                    position = position.map(|at| round_to(at, snap.move_by));
+                }
+            }
             (SceneTool::Rotate, Handle::Ring(axis)) => {
                 let normal = self.axes[axis];
                 match meet(self.pivot, normal, origin, direction).filter(|_| direction.dot(normal).abs() > 0.05) {
@@ -521,7 +561,19 @@ impl Drag {
                     scale[axis] = scale_to(scale[axis], snap.scale_by);
                 }
             }
-            (SceneTool::Scale, Handle::Uniform) => {
+            (SceneTool::Scale, Handle::Plane(normal)) => {
+                let now = meet(self.pivot, self.axes[normal], origin, direction)?;
+                for axis in [(normal + 1) % 3, (normal + 2) % 3] {
+                    let [from, to] = [self.from, now].map(|at| (at - self.pivot).dot(self.axes[axis]));
+                    if from.abs() > 1e-6 {
+                        scale[axis] *= to / from;
+                    }
+                    if let Some(snap) = snap {
+                        scale[axis] = scale_to(scale[axis], snap.scale_by);
+                    }
+                }
+            }
+            (SceneTool::Scale, Handle::Middle) => {
                 let moved = (pointer.x - self.pointer.x) - (pointer.y - self.pointer.y);
                 scale *= (1.0 + moved / self.length.max(1.0)).max(0.01);
                 if let Some(snap) = snap {
@@ -710,6 +762,56 @@ mod tests {
         // out to the left: the object goes there, and grows
         assert!(drag(SceneTool::Move, 40.0).position[0] < -0.1);
         assert!(drag(SceneTool::Scale, 40.0).scale[0] > 1.1);
+    }
+
+    #[test]
+    fn the_middle_moves_the_object_across_the_view() {
+        use crate::view::SceneCamera;
+        let camera = Camera::from(SceneCamera::new([4.0, 3.0, 10.0], [0.0, 0.0, 0.0]));
+        let room = Room {
+            origin: Vec2::ZERO,
+            size: Vec2::new(800.0, 600.0),
+        };
+        let start = SceneTransform::default();
+        let (tool, space) = (SceneTool::Move, TransformSpaceValue::Local);
+        let handles = Handles::new(tool, space, &start, &camera, room).unwrap();
+        let center = camera.project(room, Vec3::ZERO).unwrap();
+        assert_eq!(handles.hit(&camera, room, center), Some(Handle::Middle));
+        let to = center + Vec2::new(60.0, -40.0);
+        let mut drag = handles.begin(Handle::Middle, &camera, room, center, start);
+        let moved = drag.update(tool, space, None, &camera, room, to).unwrap();
+        // it follows the pointer, no nearer the camera and no farther
+        let at = Vec3::from(moved.position);
+        assert!((camera.project(room, at).unwrap() - to).length() < 0.5, "{moved:?}");
+        assert!(at.dot(camera.axes().2).abs() < 1e-3, "{moved:?}");
+        // with snapping, on the world's steps
+        let snap = Some(SceneSnap::default());
+        let stepped = drag.update(tool, space, snap, &camera, room, to).unwrap();
+        assert!(stepped.position.iter().all(|at| (at * 2.0).fract().abs() < 1e-5));
+    }
+
+    #[test]
+    fn a_plane_scales_its_two_axes_and_leaves_the_third() {
+        use crate::view::SceneCamera;
+        let camera = Camera::from(SceneCamera::new([0.0, 0.0, 10.0], [0.0, 0.0, 0.0]));
+        let room = Room {
+            origin: Vec2::ZERO,
+            size: Vec2::new(800.0, 600.0),
+        };
+        let start = SceneTransform::default();
+        let (tool, space) = (SceneTool::Scale, TransformSpaceValue::World);
+        let handles = Handles::new(tool, space, &start, &camera, room).unwrap();
+        let center = camera.project(room, Vec3::ZERO).unwrap();
+        let quad = handles.plane_quad(&camera, room, 2).unwrap();
+        let on = (quad[0] + quad[2]) / 2.0;
+        assert_eq!(handles.hit(&camera, room, on), Some(Handle::Plane(2)));
+        let mut drag = handles.begin(Handle::Plane(2), &camera, room, on, start);
+        // twice as far out across, and three times up
+        let to = center + (on - center) * Vec2::new(2.0, 3.0);
+        let scaled = drag.update(tool, space, None, &camera, room, to).unwrap();
+        for (axis, by) in [2.0, 3.0, 1.0].into_iter().enumerate() {
+            assert!((scaled.scale[axis] - by).abs() < 1e-3, "{scaled:?}");
+        }
     }
 
     #[test]

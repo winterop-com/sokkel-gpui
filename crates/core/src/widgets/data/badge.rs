@@ -170,9 +170,9 @@ impl RenderOnce for Badge {
         let badge = row()
             .relative()
             .flex_none()
-            .h(px(20.0))
-            .px(px(5.0))
-            .gap(px(4.0))
+            .h(t.px(20.0))
+            .px(t.px(5.0))
+            .gap(t.px(4.0))
             .border_1()
             .border_color(gpui::transparent_black())
             .corner(&t, "chip")
@@ -185,10 +185,10 @@ impl RenderOnce for Badge {
             .when_some(hover, |b, hover| {
                 b.hover(|b| if underlined { b.underline() } else { b.paint(hover) })
             })
-            .children(self.dot.map(|color| dot(px(6.0), color)))
-            .children(self.icon.map(|icon| icon.size(px(12.0))))
+            .children(self.dot.map(|color| dot(t.px(6.0), color)))
+            .children(self.icon.map(|icon| icon.size(t.px(12.0))))
             .child(self.label.clone())
-            .children(self.icon_end.map(|icon| icon.size(px(12.0))));
+            .children(self.icon_end.map(|icon| icon.size(t.px(12.0))));
         let Some(href) = self.href else {
             return badge.into_any_element();
         };

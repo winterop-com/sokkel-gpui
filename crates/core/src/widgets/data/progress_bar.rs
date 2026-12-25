@@ -1,7 +1,7 @@
 //! Progress bar (sokkel-ui's primitive `progress`): how far something has come, with its name and
 //! its share over it.
 
-use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*};
 
 use super::pieces::bar;
 use crate::numbers::percent;
@@ -76,11 +76,11 @@ impl RenderOnce for ProgressBar {
             .aria_min_numeric_value(0.0)
             .aria_max_numeric_value(100.0)
             .w_full()
-            .gap(px(12.0))
+            .gap(t.px(12.0))
             .when(self.label.is_some() || self.show_value, |all| {
                 all.child(
                     row()
-                        .gap(px(12.0))
+                        .gap(t.px(12.0))
                         .children(self.label.map(|label| {
                             let label = div().min_w_0().text_role(&t, size).tabular().child(label);
                             match self.quiet {
@@ -101,6 +101,6 @@ impl RenderOnce for ProgressBar {
                         }),
                 )
             })
-            .child(bar(self.share as f32, px(4.0), ground("muted"), ground("primary")))
+            .child(bar(self.share as f32, t.px(4.0), ground("muted"), ground("primary")))
     }
 }

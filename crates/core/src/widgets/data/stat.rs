@@ -45,6 +45,7 @@ pub struct Stat {
     tile: bool,
     large: bool,
     emphasis: bool,
+    compact: bool,
     press: Option<Click>,
     link: bool,
 }
@@ -66,6 +67,7 @@ impl Stat {
             tile: false,
             large: false,
             emphasis: false,
+            compact: false,
             press: None,
             link: false,
         }
@@ -134,6 +136,13 @@ impl Stat {
         self
     }
 
+    /// The number a size down with nothing under it, for a row with little room: its note and its
+    /// trend are left out.
+    pub fn compact(mut self) -> Self {
+        self.compact = true;
+        self
+    }
+
     pub fn on_select(mut self, press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.press = Some(Rc::new(press));
         self
@@ -162,7 +171,7 @@ impl Stat {
         };
         let steps: Vec<(TextRole, Pixels, Pixels)> = first
             .iter()
-            .chain(&SMALLER)
+            .chain(&SMALLER[usize::from(self.compact)..])
             .map(|role| {
                 let mut spec = t.role(*role);
                 spec.weight = t.weight(Weight::Semibold);
@@ -206,15 +215,17 @@ impl RenderOnce for Stat {
         let own = focus(self.id.clone(), window, cx);
         let piece = |state: &str, piece: &str| t.paint(&format!("stat.base.{state}.{piece}"));
         let tile = self.tile;
+        if self.compact {
+            (self.note, self.trend) = (None, None);
+        }
         let paint = t.paint("stat.tile.rest.container");
         let hover = t.paint("stat.tile.hover.container");
         let edge = self.dot.filter(|_| self.emphasis).map(|dot| dot.opacity(0.55));
         let radius = t.radius("surface");
+        let plain = if self.compact { TextRole::Base } else { TextRole::Page };
         let figure = match self.drawn.take() {
             Some(drawn) => row()
-                .h(px(t
-                    .role(if tile { TextRole::Statistic } else { TextRole::Page })
-                    .line_height))
+                .h(px(t.role(if tile { TextRole::Statistic } else { plain }).line_height))
                 .child(drawn)
                 .into_any_element(),
             None => self.figure(&t, window).into_any_element(),
@@ -251,7 +262,7 @@ impl RenderOnce for Stat {
         let first = match (self.large, tile) {
             (true, _) => TextRole::StatisticHero,
             (_, true) => TextRole::Statistic,
-            _ => TextRole::Page,
+            _ => plain,
         };
         // the small words stand on the number's baseline
         let below = |role: TextRole| t.role(first).baseline() - t.role(role).baseline();
@@ -283,7 +294,7 @@ impl RenderOnce for Stat {
             .id(self.id)
             .relative()
             .min_w_0()
-            .gap(t.px(4.0))
+            .gap(t.px(if self.compact { 2.0 } else { 4.0 }))
             .when(tile, |el| {
                 // side by side they share the line evenly
                 el.w_full()

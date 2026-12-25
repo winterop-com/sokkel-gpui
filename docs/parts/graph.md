@@ -8,7 +8,7 @@ here is counted by `make coverage`.
 | `RunGraph` | `RunGraph`, `RunStep` | |
 | `PipelineGraph` | `PipelineGraph`, `PipelineStep` | Edited through `GraphEditing`, which tells the app each gesture as a `GraphEvent`. |
 | `GraphCanvas` | `GraphCanvas`, `GraphNode`, `GraphLink` | The same options through `GraphOptioned`. |
-| `GraphViewButtons` | `GraphViewButtons`, `GraphControls`, `GraphControlButton` | The app makes the controls and hands them to the canvas and the buttons. A canvas takes the app's own buttons through `extra_buttons`. |
+| `GraphViewButtons` | `GraphViewButtons`, `GraphControls`, `GraphControlButton` | The app makes the controls and hands them to the canvas and the buttons. A canvas takes the app's own buttons through `extra_buttons`. What a button says on hover is its name, or the words of `GraphViewHints`, given as `hints` or as a canvas's `view_hints`. |
 | `GraphToolbar`, `GraphLayoutMenu` | the same, `GraphToolbarButton` | |
 | `GraphOverlay`, `GraphNotice` | the same, `GraphAnchor` | |
 | `BlockPicker`, `BlockPalette` | the same, `PipelineBlock`, `BlockGroup` | |

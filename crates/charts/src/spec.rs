@@ -5,9 +5,11 @@ use std::sync::LazyLock;
 
 use gpui::{App, Hsla, SharedString};
 use sokkel_gpui::words::fill;
-use sokkel_gpui::{Tokens, word};
+use sokkel_gpui::{Tokens, locale, word};
 
-use crate::data::{Aggregate, Pivot, PivotSpec, Row, as_shares, format_number, format_tick, ordered};
+use crate::data::{
+    Aggregate, ENGLISH, Pivot, PivotSpec, Row, as_shares, format_number_in, format_tick_in, format_value_in, ordered,
+};
 use crate::kept::{kept_pivot, labels};
 use crate::look::{
     Across, ChartMark, ChartStep, ChartTarget, Down, RUN_STATUSES, SERIES_ORDER, status_token, token_color,
@@ -431,6 +433,8 @@ pub struct ChartSpec {
     /// The app's own words for what the chart names itself; the catalog's without them. To change
     /// one: `ChartWords { total: "Sum".into(), ..ChartWords::read(cx) }`.
     pub words: Option<ChartWords>,
+    /// The locale figures are written in without a `format`, `nb-NO`; the app's without one.
+    pub locale: Option<String>,
     /// How a histogram cuts its numbers; about one more bin than the base-2 log of how many there
     /// are, from 5 to 30, by default.
     pub bins: Option<HistogramBins>,
@@ -829,10 +833,23 @@ impl ChartSpec {
         self
     }
 
-    /// The spec as it is drawn: the words from the catalog where the app gave none.
+    /// The locale its figures are written in, in place of the app's.
+    pub fn locale(mut self, tag: impl Into<String>) -> Self {
+        self.locale = Some(tag.into());
+        self
+    }
+
+    /// The spec as it is drawn: the words from the catalog and the app's locale where the app gave
+    /// the spec none.
     pub(crate) fn said(mut self, cx: &App) -> Self {
         self.words.get_or_insert_with(|| ChartWords::read(cx));
+        self.locale.get_or_insert_with(|| locale(cx).to_owned());
         self
+    }
+
+    /// The locale it is written in, American English before [`Self::said`].
+    pub(crate) fn tongue(&self) -> &str {
+        self.locale.as_deref().unwrap_or(ENGLISH)
     }
 
     /// The words it is drawn in, English before [`Self::said`].
@@ -987,8 +1004,13 @@ impl ChartSpec {
     pub(crate) fn written_bare(&self, value: f64) -> String {
         match &self.format {
             Some(format) => format(value),
-            None => format_number(value),
+            None => format_number_in(value, self.tongue()),
         }
+    }
+
+    /// A share in percent, to one decimal.
+    pub(crate) fn share(&self, share: f64) -> String {
+        format!("{}%", format_value_in(share, Some(1), self.tongue()))
     }
 
     /// The least step of a value axis: `axis`' own, else the spec's, as the web's
@@ -1005,8 +1027,8 @@ impl ChartSpec {
     /// A value axis' tick: by `format`, its figure short, then `unit`, as the web's `tickWriter`.
     pub(crate) fn tick(&self, value: f64, unit: &str) -> String {
         match &self.format {
-            Some(format) => format!("{}{unit}", compact_written(&format(value), value)),
-            None => format!("{}{unit}", format_tick(value)),
+            Some(format) => format!("{}{unit}", compact_written(&format(value), value, self.tongue())),
+            None => format!("{}{unit}", format_tick_in(value, self.tongue())),
         }
     }
 }
@@ -1051,6 +1073,10 @@ mod tests {
         assert_eq!(spec.written(Some(1234.5)), "1,234.5 ms");
         assert_eq!(spec.written(None), "—");
         assert_eq!(spec.tick(1500.0, &spec.unit), "1.5K ms");
+        let nb = spec.clone().locale("nb-NO");
+        assert_eq!(nb.written(Some(1500.25)), "1\u{a0}500,25 ms");
+        assert_eq!(nb.tick(1500.0, &nb.unit), "1,5K ms");
+        assert_eq!(nb.share(33.333), "33,3%");
         let spec = spec.format(|v| format!("${}", sokkel_gpui::numbers::locale_number(v)));
         assert_eq!(spec.tick(30_000.0, ""), "$30K");
     }

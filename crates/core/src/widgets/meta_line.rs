@@ -1,6 +1,6 @@
 //! Small facts on one line (sokkel-ui `MetaLine`), such as who owns a thing and how old it is.
 
-use gpui::{AnyElement, App, IntoElement, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, IntoElement, Window, div, prelude::*};
 
 use crate::{TextExt as _, TextRole, Weight, row, tokens};
 
@@ -51,7 +51,7 @@ impl RenderOnce for MetaLine {
         row()
             .flex_wrap()
             .min_w_0()
-            .gap(px(4.0))
+            .gap(t.px(4.0))
             .text_role(&t, if self.large { TextRole::Sm } else { TextRole::Help })
             .map(|line| match self.strong {
                 true => line.weight(&t, Weight::Medium).text_color(t.color("foreground")),
@@ -61,7 +61,7 @@ impl RenderOnce for MetaLine {
             .children(self.items.into_iter().enumerate().map(|(at, item)| {
                 row()
                     .min_w_0()
-                    .gap(px(4.0))
+                    .gap(t.px(4.0))
                     .child(div().min_w_0().child(item))
                     .when(at < last, |el| el.child("\u{b7}"))
             }))

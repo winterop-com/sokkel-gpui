@@ -82,6 +82,7 @@ pub(super) fn grip(
 pub(super) fn progress_bar(
     id: impl Into<ElementId>,
     share: f32,
+    height: Pixels,
     name: SharedString,
     said: SharedString,
     track: Paint,
@@ -95,7 +96,7 @@ pub(super) fn progress_bar(
         .aria_numeric_value(f64::from(share) * 100.0)
         .aria_min_numeric_value(0.0)
         .aria_max_numeric_value(100.0)
-        .child(bar(share, px(4.0), track, fill))
+        .child(bar(share, height, track, fill))
 }
 
 /// The bar itself, for a part that says the progress on another element.

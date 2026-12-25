@@ -10,7 +10,7 @@ use sokkel_gpui::{
     tokens,
 };
 
-use crate::detection_overlay::{Percent, percent};
+use crate::detection_overlay::{Percent, sureness};
 use crate::picture::{aspect_of, frame, loaded};
 use crate::tiles::{Tiling, tiles};
 
@@ -112,7 +112,7 @@ pub struct DetectionGallery {
     id: ElementId,
     sightings: Vec<Sighting>,
     selected: Option<SharedString>,
-    format: Percent,
+    format: Option<Percent>,
     min: TileMin,
     select: Option<Select>,
 }
@@ -123,7 +123,7 @@ impl DetectionGallery {
             id: id.into(),
             sightings: sightings.into_iter().collect(),
             selected: None,
-            format: percent(),
+            format: None,
             min: TileMin::Xs,
             select: None,
         }
@@ -136,7 +136,7 @@ impl DetectionGallery {
 
     /// Writes a confidence, in place of a whole percent.
     pub fn format(mut self, write: impl Fn(f32) -> String + 'static) -> Self {
-        self.format = Rc::new(write);
+        self.format = Some(Rc::new(write));
         self
     }
 
@@ -226,7 +226,7 @@ impl DetectionGallery {
                     .text_role(t, TextRole::TwoXs)
                     .weight(t, Weight::Medium)
                     .tabular()
-                    .child((self.format)(sure))
+                    .child(sureness(sure, self.format.as_ref(), cx))
             }))
             .when(sighting.alert, |c| {
                 c.children(paint("alert", "crop").ring.map(|edge| around(edge, round)))

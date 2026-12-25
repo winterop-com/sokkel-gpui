@@ -178,6 +178,15 @@ impl Stand {
     }
 }
 
+/// What the view's own buttons say in their tooltips, where that is more than their names, such as
+/// `Zoom in, or scroll up`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GraphViewHints {
+    pub zoom_in: Option<SharedString>,
+    pub zoom_out: Option<SharedString>,
+    pub fit: Option<SharedString>,
+}
+
 /// The buttons a canvas draws in its corner, for a panel's head or a window's corner: they move
 /// the canvas that was handed the same controls, and are shut while it is empty. The app's own
 /// come after them.
@@ -187,6 +196,7 @@ pub struct GraphViewButtons {
     controls: GraphControls,
     column: bool,
     hides: bool,
+    hints: GraphViewHints,
     extra: Vec<GraphControlButton>,
 }
 
@@ -197,6 +207,7 @@ impl GraphViewButtons {
             controls: controls.clone(),
             column: false,
             hides: false,
+            hints: GraphViewHints::default(),
             extra: Vec::new(),
         }
     }
@@ -213,6 +224,12 @@ impl GraphViewButtons {
         self
     }
 
+    /// Longer words for the tooltips; the buttons keep their names.
+    pub fn hints(mut self, hints: GraphViewHints) -> Self {
+        self.hints = hints;
+        self
+    }
+
     /// The app's own buttons, after the zoom buttons.
     pub fn buttons(mut self, buttons: impl IntoIterator<Item = GraphControlButton>) -> Self {
         self.extra.extend(buttons);
@@ -225,15 +242,28 @@ impl RenderOnce for GraphViewButtons {
         let t = tokens(window, cx);
         let shut = self.controls.is_empty(cx);
         type Move = fn(&GraphControls, &mut App);
-        let views: [(&'static str, Icon, Move); VIEW_BUTTONS] = [
-            ("graphView.zoomIn", icons::ZOOM_IN, GraphControls::zoom_in),
-            ("graphView.zoomOut", icons::ZOOM_OUT, GraphControls::zoom_out),
-            ("graphView.fit", icons::SCAN, GraphControls::fit),
+        let hints = self.hints;
+        let views: [(&'static str, Icon, Move, Option<SharedString>); VIEW_BUTTONS] = [
+            (
+                "graphView.zoomIn",
+                icons::ZOOM_IN,
+                GraphControls::zoom_in,
+                hints.zoom_in,
+            ),
+            (
+                "graphView.zoomOut",
+                icons::ZOOM_OUT,
+                GraphControls::zoom_out,
+                hints.zoom_out,
+            ),
+            ("graphView.fit", icons::SCAN, GraphControls::fit, hints.fit),
         ];
         let views = views.into_iter().filter(|_| !(shut && self.hides));
-        let views = views.map(|(key, icon, act)| {
+        let views = views.map(|(key, icon, act, hint)| {
             let controls = self.controls.clone();
-            GraphControlButton::new(key, icon, word(cx, key))
+            let button = GraphControlButton::new(key, icon, word(cx, key));
+            hint.into_iter()
+                .fold(button, GraphControlButton::tooltip)
                 .disabled(shut)
                 .on_click(move |_, _, cx| act(&controls, cx))
         });

@@ -19,6 +19,7 @@ pub const TESTS: &[Test] = &[
     ("a sum set by the app opens Other", other_sum),
     ("a code typed whole is told once", whole_code),
     ("a code being checked stands", checked_code),
+    ("one place of a code is typed over", code_place),
 ];
 
 fn words(tags: &[&'static str]) -> Vec<SharedString> {
@@ -176,6 +177,37 @@ fn whole_code() {
     assert_eq!(play.held()[0], "5678", "a paste into a full field is a new code");
     paste(&mut play, "none");
     assert_eq!(play.held()[0], "5678", "one it does not take leaves the code");
+}
+
+fn code_place() {
+    let mut play = Play::new((400.0, 200.0), words(&["123"]), |held, _, cx| {
+        OneTimeCodeField::new("code", "Code")
+            .length(4)
+            .autofocus()
+            .value(held[0].clone())
+            .on_change(put(cx, |held: &mut Vec<SharedString>, code: &SharedString| {
+                held[0] = code.clone()
+            }))
+            .on_complete(put(cx, |held: &mut Vec<SharedString>, code: &SharedString| {
+                held.push(code.clone())
+            }))
+            .into_any_element()
+    });
+    let mut goes = |keys: &'static str, code: &str| {
+        play.stage.keys(keys);
+        assert_eq!(play.held()[0], code, "after {keys}");
+    };
+    // over the 2, and on to the 3 as it is typed
+    goes("left left 9", "193");
+    goes("8", "198");
+    goes("7", "1987");
+    // in a whole code, still told once
+    goes("home 4", "4987");
+    goes("delete", "487");
+    goes("backspace", "87");
+    goes("end 5", "875");
+    goes("cmd-a 6", "6");
+    assert_eq!(play.held(), words(&["6", "1987"]));
 }
 
 fn checked_code() {

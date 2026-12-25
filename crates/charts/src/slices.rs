@@ -159,7 +159,7 @@ pub(crate) fn slices_chart(s: &Sheet, spec: &ChartSpec, hole: bool) {
         let row = TipRow::new(
             Some(slices[index].color),
             data.categories[shown[index]].clone(),
-            format!("{} ({share:.1}%)", spec.written(Some(value))),
+            format!("{} ({})", spec.written(Some(value)), spec.share(share)),
         );
         s.tip("", vec![row]);
     }

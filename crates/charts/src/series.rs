@@ -3,7 +3,7 @@
 use gpui::Hsla;
 
 use crate::axis::{self, Layout, Plot, Scale, smooth};
-use crate::data::{Pivot, Series, extent};
+use crate::data::{Pivot, Series, extent, format_number_in};
 use crate::look::{Blur, draw_across, draw_down, lone_point, mark_corner, mark_room};
 use crate::pen::{Corner, Ground, Pos2, Stroke};
 use crate::sheet::{Sheet, TipRow};
@@ -83,7 +83,7 @@ fn scale_of(spec: &ChartSpec, spans: &[Vec<Option<(f64, f64)>>], fit: bool, heig
 /// Shares are written with one decimal and a percent sign, whatever the figures they are of.
 fn written(spec: &ChartSpec, value: f64) -> String {
     if spec.stack == Some(Stack::Percent) {
-        format!("{}%", crate::data::format_value(value, Some(1)))
+        spec.share(value)
     } else {
         spec.written(Some(value))
     }
@@ -229,7 +229,7 @@ fn ticks(spec: &ChartSpec) -> impl Fn(f64) -> String + '_ {
     let percent = spec.stack == Some(Stack::Percent);
     move |value: f64| {
         if percent {
-            format!("{value}%")
+            format!("{}%", format_number_in(value, spec.tongue()))
         } else {
             spec.tick(value, &spec.unit)
         }

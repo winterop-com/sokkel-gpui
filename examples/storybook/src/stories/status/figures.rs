@@ -35,10 +35,10 @@ fn uptime(_: &mut Window, _: &mut App) -> impl IntoElement + use<> {
         )
 }
 
-fn kpis(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+fn figures(window: &mut Window, cx: &mut App) -> KpiRow {
     let good = tokens(window, cx).color("good");
     let trend = Sparkline::new([4.0, 6.0, 5.0, 9.0, 7.0, 11.0, 8.0]).ink(good);
-    div().w_full().child(KpiRow::new([
+    KpiRow::new([
         Stat::new("open", "Open incidents", "2").note("1 critical"),
         Stat::new("requests", "Requests", "1,284").unit("/s").trend(trend),
         Stat::new("errors", "Errors", "0.4").unit("%").change("-0.2").good(true),
@@ -47,7 +47,15 @@ fn kpis(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
             .change("+12")
             .good(false),
         Stat::new("uptime", "Uptime", "99.91%").note("90 days"),
-    ]))
+    ])
+}
+
+fn kpis(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    div().w_full().child(figures(window, cx))
+}
+
+fn scrolled(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    div().w_full().child(figures(window, cx).scroll_on_phone("figures"))
 }
 
 pub fn stories() -> Vec<Story> {
@@ -65,5 +73,11 @@ pub fn stories() -> Vec<Story> {
         Story::new("KpiRow", "phone", (390.0, 360.0), |_, cx| still(cx, kpis))
             .phone()
             .light_only(),
+        Story::new("KpiRow", "phone scroll", (390.0, 120.0), |_, cx| still(cx, scrolled))
+            .phone()
+            .act("on", |stage| {
+                let at = gpui::point(px(200.0), px(60.0));
+                stage.scroll(at, gpui::point(px(-90.0), px(0.0)), Default::default());
+            }),
     ]
 }

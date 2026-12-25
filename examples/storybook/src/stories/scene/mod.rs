@@ -268,11 +268,15 @@ fn canvases() -> Vec<Story> {
         .act("dropped", |s| {
             s.activate();
             s.keys("tab escape");
+        })
+        .act("middle dragged", |s| {
+            s.drag_and_hold(at(566.0, 327.0), at(500.0, 260.0))
         }),
         Story::new("Scene canvas", "scaling", ROOM, |_, cx| {
             harbor_page(cx, Some("trawler"), |canvas| canvas.default_tool(SceneTool::Scale))
         })
-        .light_only(),
+        .light_only()
+        .act("plane dragged", |s| s.drag_and_hold(at(461.0, 245.0), at(480.0, 225.0))),
         Story::new("Scene canvas", "top view", ROOM, |_, cx| {
             harbor_page(cx, Some("trawler"), |canvas| {
                 canvas

@@ -4,9 +4,9 @@
 use std::rc::Rc;
 
 use gpui::{App, Div, ElementId, Hsla, Role, SharedString, Window, div, prelude::*, px, relative};
-use sokkel_gpui::{PaintExt, TextExt, TextRole, Tokens, Weight, col, row, tokens, word};
+use sokkel_gpui::{PaintExt, TextExt, TextRole, Tokens, Weight, col, locale, row, tokens, word};
 
-use crate::data::format_value;
+use crate::data::format_value_in;
 use crate::radial::step_at;
 use crate::{ChartStep, Format, token_color};
 
@@ -143,7 +143,7 @@ impl RenderOnce for ThresholdLegend {
         let muted = t.color("muted-foreground");
         let write = |value: f64| match &self.format {
             Some(format) => format(value),
-            None => format!("{}{}", format_value(value, self.decimals), self.unit),
+            None => format!("{}{}", format_value_in(value, self.decimals, locale(cx)), self.unit),
         };
         let ranges = bands(&self.steps, write, cx);
         let missing = self

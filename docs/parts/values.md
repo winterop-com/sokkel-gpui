@@ -13,7 +13,9 @@
 - money-choice-field: built.
 - phone-number: built. The dotted underline is drawn by the part, since gpui has none.
 - secret-field: built; how long ago the secret was set is part of the sentence, without a tooltip of the exact moment.
-- one-time-code-field: built; the caret stays after the last character, so one place cannot be typed over.
+- one-time-code-field: built. The arrows, Home and End take the caret from place to place and the character there is typed
+  over; Shift with an arrow chooses no run of them. A whole code pasted over a whole one is a new code, where the web puts
+  it in at the caret and keeps what stood before.
 - vector-field: built.
 - color-field: built, with the bare `ColorPicker`. Its placeholder, `#rrggbb`, has no message in sokkel-design.
 - swatch-picker: built; a picture rounds its own corners, as gpui clips to rectangles only.

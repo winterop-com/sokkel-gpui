@@ -69,6 +69,7 @@ impl RenderOnce for BoardChecklist {
         let bar = progress_bar(
             (self.id.clone(), "progress"),
             share,
+            t.px(4.0),
             word(cx, "boardChecklist.progress"),
             format!("{}%", (share * 100.0).round()).into(),
             paint("progress"),

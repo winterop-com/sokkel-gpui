@@ -1,7 +1,7 @@
 //! Due text (sokkel-ui `DueText`): a date toned by how near it is, passed or today, with the whole
 //! date in its tooltip.
 
-use gpui::{App, ElementId, Window, div, prelude::*, px};
+use gpui::{App, ElementId, Window, div, prelude::*};
 
 use crate::{Day, Icon, TextExt, Tooltip, Weight, icons, phrase, row, tokens, word};
 
@@ -108,11 +108,11 @@ impl RenderOnce for DueText {
             .id(self.id.clone())
             .max_w_full()
             .min_w_0()
-            .gap(px(4.0))
+            .gap(t.px(4.0))
             .tabular()
             .text_color(t.color(ink))
             .when(toned, |date| date.weight(&t, Weight::Medium))
-            .children(mark.map(|mark| mark.size(px(14.0))))
+            .children(mark.map(|mark| mark.size(t.px(14.0))))
             .child(div().min_w_0().truncate().child(said));
         match self.day {
             Some(day) => {

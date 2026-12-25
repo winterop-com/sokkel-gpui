@@ -4,9 +4,12 @@
 
 use gpui::{Hsla, transparent_black};
 use sokkel_gpui::Tokens;
+use sokkel_gpui::numbers::number_to;
 
 use crate::axis::{self, Layout, Scale, nice_ceil, nice_step};
-use crate::data::{PivotSpec, Series, as_shares, extent, format_at_most, format_number, places, quantile};
+use crate::data::{
+    PivotSpec, Series, as_shares, extent, format_number_in, format_tick_in, format_value_in, places, quantile,
+};
 use crate::kept::{kept_pivot, labels, numbers};
 use crate::legend::LegendItem;
 use crate::look::{Blur, ChartStep, SERIES_ORDER, axis_font, mark_corner, mix_oklab, token_color};
@@ -160,7 +163,7 @@ pub(crate) fn binned(spec: &ChartSpec, count_word: &str) -> (Vec<String>, Vec<(S
     let decimals = edge_decimals(bins.width);
     let write = |value: f64| match &spec.format {
         Some(format) => format(value),
-        None => format_at_most(value, decimals),
+        None => number_to(value, 0..=decimals, spec.tongue()),
     };
     let labels = (0..bins.count)
         .map(|i| {
@@ -255,7 +258,7 @@ pub(crate) fn histogram(s: &Sheet, spec: &ChartSpec) {
         let least = spec.value_step().map_or(1.0, |least| least.max(1.0));
         Scale::new(0.0, top, false, steps, (None, None), Some(least))
     };
-    let tick = |value: f64| crate::data::format_tick(value);
+    let tick = |value: f64| format_tick_in(value, spec.tongue());
     let layout = Layout::new(&labels, scale, &tick);
     let painter = &s.painter;
     let plot = axis::draw(s, &layout);
@@ -313,9 +316,9 @@ pub(crate) fn histogram(s: &Sheet, spec: &ChartSpec) {
             .filter(|(index, _)| shown(index))
             .map(|(index, (name, values))| {
                 let value = if percent {
-                    format!("{}%", fixed_one(values[i]))
+                    spec.share(tenths(values[i]))
                 } else {
-                    format_number(values[i])
+                    format_number_in(values[i], spec.tongue())
                 };
                 (spec.color_of(t, name, index), name.clone(), value)
             })
@@ -440,7 +443,11 @@ pub(crate) fn boxplot(s: &Sheet, spec: &ChartSpec) {
             (none, words.median.clone(), spec.written(Some(one.median))),
             (none, words.lower.clone(), spec.written(Some(one.lower))),
             (none, words.low.clone(), spec.written(Some(one.low))),
-            (none, words.count.clone(), format_number(one.count as f64)),
+            (
+                none,
+                words.count.clone(),
+                format_number_in(one.count as f64, spec.tongue()),
+            ),
         ];
         s.tip(&categories[index], rows.into_iter().map(TipRow::from).collect());
     }
@@ -715,17 +722,17 @@ pub(crate) fn funnel_legend(t: &Tokens, spec: &ChartSpec) -> Vec<LegendItem> {
 }
 
 /// A share as a funnel writes it: whole from 10 up and at 0, else to one decimal.
-fn share_written(share: f64) -> String {
+fn share_written(spec: &ChartSpec, share: f64) -> String {
     if share >= 10.0 || share == 0.0 {
-        format!("{}%", share.round() as i64)
+        format!("{}%", format_value_in(share, Some(0), spec.tongue()))
     } else {
-        format!("{}%", fixed_one(share))
+        spec.share(tenths(share))
     }
 }
 
-/// A figure to one decimal, halves rounded away from zero, as `toFixed(1)` writes it.
-fn fixed_one(value: f64) -> String {
-    format!("{:.1}", (value * 10.0).round() / 10.0)
+/// A figure to its tenths, halves rounded away from zero, as `toFixed(1)` rounds it.
+fn tenths(value: f64) -> f64 {
+    (value * 10.0).round() / 10.0
 }
 
 /// Stages narrowing by their figure, as the web's `funnel` kind (ECharts' funnel, sorted as given):
@@ -793,7 +800,7 @@ pub(crate) fn funnel(s: &Sheet, spec: &ChartSpec) {
         let text = format!(
             "{name}  {} \u{b7} {}",
             spec.written(Some(*value)),
-            share_written(*share)
+            share_written(spec, *share)
         );
         let face = if emphasized == Some(index) {
             Face::semibold(t, font.size)
@@ -818,7 +825,7 @@ pub(crate) fn funnel(s: &Sheet, spec: &ChartSpec) {
                 name.clone(),
                 spec.written(Some(*value)),
             ),
-            (transparent_black(), words.of_first.clone(), share_written(*share)),
+            (transparent_black(), words.of_first.clone(), share_written(spec, *share)),
         ];
         s.tip(name, rows.into_iter().map(TipRow::from).collect());
     }
@@ -1122,7 +1129,9 @@ mod tests {
         assert_eq!(categories.len(), 3);
         assert_eq!(steps[2], (52.0, 45.0, -7.0));
         assert_eq!(total, 45.0);
-        assert_eq!(share_written(8.25), "8.3%");
-        assert_eq!(share_written(42.4), "42%");
+        let spec = ChartSpec::new(Vec::new());
+        assert_eq!(share_written(&spec, 8.25), "8.3%");
+        assert_eq!(share_written(&spec, 42.4), "42%");
+        assert_eq!(share_written(&spec.locale("nb-NO"), 8.25), "8,3%");
     }
 }

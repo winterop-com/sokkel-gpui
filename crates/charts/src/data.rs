@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use sokkel_gpui::numbers::to_fixed;
+use sokkel_gpui::numbers::{compact_in, number_to};
 
 /// One named run of figures, one per category; `None` leaves a gap.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -388,64 +388,51 @@ pub fn as_shares(series: &[Series]) -> Vec<Series> {
         .collect()
 }
 
-/// A figure grouped by thousands, to `decimals` places: by default none for a whole figure or one of
-/// a hundred or more, else one.
+/// [`format_value_in`] American English.
 pub fn format_value(value: f64, decimals: Option<usize>) -> String {
+    format_value_in(value, decimals, ENGLISH)
+}
+
+/// A figure as a locale groups it, to `decimals` places: by default none for a whole figure or one
+/// of a hundred or more, else one.
+pub fn format_value_in(value: f64, decimals: Option<usize>, locale: &str) -> String {
     let places = decimals.unwrap_or(if value.abs() >= 100.0 || value.fract() == 0.0 {
         0
     } else {
         1
     });
-    let written = to_fixed(value.abs(), places);
-    let (whole, fraction) = written.split_once('.').unwrap_or((&written, ""));
-    let mut out = String::new();
-    if value < 0.0 && written.bytes().any(|c| c.is_ascii_digit() && c != b'0') {
-        out.push('-');
-    }
-    for (i, digit) in whole.chars().enumerate() {
-        if i > 0 && (whole.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    if !fraction.is_empty() {
-        out.push('.');
-        out.push_str(fraction);
-    }
-    out
+    number_to(value, places..=places, locale)
 }
 
-/// A figure written for a tooltip or a label, as the web's `formatNumber`: grouped thousands, at
-/// most two decimals.
+/// [`format_number_in`] American English.
 pub fn format_number(value: f64) -> String {
-    format_at_most(value, 2)
+    format_number_in(value, ENGLISH)
 }
 
-/// A figure grouped, with at most `decimals` decimals, as `toLocaleString` writes it.
-pub(crate) fn format_at_most(value: f64, decimals: usize) -> String {
-    let written = format_value(value, Some(decimals));
-    match written.split_once('.') {
-        Some((whole, fraction)) => {
-            let fraction = fraction.trim_end_matches('0');
-            if fraction.is_empty() {
-                whole.to_owned()
-            } else {
-                format!("{whole}.{fraction}")
-            }
-        }
-        None => written,
-    }
+/// A figure written for a tooltip or a label in a locale, as the web's `formatNumber`: grouped
+/// thousands, at most two decimals.
+pub fn format_number_in(value: f64, locale: &str) -> String {
+    number_to(value, 0..=2, locale)
 }
 
-/// A figure written for a value axis' tick, as the web's `formatTick`: short from ten up, `1.2K`
-/// for 1,200, and with up to two decimals below, so the ticks of a small range never read the same.
+/// [`format_tick_in`] American English.
 pub fn format_tick(value: f64) -> String {
+    format_tick_in(value, ENGLISH)
+}
+
+/// A figure written for a value axis' tick in a locale, as the web's `formatTick`: short from ten
+/// up, `1.2K` for 1,200, and with up to two decimals below, so the ticks of a small range never read
+/// the same.
+pub fn format_tick_in(value: f64, locale: &str) -> String {
     if value.abs() < 10.0 {
-        format_number(value)
+        format_number_in(value, locale)
     } else {
-        sokkel_gpui::numbers::compact_number(value)
+        compact_in(value, locale)
     }
 }
+
+/// The locale of what is written without the app's own.
+pub(crate) const ENGLISH: &str = "en-US";
 
 /// Whether a character is a space `String.prototype.trim` cuts.
 fn is_space(c: char) -> bool {
@@ -728,8 +715,20 @@ mod tests {
             ["1.3K", "42", "2.5"]
         );
         assert_eq!(format_number(38929.0), "38,929");
-        assert_eq!(format_number(1.005), "1");
+        assert_eq!(format_number(1.005), "1.01");
         assert_eq!(format_number(-2.5), "-2.5");
+    }
+
+    #[test]
+    fn figures_are_written_as_the_locale_writes_them() {
+        let nb = "nb-NO";
+        assert_eq!(format_number_in(38929.5, nb), "38\u{a0}929,5");
+        assert_eq!(format_value_in(2.0, Some(1), nb), "2,0");
+        assert_eq!(format_value_in(1234.56, None, nb), "1\u{a0}235");
+        assert_eq!(
+            [format_tick_in(1250.0, nb), format_tick_in(-0.05, nb)],
+            ["1,3K", "\u{2212}0,05"]
+        );
     }
 
     #[test]

@@ -9,6 +9,7 @@ use gpui::{
 };
 
 use super::shell::Home;
+use super::shortcuts::focus_nowhere;
 use super::{Shortcut, drags_window, listen};
 use crate::parts::own_width;
 use crate::widgets::surface::shift;
@@ -166,7 +167,7 @@ type Area = (FocusHandle, ScrollHandle);
 /// in it, or else the frame, or else the aside while the frame fits its room.
 fn page_keys(frame: Area, aside: Option<Area>) -> Vec<Shortcut> {
     let turn = Rc::new(move |key: &str, window: &mut Window, cx: &mut App| {
-        if window.focused(cx).is_some() && !frame.0.contains_focused(window, cx) {
+        if !focus_nowhere(window, cx) && !frame.0.contains_focused(window, cx) {
             return;
         }
         let inside = aside.iter().filter(|aside| aside.0.contains_focused(window, cx));
@@ -187,7 +188,7 @@ fn page_keys(frame: Area, aside: Option<Area>) -> Vec<Shortcut> {
     ["pageup", "pagedown", "home", "end"]
         .map(|key| {
             let turn = turn.clone();
-            Shortcut::new(key, move |window, cx| turn(key, window, cx))
+            Shortcut::new(key, move |window, cx| turn(key, window, cx)).repeats()
         })
         .into()
 }

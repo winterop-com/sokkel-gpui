@@ -2,10 +2,14 @@
 //! quiet in a field and under a dialog unless a binding says otherwise. Space and Enter are left to
 //! the button that has the focus.
 
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{App, ElementId, Global, Keystroke, SharedString, Subscription, Task, Window, div, prelude::*, px};
+use gpui::{
+    App, ElementId, FocusHandle, Global, KeyDownEvent, Keystroke, SharedString, Subscription, Task, WeakFocusHandle,
+    Window, WindowId, div, prelude::*, px,
+};
 
 use crate::widgets::dialog::{Act, Close};
 use crate::{Dialog, DialogClose, Paint, PaintExt, TextExt, TextRole, Tokens, dialogs_open, row, tokens, word};
@@ -111,6 +115,7 @@ pub struct Shortcut {
     group: Option<SharedString>,
     in_fields: bool,
     in_dialogs: bool,
+    repeats: bool,
     act: Act,
 }
 
@@ -124,6 +129,7 @@ impl Shortcut {
             group: None,
             in_fields: false,
             in_dialogs: false,
+            repeats: false,
             act: Rc::new(act),
         }
     }
@@ -151,11 +157,76 @@ impl Shortcut {
         self.in_dialogs = true;
         self
     }
+
+    /// Done again and again while its key is held, as a step through a list is. Any other is done
+    /// once for a press, however long.
+    pub fn repeats(mut self) -> Self {
+        self.repeats = true;
+        self
+    }
+}
+
+/// Whether the key heard now is one held down. gpui tells the part that has the focus, and the
+/// parts around it, but nobody who listens to a whole window, so the page notes it for them.
+#[derive(Default)]
+struct HeldKey {
+    held: Cell<bool>,
+    /// What each window gives the focus to where nothing has it: gpui tells nobody then.
+    rests: RefCell<Vec<(WindowId, WeakFocusHandle)>>,
+}
+
+impl Global for HeldKey {}
+
+pub(crate) fn init_keys(cx: &mut App) {
+    cx.set_global(HeldKey::default());
+    // before anyone is told of the key, so none is taken for the one before
+    cx.intercept_keystrokes(|_, _, cx| cx.global::<HeldKey>().held.set(false))
+        .detach();
+}
+
+/// Notes the keys held in a window's page; `rest` has the focus while a key is down that was pressed
+/// with the focus nowhere.
+pub(crate) fn note_held(page: gpui::Div, rest: &FocusHandle, window: &Window, cx: &App) -> gpui::Div {
+    let own = window.window_handle().window_id();
+    let mut rests = cx.global::<HeldKey>().rests.borrow_mut();
+    rests.retain(|(window, handle)| *window != own && handle.upgrade().is_some());
+    rests.push((own, rest.downgrade()));
+    let own = rest.clone();
+    page.capture_key_down(|event: &KeyDownEvent, _, cx| cx.global::<HeldKey>().held.set(event.is_held))
+        .capture_key_up(move |_, window, cx| {
+            if own.is_focused(window) {
+                window.blur(cx);
+            }
+        })
+        .child(div().absolute().track_focus(rest))
+}
+
+/// The page's own handle in this window.
+fn rest(window: &Window, cx: &App) -> Option<FocusHandle> {
+    let own = window.window_handle().window_id();
+    let rests = cx.global::<HeldKey>().rests.borrow();
+    let rest = rests.iter().find(|(window, _)| *window == own);
+    rest.and_then(|(_, handle)| handle.upgrade())
+}
+
+/// Whether nothing in the window has the focus, a key held down or not.
+pub(super) fn focus_nowhere(window: &Window, cx: &App) -> bool {
+    window
+        .focused(cx)
+        .is_none_or(|focused| rest(window, cx).is_some_and(|rest| rest == focused))
+}
+
+/// Gives the focus to the page where nothing has it, until the key is let go, so its next press is
+/// known as one held.
+fn rest_focus(window: &mut Window, cx: &mut App) {
+    if let Some(rest) = rest(window, cx).filter(|_| window.focused(cx).is_none()) {
+        window.focus(&rest, cx);
+    }
 }
 
 /// Every labelled binding a window listens for, for the shortcuts dialog.
 #[derive(Default)]
-struct Bound(Vec<(gpui::WindowId, gpui::EntityId, Vec<Shortcut>)>);
+struct Bound(Vec<(WindowId, gpui::EntityId, Vec<Shortcut>)>);
 
 impl Global for Bound {}
 
@@ -205,16 +276,14 @@ pub fn listen(id: impl Into<ElementId>, shortcuts: Vec<Shortcut>, window: &mut W
                 // a slider has no press of its own
                 let pressed = presses && !within("Slider") && window.focused(cx).is_some_and(|own| own.tab_stop);
                 let typing = within("Input") || pressed;
+                let held = cx.global::<HeldKey>().held.get();
                 let weak = weak.clone();
                 window.defer(cx, move |window, cx| {
-                    let Some(act) = weak
-                        .update(cx, |listener, cx| listener.hear(stroke, typing, window, cx))
-                        .ok()
-                        .flatten()
-                    else {
-                        return;
-                    };
-                    act(window, cx);
+                    let act = weak.update(cx, |listener, cx| listener.hear(stroke, held, typing, window, cx));
+                    if let Some(act) = act.ok().flatten() {
+                        act(window, cx);
+                    }
+                    rest_focus(window, cx);
                 });
             }),
         }
@@ -229,7 +298,18 @@ pub fn listen(id: impl Into<ElementId>, shortcuts: Vec<Shortcut>, window: &mut W
 }
 
 impl Listener {
-    fn hear(&mut self, stroke: Keystroke, typing: bool, window: &Window, cx: &mut gpui::Context<Self>) -> Option<Act> {
+    fn hear(
+        &mut self,
+        stroke: Keystroke,
+        held: bool,
+        typing: bool,
+        window: &Window,
+        cx: &mut gpui::Context<Self>,
+    ) -> Option<Act> {
+        // the first press of a sequence, held, is not its second
+        if held && !self.heard.is_empty() {
+            return None;
+        }
         let mac = cx.platform_info().is_mac();
         // it ends a sequence, and is a key of its own where none is waited for
         if stroke.key == "escape" && !self.heard.is_empty() {
@@ -241,7 +321,7 @@ impl Listener {
         let open: Vec<&Shortcut> = self
             .shortcuts
             .iter()
-            .filter(|s| (s.in_fields || !typing) && (s.in_dialogs || !under))
+            .filter(|s| (s.in_fields || !typing) && (s.in_dialogs || !under) && (s.repeats || !held))
             .collect();
         let starts = |shortcut: &Shortcut, heard: &[Keystroke]| {
             heard.len() <= shortcut.keys.len()

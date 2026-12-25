@@ -70,7 +70,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `ChipBar` | `ChipBar` | Its arrows page at once, where the web scrolls smoothly. |
 | `UptimeBar`, `format_uptime`, `overall_uptime` | `UptimeBar`, `formatUptime`, `overallUptime` | |
 | `DateTimeField` | `DateTimeField` | Its value is the wall clock's words, `2026-11-18T09:00`, with `:30` after them once it takes `seconds`; the list of times is without them; `instant` takes and gives a moment in a zone. |
-| `KpiRow` | `KpiRow` | In `sokkel-gpui-charts`. On a phone it always stands in rows; the web can have it scroll sideways instead. |
+| `KpiRow` | `KpiRow` | In `sokkel-gpui-charts`. `scroll_on_phone` has it scroll sideways on a phone, the web's `phone="scroll"`. |
 | `MessageRow` | `MessageRow` | `DragData::ids` carries a whole selection. |
 | `StarButton` | `StarButton` | |
 | `SelectionBar` | `SelectionBar` | |
@@ -79,7 +79,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `ImageLightbox` | `ImageLightbox` | |
 | `AddressInput` | `AddressInput` | |
 | `InlineField` | `InlineField` | The app gives the control's focus handle, which a press on the label goes to. |
-| `FileField` | `FileField` | Small, unless told to be a `zone`, which takes a `description` and its types as they are said (`kinds`); with room for one file, one brought takes the place of the one held. It takes no photo. The app holds the files: `on_add` tells of those within the limits. |
+| `FileField` | `FileField` | Small, unless told to be a `zone`, which takes a `description` and its types as they are said (`kinds`); with room for one file, one brought takes the place of the one held. It takes no photo: gpui reaches no camera, and a desktop has no picker that does. The app holds the files: `on_add` tells of those within the limits. |
 | `FileList`, `order_files` | `FileList`, `sortFiles` | A list only, without the grid of icons. A row of more than a file is a type of the app's that is `Filed`. |
 | `ImageAnnotations` | `ImageAnnotations` | |
 | `LoadingBar` | `LoadingBar` | |

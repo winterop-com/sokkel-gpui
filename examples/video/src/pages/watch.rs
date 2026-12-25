@@ -267,10 +267,10 @@ fn keys(video: &'static Video, hand: &Hand) -> Vec<Shortcut> {
     let named = [
         key("k", "Play or pause".into(), |app, cx| app.toggle_play(cx)),
         key("space", "Play or pause".into(), |app, cx| app.toggle_play(cx)),
-        key("j", "Back 10 seconds".into(), |app, _| app.seek_by(-10.0)),
-        key("l", "Forward 10 seconds".into(), |app, _| app.seek_by(10.0)),
-        key("left", "Back 5 seconds".into(), |app, _| app.seek_by(-5.0)),
-        key("right", "Forward 5 seconds".into(), |app, _| app.seek_by(5.0)),
+        key("j", "Back 10 seconds".into(), |app, _| app.seek_by(-10.0)).repeats(),
+        key("l", "Forward 10 seconds".into(), |app, _| app.seek_by(10.0)).repeats(),
+        key("left", "Back 5 seconds".into(), |app, _| app.seek_by(-5.0)).repeats(),
+        key("right", "Forward 5 seconds".into(), |app, _| app.seek_by(5.0)).repeats(),
         key("m", "Mute".into(), |app, _| app.muted = !app.muted),
         key("f", "Full screen".into(), |app, _| {
             if let Some(playing) = &mut app.playing {

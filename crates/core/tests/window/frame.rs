@@ -44,6 +44,7 @@ pub const TESTS: &[Test] = &[
     ("a kiosk's keys work once its button is gone", kiosk_focus),
     ("a kiosk sized to the room grows with the window", kiosk_room),
     ("a key bound alone, beside a button's own", bound_keys),
+    ("a key held down", a_held_key),
 ];
 
 fn told_as_it_happens() {
@@ -732,7 +733,8 @@ fn bound_keys() {
             let said = say::<()>(cx, keys);
             Shortcut::new(keys, move |window, cx| said(&(), window, cx))
         };
-        let keys = ["space", "escape", "g d"].map(bind).to_vec();
+        let mut keys = ["space", "escape", "g d"].map(bind).to_vec();
+        keys.push(bind("j").repeats());
         listen("keys", keys, window, cx);
         Button::new("save", "Save")
             .on_click(say(cx, "saved"))
@@ -748,4 +750,34 @@ fn bound_keys() {
     assert_eq!(play.held(), ["space", "escape", "saved"]);
     play.stage.keys("escape");
     assert_eq!(play.held().len(), 4);
+}
+
+fn a_held_key() {
+    let mut play = Play::new((400.0, 300.0), Log::new(), |_, window, cx| {
+        let bind = |keys: &'static str| {
+            let said = say::<()>(cx, keys);
+            Shortcut::new(keys, move |window, cx| said(&(), window, cx))
+        };
+        let keys = vec![bind("space"), bind("j").repeats(), bind("g g")];
+        listen("keys", keys, window, cx);
+        Button::new("save", "Save").into_any_element()
+    });
+    // once for a press, with the focus nowhere yet and after it
+    play.stage.hold_key("space", 3);
+    assert_eq!(play.held(), ["space"]);
+    play.stage.hold_key("space", 3);
+    play.stage.hold_key("j", 2);
+    assert_eq!(play.held(), ["space", "space", "j", "j", "j"]);
+    // a sequence's first press, held, is not its second
+    play.stage.hold_key("g", 3);
+    assert_eq!(play.held().len(), 5);
+    play.stage.keys("g");
+    assert_eq!(play.held().last(), Some(&"g g".to_owned()));
+    // with the key let go the focus is nowhere again, and Tab starts at the first control
+    assert!(play.stage.update(|window, cx| window.focused(cx).is_none()));
+    play.stage.keys("tab");
+    assert!(
+        play.stage
+            .update(|window, cx| window.focused(cx).is_some_and(|own| own.tab_stop))
+    );
 }

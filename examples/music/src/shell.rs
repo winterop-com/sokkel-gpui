@@ -342,6 +342,7 @@ impl Music {
                 let shortcut = Shortcut::new(keys, act.of(hand)).label(label).group("Playback");
                 match act {
                     Act::Fullscreen | Act::Lyrics => shortcut.in_dialogs(),
+                    Act::Skip(_) | Act::Louder | Act::Quieter => shortcut.repeats(),
                     _ => shortcut,
                 }
             })

@@ -13,6 +13,9 @@ An example is a package under `examples/`, ported from sokkel-ui's folder of the
 | `tests/web.rs` | Where the app has data or rules of its own: they are held against what the web's modules gave, kept in `tests/web/`. |
 | `docs/parity/<name>.md` | What differs from the web's, and why. |
 
+The data of dataviz, dhis2, fhir, models, music and scene-editor is made by `bun scripts/web.ts <name> --from <a checkout of
+sokkel-ui>`: alone it says whether the file is still what the web gives, and with `--write` it keeps what it gives now.
+
 The workspace, `make app NAME=<name>` and `make snap` find it by its folder; `make snap NAME=<name>` builds and takes
 its pictures alone.
 

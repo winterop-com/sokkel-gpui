@@ -12,8 +12,8 @@ use std::time::Duration;
 pub use held::{Held, Test, run, stage};
 
 use gpui::{
-    AnyView, AnyWindowHandle, App, AssetSource, Bounds, ExternalPaths, FileDropEvent, HeadlessAppContext, KeyUpEvent,
-    Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput,
+    AnyView, AnyWindowHandle, App, AssetSource, Bounds, ExternalPaths, FileDropEvent, HeadlessAppContext, KeyDownEvent,
+    KeyUpEvent, Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput,
     PlatformTextSystem, Point, ScrollDelta, ScrollEvent, TouchEvent, TouchPhase, Window, point, px, size,
 };
 use gpui_base::ScrollbarMotion;
@@ -353,6 +353,21 @@ impl Stage {
                 .unwrap_or_else(|| panic!("not a keystroke: {key}"));
             self.stroke(keystroke);
         }
+    }
+
+    /// A key pressed and held until it has come `again` times more.
+    pub fn hold_key(&mut self, key: &'static str, again: usize) {
+        let keystroke = Keystroke::parse(key)
+            .ok()
+            .unwrap_or_else(|| panic!("not a keystroke: {key}"));
+        for nth in 0..=again {
+            self.send(PlatformInput::KeyDown(KeyDownEvent {
+                keystroke: keystroke.clone(),
+                is_held: nth > 0,
+                prefer_character_input: false,
+            }));
+        }
+        self.send(PlatformInput::KeyUp(KeyUpEvent { keystroke }));
     }
 
     /// Text typed into whatever has the focus.

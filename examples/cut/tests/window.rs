@@ -378,7 +378,8 @@ fn the_inspector_changes_the_clip_chosen() {
 
 fn the_playhead_plays_by_the_clock() {
     let mut room = Room::at("p/harbor");
-    room.stage.keys("space");
+    // once for a press, however long
+    room.stage.hold_key("space", 3);
     room.wait(1_500);
     assert!((room.playhead() - 1.5).abs() < 1e-6, "{}", room.playhead());
     room.stage.keys("l");

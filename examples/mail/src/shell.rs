@@ -144,10 +144,11 @@ impl Mail {
         };
         let list = "Conversations";
         keys.extend([
-            key("j", "Open the next conversation", list, |app, _, cx| app.step(1, cx)),
+            key("j", "Open the next conversation", list, |app, _, cx| app.step(1, cx)).repeats(),
             key("k", "Open the previous conversation", list, |app, _, cx| {
                 app.step(-1, cx)
-            }),
+            })
+            .repeats(),
             key("u", "Back to the list", list, |app, _, _| app.open(None)),
         ]);
         if self.open_thread().is_some() {

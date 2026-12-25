@@ -17,6 +17,10 @@ use crate::{
 pub const TESTS: &[Test] = &[
     ("the window's key closes the one in front", window_closed_by_key),
     ("a window that asks before it closes stays", window_asks_first),
+    (
+        "the stage goes back from a window that closes itself",
+        window_closes_itself,
+    ),
     ("a screen reader is told as it happens", told_as_it_happens),
     ("Enter runs the best match", best_match),
     ("a result the palette finds is opened as the search's is", found_result),
@@ -616,6 +620,37 @@ fn window_asks_first() {
     assert!(play.stage.has("Second"), "{:?}", play.stage.names());
     play.stage.keys(close);
     assert!(play.stage.has("First"), "{:?}", play.stage.names());
+}
+
+/// Whichever drawing it closes at, the stage's last one included.
+fn window_closes_itself() {
+    for left in 1..=4 {
+        let mut play = Play::new((400.0, 300.0), (), |_, _, _| {
+            Button::new("first", "First").into_any_element()
+        });
+        play.stage.update(|_, cx| {
+            desktop::start("Tidevann", cx);
+            desktop::open_window("Tidevann", cx, move |_, cx| cx.new(|_| Brief(left)));
+        });
+        if play.stage.update(|_, cx| cx.windows().len()) > 1 {
+            play.stage.other_window();
+        }
+        assert!(play.stage.has("First"), "{left}: {:?}", play.stage.names());
+        play.stage.update(|_, _| {});
+    }
+}
+
+/// Closes its window once it has been drawn so many times.
+struct Brief(usize);
+
+impl Render for Brief {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.0 = self.0.saturating_sub(1);
+        if self.0 == 0 {
+            window.defer(cx, |window, _| window.remove_window());
+        }
+        Button::new("brief", "Brief")
+    }
 }
 
 struct Second;

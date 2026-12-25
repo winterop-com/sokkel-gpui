@@ -273,6 +273,8 @@ pub struct CheckResponse {
     pub latency: Option<Duration>,
     /// Why no answer came: a refused connection, a name that did not resolve, a timeout.
     pub error: Option<SharedString>,
+    /// How many more requests the server takes for now, where its `X-RateLimit-Remaining` says.
+    pub remaining: Option<u32>,
 }
 
 /// How a server stands, from the best to the worst; what is not known yet stands between.

@@ -36,7 +36,10 @@ its pictures alone.
 ## Rules
 
 - Public parts only. What a part lacks goes into the library, with a story or a test.
-- Read the clock by `now(cx)` and `today(cx)`: a picture holds both still. Nothing goes to the network.
+- Read the clock by `now(cx)` and `today(cx)`: a picture holds both still.
+- Nothing goes to the network, but for a live source a person has chosen in the settings: such an app takes the shared
+  crate's feature `http` and gives `http::client()` as `Demo::http_client`, which only a window asks for. A test
+  answers with a client of its own.
 - 12 to 20 pictures, each showing something new: `shot(name, path)`, then `.dark()`, `.phone()`, `.tall(height)` and
   `.act(..)`, which presses and types as a person would. `saved(stage)` waits for the status line.
 - Look at each picture beside the web's before `make snap NAME=<name> UPDATE=1`.

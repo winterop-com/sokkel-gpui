@@ -96,7 +96,7 @@ impl SimServer {
             body: json.as_ref().map(ToString::to_string),
             json,
             latency: Some(Duration::from_millis(latency as u64)),
-            error: None,
+            ..CheckResponse::default()
         }
     }
 }

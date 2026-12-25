@@ -1,7 +1,7 @@
 use gpui::{AnyView, App, Context, Render, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{
-    Button, DialogClose, NoAccess, Setting, SettingRow, SettingsDialog, SettingsGroup, SettingsSection, Side, Switch,
-    TextExt, TextRole, Tour, TourStep, col, desktop, icons, row, tokens, tour_target,
+    Button, DialogClose, LinkedText, NoAccess, Setting, SettingRow, SettingsDialog, SettingsGroup, SettingsSection,
+    Side, Switch, TextExt, TextLinkVariant, TextRole, Tour, TourStep, col, desktop, icons, row, tokens, tour_target,
 };
 
 use crate::{Story, page, still};
@@ -189,6 +189,22 @@ fn narrow_row(_: &mut Window, _: &mut App) -> impl IntoElement + use<> {
     )
 }
 
+/// A note that is a sentence with links: whose data a setting shows, and under which license.
+fn linked_note(_: &mut Window, _: &mut App) -> impl IntoElement + use<> {
+    let note = LinkedText::new("attribution")
+        .text("Tides from ")
+        .link_as(TextLinkVariant::Inline, "Larkspur Pilots", |_, _, _| {})
+        .text(", under the ")
+        .link_as(TextLinkVariant::Inline, "Harbor Data License", |_, _, _| {})
+        .text(".");
+    col().p(px(16.0)).child(
+        SettingRow::new("tides", "Tides from")
+            .description(SharedString::from("Where the tide tables are read."))
+            .control(Button::new("source", "Larkspur").outline().on_click(|_, _, _| {}))
+            .note_element(note.into_any_element()),
+    )
+}
+
 pub fn stories() -> Vec<Story> {
     vec![
         Story::new("settings dialog", "", (1000.0, 640.0), settings)
@@ -204,6 +220,9 @@ pub fn stories() -> Vec<Story> {
             still(cx, narrow_row)
         })
         .light_only(),
+        Story::new("settings dialog", "linked note", (400.0, 220.0), |_, cx| {
+            still(cx, linked_note)
+        }),
         Story::new("tour", "", (760.0, 460.0), |_, cx| {
             cx.new(|_| Toured { open: true }).into()
         })

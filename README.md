@@ -55,6 +55,7 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 - [chat](examples/chat): a team's channels, threads and calls
 - [dashboard](examples/dashboard): live dashboards to arrange
 - [departures](examples/departures): a station's departure board, and the screen on its wall
+- [flights](examples/flights): aircraft on a map, followed and played back
 - [mail](examples/mail): a mailbox
 - [metrics](examples/metrics): live dashboards of time series, a panel editor and alerts
 - [network](examples/network): a machine's connections, on a map and over time

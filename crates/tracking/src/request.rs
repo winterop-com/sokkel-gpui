@@ -26,6 +26,9 @@ pub struct FeedRequest {
 }
 
 impl FeedRequest {
+    /// The error of an answer that took longer than the request's patience.
+    pub const LATE: &str = "No answer came in time.";
+
     pub fn new(address: impl Into<SharedString>) -> Self {
         let name = concat!("sokkel-gpui-tracking/", env!("CARGO_PKG_VERSION"));
         Self {
@@ -76,18 +79,19 @@ impl FeedRequest {
         let asked = self.asked(client);
         let late = async {
             late.await;
-            Err(anyhow!("No answer came in time."))
+            Err(anyhow!(Self::LATE))
         };
         let answer = futures_lite::future::or(asked, late).await;
         let latency = Some(from.elapsed());
         match answer {
-            Ok((status, body)) => CheckResponse {
+            Ok((status, remaining, body)) => CheckResponse {
                 at,
                 status: Some(status),
                 json: serde_json::from_str(&body).ok(),
                 body: Some(body),
                 latency,
                 error: None,
+                remaining,
             },
             Err(error) => CheckResponse {
                 at,
@@ -98,7 +102,7 @@ impl FeedRequest {
         }
     }
 
-    async fn asked(&self, client: Arc<dyn HttpClient>) -> Result<(u16, String)> {
+    async fn asked(&self, client: Arc<dyn HttpClient>) -> Result<(u16, Option<u32>, String)> {
         let method = if self.head { Method::HEAD } else { Method::GET };
         let mut request = Request::builder().method(method).uri(self.address.as_ref());
         for (name, value) in &self.headers {
@@ -106,10 +110,13 @@ impl FeedRequest {
         }
         let mut response = client.send(request.body(AsyncBody::empty())?).await?;
         let status = response.status().as_u16();
+        // one service may keep several limits, the nearest first
+        let left = response.headers().get("X-RateLimit-Remaining");
+        let left = left.and_then(|left| left.to_str().ok()?.split(',').next()?.trim().parse().ok());
         let mut bytes = Vec::new();
         response.body_mut().take(MOST + 1).read_to_end(&mut bytes).await?;
         ensure!(bytes.len() as u64 <= MOST, "The answer is too large.");
-        Ok((status, String::from_utf8_lossy(&bytes).into_owned()))
+        Ok((status, left, String::from_utf8_lossy(&bytes).into_owned()))
     }
 }
 
@@ -158,6 +165,9 @@ mod tests {
                     "/refused" => Err(anyhow!("no route for url (https://feed.example/refused?key=abc)")),
                     "/silent" => futures_lite::future::pending().await,
                     "/down" => Ok(Response::builder().status(503).body("busy".to_owned().into())?),
+                    "/limited" => Ok(Response::builder()
+                        .header("x-ratelimit-remaining", "412, 9000")
+                        .body("{}".to_owned().into())?),
                     _ => Ok(Response::builder().body(r#"{"now": 1}"#.to_owned().into())?),
                 }
             })
@@ -182,6 +192,9 @@ mod tests {
         assert!(answer.latency.is_some());
         let name = concat!("sokkel-gpui-tracking/", env!("CARGO_PKG_VERSION"));
         assert_eq!(asked, [format!("GET user-agent={name}")], "and it says nothing else");
+        assert_eq!(answer.remaining, None);
+        let (answer, _) = ask(FeedRequest::new("https://feed.example/limited"));
+        assert_eq!(answer.remaining, Some(412));
         let (answer, _) = ask(FeedRequest::new("https://feed.example/down"));
         assert_eq!((answer.status, answer.body.as_deref()), (Some(503), Some("busy")));
     }
@@ -194,7 +207,7 @@ mod tests {
             (None, Some("no route for url (address)"))
         );
         let (answer, _) = ask(FeedRequest::new("https://feed.example/silent"));
-        assert_eq!(answer.error.as_deref(), Some("No answer came in time."));
+        assert_eq!(answer.error.as_deref(), Some(FeedRequest::LATE));
         let (answer, _) = ask(FeedRequest::new("not an address at all"));
         assert!(answer.error.is_some());
     }

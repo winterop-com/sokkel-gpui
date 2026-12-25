@@ -1,0 +1,32 @@
+[package]
+name = "flights"
+description = "The Flight watch example: aircraft on a map, listed, followed and played back, as a native app."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sokkel-gpui.workspace = true
+sokkel-gpui-maps.workspace = true
+sokkel-gpui-media.workspace = true
+sokkel-gpui-tracking = { path = "../../crates/tracking", features = ["http"] }
+tidevann-shared = { workspace = true, features = ["http"] }
+gpui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+sokkel-gpui-testkit.workspace = true
+tidevann-shared = { workspace = true, features = ["http", "shots"] }
+
+[[test]]
+name = "snapshots"
+harness = false
+
+[[test]]
+name = "window"
+harness = false

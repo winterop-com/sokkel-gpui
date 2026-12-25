@@ -132,20 +132,28 @@ impl<R: 'static> View<R> {
             Mode::Grid(per) => per,
             _ => 1,
         };
-        let line = reveal.and_then(|key| match layout.mode {
+        let line = reveal.as_ref().and_then(|key| match layout.mode {
             Mode::Grid(per) => self
                 .flat
                 .iter()
-                .position(|e| self.keys[e.row] == key)
+                .position(|e| self.keys[e.row] == *key)
                 .map(|at| at / per),
             _ => self
                 .lines
                 .iter()
-                .position(|line| matches!(line, Line::Row(entry) if self.keys[entry.row] == key)),
+                .position(|line| matches!(line, Line::Row(entry) if self.keys[entry.row] == *key)),
         });
+        let sought = self.state.update(cx, |state, _| state.sought.take());
         if line.is_some() {
             // until its row is among the lines, it waits
             self.state.update(cx, |state, _| state.reveal = None);
+            let state = self.state.clone();
+            window.defer(cx, move |_, cx| {
+                state.update(cx, |state, cx| {
+                    state.sought = reveal;
+                    cx.notify();
+                });
+            });
         }
         let (heights, measured) = self.heights(&layout, cx);
         let cards = matches!(layout.mode, Mode::Cards | Mode::Grid(_));
@@ -167,10 +175,14 @@ impl<R: 'static> View<R> {
             let (view, stacked) = (self.clone(), layout.mode != Mode::Columns);
             rows = rows.measured(move |nth, height, window, cx| {
                 let key = view.line_key(&view.lines[nth], stacked);
-                let state = view.state.clone();
+                let (state, sought) = (view.state.clone(), sought.clone());
                 window.defer(cx, move |_, cx| {
                     state.update(cx, |state, cx| {
                         state.heights.insert(key, height);
+                        if state.reveal.is_none() {
+                            // it was scrolled to by heights that were guessed
+                            state.reveal = sought;
+                        }
                         cx.notify();
                     });
                 });

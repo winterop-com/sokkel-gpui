@@ -1,10 +1,12 @@
 //! The colors overlays on a map are drawn in.
 
 use gpui::Hsla;
+use serde::{Deserialize, Serialize};
 use sokkel_gpui::{Tokens, TrackAffiliation};
 
 /// Whose an overlay is: a side's, as a track's affiliation is drawn; the app's own; or nobody's.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum MapTone {
     Friend,
     Hostile,

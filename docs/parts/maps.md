@@ -24,7 +24,7 @@ ones the map tells have an east past 180.
 | map-compass | Built (`MapCompass`). |
 | map-coordinates | Built (`MapCoordinates`). |
 | map-follow | Built (`MapFollow`). `on_release` is told once, by the drag or the press that let go. |
-| map-go-to | Built (`MapGoTo`). |
+| map-go-to | Built (`MapGoTo`). `placeholder` and `invalid` say what an app that `parse`s another reference system takes. |
 | map-layer-toggle | Built (`MapLayerToggle`). |
 | map-note | Built (`MapNote`). |
 | map-ruler | Built (`MapRuler`). |

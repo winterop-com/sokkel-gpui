@@ -3,11 +3,11 @@ use std::rc::Rc;
 
 use gpui::{IntoElement, SharedString, div, point, prelude::*, px};
 use sokkel_gpui::{
-    Agenda, ApiLink, Appearance, Asset, AssetGrid, Board, BoardCard, BoardColumn, BoardMove, CalendarEvent, CellEditor,
-    Column, Day, DragData, FileKind, ItemCard, Motion, Moved, Reference, ReferenceField, RepeatedGroup, RowAction,
-    RunTimeline, SavedCell, SearchSource, SortableGrid, SortableItem, Table, TableGroup, TablePage, TableView,
-    TaskAction, TaskCard, TaskState, TimelineLane, TimelineRun, TimelineShift, Tree, TreeNode, WeekStart, Zone, col,
-    drop_place, probe, row as gpui_row, scroll_area,
+    Agenda, ApiLink, Appearance, Asset, AssetGrid, Board, BoardCard, BoardColumn, BoardMove, CalendarEvent,
+    Cell as TableCell, CellEditor, Column, Day, DragData, FileKind, ItemCard, Motion, Moved, Reference, ReferenceField,
+    RepeatedGroup, RowAction, RunTimeline, SavedCell, SearchSource, SortableGrid, SortableItem, Table, TableGroup,
+    TablePage, TableView, TaskAction, TaskCard, TaskState, TimelineLane, TimelineRun, TimelineShift, Tree, TreeNode,
+    WeekStart, Zone, col, drop_place, probe, row as gpui_row, scroll_area,
 };
 use sokkel_gpui_testkit::Stage;
 
@@ -51,6 +51,10 @@ pub const TESTS: &[Test] = &[
     (
         "table: a row revealed opens and has the keys",
         a_row_revealed_opens_and_has_the_keys,
+    ),
+    (
+        "table: a tall row revealed is all in view",
+        a_tall_row_revealed_is_all_in_view,
     ),
     ("table: a menu without its button", a_menu_without_its_button),
     ("table: children that did not come", children_that_did_not_come),
@@ -468,6 +472,26 @@ fn a_row_revealed_opens_and_has_the_keys() {
     assert!(
         stage.has("all of c") && !stage.has("all of b"),
         "the keys go on from it"
+    );
+}
+
+fn a_tall_row_revealed_is_all_in_view() {
+    let (mut stage, view) = stage(None, |reveal: &Option<SharedString>, _, _| {
+        let keys: Vec<&'static str> = "abcdefghijklmnopqrstuvwxyz"
+            .split("")
+            .filter(|key| !key.is_empty())
+            .collect();
+        let tall = Column::drawn("name", "Name", |key: &&'static str, _, _| {
+            TableCell::element(div().relative().h(px(90.0)).child(probe(format!("all of {key}"))))
+        });
+        let table = table("jobs", &keys, vec![tall]).auto_rows().reveal(reveal.clone());
+        div().relative().h(px(300.0)).child(probe("room")).child(table)
+    });
+    put(&mut stage, &view, Some("t".into()));
+    let (room, row) = (stage.find("room"), stage.find("all of t"));
+    assert!(
+        row.top() >= room.top() && row.bottom() <= room.bottom(),
+        "{row:?} in {room:?}"
     );
 }
 

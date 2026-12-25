@@ -3,6 +3,7 @@
 use std::rc::Rc;
 
 use gpui::{App, Bounds, Hsla, Pixels, Point, SharedString, Window, point, px};
+use serde::{Deserialize, Serialize};
 use sokkel_gpui::{TextRole, TextSpec, Tokens};
 
 use crate::geodesy::{joined_bounds, shape_bounds, unbroken, wrap_longitude};
@@ -11,7 +12,8 @@ use crate::tone::ToneColors;
 use crate::{Drawn, LabelRank, MapBounds, MapFrame, MapHit, MapPart, MapStop, MapTone, Position};
 
 /// How a zone's inside is drawn: a light wash of its tone, diagonal lines in it, or nothing.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum ZoneFill {
     #[default]
     Solid,
@@ -20,7 +22,8 @@ pub enum ZoneFill {
 }
 
 /// How a zone's edge is drawn: a line, or a dashed line.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum ZoneEdge {
     #[default]
     Solid,
@@ -516,6 +519,17 @@ mod tests {
 
     fn at(x: f32, y: f32) -> Point<Pixels> {
         point(px(x), px(y))
+    }
+
+    #[test]
+    fn a_zones_look_is_kept_by_the_webs_names() {
+        let look = (MapTone::Hostile, ZoneFill::Hatched, ZoneEdge::Dashed);
+        let kept = serde_json::to_string(&look).expect("written");
+        assert_eq!(kept, r#"["hostile","hatched","dashed"]"#);
+        assert_eq!(
+            serde_json::from_str::<(MapTone, ZoneFill, ZoneEdge)>(&kept).ok(),
+            Some(look)
+        );
     }
 
     #[test]

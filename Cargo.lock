@@ -2349,6 +2349,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "harbor"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "serde",
+ "sokkel-gpui",
+ "sokkel-gpui-maps",
+ "sokkel-gpui-media",
+ "sokkel-gpui-testkit",
+ "sokkel-gpui-tracking",
+ "tidevann-shared",
+]
+
+[[package]]
 name = "harfrust"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5572,6 +5586,7 @@ dependencies = [
  "gpui",
  "image",
  "log",
+ "serde",
  "serde_json",
  "smallvec",
  "smol",

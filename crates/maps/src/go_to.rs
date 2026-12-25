@@ -19,6 +19,8 @@ pub struct MapGoTo {
     corner: MapCorner,
     zoom: f64,
     parse: Parse,
+    placeholder: Option<SharedString>,
+    invalid: Option<SharedString>,
     go: Option<Heard<Position>>,
 }
 
@@ -34,6 +36,8 @@ impl MapGoTo {
             corner: MapCorner::TopLeft,
             zoom: 10.0,
             parse: Rc::new(parse_coordinates),
+            placeholder: None,
+            invalid: None,
             go: None,
         }
     }
@@ -52,6 +56,18 @@ impl MapGoTo {
     /// Reads what is typed in place of latitude and longitude, for another reference system.
     pub fn parse(mut self, parse: impl Fn(&str) -> Option<Position> + 'static) -> Self {
         self.parse = Rc::new(parse);
+        self
+    }
+
+    /// What the empty field says it takes, where that is not latitude and longitude alone.
+    pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
+        self.placeholder = Some(words.into());
+        self
+    }
+
+    /// What it says of a text it cannot read.
+    pub fn invalid(mut self, words: impl Into<SharedString>) -> Self {
+        self.invalid = Some(words.into());
         self
     }
 
@@ -116,7 +132,11 @@ impl MapPart for MapGoTo {
             let (asked, map) = ((*self).clone(), frame.state.clone());
             window.use_keyed_state("typed", cx, |window, cx| Typed::new(asked, map, window, cx))
         };
-        let placeholder = word(cx, "mapGoTo.placeholder");
+        let placeholder = self
+            .placeholder
+            .clone()
+            .unwrap_or_else(|| word(cx, "mapGoTo.placeholder"));
+        let said = self.invalid.clone().unwrap_or_else(|| word(cx, "mapGoTo.invalid"));
         let input = typed.update(cx, |typed, _| {
             typed.asked = *self;
             typed.input.clone()
@@ -125,7 +145,6 @@ impl MapPart for MapGoTo {
         let invalid = typed.read(cx).invalid;
         let t = &frame.t;
         let label: SharedString = word(cx, "mapGoTo.label");
-        let said = word(cx, "mapGoTo.invalid");
         // the issue is said under the whole card, not in the field
         let field = Field::new("position", label.clone())
             .error(invalid.then(|| said.clone()))

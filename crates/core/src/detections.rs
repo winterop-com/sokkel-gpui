@@ -3,11 +3,13 @@
 //! path behind it, the stretches it was seen in, and the square of the picture around a box.
 
 use gpui::Hsla;
+use serde::{Deserialize, Serialize};
 
 use crate::Tokens;
 
 /// Whose a tracked thing is, which colors it as a map colors its track: `track-<affiliation>`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum TrackAffiliation {
     Friend,
     Hostile,

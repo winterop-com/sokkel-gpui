@@ -4,11 +4,13 @@ use gpui::{
     App, LineJoin, Path, PathBuilder, PathStyle, Pixels, Point, Role, SharedString, StrokeOptions, Window, canvas, div,
     point, prelude::*, px,
 };
+use serde::{Deserialize, Serialize};
 
 use crate::{PaintExt, TrackAffiliation, tokens, word};
 
 /// What a track is, which picks its glyph.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum TrackKind {
     Vessel,
     Aircraft,

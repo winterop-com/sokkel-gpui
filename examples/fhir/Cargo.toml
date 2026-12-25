@@ -9,6 +9,9 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[package.metadata.bundle]
+name = "FHIR Workbench"
+
 [dependencies]
 sokkel-gpui.workspace = true
 sokkel-gpui-charts.workspace = true

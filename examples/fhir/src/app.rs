@@ -74,6 +74,10 @@ impl Demo for Fhir {
     const THEMES: &'static [&'static str] = &["tidevann", "paper", "steel", "contrast"];
     type Kept = Kept;
 
+    fn title() -> String {
+        crate::shell::NAME.to_owned()
+    }
+
     fn init(cx: &mut App) {
         register_plugins(cx, [fhir()]);
         set_statuses(cx, statuses());

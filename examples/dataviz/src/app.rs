@@ -65,6 +65,10 @@ impl Demo for Visualizer {
     const THEMES: &'static [&'static str] = &["tidevann", "paper", "contrast", "ocean"];
     type Kept = Kept;
 
+    fn title() -> String {
+        "Visualizer".to_owned()
+    }
+
     fn start(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let app = cx.weak_entity();
         desktop::before_closing(window, cx, move |_, cx| {

@@ -60,6 +60,10 @@ impl Demo for Network {
     const THEMES: &'static [&'static str] = &["tidevann", "darkroom", "steel", "contrast"];
     type Kept = Kept;
 
+    fn title() -> String {
+        "Network watch".to_owned()
+    }
+
     fn start(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let now = now(cx);
         let mut known = Known::default();

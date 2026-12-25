@@ -56,6 +56,10 @@ impl Demo for Flights {
     const THEMES: &'static [&'static str] = &["tidevann", "darkroom", "steel", "paper"];
     type Kept = Kept;
 
+    fn title() -> String {
+        "Flight watch".to_owned()
+    }
+
     fn http_client() -> Option<Arc<dyn HttpClient>> {
         Some(http::client())
     }

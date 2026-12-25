@@ -15,7 +15,7 @@ use crate::pages::{cql, fhirpath, overview, panel, resource, resources, search};
 use crate::settings;
 use crate::ui::title_of;
 
-const NAME: &str = "FHIR Workbench";
+pub const NAME: &str = "FHIR Workbench";
 
 /// How many resources of a type the palette lists.
 const MOST_FOUND: usize = 6;

@@ -98,6 +98,10 @@ impl Demo for Harbor {
     const THEMES: &'static [&'static str] = &["tidevann", "darkroom", "contrast", "paper"];
     type Kept = Kept;
 
+    fn title() -> String {
+        "Harbor watch".to_owned()
+    }
+
     fn start(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let settings = Settings::default();
         let speed = f64::from(settings.speed);

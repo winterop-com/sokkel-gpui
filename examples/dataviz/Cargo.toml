@@ -9,6 +9,9 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[package.metadata.bundle]
+name = "Visualizer"
+
 [dependencies]
 sokkel-gpui.workspace = true
 tidevann-shared.workspace = true

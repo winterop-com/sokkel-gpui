@@ -39,8 +39,10 @@ for name in "${names[@]}"; do
     echo "dist/apps/$name"
     continue
   fi
-  # scene-editor is "Scene editor", as its menus call it
-  title="$(tr '[:lower:]' '[:upper:]' <<< "${name:0:1}")$(tr '-' ' ' <<< "${name:1}")"
+  # as its menus call it: the name in its manifest, or its own, where scene-editor is "Scene editor"
+  title=$(cargo metadata --no-deps --format-version 1 | jq -r --arg name "$name" '
+    .packages[] | select(.name == $name) | .metadata.bundle.name // empty')
+  : "${title:="$(tr '[:lower:]' '[:upper:]' <<< "${name:0:1}")$(tr '-' ' ' <<< "${name:1}")"}"
   app="dist/apps/$title.app"
   rm -rf "$app"
   mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"

@@ -181,7 +181,9 @@ impl RenderOnce for CameraWall {
         let tiling = Tiling {
             min: self.min.width(),
             gap: px(8.0),
+            row_gap: None,
             height: Rc::new(|width| width * 9.0 / 16.0),
+            more: None,
             large,
         };
         div()

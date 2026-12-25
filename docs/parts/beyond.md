@@ -25,7 +25,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `RelativeTime` | `RelativeTime` | English only: sokkel-design has no message for "3 min. ago" (`freshness.*` is worded otherwise). It counts from `now(cx)`, which `set_now` holds still in a test. |
 | `ThemePicker` | `ThemePicker` | `.settings(cx)` gives the rows of a settings section. |
 | `Empty` | `Empty` | |
-| `MetaLine` | `MetaLine` | One ink, that of a header's facts, in two sizes. |
+| `MetaLine` | `MetaLine` | In two sizes and two inks: a header's facts, `sm()` and `strong()`. |
 | `Columns` | `Columns` | `Columns::new` goes by the window and `Columns::fitting` by its own box, whose width it knows a frame later. They are as tall as each other, or with `align_start()` as what each holds. `fields()` lines up the controls of a row by the tallest words over one, where the web shares the rows of a grid: a label and a description are measured together. |
 | `ControlField` | `Field` | For a control without a field of its own, such as `Segmented`. |
 | `Sparkline` | `Sparkline` | In `sokkel-gpui-charts`; the stat panel draws its own with it. |
@@ -90,3 +90,5 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `ProfileRow` | `ProfileRow` | |
 | `PromptDialog` | `PromptDialog` | Drawn while open. The app says `busy` and `failed` itself where the web awaits a promise, and there is no `secret` value. |
 | `Tabs` | the primitive `tabs` | Its line look only, laid across. The app draws what the shown tab holds. |
+| `CommentThread`, `ThreadComment`, `CommentComposer` | `CommentThread`, `CommentComposer` | The app gives the comments as a tree and hears each change by the comment's id. |
+| `ShowMore` | `ShowMore` | Its text is plain words. |

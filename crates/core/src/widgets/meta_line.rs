@@ -2,13 +2,14 @@
 
 use gpui::{AnyElement, App, IntoElement, Window, div, prelude::*, px};
 
-use crate::{TextExt as _, TextRole, row, tokens};
+use crate::{TextExt as _, TextRole, Weight, row, tokens};
 
 /// Facts with a dot between each two, on more lines where they do not fit one.
 #[derive(IntoElement, Default)]
 pub struct MetaLine {
     items: Vec<AnyElement>,
     large: bool,
+    strong: bool,
 }
 
 impl MetaLine {
@@ -25,6 +26,12 @@ impl MetaLine {
     /// At the size of the page's text, as under its title.
     pub fn sm(mut self) -> Self {
         self.large = true;
+        self
+    }
+
+    /// In the ink of the page's own words and heavier, as over the text it heads.
+    pub fn strong(mut self) -> Self {
+        self.strong = true;
         self
     }
 
@@ -46,7 +53,10 @@ impl RenderOnce for MetaLine {
             .min_w_0()
             .gap(px(4.0))
             .text_role(&t, if self.large { TextRole::Sm } else { TextRole::Help })
-            .text_color(t.color("muted-foreground"))
+            .map(|line| match self.strong {
+                true => line.weight(&t, Weight::Medium).text_color(t.color("foreground")),
+                false => line.text_color(t.color("muted-foreground")),
+            })
             // the dot goes with the fact before it, so no line begins with one
             .children(self.items.into_iter().enumerate().map(|(at, item)| {
                 row()

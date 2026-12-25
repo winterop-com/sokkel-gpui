@@ -69,6 +69,7 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 - [status](examples/status): a live board of services, and the page the public sees
 - [studio](examples/studio): a workspace of pipelines, schemas and queries
 - [tasks](examples/tasks): lists of tasks
+- [video](examples/video): a video site, its clips painted as they play
 
 [`docs/parity`](docs/parity) says what differs in each, [`docs/examples.md`](docs/examples.md) how one is added.
 

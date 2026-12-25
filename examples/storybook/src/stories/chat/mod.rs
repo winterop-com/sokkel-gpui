@@ -1,5 +1,6 @@
 mod calls;
 mod code_editor;
+mod comments;
 mod composers;
 mod emoji;
 mod markdown;
@@ -15,6 +16,7 @@ pub fn stories() -> Vec<Story> {
         calls::stories(),
         composers::stories(),
         team::stories(),
+        comments::stories(),
     ]
     .into_iter()
     .flatten()

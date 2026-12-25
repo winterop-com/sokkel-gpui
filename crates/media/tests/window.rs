@@ -12,8 +12,8 @@ use image::{Frame, RgbaImage};
 use sokkel_gpui::{MenuItem, ToolbarItem};
 use sokkel_gpui_media::{
     Camera as Feed, CameraControl, CameraMove, CameraState, CameraWall, ClipChange, ClipTimeline, ClipTrackKind,
-    MediaActions, MediaBar, MediaChange, MediaRating, MediaSlider, TimelineClip, TimelineTrack, Transcript,
-    TranscriptLine, UpNext, VideoChange, VideoPicture, VideoPlayer,
+    MediaActions, MediaBar, MediaCard, MediaChange, MediaGrid, MediaRating, MediaSlider, TimelineClip, TimelineTrack,
+    Transcript, TranscriptLine, UpNext, VideoChange, VideoPicture, VideoPlayer,
 };
 use sokkel_gpui_testkit::{Held, Stage, Test, run, stage};
 
@@ -38,6 +38,8 @@ const TESTS: &[Test] = &[
     ("up_next_plays_once_its_countdown_is_out", up_next_plays_once),
     ("a_rating_pressed_again_is_taken_back", a_rating_is_taken_back),
     ("actions_fold_into_more_and_back", actions_fold_into_more),
+    ("a_row_of_videos_is_as_tall_as_its_titles", a_row_of_videos_fits),
+    ("a_cards_menu_does_not_open_the_card", a_cards_menu_stays),
     ("a_transcript_line_seeks_to_its_start", a_transcript_line_seeks),
     ("a_players_words_lead_to_what_plays", a_players_words_lead_on),
     ("a_video_is_played_by_presses_and_keys", a_video_is_played),
@@ -424,4 +426,39 @@ fn a_videos_controls_rest() {
     assert!(stage.image() != resting, "a move brings them back");
     stage.advance(Duration::from_secs(3));
     assert!(stage.image() == resting, "they rest again");
+}
+
+fn a_row_of_videos_fits() {
+    // four in two columns, the first of them under this title
+    let second_row = |first: &'static str| {
+        let (mut stage, _) = stage((), move |_, _, _| {
+            let cards =
+                [first, "Two", "Three", "Four"].map(|title| MediaCard::new(title, title).wide().on_open(|_, _, _| {}));
+            div().w(px(520.0)).child(MediaGrid::new("videos", cards).wide())
+        });
+        stage.find("Three").top()
+    };
+    // a picture of 250 by 140.625, its words and the space under them
+    let short = second_row("One");
+    assert!((short - px(140.625 + 10.0 + 40.0 + 24.0)).abs() < px(1.0));
+    let long = second_row("Harbor gate, the week the storm took the outer pier");
+    assert!((long - short - px(20.0)).abs() < px(1.0));
+}
+
+fn a_cards_menu_stays() {
+    let (mut stage, told) = stage(Vec::new(), |_: &Vec<&'static str>, _, cx| {
+        let tell = |what: &'static str| {
+            cx.listener(move |view: &mut Held<Vec<&'static str>>, _, _, cx| {
+                view.state.push(what);
+                cx.notify();
+            })
+        };
+        let share = MenuItem::action("Share", tell("share"));
+        let card = MediaCard::new("gate", "Harbor gate").on_open(tell("open"));
+        div().w(px(300.0)).child(card.menu([share.into()]))
+    });
+    stage.click("More actions: Harbor gate");
+    stage.click("Share");
+    stage.press_at(point(px(40.0), px(40.0)), 1);
+    assert_eq!(stage.update(|_, cx| told.read(cx).state.clone()), ["share", "open"]);
 }

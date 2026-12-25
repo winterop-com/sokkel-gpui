@@ -72,8 +72,8 @@ pub use spoken::{Heard, Spoken, noted, spoken};
 pub use status::{StatusColor, StatusLook, live, set_statuses, status_dot, status_look};
 pub use style::{Focus, PaintExt, Probe, col, focus, focus_outline, probe, ring, row};
 pub use text::{
-    TextExt, TextRole, Tracked, Weight, code_width, literal_ranges, marked_text, marked_words, one_line, text_width,
-    tracked,
+    TextExt, TextRole, Tracked, Weight, code_width, literal_ranges, marked_text, marked_words, one_line, text_lines,
+    text_width, tracked,
 };
 pub use theme::{Theme, Themed, appearance, in_the_dark, set_appearance, set_phone, themed, tokens, zoomed};
 pub use time_axis::{TimeAxis, code_line, paint_line};

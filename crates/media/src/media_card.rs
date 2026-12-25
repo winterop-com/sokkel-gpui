@@ -2,14 +2,17 @@
 
 use std::rc::Rc;
 
-use gpui::{App, ClickEvent, Div, ElementId, Pixels, Role, SharedString, Window, div, prelude::*, px, relative};
+use gpui::{
+    App, ClickEvent, Div, ElementId, MouseButton, Pixels, Role, SharedString, Window, div, prelude::*, px, relative,
+};
 use sokkel_gpui::{
     Align, ControlSize, DragData, DragGrip, DragPreview, IconButton, Menu, MenuItem, Outline, PaintExt, TextExt,
-    TextRole, Tooltip, Weight, col, focus, focus_outline, icons, phrase, probe, ring, row, tokens, word,
+    TextRole, TextSpec, Tokens, Tooltip, Weight, col, focus, focus_outline, icons, phrase, probe, ring, row,
+    text_lines, tokens, word,
 };
 
 use crate::artwork::Artwork;
-use crate::tiles::{Tiling, tiles};
+use crate::tiles::{More, Tiling, tiles};
 
 type Press = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
@@ -126,6 +129,20 @@ impl MediaCard {
 
 /// The cover's width when it stands beside the words.
 const BESIDE: Pixels = px(160.0);
+
+impl MediaCard {
+    /// The room its menu and its grip take beside the title.
+    fn beside_title(&self, t: &Tokens) -> Pixels {
+        let side = ControlSize::Sm.height(t);
+        let side = if t.phone {
+            side.max(t.length("spacing-finger"))
+        } else {
+            side
+        };
+        let buttons = usize::from(!self.menu.is_empty()) + usize::from(self.drag.is_some());
+        (side + px(4.0 - 6.0)) * buttons as f32
+    }
+}
 
 impl RenderOnce for MediaCard {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -313,8 +330,8 @@ impl RenderOnce for MediaCard {
             .gap(px(4.0))
             .when(self.beside, |words| words.flex_1())
             .child(col().flex_1().min_w_0().child(title).children(subtitle))
-            .children(grip.map(|grip| div().flex_none().mr(px(-6.0)).child(grip)))
-            .children(menu.map(|menu| div().flex_none().mr(px(-6.0)).child(menu)));
+            .children(grip.map(|grip| own_press(grip).mr(px(-6.0))))
+            .children(menu.map(|menu| own_press(menu).mr(px(-6.0))));
         // under the rest, so the card's own controls take their presses first
         let cover = self.open.map(|open| {
             div()
@@ -368,6 +385,14 @@ impl RenderOnce for MediaCard {
     }
 }
 
+/// A control that lies over what opens the card, which must not hear its presses too.
+fn own_press(control: impl IntoElement) -> Div {
+    div()
+        .flex_none()
+        .on_mouse_up(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(control)
+}
+
 /// Media cards in as many columns as fit, each as wide as the others.
 #[derive(IntoElement)]
 pub struct MediaGrid {
@@ -412,13 +437,32 @@ impl RenderOnce for MediaGrid {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);
         let wide = self.wide;
-        // a wide card's title may take two lines
-        let title = t.role(TextRole::Sm).line_height * if wide { 2.0 } else { 1.0 };
-        let words = px(10.0 + title + 20.0);
+        let spec = TextSpec {
+            weight: t.weight(Weight::Medium),
+            ..t.role(TextRole::Sm)
+        };
+        let line = px(spec.line_height);
+        let words = px(10.0 + 20.0) + line;
+        // a wide card's title may take two lines, and its row is then a line taller
+        let titles: Vec<_> = self
+            .cards
+            .iter()
+            .map(|card| (card.title.clone(), card.beside_title(&t)))
+            .collect();
+        let faces = t.clone();
+        let more: More = Rc::new(move |nth, width, window| {
+            let (title, taken) = &titles[nth];
+            match text_lines(title, spec, width - *taken, &faces, window) {
+                1 => px(0.0),
+                _ => line,
+            }
+        });
         let tiling = Tiling {
             min: self.min.unwrap_or(px(if wide { 240.0 } else { 152.0 })),
             gap: px(20.0),
+            row_gap: wide.then_some(px(24.0)),
             height: Rc::new(move |width| if wide { width * 9.0 / 16.0 } else { width } + words),
+            more: wide.then_some(more),
             large: None,
         };
         let mut cards: Vec<_> = self.cards.into_iter().map(Some).collect();

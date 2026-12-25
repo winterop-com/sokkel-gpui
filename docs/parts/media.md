@@ -16,7 +16,7 @@ Beyond the contract:
 - captions: built in the core, as a deck draws them too; the menu's submenus do not write the chosen value beside their names.
 - media slider, audio scrubber: built in the core.
 - artwork: built; a cover is an svg drawn at the next of six widths and scaled down from it. `seed_hash` is the hash its seeds go through, for an app that draws other things from the same seed.
-- media card, media grid: built.
+- media card, media grid: built. A row of videos is as tall as its longest title.
 - track list: built, long lists drawn only where they show; `follow` brings the track playing into view rather than to the middle. Its tracks' ids are unique: the same song twice in a list needs two.
 - queue: built, logic only; the list a listener reorders is `TrackList::on_move`.
 - lyrics: built; the app gives the position, so the line sung changes when the app draws again.
@@ -29,7 +29,7 @@ Beyond the contract:
   the picture.
 - speak button: built; the app fetches and plays the sound and gives the state.
 - channel row: built; its viewer's actions are a `MediaActions`.
-- media actions: built over the core's `Toolbar`; an action is always a button, so one drawn as the app likes, such as a download that shows how far it is, is not there.
+- media actions: built over the core's `Toolbar`; `ToolbarItem::drawn` puts a part of the app's in a button's place, such as a download that shows how far it is. Folded into More it is an entry again.
 - up next: built.
 - video stats overlay: built; its ground is not blurred.
 - watch layout: built.

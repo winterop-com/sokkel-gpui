@@ -1,7 +1,10 @@
 use std::time::Duration;
 
 use gpui::{AnyView, App, Context, IntoElement, Render, SharedString, Window, div, prelude::*, px};
-use sokkel_gpui::{MenuItem, TextExt, TextRole, ToolbarItem, col, icons, tokens};
+use sokkel_gpui::{
+    ControlSize, DownloadButton, DownloadProgress, DownloadState, MenuItem, TextExt, TextRole, ToolbarItem, col, icons,
+    tokens,
+};
 use sokkel_gpui_media::{
     Artwork, ChannelRow, ChapterList, MediaActions, MediaCard, MediaChapter, MediaRating, TrackProgress, Transcript,
     TranscriptLine, UpNext, VideoStats, VideoStatsOverlay, VideoStatsTone, WatchLayout,
@@ -219,6 +222,31 @@ fn overlays(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         )
 }
 
+fn drawn_actions(_: &mut Window, _: &mut App) -> impl IntoElement + use<> {
+    let actions = |id: &'static str| {
+        let download = ToolbarItem::new("download", "Download", |_, _| {})
+            .icon(icons::DOWNLOAD)
+            .drawn(|_, _| {
+                let half = DownloadProgress::Share(0.42);
+                DownloadButton::new("download", DownloadState::Running(half))
+                    .size(ControlSize::Sm)
+                    .on_cancel(|_, _, _| {})
+            });
+        MediaActions::new(
+            id,
+            [
+                ToolbarItem::new("share", "Share", |_, _| {}).icon(icons::SHARE_2),
+                download,
+            ],
+        )
+        .likes(4_120.0)
+        .on_rating(|_, _, _| {})
+    };
+    page()
+        .child(actions("wide"))
+        .child(div().w(px(230.0)).child(actions("narrow")))
+}
+
 pub fn chapters() -> Vec<MediaChapter> {
     [
         ("The desk opens", 0.0),
@@ -297,6 +325,10 @@ pub fn stories() -> Vec<Story> {
         .light_only(),
         Story::new("Watch layout", "narrow", (560.0, 860.0), |_, cx| Watch::view(cx, false)).light_only(),
         Story::new("Channel row", "kinds", (560.0, 380.0), |_, cx| still(cx, channels)),
+        Story::new("Media actions", "drawn", (520.0, 178.0), |_, cx| {
+            still(cx, drawn_actions)
+        })
+        .light_only(),
         Story::new("Up next", "counting", (840.0, 420.0), |_, cx| still(cx, up_next)).light_only(),
         Story::new("Up next", "small", (400.0, 260.0), |_, cx| still(cx, up_next)).light_only(),
         Story::new("Video stats overlay", "kinds", (860.0, 300.0), |_, cx| {

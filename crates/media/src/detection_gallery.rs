@@ -164,7 +164,9 @@ impl RenderOnce for DetectionGallery {
         let tiling = Tiling {
             min: self.min.width(),
             gap: px(8.0),
+            row_gap: None,
             height: Rc::new(move |width| width + below),
+            more: None,
             large: None,
         };
         let count = self.sightings.len();

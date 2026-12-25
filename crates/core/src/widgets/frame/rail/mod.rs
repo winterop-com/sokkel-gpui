@@ -14,8 +14,8 @@ use gpui::{
 
 use super::{GroupLabel, ResizeEdge, drags_window, held_size, pressable};
 use crate::{
-    DragData, Icon, MenuItem, Moved, PaintExt, Side, TextExt, TextRole, Tokens, Tooltip, col, focus_outline, icons,
-    ring, row, scroll_area, tokens, tracked,
+    DragData, Icon, MenuItem, Moved, PaintExt, Side, TextExt, TextRole, Tokens, Tooltip, col, eased, focus_outline,
+    icons, ring, row, scroll_area, tokens, tracked,
     widgets::{button::Click, dialog::Act, values::Change},
     word,
 };
@@ -587,17 +587,15 @@ impl Rail {
 
     /// How wide it stands now, easing as it collapses. Asked once a frame, by whoever lays it out.
     pub(super) fn width(&self, window: &mut Window, cx: &mut App) -> Pixels {
-        let t = tokens(window, cx);
         match self.strip {
             Some(true) => return px(72.0),
             Some(false) => return ICONS,
             None => {}
         }
         let state = self.state(window, cx);
-        let share = gpui_base::motion::transition(
+        let share = eased(
             ElementId::from((self.id.clone(), "width")),
             if self.narrow(&state, cx) { 0.0 } else { 1.0 },
-            gpui_base::motion::Transition::new(t.duration("motion-base")),
             window,
             cx,
         );
@@ -763,7 +761,8 @@ impl Rail {
                 .map(|(i, group)| rows.group(i, group, &self.name, narrow, window, cx))
                 .collect();
             if narrow {
-                strip::fading("places", list, window, cx).into_any_element()
+                // as wide folded as without the buttons, so centered under them
+                strip::fading("places", list, window, cx).mx(start)
             } else {
                 scroll_area("places", window, cx, |area| {
                     area.pb(px(if above { 4.0 } else { 12.0 })).children(list)
@@ -775,7 +774,7 @@ impl Rail {
                         l.flex_1()
                     }
                 })
-                .into_any_element()
+                .ml(start)
             }
         });
         let frame = t.paint("rail.base.rest.frame");
@@ -800,12 +799,7 @@ impl Rail {
                         .h_full()
                         .w(inside)
                         .child(head)
-                        .children(places.map(|places| {
-                            // as wide folded as without the buttons, so centered under them
-                            let places = div().flex().flex_col().min_h_0().ml(start).child(places);
-                            let places = places.when(narrow, |p| p.mr(start));
-                            if above { places.flex_none() } else { places.flex_1() }
-                        }))
+                        .children(places)
                         .children(body)
                         .children(foot),
                 ),

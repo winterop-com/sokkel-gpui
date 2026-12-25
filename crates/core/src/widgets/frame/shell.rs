@@ -19,8 +19,8 @@ use super::{
     Toaster, TopBar, TrailEnds, listen, own_width, place_tabs, pressable, side_panel::Stands, tab_reached,
 };
 use crate::{
-    ChannelList, Layer, PaintExt, TextExt, TextRole, Tokens, Tooltip, Weight, col, focus_outline, icons, over_window,
-    ring, scroll_area, tokens,
+    ChannelList, Layer, PaintExt, TextExt, TextRole, Tokens, Tooltip, Weight, col, eased, focus_outline, icons,
+    over_window, ring, scroll_area, tokens,
     widgets::{
         dialog::{Act, DialogState, first_stop},
         values::Change,
@@ -829,10 +829,9 @@ impl Shell {
             Some(mut panel) if wide => {
                 panel.stands = Stands::Column;
                 let (full, _) = panel.width(window, cx);
-                let share = gpui_base::motion::transition(
+                let share = eased(
                     ElementId::from((self.id.clone(), "panel")),
                     if open { 1.0 } else { 0.0 },
-                    gpui_base::motion::Transition::new(t.duration("motion-base")),
                     window,
                     cx,
                 );

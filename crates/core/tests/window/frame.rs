@@ -46,6 +46,7 @@ pub const TESTS: &[Test] = &[
     ("a key bound alone, beside a button's own", bound_keys),
     ("a key held down", a_held_key),
     ("the rail folds with what it holds in place", rail_folds),
+    ("a rail shows every place over its body", rail_places_over_a_body),
 ];
 
 fn told_as_it_happens() {
@@ -781,6 +782,25 @@ fn a_held_key() {
         play.stage
             .update(|window, cx| window.focused(cx).is_some_and(|own| own.tab_stop))
     );
+}
+
+/// The places over a body take half the rail at most, and all their own height where that is less.
+fn rail_places_over_a_body() {
+    for bare in [false, true] {
+        let mut play = Play::new((900.0, 700.0), (0, bare), |held: &(usize, bool), _, cx| {
+            let entries = (0..5).map(|n| {
+                let go = put(cx, move |held: &mut (usize, bool), _: &gpui::ClickEvent| held.0 = n);
+                RailEntry::new(format!("place-{n}"), format!("Place {n}")).on_go(go)
+            });
+            let rail = Rail::new("rail", "Tidevann", [RailGroup::new("places", entries)])
+                .on_collapsed_change(|_, _, _| {})
+                .body(RailBody::new("the vault").under_places());
+            desktop::buttons(held.1, Shell::new("shell").rail(rail)).into_any_element()
+        });
+        let last = play.stage.find("Place 4");
+        play.stage.press_at(last.center(), 1);
+        assert_eq!(play.held().0, 4);
+    }
 }
 
 /// Folding and unfolding, in a browser's frame and under a window's buttons, each entry's icon and

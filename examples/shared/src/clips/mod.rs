@@ -2,7 +2,7 @@
 //! sound under it, both the same every time for the same spec. Nothing is a file and nothing is
 //! fetched.
 
-mod canvas;
+pub mod canvas;
 mod scenes;
 mod sound;
 

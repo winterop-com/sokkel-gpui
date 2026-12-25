@@ -1,9 +1,10 @@
 //! The part of the web's 2D canvas the scenes are drawn on, over a pixel map, with the library's
-//! faces for what is written.
+//! faces for what is written. An app paints pictures of its own on it too.
 
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
-use gpui::AssetSource;
+use gpui::{AssetSource, RenderImage};
+use image::{Frame, RgbaImage};
 use sokkel_gpui::Assets;
 use tiny_skia::{
     Color, FillRule, GradientStop, LinearGradient, Paint, PathBuilder, Pixmap, Point, RadialGradient, Rect, Shader,
@@ -13,7 +14,7 @@ use ttf_parser::{Face, GlyphId, OutlineBuilder};
 
 /// The faces the scenes write with, by their places in the library's own files.
 #[derive(Clone, Copy)]
-pub(super) enum Hand {
+pub enum Hand {
     /// Weight 600 of the sans face.
     Sans,
     /// Weight 500 of the code face.
@@ -50,7 +51,7 @@ fn glyphs<'a>(face: &'a Face<'static>, text: &'a str) -> impl Iterator<Item = (G
 }
 
 /// `hsla(hue, saturation%, lightness%, alpha)`, the hue rounded first as the web's scenes do.
-pub(super) fn hsla(hue: f64, saturation: f64, lightness: f64, alpha: f64) -> Color {
+pub fn hsla(hue: f64, saturation: f64, lightness: f64, alpha: f64) -> Color {
     let hue = (hue + 0.5).floor().rem_euclid(360.0) / 30.0;
     let (s, l) = (
         (saturation / 100.0).clamp(0.0, 1.0),
@@ -64,16 +65,16 @@ pub(super) fn hsla(hue: f64, saturation: f64, lightness: f64, alpha: f64) -> Col
     color(channel(0.0), channel(8.0), channel(4.0), alpha)
 }
 
-pub(super) fn hsl(hue: f64, saturation: f64, lightness: f64) -> Color {
+pub fn hsl(hue: f64, saturation: f64, lightness: f64) -> Color {
     hsla(hue, saturation, lightness, 1.0)
 }
 
-pub(super) fn white(alpha: f64) -> Color {
+pub fn white(alpha: f64) -> Color {
     color(1.0, 1.0, 1.0, alpha)
 }
 
 /// Every part from 0 to 1.
-pub(super) fn color(r: f64, g: f64, b: f64, alpha: f64) -> Color {
+pub fn color(r: f64, g: f64, b: f64, alpha: f64) -> Color {
     let [r, g, b, alpha] = [r, g, b, alpha].map(|part| part.clamp(0.0, 1.0) as f32);
     Color::from_rgba(r, g, b, alpha).unwrap_or(Color::TRANSPARENT)
 }
@@ -87,12 +88,12 @@ fn stops(stops: Stops) -> Vec<GradientStop> {
         .collect()
 }
 
-pub(super) fn spot((x, y): (f64, f64)) -> Point {
+pub fn spot((x, y): (f64, f64)) -> Point {
     Point::from_xy(x as f32, y as f32)
 }
 
 /// A gradient along a line.
-pub(super) fn linear(from: (f64, f64), to: (f64, f64), colors: Stops) -> Shader<'static> {
+pub fn linear(from: (f64, f64), to: (f64, f64), colors: Stops) -> Shader<'static> {
     let shader = LinearGradient::new(
         spot(from),
         spot(to),
@@ -104,24 +105,24 @@ pub(super) fn linear(from: (f64, f64), to: (f64, f64), colors: Stops) -> Shader<
 }
 
 /// A gradient straight down, from `top` to `foot`.
-pub(super) fn down(top: f64, foot: f64, colors: Stops) -> Shader<'static> {
+pub fn down(top: f64, foot: f64, colors: Stops) -> Shader<'static> {
     linear((0.0, top), (0.0, foot), colors)
 }
 
 /// A gradient out from a point.
-pub(super) fn radial(center: (f64, f64), radius: f64, colors: Stops) -> Shader<'static> {
+pub fn radial(center: (f64, f64), radius: f64, colors: Stops) -> Shader<'static> {
     let (at, still) = (spot(center), Transform::identity());
     let shader = RadialGradient::new(at, 0.0, at, radius as f32, stops(colors), SpreadMode::Pad, still);
     shader.unwrap_or(Shader::SolidColor(colors[0].1))
 }
 
-pub(super) fn plain(color: Color) -> Shader<'static> {
+pub fn plain(color: Color) -> Shader<'static> {
     Shader::SolidColor(color)
 }
 
 /// A shape being drawn, as the canvas's current path.
 #[derive(Default)]
-pub(super) struct Shape(PathBuilder);
+pub struct Shape(PathBuilder);
 
 impl Shape {
     pub fn new() -> Self {
@@ -169,7 +170,7 @@ impl Shape {
 }
 
 /// `w` by `h` pixels, painted over from the back to the front.
-pub(super) struct Canvas {
+pub struct Canvas {
     map: Pixmap,
     pub w: f64,
     pub h: f64,
@@ -254,14 +255,23 @@ impl Canvas {
             .fill_path(&path, &Fill::from(color).paint(), FillRule::Winding, place, None);
     }
 
-    /// The pixels by row, red, green, blue and alpha, every one opaque.
-    pub fn pixels(self) -> Vec<u8> {
-        self.map.take()
+    /// What was painted, every pixel opaque.
+    pub fn image(self) -> RgbaImage {
+        let (width, height) = (self.map.width(), self.map.height());
+        RgbaImage::from_raw(width, height, self.map.take()).expect("a pixel for each place")
     }
 }
 
+/// An image as gpui draws a picture. One is kept on the graphics card until the app drops it by
+/// [`gpui::App::drop_image`], as a player does with the frame before.
+pub fn as_picture(mut image: RgbaImage) -> Arc<RenderImage> {
+    // gpui takes blue first
+    image.pixels_mut().for_each(|pixel| pixel.0.swap(0, 2));
+    Arc::new(RenderImage::new(vec![Frame::new(image)]))
+}
+
 /// What a shape is filled with.
-pub(super) struct Fill(Shader<'static>);
+pub struct Fill(Shader<'static>);
 
 impl From<Color> for Fill {
     fn from(color: Color) -> Self {

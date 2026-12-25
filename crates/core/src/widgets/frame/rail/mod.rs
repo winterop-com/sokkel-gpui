@@ -46,6 +46,7 @@ pub struct RailEntry {
     pub(crate) keywords: Vec<SharedString>,
     pub(crate) entries: Vec<RailEntry>,
     drop: Option<Takes>,
+    tour: Option<SharedString>,
 }
 
 /// Which things an entry takes, and what it does with one let go on it.
@@ -71,6 +72,7 @@ impl RailEntry {
             keywords: Vec::new(),
             entries: Vec::new(),
             drop: None,
+            tour: None,
         }
     }
 
@@ -129,6 +131,12 @@ impl RailEntry {
     /// More words the command palette finds it by.
     pub fn keywords<S: Into<SharedString>>(mut self, words: impl IntoIterator<Item = S>) -> Self {
         self.keywords = words.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// The name a [`crate::Tour`]'s step points at it by, as [`crate::tour_target`] gives one.
+    pub fn tour_target(mut self, name: impl Into<SharedString>) -> Self {
+        self.tour = Some(name.into());
         self
     }
 

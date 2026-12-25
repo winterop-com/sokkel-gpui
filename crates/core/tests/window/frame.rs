@@ -1,11 +1,11 @@
 use std::{cell::Cell, rc::Rc, time::Duration};
 
-use gpui::{Context, Render, SharedString, Window, div, prelude::*, px};
+use gpui::{ClickEvent, Context, Render, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{
     Banner, BannerTone, Button, CommandPalette, DialogClose, InputState, Kiosk, KioskScale, Moved, Notice,
     NotificationInbox, PageState, PaletteCommand, PaletteGroup, PaneTab, PaneTabs, Rail, RailBody, RailEntry,
     RailGroup, RefreshControl, SearchField, Setting, SettingsDialog, SettingsGroup, SettingsSection, Shell, SidePanel,
-    SubNav, SubNavFrom, Toast, Tour, TourStep, col, desktop, reveal, scroll_area, scroll_state, tour_target,
+    SubNav, SubNavFrom, Toast, Tour, TourStep, col, desktop, icons, reveal, scroll_area, scroll_state, tour_target,
 };
 
 use crate::{
@@ -32,6 +32,7 @@ pub const TESTS: &[Test] = &[
     ("the shell takes the focus of what went", focus_home),
     ("a tour scrolls to its target", tour_scrolls),
     ("a box revealed is scrolled to once", box_revealed),
+    ("a tour shows an entry of the rail", tour_in_the_rail),
     ("a panel folded leaves the focus on its toggle", folded_panel),
     ("a column folded leaves the focus on its edge", folded_column),
     ("a toast swiped far enough closes", swiped_toast),
@@ -235,6 +236,32 @@ fn box_revealed() {
     assert!(shown > px(200.0) && shown < px(300.0), "{shown:?}");
     play.set(|held| held.1 = true);
     assert!(top(&mut play) > px(500.0), "the reader scrolls on by themselves");
+}
+
+/// Wide or as icons, the rail lets a press through to the entry shown and to no other.
+fn tour_in_the_rail() {
+    for collapsed in [false, true] {
+        let mut play = Play::new((800.0, 500.0), (collapsed, Log::new()), |(collapsed, _), _, cx| {
+            let entry = |id: &'static str, label: &'static str| {
+                let go = put(cx, move |held: &mut (bool, Log), _: &ClickEvent| {
+                    held.1.push(id.to_owned())
+                });
+                RailEntry::new(id, label).icon(icons::VIDEO).on_go(go)
+            };
+            let entries = [entry("quay", "Quay").tour_target("quay"), entry("gate", "Gate")];
+            let rail = Rail::new("rail", "Watch", [RailGroup::new("cameras", entries)]).collapsed(*collapsed);
+            let step = TourStep::new("One camera", "Open it.").target("quay").interactive();
+            div()
+                .size_full()
+                .child(rail)
+                .child(Tour::new("tour", [step]))
+                .into_any_element()
+        });
+        play.stage.click("Gate");
+        assert!(play.held().1.is_empty(), "the rest of the rail takes none");
+        play.stage.click("Quay");
+        assert_eq!(play.held().1, ["quay"]);
+    }
 }
 
 fn folded_panel() {

@@ -11,7 +11,7 @@ use sokkel_gpui::parts::pressable;
 use sokkel_gpui::{
     Align, Button, CaptionChoice, CaptionStyle, CaptionTrack, Captions, CaptionsMenu, ControlSize, Focus, IconButton,
     Layer, Menu, MenuItem, PaintExt, Side, TextExt, TextRole, Tokens, Weight, chosen_caption_track, col, focus,
-    focus_inside, focus_outline, held_focus, icons, over_window, ring, row, tokens, word,
+    focus_inside, focus_outline, held_focus, icons, innermost, over_window, ring, row, tokens, word,
 };
 
 use crate::controls::{
@@ -89,6 +89,11 @@ pub enum VideoChange {
     Retry,
 }
 
+/// Whether a player inside draws its controls: not in a tile of a [`crate::CameraWall`], which says
+/// what it shows itself.
+#[derive(Clone, Copy)]
+pub(crate) struct PlayerControls(pub bool);
+
 /// A video at sixteen by nine: its picture on dark, the words said over it, and its controls along
 /// its foot while it is paused, pointed at or played by keys. A press on the picture plays or
 /// pauses, a double press fills the window.
@@ -119,6 +124,7 @@ pub struct VideoPlayer {
     actions: Option<AnyElement>,
     fullscreen: Option<bool>,
     keys: bool,
+    bare: bool,
     change: Option<Rc<dyn Fn(&VideoChange, &mut Window, &mut App)>>,
 }
 
@@ -152,6 +158,7 @@ impl VideoPlayer {
             actions: None,
             fullscreen: None,
             keys: true,
+            bare: false,
             change: None,
         }
     }
@@ -241,6 +248,13 @@ impl VideoPlayer {
     /// it runs nothing pauses, skips or seeks it and its controls stay.
     pub fn live(mut self) -> Self {
         self.live = true;
+        self
+    }
+
+    /// Whether it has its control bar, as it does. Without, a layer over the picture has all of it:
+    /// one that is drawn on down to its lower edge.
+    pub fn controls(mut self, controls: bool) -> Self {
+        self.bare = !controls;
         self
     }
 
@@ -336,6 +350,7 @@ fn shows(live: bool, playing: bool, started: bool, touched: bool) -> bool {
 impl RenderOnce for VideoPlayer {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);
+        self.bare |= innermost::<PlayerControls>(cx).is_some_and(|controls| !controls.0);
         let own = window.use_keyed_state((self.id.clone(), "own"), cx, |_, _| Own::default());
         let open = self.fullscreen.unwrap_or(own.read(cx).fullscreen);
         let heard = self.change.take();
@@ -389,7 +404,8 @@ impl VideoPlayer {
             && !focus.handle.is_focused(window)
             && focus.handle.contains_focused(window, cx);
         let touched = kept.active || kept.held || kept.menu || inside;
-        let shown = !covered && shows(self.live, self.playing, self.started, touched);
+        let bare = self.bare;
+        let shown = !covered && !bare && shows(self.live, self.playing, self.started, touched);
         let turns = own.update(cx, |own, _| {
             if own.shown.is_some_and(|was| was != shown) {
                 own.turns += 1;
@@ -447,7 +463,7 @@ impl VideoPlayer {
             own: own.clone(),
             ask: ask.clone(),
         };
-        let bar = (!covered).then(|| {
+        let bar = (!covered && !bare).then(|| {
             // hidden it is drawn on, so that a menu keeps its button
             let bar = div()
                 .absolute()

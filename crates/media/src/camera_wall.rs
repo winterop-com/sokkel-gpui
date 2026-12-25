@@ -6,13 +6,14 @@ use std::rc::Rc;
 use gpui::{AnyElement, App, ElementId, ImageSource, Role, SharedString, Window, div, prelude::*, px, relative};
 use sokkel_gpui::{
     ControlSize, Icon, IconButton, PaintExt, TextExt, TextRole, Tokens, Tooltip, Weight, dot, focus, icons, live,
-    phrase, probe, ring, row, spinner, tokens, word,
+    phrase, probe, ring, row, spinner, tokens, within, word,
 };
 
 use crate::TileMin;
 use crate::detection_gallery::around;
 use crate::picture::{aspect_of, contained, foot_fade, frame, loaded};
 use crate::tiles::{Tiling, tiles};
+use crate::video_player::PlayerControls;
 
 /// How a camera's feed stands. Asleep is a camera on a battery, resting until someone asks to see
 /// it.
@@ -94,7 +95,8 @@ impl Camera {
     }
 
     /// What the app draws as the feed instead, such as a [`crate::VideoPicture`] with a
-    /// [`crate::DetectionOverlay`]; it fills the tile and takes its own presses.
+    /// [`crate::DetectionOverlay`]; it fills the tile and takes its own presses. A
+    /// [`crate::VideoPlayer`] draws no controls here, as the tile says what it is.
     pub fn picture(mut self, picture: impl IntoElement) -> Self {
         self.picture = Some(picture.into_any_element());
         self
@@ -263,6 +265,7 @@ impl Tile {
             }),
             _ => camera
                 .picture
+                .map(|picture| within(PlayerControls(false), picture))
                 .map(|picture| div().absolute().inset_0().child(picture).into_any_element()),
         };
 

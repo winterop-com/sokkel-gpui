@@ -6,10 +6,10 @@ use std::f64::consts::TAU;
 use std::sync::Arc;
 
 use gpui::RenderImage;
-use image::{Frame, RgbaImage};
+use image::RgbaImage;
 use tiny_skia::Color;
 
-use super::canvas::{Canvas, Hand, Shape, color, down, hsl, hsla, linear, radial, white};
+use super::canvas::{Canvas, Hand, Shape, as_picture, color, down, hsl, hsla, linear, radial, white};
 
 /// The scenes a clip can show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -96,17 +96,12 @@ pub fn paint(spec: &SceneSpec, t: f64, (width, height): (u32, u32), card: bool) 
     if card && t < CARD {
         title(c, spec, (CARD - t).min(1.0));
     }
-    let (width, height) = (canvas.w as u32, canvas.h as u32);
-    RgbaImage::from_raw(width, height, canvas.pixels()).expect("a pixel for each place")
+    canvas.image()
 }
 
-/// [`paint`] as gpui draws a picture. One is kept on the graphics card until the app drops it by
-/// [`gpui::App::drop_image`], as a player does with the frame before.
+/// [`paint`] as gpui draws a picture, by [`as_picture`].
 pub fn frame(spec: &SceneSpec, t: f64, size: (u32, u32), card: bool) -> Arc<RenderImage> {
-    let mut image = paint(spec, t, size, card);
-    // gpui takes blue first
-    image.pixels_mut().for_each(|pixel| pixel.0.swap(0, 2));
-    Arc::new(RenderImage::new(vec![Frame::new(image)]))
+    as_picture(paint(spec, t, size, card))
 }
 
 fn corners(c: &mut Canvas, spec: &SceneSpec, t: f64) {

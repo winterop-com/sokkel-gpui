@@ -5,7 +5,7 @@ The parts of `sokkel-gpui-media`. Playing is the app's: a part is given frames a
 - playback-timeline: built; its axis is `TimeAxis` in the core, which the run timeline can share.
 - clip-timeline: built.
 - camera-control: built; the stop is told however a hold ends: let go, shut, the focus or the window gone, or the control itself.
-- camera-wall: built.
+- camera-wall: built. A `VideoPlayer` in a tile draws no controls, as the tile says what it shows.
 - detection-gallery: built; the clip shown on hover is the frame the app gives as `preview`.
 - detection-overlay: built.
 - detection-timeline: built.
@@ -25,7 +25,8 @@ Beyond the contract:
 - sound visualizer: built, over the levels and samples an app gives or a `SoundMeter` that hears them; a glow is laid up in layers rather than blurred, and trails keep the last few frames' shapes.
 - video player: built; the app decodes and hands in the frame, and tries again itself, saying so as `VideoTrouble`. Full
   screen is over the whole window. Picture in picture is not there, as gpui has no window of that kind. The controls keep
-  clear of nothing the app draws at the picture's foot.
+  clear of nothing the app draws at the picture's foot; `controls(false)` takes them away while a layer needs all of
+  the picture.
 - speak button: built; the app fetches and plays the sound and gives the state.
 - channel row: built; its viewer's actions are a `MediaActions`.
 - media actions: built over the core's `Toolbar`; an action is always a button, so one drawn as the app likes, such as a download that shows how far it is, is not there.

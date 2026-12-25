@@ -50,6 +50,7 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 
 - [analytics](examples/analytics): a company's figures, read over any range
 - [calendar](examples/calendar): a shared calendar
+- [cameras](examples/cameras): a watch over live cameras
 - [casework](examples/casework): an analyst's workbench for public information
 - [chat](examples/chat): a team's channels, threads and calls
 - [dashboard](examples/dashboard): live dashboards to arrange

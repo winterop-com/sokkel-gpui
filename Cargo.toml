@@ -49,6 +49,10 @@ debug = "line-tables-only"
 opt-level = 1
 debug = false
 
+# paints pictures on the CPU, some of them live
+[profile.dev.package.tidevann-shared]
+opt-level = 2
+
 # compares pictures pixel by pixel
 [profile.dev.package.sokkel-gpui-testkit]
 opt-level = 2

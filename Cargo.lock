@@ -5266,6 +5266,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "scene-editor"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "regex",
+ "serde",
+ "serde_json",
+ "sokkel-gpui",
+ "sokkel-gpui-dock",
+ "sokkel-gpui-scene",
+ "sokkel-gpui-testkit",
+ "tidevann-shared",
+]
+
+[[package]]
 name = "schemars"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

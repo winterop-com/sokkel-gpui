@@ -402,7 +402,7 @@ impl RenderOnce for TagsField {
         let list_id = ElementId::from((id, "list"));
         let mut control = attach(frame).place(Place::new(Side::Bottom, Align::Start).gap(px(4.0)));
         if let Some(list) = list {
-            control = control.popup(move |room, _, _| {
+            control = control.hangs().popup(move |room, _, _| {
                 let (surface, rows) = list(room.trigger.size.width);
                 surface.id(list_id).role(Role::ListBox).aria_label(label).children(rows)
             });

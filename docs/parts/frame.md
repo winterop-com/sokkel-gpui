@@ -15,7 +15,7 @@ The parts an app stands in. Built unless a line says what is missing.
 - status-line: built.
 - sub-nav: built.
 - shell-panel: built.
-- command-palette: built. `PaletteSearch` puts what the app finds under the commands; a `Shell` takes it through `palette(|palette| palette.search(..))`. `PaletteSearch::results` asks and opens what the top bar's `Search` does. `title`, `empty` and the foot's `keys` and `words` are for a second palette, such as one that opens a note by its name. A command that answers later is a `Task`, which the palette drops when it lets it go.
+- command-palette: built. `PaletteSearch` puts what the app finds under the commands; a `Shell` takes it through `palette(|palette| palette.search(..))`. `PaletteSearch::results` asks and opens what the top bar's `Search` does. `title`, `empty` and the foot's `keys` and `words` are for a second palette, such as one that opens a note by its name. A command that answers later is a `Task`, which the palette drops when it lets it go. `in_page` draws it as the whole of a launcher's window: see below.
 - toast: built. It is swiped away with the pointer, down or toward the end; gpui tells of no finger apart from it.
 - settings-dialog: built; its state is the app's, there is no route.
 - server-menu: built; `on_recheck` is asked as the pointer or the focus comes to the face, before the tooltip shows.
@@ -47,6 +47,26 @@ goes to the start of the page; a part whose own things go away (tabs, tags, rows
 
 In a window without a title bar ([desktop.md](../desktop.md)) the rail's head and the top bar make room for the window's buttons, move the window, and zoom it on a double click. The mark of a rail that folds
 is what folds it there, in both states, and what the rail holds stands centered under those buttons.
+
+The panel beside a page is a column on a wide window and a sheet on a narrow one, and only the column is worth
+keeping. An app that keeps it holds a `PanelHandle` (`Shell::panel_held_by`): `toggle` turns the one that shows,
+`is_open` and `is_sheet` say which, and observing `state()` tells when to save `column()`.
+
+An app that hears Escape before its controls do, by `intercept_keystrokes`, asks `hangs_open` first: a list, a menu, a
+popover, a sheet or a dialog takes the key itself. An `attach` of the app's own that does so says `.hangs()`.
+
+## A launcher's window
+
+`CommandPalette::in_page` fills the room it is given, and the app goes on from there:
+
+- It sorts by itself and passes `PaletteFilter::AsGiven`, with one `PaletteGroup` whose title is empty for a plain list.
+- It hears the words by `on_query`, or hands its own `InputState` with `input`; the active row by `on_active`, which a
+  theme being tried on needs; and Tab on a row by `PaletteCommand::tab`.
+- Its commands say what happens to the window, as choosing one closes nothing. `on_close` is Escape with the search and the
+  trail empty.
+- It draws what was chosen before with `trail`, and takes a step off in `on_back`.
+- `on_height` tells how tall the window would be with every row in sight; `folded` leaves the search alone, 60 tall.
+- A window under 768 wide is drawn as a phone's unless `set_window_phone(Some(false), ..)` says otherwise.
 
 ## Saying things as they happen
 

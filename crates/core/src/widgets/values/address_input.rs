@@ -516,7 +516,7 @@ impl RenderOnce for AddressInput {
         let mut control = attach(frame).place(Place::new(Side::Bottom, Align::Start).gap(px(4.0)));
         if !offered.is_empty() {
             let (label, list) = (word(cx, "addressInput.suggestions"), ElementId::from((id, "list")));
-            control = control.popup(move |room, window, cx| {
+            control = control.hangs().popup(move |room, window, cx| {
                 let t = tokens(window, cx);
                 let hover = t.color("hover");
                 let rows = offered.iter().enumerate().map(|(at, contact)| {

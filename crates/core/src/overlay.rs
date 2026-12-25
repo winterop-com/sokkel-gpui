@@ -7,10 +7,10 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, AvailableSpace, Bounds, Context, DispatchPhase, Element, ElementId, Entity, FocusHandle, Global,
-    GlobalElementId, Hitbox, HitboxBehavior, Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId,
+    AnyElement, App, AvailableSpace, Bounds, Context, DispatchPhase, Element, ElementId, Entity, EntityId, FocusHandle,
+    Global, GlobalElementId, Hitbox, HitboxBehavior, Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId,
     LongPressEvent, MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, Pixels, Point,
-    SharedString, Size, Subscription, Task, WeakEntity, Window, div, point, prelude::*, px, size,
+    SharedString, Size, Subscription, Task, WeakEntity, Window, WindowId, div, point, prelude::*, px, size,
 };
 
 use crate::parts::keep_focus;
@@ -203,6 +203,7 @@ pub fn attach(trigger: impl IntoElement) -> Attach {
         tap: None,
         bounds: None,
         level: Rc::default(),
+        hangs: false,
     }
 }
 
@@ -218,6 +219,7 @@ pub struct Attach {
     bounds: Option<Rc<Cell<Bounds<Pixels>>>>,
     /// Set as the popup is built: how far down it lies level with its trigger's middle.
     level: Rc<Cell<Option<Pixels>>>,
+    hangs: bool,
 }
 
 impl Attach {
@@ -258,6 +260,13 @@ impl Attach {
     /// Told of every tap of a finger: whether it was on the trigger.
     fn on_tap(mut self, tap: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.tap = Some(Rc::new(tap));
+        self
+    }
+
+    /// Its popup takes Escape while it is there, as a list does and a tooltip does not: it counts for
+    /// [`hangs_open`].
+    pub fn hangs(mut self) -> Self {
+        self.hangs = true;
         self
     }
 
@@ -304,6 +313,9 @@ impl Element for Attach {
             bounds.set(trigger);
         }
         if let Some(build) = self.popup.take() {
+            if self.hangs {
+                window.use_keyed_state("hangs", cx, Hanging::new);
+            }
             let room = Room {
                 trigger,
                 window: window.viewport_size(),
@@ -510,6 +522,31 @@ pub fn focus_inside<I: Into<ElementId>>(
     div().child(el.focus_trap(id, focus))
 }
 
+/// What hangs open in each window, for as long as it is drawn.
+#[derive(Default)]
+struct Hangs(Vec<(WindowId, EntityId)>);
+
+impl Global for Hangs {}
+
+struct Hanging;
+
+impl Hanging {
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let own = (window.window_handle().window_id(), cx.entity_id());
+        cx.global_mut::<Hangs>().0.push(own);
+        cx.on_release(move |_, cx| cx.global_mut::<Hangs>().0.retain(|open| *open != own))
+            .detach();
+        Self
+    }
+}
+
+/// Whether a list, a menu, a popover, a sheet or a dialog is open in this window, so that Escape is
+/// its own: for an app that hears the key before its controls do.
+pub fn hangs_open(window: &Window, cx: &App) -> bool {
+    let own = window.window_handle().window_id();
+    cx.global::<Hangs>().0.iter().any(|(at, _)| *at == own) || crate::dialogs_open(window, cx) > 0
+}
+
 /// The popovers whose content is being drawn, innermost last: what a popover opened from inside
 /// one belongs to.
 #[derive(Default)]
@@ -519,6 +556,7 @@ impl Global for Open {}
 
 pub(crate) fn init(cx: &mut App) {
     cx.set_global(Open::default());
+    cx.set_global(Hangs::default());
     cx.set_global(TipClock::default());
 }
 
@@ -876,6 +914,7 @@ impl RenderOnce for Popover {
         };
         let mut attached = attach(trigger).place(self.place).track(tracked);
         attached.level = level;
+        attached.hangs = true;
         let (Some(content), true) = (self.content, handle.is_open(cx)) else {
             return attached;
         };

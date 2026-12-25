@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, Bounds, Element, ElementId, Global, GlobalElementId, InspectorElementId, IntoElement, LayoutId,
-    Pixels, Window, WindowAppearance, px,
+    Pixels, Window, WindowAppearance, WindowId, px,
 };
 
 use crate::{Appearance, Motion, Scheme, Tokens, Within, bar_styles, innermost, within};
@@ -44,6 +44,8 @@ pub struct Theme {
     /// The appearances [`themed`] subtrees wear, innermost last.
     worn: RefCell<Vec<Appearance>>,
     phone: Option<bool>,
+    /// The windows that say for themselves whether they are a phone's.
+    phones: HashMap<WindowId, bool>,
 }
 
 impl Global for Theme {}
@@ -57,7 +59,12 @@ pub(crate) fn init(cx: &mut App) {
         resolved: RefCell::default(),
         worn: RefCell::default(),
         phone: None,
+        phones: HashMap::new(),
     });
+    cx.on_window_closed(|cx, closed| {
+        cx.global_mut::<Theme>().phones.remove(&closed);
+    })
+    .detach();
     set_appearance(Appearance::default(), cx);
 }
 
@@ -104,6 +111,18 @@ pub fn set_phone(phone: Option<bool>, cx: &mut App) {
     cx.refresh_windows();
 }
 
+/// The same for one window, over what [`set_phone`] says of the app: a small window on a desktop is
+/// narrow and no phone. `None` goes by the app again.
+pub fn set_window_phone(phone: Option<bool>, window: &mut Window, cx: &mut App) {
+    let id = window.window_handle().window_id();
+    let phones = &mut cx.global_mut::<Theme>().phones;
+    match phone {
+        Some(phone) => phones.insert(id, phone),
+        None => phones.remove(&id),
+    };
+    window.refresh();
+}
+
 /// The tokens here: the app's appearance (or the [`themed`] subtree's), in the scheme the window
 /// shows, at the window's width.
 pub fn tokens(window: &Window, cx: &App) -> Rc<Tokens> {
@@ -111,7 +130,9 @@ pub fn tokens(window: &Window, cx: &App) -> Rc<Tokens> {
     let key = Key {
         appearance: theme.worn.borrow().last().unwrap_or(&theme.appearance).clone(),
         system_dark: is_dark(window.appearance()),
-        phone: theme.phone.unwrap_or(window.viewport_size().width < PHONE_BELOW),
+        phone: (theme.phones.get(&window.window_handle().window_id()).copied())
+            .or(theme.phone)
+            .unwrap_or(window.viewport_size().width < PHONE_BELOW),
         zoom: zoom(cx).unwrap_or(Zoom::NONE),
     };
     theme

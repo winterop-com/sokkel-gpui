@@ -380,7 +380,7 @@ impl RenderOnce for Search {
         let field = attach(field).place(place);
         let field = if shown {
             let (state, preview) = (state.clone(), self.preview);
-            field.popup(move |room, window, cx| {
+            field.hangs().popup(move |room, window, cx| {
                 let most = if preview.is_some() { px(736.0) } else { px(512.0) };
                 let width = most.min(room.window.width - px(32.0)).max(room.trigger.size.width);
                 let height = px(480.0).min(room.height(&place));

@@ -3,10 +3,11 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 use gpui::{App, ClickEvent, Context, Render, SharedString, Task, Window, div, prelude::*, px};
 use sokkel_gpui::{
     Appearance, Banner, BannerTone, Button, CommandPalette, DialogClose, InputState, Kiosk, KioskScale, Motion, Moved,
-    Notice, NotificationInbox, PageState, PaletteCommand, PaletteGroup, PaletteSearch, PaneTab, PaneTabs, Rail,
-    RailBody, RailEntry, RailGroup, RefreshControl, SearchField, SearchGroup, SearchHit, SearchResult, Setting,
-    SettingsDialog, SettingsGroup, SettingsSection, Shell, Shortcut, SidePanel, SubNav, SubNavFrom, Toast, Tour,
-    TourStep, col, desktop, icons, listen, reveal, scroll_area, scroll_state, set_appearance, tour_target,
+    Notice, NotificationInbox, PageState, PaletteCommand, PaletteFilter, PaletteGroup, PaletteSearch, PaletteStep,
+    PaneTab, PaneTabs, PanelHandle, Rail, RailBody, RailEntry, RailGroup, RefreshControl, SearchField, SearchGroup,
+    SearchHit, SearchResult, Select, Setting, SettingsDialog, SettingsGroup, SettingsSection, Shell, Shortcut,
+    SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col, desktop, icons, listen, reveal, scroll_area,
+    scroll_state, set_appearance, tour_target,
 };
 
 use crate::{
@@ -47,6 +48,12 @@ pub const TESTS: &[Test] = &[
     ("a key held down", a_held_key),
     ("the rail folds with what it holds in place", rail_folds),
     ("a rail shows every place over its body", rail_places_over_a_body),
+    ("a launcher's keys", launcher_keys),
+    ("a launcher tells what it holds", launcher_tells),
+    ("a launcher's running command is let go", launcher_lets_go),
+    ("a list that hangs open is known", hanging_list),
+    ("a window says itself that it is no phone", window_phone),
+    ("a panel held keeps its column past the sheet", held_panel),
 ];
 
 fn told_as_it_happens() {
@@ -854,4 +861,213 @@ fn rail_folds() {
             assert!(!play.held().0);
         }
     }
+}
+
+/// A launcher with a trail of `steps`, which says what it hears.
+#[derive(Clone, Default)]
+struct Launched {
+    log: Log,
+    steps: usize,
+    folded: bool,
+    many: bool,
+}
+
+fn launcher(held: &Launched, _: &mut Window, cx: &mut Context<crate::play::Page<Launched>>) -> gpui::AnyElement {
+    fn told(
+        cx: &Context<crate::play::Page<Launched>>,
+        words: impl Into<String>,
+    ) -> impl Fn(&mut Window, &mut App) + 'static {
+        let words = words.into();
+        let tell = put(cx, move |held: &mut Launched, _: &()| held.log.push(words.clone()));
+        move |window, cx| tell(&(), window, cx)
+    }
+    let row = |id: &'static str, label: &'static str| PaletteCommand::new(id, label, told(cx, format!("run {id}")));
+    let mut rows = vec![
+        row("zebra", "Zebra crossing").tab("Go on", told(cx, "tab zebra")),
+        row("harbor", "Harbor"),
+        row("anchor", "Anchor"),
+    ];
+    if held.many {
+        rows.extend((0..20).map(|i| PaletteCommand::new(format!("more-{i}"), format!("More {i}"), |_, _| {})));
+    }
+    let unfold = put(cx, |held: &mut Launched, _: &()| held.folded = false);
+    let back = put(cx, |held: &mut Launched, _: &()| {
+        held.steps = held.steps.saturating_sub(1);
+        held.log.push("back".into());
+    });
+    let palette = CommandPalette::new("launcher", [PaletteGroup::new("", rows)])
+        .in_page()
+        .filter(PaletteFilter::AsGiven)
+        .trail((0..held.steps).map(|i| PaletteStep::new(format!("Step {i}"))))
+        .on_back(move |window, cx| back(&(), window, cx))
+        .folded(held.folded, move |window, cx| unfold(&(), window, cx))
+        .on_query(put(cx, |held: &mut Launched, words: &SharedString| {
+            held.log.push(format!("query {words}"))
+        }))
+        .on_active(put(cx, |held: &mut Launched, id: &Option<SharedString>| {
+            held.log.push(format!("on {}", id.as_deref().unwrap_or("none")));
+        }))
+        .on_height(put(cx, |held: &mut Launched, height: &gpui::Pixels| {
+            held.log.push(format!("height {}", f32::from(*height)));
+        }))
+        .on_close(put(cx, |held: &mut Launched, _: &DialogClose| {
+            held.log.push("close".into())
+        }));
+    div().absolute().inset_0().child(palette).into_any_element()
+}
+
+/// What was said since the last look, but how tall it stands.
+fn since(play: &mut Play<Launched>) -> Log {
+    let mut log = play.held().log;
+    play.set(|held| held.log.clear());
+    log.retain(|words| !words.starts_with("height"));
+    log
+}
+
+fn launcher_keys() {
+    let mut play = Play::new((720.0, 420.0), Launched::default(), launcher);
+    assert_eq!(since(&mut play), ["on zebra"]);
+    play.stage.keys("tab");
+    play.stage.keys("ctrl-n");
+    play.stage.keys("enter");
+    // no Tab of its own there
+    play.stage.keys("ctrl-p");
+    assert_eq!(since(&mut play), ["tab zebra", "on harbor", "run harbor", "on zebra"]);
+    // the app's order stands, and the search starts at its first
+    play.stage.keys("down");
+    play.stage.type_text("a");
+    assert_eq!(since(&mut play), ["on harbor", "query a", "on zebra"]);
+    play.set(|held| held.steps = 1);
+    // a letter goes, then a step, and only then the page
+    play.stage.keys("backspace");
+    play.stage.keys("backspace");
+    assert_eq!(since(&mut play), ["query ", "back"]);
+    play.set(|held| held.steps = 1);
+    play.stage.type_text("b");
+    for _ in 0..3 {
+        play.stage.keys("escape");
+    }
+    assert_eq!(since(&mut play), ["query b", "query ", "back", "close"]);
+    play.stage.hover("Anchor");
+    assert_eq!(since(&mut play), ["on anchor"]);
+}
+
+fn launcher_tells() {
+    let tall = |play: &mut Play<Launched>| {
+        let log = play.held().log;
+        let last = log.iter().rev().find_map(|words| words.strip_prefix("height "));
+        last.expect("a height is told").parse::<f32>().unwrap()
+    };
+    let mut play = Play::new((720.0, 420.0), Launched::default(), launcher);
+    let few = tall(&mut play);
+    assert!((150.0..250.0).contains(&few), "three rows under the search: {few}");
+    play.set(|held| held.many = true);
+    let many = tall(&mut play);
+    assert!(many > 700.0, "the rows scrolled away count too: {many}");
+    play.set(|held| held.folded = true);
+    assert_eq!(tall(&mut play), 60.0);
+    assert!(!play.stage.has("Harbor"));
+    play.stage.keys("down");
+    assert!(play.stage.has("Harbor"), "a key for the list unfolds it");
+}
+
+fn launcher_lets_go() {
+    let mut play = Play::new((720.0, 420.0), Log::new(), |_, _, cx| {
+        let slow = PaletteCommand::later("run", "Run nightly-export", |_, cx| {
+            let wait = cx.background_executor().timer(Duration::from_secs(60));
+            cx.spawn(async move |_| {
+                wait.await;
+                Err("Too late".into())
+            })
+        });
+        let palette = CommandPalette::new("launcher", [PaletteGroup::new("", [slow])])
+            .in_page()
+            .on_close(say::<DialogClose>(cx, "closed"));
+        div().absolute().inset_0().child(palette).into_any_element()
+    });
+    play.stage.keys("enter");
+    play.stage.keys("escape");
+    assert!(play.held().is_empty(), "it holds while the command runs");
+    play.stage.advance(Duration::from_secs(6));
+    assert!(play.stage.has("Stop waiting"));
+    play.stage.keys("escape");
+    assert!(!play.stage.has("Stop waiting"));
+    play.stage.advance(Duration::from_secs(60));
+    play.stage.keys("escape");
+    assert_eq!(play.held(), ["closed"]);
+}
+
+fn hanging_list() {
+    let mut play = Play::new((800.0, 500.0), String::from("harbor"), |held, _, cx| {
+        Select::new("project", "Project", ["harbor", "juniper"])
+            .value(SharedString::from(held.clone()))
+            .on_change(put(cx, |held: &mut String, to: &SharedString| *held = to.to_string()))
+            .into_any_element()
+    });
+    let open = |play: &mut Play<String>| play.stage.update(|window, cx| sokkel_gpui::hangs_open(window, cx));
+    assert!(!open(&mut play));
+    play.stage.click("Project");
+    assert!(open(&mut play));
+    play.stage.keys("escape");
+    assert!(!open(&mut play));
+}
+
+fn window_phone() {
+    let mut play = Play::new((500.0, 400.0), (), |_, window, cx| {
+        let phone = sokkel_gpui::tokens(window, cx).phone;
+        Button::new("size", if phone { "phone" } else { "desktop" }).into_any_element()
+    });
+    play.stage.update(|_, cx| sokkel_gpui::set_phone(None, cx));
+    assert!(play.stage.has("phone"));
+    play.stage
+        .update(|window, cx| sokkel_gpui::set_window_phone(Some(false), window, cx));
+    assert!(play.stage.has("desktop"));
+    play.stage
+        .update(|window, cx| sokkel_gpui::set_window_phone(None, window, cx));
+    assert!(play.stage.has("phone"));
+}
+
+fn held_panel() {
+    type Held = (Option<PanelHandle>, bool);
+    let shell = |held: &Held, _: &mut Window, _: &mut Context<crate::play::Page<Held>>| {
+        let Some(handle) = &held.0 else {
+            return div().into_any_element();
+        };
+        let tab = PaneTab::new("facts", "Facts").content(Button::new("copy", "Copy"));
+        let turn = handle.clone();
+        let shell = Shell::new("shell")
+            .route(if held.1 { "stations" } else { "jobs" })
+            .panel(SidePanel::new("panel", [tab]))
+            .panel_held_by(handle)
+            .child(Button::new("turn", "Turn").on_click(move |_, _, cx| turn.toggle(cx)));
+        div().absolute().inset_0().child(shell).into_any_element()
+    };
+    // open, a sheet, and whether the column is kept shown
+    let state = |play: &mut Play<Held>| {
+        let handle = play.held().0.expect("held");
+        play.stage
+            .update(|_, cx| (handle.is_open(cx), handle.is_sheet(cx), handle.column(cx)))
+    };
+    let start = |width: f32| {
+        let mut play = Play::new((width, 700.0), (None, false), shell);
+        let handle = play.stage.update(|_, cx| PanelHandle::new(true, cx));
+        play.set(|held| held.0 = Some(handle));
+        play
+    };
+    let mut wide = start(1300.0);
+    assert_eq!(state(&mut wide), (true, false, true));
+    wide.stage.click("Hide the panel");
+    assert_eq!(state(&mut wide), (false, false, false), "the shell's toggle turns it");
+    wide.stage.click("Turn");
+    assert_eq!(state(&mut wide), (true, false, true), "and so does the app's");
+    let mut narrow = start(900.0);
+    assert_eq!(state(&mut narrow), (false, true, true), "no sheet by itself");
+    narrow.stage.click("Turn");
+    assert_eq!(state(&mut narrow), (true, true, true));
+    assert!(narrow.stage.has("Copy"));
+    narrow.stage.keys("escape");
+    assert_eq!(state(&mut narrow), (false, true, true));
+    narrow.stage.click("Turn");
+    narrow.set(|held| held.1 = true);
+    assert_eq!(state(&mut narrow), (false, true, true), "another page has it shut");
 }

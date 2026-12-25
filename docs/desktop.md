@@ -17,6 +17,8 @@ desktop::open_window("Tidevann", cx, |window, cx| cx.new(|cx| Console::new(windo
   `hide_title_bar`.
 - `before_closing` has a window ask before it closes, by its button, by Cmd+W or as the app quits: one with changes not
   saved answers no, asks the person, and closes itself once they choose to leave.
+- A small window, such as a launcher or its settings, is narrow and no phone: `set_window_phone(Some(false), window, cx)`
+  says so for that window alone.
 - `buttons(false, child)` is for a frame drawn inside another's page, as the storybook draws the shell's stories.
 
 `make apps` builds every example as a macOS app with an icon in `dist/apps`; `make apps NAME=tasks` one of them. They are

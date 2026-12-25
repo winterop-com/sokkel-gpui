@@ -15,14 +15,16 @@ use crate::{
     word,
 };
 
-/// Its value is a moment on the wall clock, `YYYY-MM-DDTHH:mm`; with [`DateTimeField::instant`] the
-/// app holds milliseconds since the epoch instead.
+/// Its value is a moment on the wall clock, `YYYY-MM-DDTHH:mm`, or `YYYY-MM-DDTHH:mm:ss` with
+/// [`DateTimeField::seconds`]; with [`DateTimeField::instant`] the app holds milliseconds since the
+/// epoch instead.
 #[derive(IntoElement)]
 pub struct DateTimeField {
     inner: TypedField<SharedString>,
     placeholder: Option<SharedString>,
     format: SharedString,
     twelve: bool,
+    seconds: bool,
     step: u32,
     today: Option<Day>,
     week_start: WeekStart,
@@ -37,29 +39,39 @@ pub fn wall_clock(at: i64, zone: &Zone) -> SharedString {
     format!("{day}T{:02}:{:02}", minutes / 60, minutes % 60).into()
 }
 
-/// The moment a wall clock's `2026-11-09T02:00` stands for in `zone`.
+/// The moment a wall clock's `2026-11-09T02:00`, or `2026-11-09T02:00:30`, stands for in `zone`.
 pub fn wall_instant(wall: &str, zone: &Zone) -> Option<i64> {
-    let (day, minutes) = parts(wall)?;
-    Some(at_clock(day, minutes, zone))
+    let (day, clock) = parts(wall)?;
+    let mut figures = clock.split(':').map(|part| part.parse::<i64>().ok());
+    let (hour, minute) = (figures.next()??, figures.next()??);
+    let seconds = figures.next().flatten().unwrap_or(0);
+    Some(at_clock(day, hour * 60 + minute, zone) + seconds * 1000)
 }
 
-/// The day and the minutes past midnight.
-fn parts(wall: &str) -> Option<(Day, i64)> {
+/// The day and the time of day.
+fn parts(wall: &str) -> Option<(Day, &str)> {
     let (day, clock) = wall.split_once('T')?;
-    let (hour, minute) = clock.split_once(':')?;
-    let (hour, minute): (i64, i64) = (hour.parse().ok()?, minute.get(..2)?.parse().ok()?);
-    Some((Day::parse(day)?, hour * 60 + minute))
+    Some((Day::parse(day)?, clock))
+}
+
+/// A moment with its seconds or without them, so that as text the earlier of two comes first.
+fn fit(moment: &str, seconds: bool) -> SharedString {
+    match moment.split_once('T') {
+        Some((day, clock)) => format!("{day}T{}", fit_seconds(clock, seconds)).into(),
+        None => moment.to_owned().into(),
+    }
 }
 
 impl DateTimeField {
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         let write = |moment: &SharedString| moment.to_string();
         Self {
-            // every moment is as long as the next, so as text the earlier one comes first
+            // every moment is as long as the next once drawn, so as text the earlier one comes first
             inner: TypedField::new(id, label, "dateTimeField", |_| None, write, |a, b| a < b).clear(),
             placeholder: None,
             format: ISO_DATE.into(),
             twelve: false,
+            seconds: false,
             step: 30,
             today: None,
             week_start: WeekStart::default(),
@@ -78,6 +90,12 @@ impl DateTimeField {
     /// The time on the 12-hour clock.
     pub fn twelve_hour(mut self) -> Self {
         self.twelve = true;
+        self
+    }
+
+    /// The time takes seconds.
+    pub fn seconds(mut self) -> Self {
+        self.seconds = true;
         self
     }
 
@@ -100,11 +118,14 @@ impl DateTimeField {
         value: Option<i64>,
         change: impl Fn(&Option<i64>, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.value(value.map(|at| wall_clock(at, &zone)))
-            .on_change(move |wall, window, cx| {
-                let at = wall.as_ref().and_then(|wall| wall_instant(wall, &zone));
-                change(&at, window, cx);
-            })
+        let wall = |at: i64| {
+            let seconds = (at + zone.offset_at(at)).div_euclid(1000).rem_euclid(60);
+            SharedString::from(format!("{}:{seconds:02}", wall_clock(at, &zone)))
+        };
+        self.value(value.map(wall)).on_change(move |wall, window, cx| {
+            let at = wall.as_ref().and_then(|wall| wall_instant(wall, &zone));
+            change(&at, window, cx);
+        })
     }
 
     /// In place of the shape a moment is typed in, such as `yyyy-mm-dd hh:mm`.
@@ -169,10 +190,14 @@ impl RenderOnce for DateTimeField {
         let mut inner = self.inner;
         let clock = TimeFormat {
             periods: [0, 1].map(|half| word(cx, &format!("dateTimeField.periods.{half}")).to_string()),
-            ..clock_format(self.twelve, false, cx)
+            ..clock_format(self.twelve, self.seconds, cx)
         };
         let format = self.format;
         let today = self.today.unwrap_or_else(|| crate::today(cx));
+        let seconds = self.seconds;
+        for moment in [&mut inner.value, &mut inner.min, &mut inner.max] {
+            *moment = moment.as_ref().map(|moment| fit(moment, seconds));
+        }
         let (min, max) = (inner.min.clone(), inner.max.clone());
         let (step, week_start) = (self.step, self.week_start);
         let picker = popover_state((inner.field.id.clone(), "picker"), window, cx);
@@ -195,7 +220,7 @@ impl RenderOnce for DateTimeField {
             format!("{} {time}", format.to_lowercase()).into()
         });
         let sample = min.as_ref().and_then(|min| parts(min)).map_or(today, |(day, _)| day);
-        let sample = write(&format!("{sample}T14:30").into());
+        let sample = write(&format!("{sample}T{}", fit_seconds("14:30", seconds)).into());
         Typed::placeholder(inner, placeholder)
             .unreadable(move |_, cx| {
                 Issue::critical(word(cx, "dateTimeField.unreadable")).detail(phrase(
@@ -215,28 +240,29 @@ impl RenderOnce for DateTimeField {
                         Some((day, time)) => (Day::parse(day), Some(SharedString::from(time.to_owned()))),
                         None => (None, None),
                     };
-                    let (least, most) = (min.as_ref().and_then(|m| parts(m)), max.as_ref().and_then(|m| parts(m)));
+                    let bound = |moment: &Option<SharedString>| {
+                        let (day, clock) = parts(moment.as_ref()?)?;
+                        Some((day, clock.to_owned()))
+                    };
+                    let (least, most) = (bound(&min), bound(&max));
                     let days = {
                         let (entry, time) = (entry.clone(), time.clone());
                         let (min, max) = (min.clone(), max.clone());
                         DayPicker::new("days", today, move |day, window, cx| {
-                            let time = time.as_deref().unwrap_or("00:00");
+                            let time = fit_seconds(time.as_deref().unwrap_or("00:00"), seconds);
                             let moment = within(format!("{day}T{time}"), min.as_ref(), max.as_ref());
                             entry.update(cx, |entry, cx| entry.set(Some(moment), window, cx));
                         })
                         .chosen(day)
-                        .min(least.map(|(day, _)| day))
-                        .max(most.map(|(day, _)| day))
+                        .min(least.as_ref().map(|(day, _)| *day))
+                        .max(most.as_ref().map(|(day, _)| *day))
                         .week_start(week_start)
                         .autofocus()
                     };
                     let on = day.unwrap_or(today);
-                    let bound = |bound: Option<(Day, i64)>| {
-                        bound
-                            .filter(|(bound, _)| *bound == on)
-                            .map(|(_, minutes)| format!("{:02}:{:02}", minutes / 60, minutes % 60))
-                    };
-                    let (from, to) = (bound(least), bound(most));
+                    let on_day =
+                        |bound: Option<(Day, String)>| bound.filter(|(day, _)| *day == on).map(|(_, time)| time);
+                    let (from, to) = (on_day(least), on_day(most));
                     let offered = |time: &String| {
                         from.as_ref().is_none_or(|from| !time_before(time, from))
                             && to.as_ref().is_none_or(|to| !time_before(to, time))
@@ -246,13 +272,19 @@ impl RenderOnce for DateTimeField {
                     let times = TimeList {
                         times: times_of_day(step).into_iter().filter(offered).collect(),
                         chosen: time,
-                        format: clock,
+                        format: TimeFormat {
+                            seconds: false,
+                            ..clock
+                        },
                         focus: focus.tab_stop(true),
                         fill: true,
                         pick: Rc::new(move |time, window, cx| {
                             handle.hide(window, cx);
-                            let moment =
-                                within(format!("{on}T{}", fit_seconds(time, false)), min.as_ref(), max.as_ref());
+                            let moment = within(
+                                format!("{on}T{}", fit_seconds(time, seconds)),
+                                min.as_ref(),
+                                max.as_ref(),
+                            );
                             entry.update(cx, |entry, cx| entry.set(Some(moment), window, cx));
                         }),
                     };
@@ -285,7 +317,15 @@ mod tests {
         let wall = wall_clock(1_794_992_400_000, &zone);
         assert_eq!(wall, "2026-11-18T10:00");
         assert_eq!(wall_instant(&wall, &zone), Some(1_794_992_400_000));
+        assert_eq!(wall_instant("2026-11-18T10:00:30", &zone), Some(1_794_992_430_000));
         assert_eq!(wall_instant("2026-11-18", &zone), None);
+    }
+
+    #[test]
+    fn a_moment_has_its_seconds_or_none() {
+        assert_eq!(fit("2026-11-18T10:00", true), "2026-11-18T10:00:00");
+        assert_eq!(fit("2026-11-18T10:00:30", true), "2026-11-18T10:00:30");
+        assert_eq!(fit("2026-11-18T10:00:30", false), "2026-11-18T10:00");
     }
 
     #[test]

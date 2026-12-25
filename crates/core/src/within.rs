@@ -4,8 +4,8 @@
 use std::cell::RefCell;
 
 use gpui::{
-    AnyElement, App, Bounds, Element, ElementId, Global, GlobalElementId, InspectorElementId, IntoElement, LayoutId,
-    Pixels, Window,
+    AnyElement, App, Bounds, Element, ElementId, FocusHandle, Global, GlobalElementId, InspectorElementId, IntoElement,
+    LayoutId, Pixels, Window,
 };
 
 struct Stack<T>(RefCell<Vec<T>>);
@@ -42,6 +42,7 @@ pub(crate) fn around<T: Clone + 'static>(cx: &App) -> Vec<T> {
 pub fn within<T: Clone + 'static>(value: T, child: impl IntoElement) -> Within<T> {
     Within {
         value,
+        focus: None,
         child: child.into_any_element(),
     }
 }
@@ -49,10 +50,17 @@ pub fn within<T: Clone + 'static>(value: T, child: impl IntoElement) -> Within<T
 /// An element that sets a value around its child, as [`within`] makes it.
 pub struct Within<T> {
     value: T,
+    focus: Option<FocusHandle>,
     child: AnyElement,
 }
 
 impl<T: Clone + 'static> Within<T> {
+    /// A handle that holds the focus of everything drawn inside, and takes none itself.
+    pub(crate) fn holding(mut self, focus: FocusHandle) -> Self {
+        self.focus = Some(focus);
+        self
+    }
+
     fn enter<R>(&mut self, cx: &mut App, f: impl FnOnce(&mut AnyElement, &mut App) -> R) -> R {
         cx.default_global::<Stack<T>>().0.borrow_mut().push(self.value.clone());
         let out = f(&mut self.child, cx);
@@ -92,6 +100,9 @@ impl<T: Clone + 'static> Element for Within<T> {
         window: &mut Window,
         cx: &mut App,
     ) {
+        if let Some(focus) = &self.focus {
+            window.set_focus_handle(focus, cx);
+        }
         self.enter(cx, |child, cx| {
             child.prepaint(window, cx);
         });

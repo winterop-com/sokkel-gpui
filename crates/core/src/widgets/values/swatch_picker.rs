@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, ElementId, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, ElementId, Length, Role, SharedString, Window, div, prelude::*, px, relative};
 
 use super::entry::Change;
 use super::radio::Radios;
@@ -35,6 +35,7 @@ pub struct SwatchPicker {
     options: Vec<SwatchOption>,
     value: Option<SharedString>,
     size: ControlSize,
+    columns: Option<usize>,
     disabled: bool,
     reason: Option<SharedString>,
     change: Option<Change<SharedString>>,
@@ -52,6 +53,7 @@ impl SwatchPicker {
             options: options.into_iter().collect(),
             value: None,
             size: ControlSize::Md,
+            columns: None,
             disabled: false,
             reason: None,
             change: None,
@@ -66,6 +68,12 @@ impl SwatchPicker {
     /// How wide a tile is at least: 64 at `Sm`, 88 at `Md`, 128 at `Lg`.
     pub fn size(mut self, size: ControlSize) -> Self {
         self.size = size;
+        self
+    }
+
+    /// So many tiles to a row, whatever its width, in place of as many as it holds.
+    pub fn columns(mut self, columns: usize) -> Self {
+        self.columns = Some(columns.max(1));
         self
     }
 
@@ -115,7 +123,12 @@ impl RenderOnce for SwatchPicker {
         // each brings half the gap, so the empty ones that keep the last row's tiles as wide as the
         // others' take no room of their own
         let half = px(3.0);
-        let cell = || div().flex_grow_1().flex_shrink_0().flex_basis(least).min_w_0().mx(half);
+        let basis: Length = match self.columns {
+            // a little less than its share, as each brings its gap, and too much for one more
+            Some(columns) => relative(1.0 / (columns as f32 + 0.5)).into(),
+            None => least.into(),
+        };
+        let cell = || div().flex_grow_1().flex_shrink_0().flex_basis(basis).min_w_0().mx(half);
         let tiles = self.options.into_iter().enumerate().map(|(at, option)| {
             let on = chosen == Some(at);
             let state = if on { "chosen" } else { "rest" };
@@ -183,7 +196,7 @@ impl RenderOnce for SwatchPicker {
                 .when(shut, |g| g.opacity(t.number("disabled-opacity")))
                 .when(!shut, |g| g.on_key_down(keys))
                 .children(tiles)
-                .children((1..count).map(|_| cell().h_0())),
+                .children((1..self.columns.unwrap_or(count)).map(|_| cell().h_0())),
         );
         explain((&id, &label), self.reason, group, window, cx)
     }

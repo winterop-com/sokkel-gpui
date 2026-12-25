@@ -16,6 +16,10 @@ Apache-2.0, and theirs) come from crates.io under their own licenses.
   `emojibase-data` 18.0.0, trimmed by sokkel-ui's `scripts/emoji-data.ts`, Copyright (c) 2017-2019 Miles Johnson,
   under the MIT license. Derived from the Unicode emoji data files and the Unicode CLDR annotations, Copyright (c)
   1991-2026 Unicode, Inc., under the Unicode License v3 (https://www.unicode.org/license.txt).
+- fhirpath.js 5.2.3, developed by the Lister Hill National Center for Biomedical Communications of the U.S. National
+  Library of Medicine and Health Samurai: how it reads and evaluates an expression, ported to Rust in
+  `examples/fhir/src/fhirpath`, and a part of its R4 model (`r4.txt` there). Its license, based on the BSD license, stands
+  beside them in `LICENSE.md`.
 - cmdk 1.1.1's command score, Copyright (c) 2022 Paco Coursey, under the MIT license: ported to Rust in
   `crates/core/src/widgets/frame/palette/score.rs`.
 - d3-force 3.0.1 and d3-quadtree 3.0.2, Copyright 2010-2026 Mike Bostock, under the ISC license: ported to Rust in

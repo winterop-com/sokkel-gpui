@@ -2,7 +2,7 @@
 
 use std::f64::consts::PI;
 
-use gpui::{Bounds, Pixels, Point, Size, point, px};
+use gpui::{Bounds, Edges, Pixels, Point, Size, point, px};
 
 use crate::geodesy::{EARTH_RADIUS, across, normalize_bearing, run_on};
 use crate::{MapBounds, Position};
@@ -46,15 +46,23 @@ impl Camera {
     /// The view that frames `bounds` with `pad` around them, north up and no deeper than `most`. An
     /// east less than the west lies across the date line.
     pub fn framing(bounds: MapBounds, size: Size<Pixels>, pad: f32, most: f64) -> Self {
+        Self::framing_in(bounds, size, Edges::all(px(pad)), most)
+    }
+
+    /// [`Camera::framing`] with room of its own on every side.
+    pub(crate) fn framing_in(bounds: MapBounds, size: Size<Pixels>, pad: Edges<Pixels>, most: f64) -> Self {
         let [west, south, east, north] = bounds;
         let (left, bottom) = mercator((south, west));
         let (right, top) = mercator((north, west + across(west, east)));
-        let room = |side: Pixels| (side.to_f64() - f64::from(pad) * 2.0).max(1.0);
-        let zoom = (room(size.width) / ((right - left).max(1e-9) * WORLD))
-            .min(room(size.height) / ((bottom - top).max(1e-9) * WORLD))
+        let room = |side: Pixels, held: Pixels| (side - held).to_f64().max(1.0);
+        let zoom = (room(size.width, pad.left + pad.right) / ((right - left).max(1e-9) * WORLD))
+            .min(room(size.height, pad.top + pad.bottom) / ((bottom - top).max(1e-9) * WORLD))
             .log2()
             .clamp(0.0, most.clamp(0.0, MAX_ZOOM));
-        Self::new(unmercator(((left + right) / 2.0, (top + bottom) / 2.0)), zoom)
+        let off = |before: Pixels, after: Pixels| (before - after).to_f64() / 2.0 / (WORLD * zoom.exp2());
+        let x = (left + right) / 2.0 - off(pad.left, pad.right);
+        let y = (top + bottom) / 2.0 - off(pad.top, pad.bottom);
+        Self::new(unmercator((x, y)), zoom)
     }
 
     /// The nearest view that shows nothing beyond the world's top and bottom, or of a globe one that is
@@ -208,6 +216,74 @@ fn height_of(north: f64) -> f64 {
     0.5 - north.atanh() / (2.0 * PI)
 }
 
+/// How far the map leans toward the horizon by its zoom: seen from straight above up to `from`, by
+/// `pitch` degrees from `to` on, easing in and out between.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ZoomPitch {
+    pub from: f64,
+    pub to: f64,
+    /// At most 60, so the horizon stays out of the map.
+    pub pitch: f64,
+}
+
+impl Default for ZoomPitch {
+    fn default() -> Self {
+        Self {
+            from: 10.0,
+            to: 14.0,
+            pitch: 45.0,
+        }
+    }
+}
+
+impl ZoomPitch {
+    /// The degrees it leans by at a zoom.
+    pub fn at(self, zoom: f64) -> f64 {
+        let share = if self.to > self.from {
+            ((zoom - self.from) / (self.to - self.from)).clamp(0.0, 1.0)
+        } else if zoom >= self.to {
+            1.0
+        } else {
+            0.0
+        };
+        let pitch = if self.pitch.is_finite() {
+            self.pitch.clamp(0.0, 60.0)
+        } else {
+            0.0
+        };
+        pitch * Ease::InOut.at(share)
+    }
+}
+
+/// A flat map seen from a slant: its foot nearer the eye than its head.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Lean {
+    sin: f64,
+    cos: f64,
+    /// How far the eye stands from the middle of the map, in pixels.
+    away: f64,
+}
+
+impl Lean {
+    /// How far down the ground is drawn: past it lies what is beside the eye and behind it.
+    fn foot(&self) -> f64 {
+        self.away * 0.9 / self.sin
+    }
+
+    /// Where a step on the ground from the middle of the map is seen, itself in pixels.
+    fn seen(&self, (x, y): (f64, f64)) -> (f64, f64) {
+        let near = self.away / (self.away - y.min(self.foot()) * self.sin);
+        (x * near, y.min(self.foot()) * self.cos * near)
+    }
+
+    /// The step on the ground that is seen there.
+    fn ground(&self, (x, y): (f64, f64)) -> (f64, f64) {
+        // over the horizon there is no ground: what is far under it stands for it
+        let down = y * self.away / (self.away * self.cos + y * self.sin).max(self.away * 0.05);
+        (x * (self.away - down * self.sin) / self.away, down)
+    }
+}
+
 /// A view laid on a place on the screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Projection {
@@ -219,6 +295,7 @@ pub struct Projection {
     sin: f64,
     cos: f64,
     ball: Option<Ball>,
+    lean: Option<Lean>,
 }
 
 impl Projection {
@@ -232,6 +309,7 @@ impl Projection {
             sin,
             cos,
             ball: None,
+            lean: None,
         }
     }
 
@@ -251,6 +329,25 @@ impl Projection {
             rim: radius / (away + radius),
         });
         self
+    }
+
+    /// The same view leaning by `pitch` degrees; a globe is seen from straight above.
+    pub fn leaning(mut self, pitch: f64) -> Self {
+        let pitch = pitch * (1.0 - self.roundness());
+        let (sin, cos) = pitch.to_radians().sin_cos();
+        let away = EYE * self.bounds.size.height.to_f64().max(1.0);
+        self.lean = (pitch > 0.0).then_some(Lean { sin, cos, away });
+        self
+    }
+
+    /// Whether it leans.
+    pub(crate) fn leans(&self) -> bool {
+        self.lean.is_some()
+    }
+
+    /// The same view in a box round the same middle, larger or smaller.
+    pub(crate) fn in_box(self, bounds: Bounds<Pixels>) -> Self {
+        Self { bounds, ..self }
     }
 
     /// How far the map is rolled up into a globe, from 0 to 1.
@@ -276,7 +373,9 @@ impl Projection {
 
     /// Whether a position shows; the far side of a globe does not.
     pub fn sees(&self, (lat, lon): Position) -> bool {
-        self.ball.is_none() || self.laid(mercator((lat, lon))).1
+        (self.ball.is_none() && self.lean.is_none()) || {
+            self.laid(mercator((lat, run_on(self.camera.center.1, lon)))).1
+        }
     }
 
     /// Where a position stands on the screen, on the turn of the world nearest the middle.
@@ -305,18 +404,59 @@ impl Projection {
             (dx, dy) = (dx + (bx - dx) * ball.share, dy + (by - dy) * ball.share);
             shows = ball.shows(toward);
         }
-        (self.placed(dx, dy), shows)
+        let turned = self.turned(dx, dy);
+        let shows = shows && self.lean.is_none_or(|lean| turned.1 < lean.foot());
+        (self.placed(turned), shows)
     }
 
-    /// A step from the middle of a map with north up, on the screen.
-    fn placed(&self, dx: f64, dy: f64) -> Point<Pixels> {
-        let turned = (dx * self.cos + dy * self.sin, dy * self.cos - dx * self.sin);
-        self.bounds.center() + point(px(turned.0 as f32), px(turned.1 as f32))
+    /// A step from the middle of a map with north up, as the map is turned.
+    fn turned(&self, dx: f64, dy: f64) -> (f64, f64) {
+        (dx * self.cos + dy * self.sin, dy * self.cos - dx * self.sin)
+    }
+
+    /// Where a step from the middle of the turned map is seen on the screen.
+    fn placed(&self, step: (f64, f64)) -> Point<Pixels> {
+        let (x, y) = self.lean.map_or(step, |lean| lean.seen(step));
+        self.bounds.center() + point(px(x as f32), px(y as f32))
+    }
+
+    /// Where a line on the world's square, or a ring when it is `closed`, stands on a map that leans:
+    /// the parts of it that are not behind the eye. A ring is one part, along the foot where it was cut.
+    fn cut(&self, lean: Lean, line: &[(f64, f64)], closed: bool) -> Vec<Vec<Point<Pixels>>> {
+        let foot = lean.foot();
+        let first = line.first().filter(|_| closed);
+        let steps = line.iter().chain(first).map(|(x, y)| {
+            let (dx, dy) = ((x - self.middle.0) * self.scale, (y - self.middle.1) * self.scale);
+            self.turned(dx, dy)
+        });
+        let mut parts = vec![Vec::new()];
+        let mut last: Option<(f64, f64)> = None;
+        for step in steps {
+            let shows = step.1 <= foot;
+            if let Some(from) = last.filter(|from| (from.1 <= foot) != shows) {
+                let share = (foot - from.1) / (step.1 - from.1);
+                let at = self.placed((from.0 + (step.0 - from.0) * share, foot));
+                if shows && !closed {
+                    parts.push(Vec::new());
+                }
+                parts.last_mut().expect("a part").push(at);
+            }
+            if shows {
+                parts.last_mut().expect("a part").push(self.placed(step));
+            }
+            last = Some(step);
+        }
+        if closed {
+            parts[0].pop_if(|_| last.is_some_and(|last| last.1 <= foot));
+        }
+        parts.retain(|part| part.len() > 1);
+        parts
     }
 
     /// A step on the screen as one on a map with north up.
     fn unturned(&self, by: Point<Pixels>) -> (f64, f64) {
-        let (dx, dy) = (by.x.to_f64(), by.y.to_f64());
+        let step = (by.x.to_f64(), by.y.to_f64());
+        let (dx, dy) = self.lean.map_or(step, |lean| lean.ground(step));
         (dx * self.cos - dy * self.sin, dx * self.sin + dy * self.cos)
     }
 
@@ -334,7 +474,15 @@ impl Projection {
 
     /// The view after the map is pulled `by` across the screen. A globe keeps its size as it rolls.
     pub(crate) fn pulled(&self, by: Point<Pixels>) -> Camera {
-        let camera = self.camera;
+        self.dragged(self.bounds.center(), self.bounds.center() + by)
+    }
+
+    /// The view after what lies under one point of the screen is pulled to another.
+    pub(crate) fn dragged(&self, from: Point<Pixels>, to: Point<Pixels>) -> Camera {
+        let (camera, by) = (self.camera, to - from);
+        if self.lean.is_some() {
+            return self.brought(self.unworld(from), to);
+        }
         let Some(ball) = &self.ball else {
             let center = self.position(self.bounds.center() - by);
             return Camera { center, ..camera };
@@ -352,12 +500,23 @@ impl Projection {
         }
     }
 
+    /// The view of a flat map moved so that a point of the world's square lies under one of the screen.
+    pub(crate) fn brought(&self, place: (f64, f64), at: Point<Pixels>) -> Camera {
+        let under = self.unworld(at);
+        let middle = (self.middle.0 + place.0 - under.0, self.middle.1 + place.1 - under.1);
+        let (lat, lon) = unmercator((middle.0, middle.1.clamp(0.0, 1.0)));
+        Camera {
+            center: (lat, run_on(0.0, lon)),
+            ..self.camera
+        }
+    }
+
     /// A line on the screen, in the parts of it that show: one across a globe bends with it and ends
     /// at its rim. Its points are on the turn of the world that holds `near`.
     pub(crate) fn line(&self, line: &[Position], near: f64) -> Vec<Vec<Point<Pixels>>> {
         let near = run_on(self.camera.center.1, near);
         let on_square = line.iter().map(|&(lat, lon)| mercator((lat, run_on(near, lon))));
-        if self.ball.is_none() {
+        if self.ball.is_none() && self.lean.is_none() {
             return vec![on_square.map(|at| self.world(at)).collect()];
         }
         let on_square: Vec<_> = on_square.collect();
@@ -366,6 +525,9 @@ impl Projection {
 
     /// The parts of a line on the world's square that a globe shows.
     pub(crate) fn seen_parts(&self, line: &[(f64, f64)]) -> Vec<Vec<Point<Pixels>>> {
+        if let Some(lean) = self.lean {
+            return self.cut(lean, line, false);
+        }
         let mut parts: Vec<Vec<Point<Pixels>>> = Vec::new();
         let mut last: Option<((f64, f64), bool)> = None;
         for at in faceted(line) {
@@ -414,6 +576,9 @@ impl Projection {
 
     /// As [`Self::ring`], for one on the world's square.
     pub(crate) fn world_ring(&self, ring: &[(f64, f64)]) -> Vec<Point<Pixels>> {
+        if let Some(lean) = self.lean {
+            return self.cut(lean, ring, true).into_iter().next().unwrap_or_default();
+        }
         let Some(ball) = &self.ball else {
             return ring.iter().map(|&at| self.world(at)).collect();
         };
@@ -651,6 +816,62 @@ mod tests {
         let [_, top, _, bottom] = map.world_box();
         assert!(top >= -1e-9 && bottom <= 1.0 + 1e-9);
         assert!((held.center.1 + 170.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_map_leans_by_its_zoom() {
+        let lean = ZoomPitch::default();
+        assert_eq!([lean.at(9.0), lean.at(12.0), lean.at(15.0)], [0.0, 22.5, 45.0]);
+        assert_eq!(ZoomPitch { to: 10.0, ..lean }.at(10.0), 45.0);
+        assert_eq!(ZoomPitch { pitch: 89.0, ..lean }.at(20.0), 60.0);
+        let flat = Projection::new(Camera::new(HARBOR, 14.0).bearing(30.0), room());
+        assert_eq!(flat.leaning(0.0), flat);
+        let map = flat.leaning(45.0);
+        assert!(near(map.at(HARBOR), room().center()));
+        for there in [point(px(30.0), px(20.0)), point(px(700.0), px(600.0))] {
+            assert!(near(map.at(map.position(there)), there));
+        }
+        // the head of the map shows more of the ground than its foot
+        let across = |y: f32| {
+            let (from, to) = (
+                map.unworld(point(px(20.0), px(y))),
+                map.unworld(point(px(820.0), px(y))),
+            );
+            (from.0 - to.0).hypot(from.1 - to.1)
+        };
+        assert!(across(10.0) > 1.8 * across(610.0));
+    }
+
+    #[test]
+    fn what_is_behind_the_eye_is_cut_off() {
+        let map = Projection::new(Camera::new(HARBOR, 14.0), room()).leaning(45.0);
+        let (lat, lon) = HARBOR;
+        assert!(map.sees(HARBOR) && !map.sees((lat - 1.0, lon)) && map.sees((lat + 1.0, lon)));
+        // a ring round all of it still fills the view
+        let ring = [
+            (lat - 1.0, lon - 1.0),
+            (lat - 1.0, lon + 1.0),
+            (lat + 1.0, lon + 1.0),
+            (lat + 1.0, lon - 1.0),
+        ];
+        let seen = map.ring(&ring, lon);
+        assert_eq!(seen.len(), 4);
+        let foot = seen.iter().map(|at| at.y).fold(px(0.0), Pixels::max);
+        assert!(foot > room().bottom());
+        assert!(map.ring(&ring.map(|(lat, lon)| (lat - 3.0, lon)), lon).is_empty());
+        // a line down through the middle ends below the map, straight under it
+        let parts = map.line(&[(lat + 0.01, lon), (lat - 1.0, lon), (lat + 0.01, lon)], lon);
+        assert_eq!(parts.len(), 2);
+        assert!((parts[0][1].x - room().center().x).abs() < px(0.1) && parts[0][1].y > room().bottom());
+    }
+
+    #[test]
+    fn a_leaning_map_is_dragged_by_the_place_under_the_hand() {
+        let map = Projection::new(Camera::new(HARBOR, 14.0), room()).leaning(45.0);
+        let (from, to) = (point(px(200.0), px(500.0)), point(px(500.0), px(100.0)));
+        let place = map.position(from);
+        let moved = Projection::new(map.dragged(from, to), room()).leaning(45.0);
+        assert!(near(moved.at(place), to));
     }
 
     fn globe(center: Position, zoom: f64) -> Projection {

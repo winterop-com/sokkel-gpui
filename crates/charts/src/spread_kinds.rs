@@ -4,12 +4,13 @@
 
 use gpui::{Hsla, transparent_black};
 use sokkel_gpui::Tokens;
+use sokkel_gpui::numbers::number_to;
 
 use crate::axis::{self, Layout, Scale, nice_ceil, nice_step};
 use crate::data::{
-    PivotSpec, Series, as_shares, distinct, extent, format_at_most, format_number, label_of, number_of, pivot, places,
-    quantile,
+    PivotSpec, Series, as_shares, extent, format_number_in, format_tick_in, format_value_in, places, quantile,
 };
+use crate::kept::{kept_pivot, labels, numbers};
 use crate::legend::LegendItem;
 use crate::look::{Blur, ChartStep, SERIES_ORDER, axis_font, mark_corner, mix_oklab, token_color};
 use crate::pen::{Corner, Face, Rect, Stroke, pos2};
@@ -156,18 +157,13 @@ pub(crate) fn binned(spec: &ChartSpec, count_word: &str) -> (Vec<String>, Vec<(S
     let Some(x) = spec.x.as_deref() else {
         return (Vec::new(), Vec::new());
     };
-    let numbers = |pick: &dyn Fn(&crate::data::Row) -> bool| -> Vec<f64> {
-        spec.rows
-            .iter()
-            .filter(|row| pick(row))
-            .filter_map(|row| number_of(row.get(x)))
-            .collect()
-    };
-    let bins = bins_for(&numbers(&|_| true), spec.bins);
+    let figures = numbers(&spec.rows, x);
+    let every: Vec<f64> = figures.iter().copied().filter(|value| !value.is_nan()).collect();
+    let bins = bins_for(&every, spec.bins);
     let decimals = edge_decimals(bins.width);
     let write = |value: f64| match &spec.format {
         Some(format) => format(value),
-        None => format_at_most(value, decimals),
+        None => number_to(value, 0..=decimals, spec.tongue()),
     };
     let labels = (0..bins.count)
         .map(|i| {
@@ -176,14 +172,13 @@ pub(crate) fn binned(spec: &ChartSpec, count_word: &str) -> (Vec<String>, Vec<(S
         })
         .collect();
     let groups: Vec<(String, Vec<f64>)> = match &spec.series {
-        None => vec![(count_word.to_owned(), bin_counts(&numbers(&|_| true), bins))],
-        Some(field) => distinct(&spec.rows, field, spec.series_order.as_deref())
-            .into_iter()
-            .map(|name| {
-                let values = bin_counts(&numbers(&|row| label_of(row.get(field)) == name), bins);
-                (name, values)
-            })
-            .collect(),
+        None => vec![(count_word.to_owned(), bin_counts(&every, bins))],
+        Some(field) => {
+            let names = spec.distinct(field, spec.series_order.as_deref());
+            let counts = by_label(spec, field, &names, &figures);
+            let counts = counts.iter().map(|values| bin_counts(values, bins)).collect::<Vec<_>>();
+            names.into_iter().zip(counts).collect()
+        }
     };
     if spec.stack == Some(Stack::Percent) {
         let series: Vec<Series> = groups
@@ -263,7 +258,7 @@ pub(crate) fn histogram(s: &Sheet, spec: &ChartSpec) {
         let least = spec.value_step().map_or(1.0, |least| least.max(1.0));
         Scale::new(0.0, top, false, steps, (None, None), Some(least))
     };
-    let tick = |value: f64| crate::data::format_tick(value);
+    let tick = |value: f64| format_tick_in(value, spec.tongue());
     let layout = Layout::new(&labels, scale, &tick);
     let painter = &s.painter;
     let plot = axis::draw(s, &layout);
@@ -321,9 +316,9 @@ pub(crate) fn histogram(s: &Sheet, spec: &ChartSpec) {
             .filter(|(index, _)| shown(index))
             .map(|(index, (name, values))| {
                 let value = if percent {
-                    format!("{}%", fixed_one(values[i]))
+                    spec.share(tenths(values[i]))
                 } else {
-                    format_number(values[i])
+                    format_number_in(values[i], spec.tongue())
                 };
                 (spec.color_of(t, name, index), name.clone(), value)
             })
@@ -332,17 +327,25 @@ pub(crate) fn histogram(s: &Sheet, spec: &ChartSpec) {
     }
 }
 
+/// The figures of the rows with each of these labels in `field`.
+fn by_label(spec: &ChartSpec, field: &str, names: &[String], figures: &[f64]) -> Vec<Vec<f64>> {
+    let read = labels(&spec.rows, field);
+    let at = places(names);
+    let at: Vec<Option<usize>> = read.names.iter().map(|name| at.get(name.as_str()).copied()).collect();
+    let mut out = vec![Vec::new(); names.len()];
+    for (label, value) in read.of.iter().zip(figures) {
+        if let Some(at) = at[*label as usize].filter(|_| !value.is_nan()) {
+            out[at].push(*value);
+        }
+    }
+    out
+}
+
 /// The spreads of `y` in each category of `x`, as the web's `boxplot` builder reads them.
 fn spreads(spec: &ChartSpec) -> Option<(Vec<String>, Vec<Option<Spread>>)> {
     let (x, y) = (spec.x.as_deref()?, spec.y.first()?);
-    let categories = distinct(&spec.rows, x, spec.order.as_deref());
-    let mut buckets: Vec<Vec<f64>> = vec![Vec::new(); categories.len()];
-    let at = places(&categories);
-    for row in spec.rows.iter() {
-        if let (Some(value), Some(at)) = (number_of(row.get(y)), at.get(label_of(row.get(x)).as_str())) {
-            buckets[*at].push(value);
-        }
-    }
+    let categories = spec.distinct(x, spec.order.as_deref());
+    let buckets = by_label(spec, x, &categories, &numbers(&spec.rows, y));
     Some((categories, buckets.iter().map(|b| spread_of(b)).collect()))
 }
 
@@ -440,7 +443,11 @@ pub(crate) fn boxplot(s: &Sheet, spec: &ChartSpec) {
             (none, words.median.clone(), spec.written(Some(one.median))),
             (none, words.lower.clone(), spec.written(Some(one.lower))),
             (none, words.low.clone(), spec.written(Some(one.low))),
-            (none, words.count.clone(), format_number(one.count as f64)),
+            (
+                none,
+                words.count.clone(),
+                format_number_in(one.count as f64, spec.tongue()),
+            ),
         ];
         s.tip(&categories[index], rows.into_iter().map(TipRow::from).collect());
     }
@@ -452,16 +459,19 @@ pub(crate) fn stretches(spec: &ChartSpec) -> (Vec<String>, Vec<(f64, f64, f64)>,
     let Some(x) = spec.x.as_deref() else {
         return (Vec::new(), Vec::new(), 0.0);
     };
-    let data = pivot(&PivotSpec {
-        rows: &spec.rows,
-        x,
-        y: &spec.y,
-        series: None,
-        aggregate: &spec.aggregate,
-        order: spec.order.as_deref(),
-        series_order: None,
-        count: Some(&spec.wording().count),
-    });
+    let data = kept_pivot(
+        &spec.rows,
+        &PivotSpec {
+            rows: &spec.rows,
+            x,
+            y: &spec.y,
+            series: None,
+            aggregate: &spec.aggregate,
+            order: spec.order.as_deref(),
+            series_order: None,
+            count: Some(&spec.wording().count),
+        },
+    );
     let mut total = 0.0;
     let steps = data
         .series
@@ -652,16 +662,19 @@ pub(crate) fn funnel_stages(spec: &ChartSpec) -> Vec<(String, f64, f64)> {
     let Some(x) = spec.x.as_deref() else {
         return Vec::new();
     };
-    let data = pivot(&PivotSpec {
-        rows: &spec.rows,
-        x,
-        y: &spec.y,
-        series: None,
-        aggregate: &spec.aggregate,
-        order: spec.order.as_deref(),
-        series_order: None,
-        count: Some(&spec.wording().count),
-    });
+    let data = kept_pivot(
+        &spec.rows,
+        &PivotSpec {
+            rows: &spec.rows,
+            x,
+            y: &spec.y,
+            series: None,
+            aggregate: &spec.aggregate,
+            order: spec.order.as_deref(),
+            series_order: None,
+            count: Some(&spec.wording().count),
+        },
+    );
     let values: Vec<f64> = data
         .series
         .first()
@@ -709,17 +722,17 @@ pub(crate) fn funnel_legend(t: &Tokens, spec: &ChartSpec) -> Vec<LegendItem> {
 }
 
 /// A share as a funnel writes it: whole from 10 up and at 0, else to one decimal.
-fn share_written(share: f64) -> String {
+fn share_written(spec: &ChartSpec, share: f64) -> String {
     if share >= 10.0 || share == 0.0 {
-        format!("{}%", share.round() as i64)
+        format!("{}%", format_value_in(share, Some(0), spec.tongue()))
     } else {
-        format!("{}%", fixed_one(share))
+        spec.share(tenths(share))
     }
 }
 
-/// A figure to one decimal, halves rounded away from zero, as `toFixed(1)` writes it.
-fn fixed_one(value: f64) -> String {
-    format!("{:.1}", (value * 10.0).round() / 10.0)
+/// A figure to its tenths, halves rounded away from zero, as `toFixed(1)` rounds it.
+fn tenths(value: f64) -> f64 {
+    (value * 10.0).round() / 10.0
 }
 
 /// Stages narrowing by their figure, as the web's `funnel` kind (ECharts' funnel, sorted as given):
@@ -787,7 +800,7 @@ pub(crate) fn funnel(s: &Sheet, spec: &ChartSpec) {
         let text = format!(
             "{name}  {} \u{b7} {}",
             spec.written(Some(*value)),
-            share_written(*share)
+            share_written(spec, *share)
         );
         let face = if emphasized == Some(index) {
             Face::semibold(t, font.size)
@@ -812,7 +825,7 @@ pub(crate) fn funnel(s: &Sheet, spec: &ChartSpec) {
                 name.clone(),
                 spec.written(Some(*value)),
             ),
-            (transparent_black(), words.of_first.clone(), share_written(*share)),
+            (transparent_black(), words.of_first.clone(), share_written(spec, *share)),
         ];
         s.tip(name, rows.into_iter().map(TipRow::from).collect());
     }
@@ -834,16 +847,19 @@ fn bullet_figures(spec: &ChartSpec) -> Option<Bullet> {
     let (x, field) = (spec.x.as_deref()?, spec.y.first()?);
     let mut fields = vec![field.clone()];
     fields.extend(spec.value.clone());
-    let data = pivot(&PivotSpec {
-        rows: &spec.rows,
-        x,
-        y: &fields,
-        series: None,
-        aggregate: &spec.aggregate,
-        order: spec.order.as_deref(),
-        series_order: None,
-        count: None,
-    });
+    let data = kept_pivot(
+        &spec.rows,
+        &PivotSpec {
+            rows: &spec.rows,
+            x,
+            y: &fields,
+            series: None,
+            aggregate: &spec.aggregate,
+            order: spec.order.as_deref(),
+            series_order: None,
+            count: None,
+        },
+    );
     let values = data.series.first().map(|s| s.values.clone()).unwrap_or_default();
     let targets = if spec.value.is_some() {
         data.series.get(1).map(|s| s.values.clone()).unwrap_or_default()
@@ -1113,7 +1129,9 @@ mod tests {
         assert_eq!(categories.len(), 3);
         assert_eq!(steps[2], (52.0, 45.0, -7.0));
         assert_eq!(total, 45.0);
-        assert_eq!(share_written(8.25), "8.3%");
-        assert_eq!(share_written(42.4), "42%");
+        let spec = ChartSpec::new(Vec::new());
+        assert_eq!(share_written(&spec, 8.25), "8.3%");
+        assert_eq!(share_written(&spec, 42.4), "42%");
+        assert_eq!(share_written(&spec.locale("nb-NO"), 8.25), "8,3%");
     }
 }

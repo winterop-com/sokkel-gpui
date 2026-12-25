@@ -46,6 +46,11 @@ impl Table {
             sizes: Rc::default(),
         }
     }
+
+    /// The least width it takes: every column as wide as its longest word.
+    pub fn least(&self) -> f32 {
+        self.columns.iter().map(|c| c.0).sum::<f32>() + 1.0
+    }
 }
 
 /// The columns' widths in `room`: what each asks where all fit, else each its least and a share of
@@ -84,11 +89,10 @@ impl Element for Table {
         window: &mut Window,
         _: &mut App,
     ) -> (LayoutId, ()) {
-        let least: f32 = self.columns.iter().map(|c| c.0).sum();
         let asked: f32 = self.columns.iter().map(|c| c.1).sum();
         let style = Style {
             size: size(relative(1.0).into(), gpui::Length::Auto),
-            min_size: size(px(least + 1.0).into(), gpui::Length::Auto),
+            min_size: size(px(self.least()).into(), gpui::Length::Auto),
             max_size: size(px(asked + 1.0).into(), gpui::Length::Auto),
             ..Default::default()
         };

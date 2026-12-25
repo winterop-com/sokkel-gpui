@@ -2,13 +2,16 @@
 //! `calendar` and `parallel` kinds draw them with ECharts, each read from the rows of a
 //! [`ChartSpec`] and drawn with the painter in the chart tokens.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
+use std::rc::Rc;
 
 use gpui::{Hsla, transparent_black};
 use sokkel_gpui::{Day, Tokens};
 
 use crate::axis::Scale;
-use crate::data::{PivotSpec, Row, distinct, label_of, number_of, pivot};
+use crate::data::{Aggregate, PivotSpec, Row, distinct, label_of, number_of, pivot, places};
+use crate::kept::{Shelf, kept};
 use crate::look::{along, axis_font, mix_oklab, small_font, token_color};
 use crate::pen::{Anchor, Pos2, Rect, Stroke, pos2, vec2};
 use crate::round::{angle_of, draw_band, polar};
@@ -28,7 +31,7 @@ fn weight_of(row: &Row, y: Option<&str>) -> f64 {
 /// A nesting or flowing kind's top labels in the legend's order: `order` first, then as the rows
 /// give them, as the web's `topOf`.
 pub(crate) fn top_of(spec: &ChartSpec, field: &str) -> Vec<String> {
-    distinct(&spec.rows, field, spec.order.as_deref())
+    spec.distinct(field, spec.order.as_deref())
         .into_iter()
         .filter(|name| !name.is_empty())
         .collect()
@@ -86,8 +89,7 @@ pub(crate) fn treemap_chart(s: &Sheet, spec: &ChartSpec) {
             .find(|(one, _)| one == name)
             .map(|(_, token)| token_color(t, token))
     };
-    let written = |value: f64| spec.written(Some(value));
-    crate::treemap::paint_treemap(s, &tree, &color, &named, &written)
+    crate::treemap::paint_treemap(s, spec, &tree, &color, &named)
 }
 
 /// A sunburst's slice, laid out round the middle.
@@ -296,7 +298,7 @@ pub(crate) fn sunburst_chart(s: &Sheet, spec: &ChartSpec) {
             vec![(
                 slice.fill,
                 measure,
-                format!("{} ({share:.1}%)", spec.written(Some(slice.value))),
+                format!("{} ({})", spec.written(Some(slice.value)), spec.share(share)),
             )]
             .into_iter()
             .map(TipRow::from)
@@ -672,6 +674,19 @@ pub fn by_day(spec: &ChartSpec) -> Vec<(String, f64)> {
     let Some(x) = spec.x.as_deref() else {
         return Vec::new();
     };
+    let (y, how) = (spec.y.first(), &spec.aggregate);
+    let same = |by: &DaysBy| by.0 == x && by.1.as_ref() == y && by.2 == *how;
+    let read = || ((x.to_owned(), y.cloned(), how.clone()), days_of(spec, x));
+    kept(&DAYS, &spec.rows, same, read).as_ref().clone()
+}
+
+type DaysBy = (String, Option<String>, Vec<Aggregate>);
+
+thread_local! {
+    static DAYS: Shelf<DaysBy, Vec<(String, f64)>> = const { RefCell::new(Vec::new()) };
+}
+
+fn days_of(spec: &ChartSpec, x: &str) -> Vec<(String, f64)> {
     let dated: Vec<Row> = spec
         .rows
         .iter()
@@ -845,6 +860,113 @@ fn month_outline(first: Day, last: Day, place: &dyn Fn(Day) -> Rect) -> Vec<Pos2
     ]
 }
 
+/// What a parallel chart's rows give: how each field's axis runs, and each row's line.
+struct Strands {
+    /// Whether a field holds numbers, by its first value.
+    numeric: Vec<bool>,
+    labels: Vec<Vec<String>>,
+    scales: Vec<(f64, f64, f64)>,
+    /// A line's group, its row and how far up each axis it stands, from 0 to 1.
+    lines: Vec<(usize, usize, Vec<Option<f32>>)>,
+}
+
+/// What they are read by, beside the rows.
+#[derive(PartialEq)]
+struct StrandsBy {
+    fields: Vec<String>,
+    order: Option<Vec<String>>,
+    series: Option<String>,
+    series_order: Option<Vec<String>>,
+}
+
+thread_local! {
+    static STRANDS: Shelf<StrandsBy, Strands> = const { RefCell::new(Vec::new()) };
+}
+
+impl Strands {
+    fn of(spec: &ChartSpec) -> Rc<Self> {
+        let by = || StrandsBy {
+            fields: spec.y.clone(),
+            order: spec.order.clone(),
+            series: spec.series.clone(),
+            series_order: spec.series_order.clone(),
+        };
+        let now = by();
+        kept(&STRANDS, &spec.rows, |by| *by == now, || (by(), Self::read(spec)))
+    }
+
+    fn read(spec: &ChartSpec) -> Self {
+        let fields = &spec.y;
+        let numeric: Vec<bool> = fields
+            .iter()
+            .map(|field| {
+                spec.rows
+                    .iter()
+                    .find(|row| !label_of(row.get(field)).is_empty())
+                    .is_none_or(|row| number_of(row.get(field)).is_some())
+            })
+            .collect();
+        let labels: Vec<Vec<String>> = fields
+            .iter()
+            .zip(&numeric)
+            .map(|(field, number)| {
+                if *number {
+                    return Vec::new();
+                }
+                match &spec.order {
+                    Some(order) => spec.distinct(field, Some(order)),
+                    None => {
+                        let mut all = spec.distinct(field, None);
+                        all.sort();
+                        all
+                    }
+                }
+            })
+            .collect();
+        let scales: Vec<(f64, f64, f64)> = fields
+            .iter()
+            .zip(&numeric)
+            .map(|(field, number)| {
+                if !*number {
+                    return (0.0, 1.0, 1.0);
+                }
+                let values: Vec<f64> = spec.rows.iter().filter_map(|row| number_of(row.get(field))).collect();
+                let (low, high) = crate::data::extent(&values).unwrap_or((0.0, 1.0));
+                value_ticks_in(low, high, true, 5, None)
+            })
+            .collect();
+        let named: Vec<HashMap<&str, usize>> = labels.iter().map(|names| places(names)).collect();
+        let share = |i: usize, row: &Row| -> Option<f32> {
+            let field = row.get(&fields[i]);
+            if numeric[i] {
+                let (low, high, _) = scales[i];
+                return Some(((number_of(field)? - low) / (high - low).max(f64::MIN_POSITIVE)) as f32);
+            }
+            let at = *named[i].get(label_of(field).as_str())?;
+            Some((at as f32 + 0.5) / labels[i].len() as f32)
+        };
+        let groups = spec.series.as_ref().map(|field| {
+            let names = spec.distinct(field, spec.series_order.as_deref());
+            (field, names)
+        });
+        let groups = groups.as_ref().map(|(field, names)| (field, places(names)));
+        let lines = spec.rows.iter().enumerate().filter_map(|(at, row)| {
+            let group = match &groups {
+                Some((field, names)) => *names.get(label_of(row.get(field)).as_str())?,
+                None => 0,
+            };
+            Some((group, at, (0..fields.len()).map(|i| share(i, row)).collect()))
+        });
+        let lines = lines.collect();
+        Self {
+            numeric,
+            labels,
+            scales,
+            lines,
+        }
+    }
+}
+
 /// Parallel coordinates, as the web's `parallel` kind: an upright axis per `y` field, left to right
 /// (28 from the start, 36 from the end, 28 under the top for its name, 20 over the foot), and each
 /// row a line through its value on every axis, 1 wide at 35%. A field of numbers gets a scale
@@ -858,46 +980,10 @@ pub(crate) fn parallel_chart(s: &Sheet, spec: &ChartSpec) {
     if fields.len() < 2 {
         return;
     }
-    let numeric: Vec<bool> = fields
-        .iter()
-        .map(|field| {
-            spec.rows
-                .iter()
-                .find(|row| !label_of(row.get(field)).is_empty())
-                .is_none_or(|row| number_of(row.get(field)).is_some())
-        })
-        .collect();
-    let labels: Vec<Vec<String>> = fields
-        .iter()
-        .zip(&numeric)
-        .map(|(field, number)| {
-            if *number {
-                return Vec::new();
-            }
-            match &spec.order {
-                Some(order) => distinct(&spec.rows, field, Some(order)),
-                None => {
-                    let mut all = distinct(&spec.rows, field, None);
-                    all.sort();
-                    all
-                }
-            }
-        })
-        .collect();
-    let scales: Vec<(f64, f64, f64)> = fields
-        .iter()
-        .zip(&numeric)
-        .map(|(field, number)| {
-            if !*number {
-                return (0.0, 1.0, 1.0);
-            }
-            let values: Vec<f64> = spec.rows.iter().filter_map(|row| number_of(row.get(field))).collect();
-            let (low, high) = crate::data::extent(&values).unwrap_or((0.0, 1.0));
-            value_ticks_in(low, high, true, 5, None)
-        })
-        .collect();
+    let read = Strands::of(spec);
+    let (numeric, labels, scales) = (&read.numeric, &read.labels, &read.scales);
     let groups: Vec<String> = match &spec.series {
-        Some(field) => distinct(&spec.rows, field, spec.series_order.as_deref()),
+        Some(field) => spec.distinct(field, spec.series_order.as_deref()),
         None => vec![spec.wording().all.clone()],
     };
     let room = Rect::from_min_max(
@@ -905,33 +991,15 @@ pub(crate) fn parallel_chart(s: &Sheet, spec: &ChartSpec) {
         pos2(rect.right() - 36.0, rect.bottom() - 20.0),
     );
     let axis_x = |i: usize| room.left() + room.width() * i as f32 / (fields.len() - 1) as f32;
-    let y_of = |i: usize, row: &Row| -> Option<f32> {
-        let field = &fields[i];
-        if numeric[i] {
-            let value = number_of(row.get(field))?;
-            let (low, high, _) = scales[i];
-            Some(room.bottom() - room.height() * ((value - low) / (high - low).max(f64::MIN_POSITIVE)) as f32)
-        } else {
-            let label = label_of(row.get(field));
-            let at = labels[i].iter().position(|one| *one == label)?;
-            Some(room.bottom() - room.height() * (at as f32 + 0.5) / labels[i].len() as f32)
-        }
-    };
-    let lines: Vec<(usize, &Row, Vec<Option<Pos2>>)> = spec
-        .rows
+    let lines: Vec<(usize, &Row, Vec<Option<Pos2>>)> = read
+        .lines
         .iter()
-        .filter_map(|row| {
-            let group = match &spec.series {
-                Some(field) => groups.iter().position(|one| *one == label_of(row.get(field)))?,
-                None => 0,
-            };
-            if !spec.shown(&groups[group]) {
-                return None;
-            }
-            let points = (0..fields.len())
-                .map(|i| y_of(i, row).map(|y| pos2(axis_x(i), y)))
-                .collect();
-            Some((group, row, points))
+        .filter(|(group, ..)| spec.shown(&groups[*group]))
+        .map(|(group, row, shares)| {
+            let shares = shares.iter().enumerate();
+            let points =
+                shares.map(|(i, share)| share.map(|share| pos2(axis_x(i), room.bottom() - room.height() * share)));
+            (*group, &spec.rows[*row], points.collect())
         })
         .collect();
     let near = |points: &[Option<Pos2>], at: Pos2| {
@@ -1060,6 +1128,27 @@ pub(crate) fn parallel_chart(s: &Sheet, spec: &ChartSpec) {
 mod tests {
     use super::*;
     use crate::data::Cell;
+
+    #[test]
+    fn many_strands_are_read_once() {
+        let row = |at: usize| {
+            Row::of([
+                ("took", Cell::Number((at % 5) as f64)),
+                ("project", ["juniper", "harbor"][at % 2].into()),
+                ("state", if at == 3 { Cell::Null } else { "done".into() }),
+            ])
+        };
+        let rows: Vec<Row> = (0..1200).map(row).collect();
+        let spec = ChartSpec::new(rows).y("took").y("project").y("state").series("project");
+        let read = Strands::of(&spec);
+        assert_eq!(read.numeric, [true, false, false]);
+        assert_eq!(read.labels[1], ["harbor", "juniper"]);
+        assert_eq!(read.lines[1], (1, 1, vec![Some(0.25), Some(0.25), Some(0.75)]));
+        assert_eq!((read.lines[3].2[0], read.lines[3].2[2]), (Some(0.75), Some(0.25)));
+        assert!(Rc::ptr_eq(&read, &Strands::of(&spec)));
+        let other = Strands::of(&spec.clone().order(["juniper"]));
+        assert_eq!(other.labels[1], ["juniper", "harbor"], "another order is read anew");
+    }
 
     #[test]
     fn flows_join_each_stage_to_the_next() {

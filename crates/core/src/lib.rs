@@ -7,8 +7,10 @@
 //! });
 //! ```
 
+pub mod ansi;
 mod assets;
 mod clock;
+pub mod cron;
 pub mod dates;
 mod day;
 pub mod desktop;
@@ -95,6 +97,7 @@ pub fn init(cx: &mut App) {
     clock::init(cx);
     theme::init(cx);
     overlay::init(cx);
+    widgets::init_keys(cx);
 }
 
 /// A window's root around the app's own view: the page's ground, ink and face, Tab between
@@ -104,18 +107,23 @@ pub fn root(view: impl Into<AnyView>, window: &mut Window, cx: &mut App) -> Enti
     window
         .observe_window_appearance(|window, cx| theme::dress_base(window.appearance(), cx))
         .detach();
-    let page = cx.new(|_| Page { view: view.into() });
+    let page = cx.new(|cx| Page {
+        view: view.into(),
+        rest: cx.focus_handle(),
+    });
     cx.new(|cx| gpui_base::Root::new(page, window, cx))
 }
 
 struct Page {
     view: AnyView,
+    /// Has the focus once a key was pressed and nothing else has it.
+    rest: gpui::FocusHandle,
 }
 
 impl Render for Page {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = tokens(window, cx);
-        gpui::div()
+        widgets::note_held(gpui::div(), &self.rest, window, cx)
             .size_full()
             .bg(t.color("background"))
             .text_color(t.color("foreground"))

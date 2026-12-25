@@ -7,7 +7,8 @@ use gpui_base::input::Enter;
 
 use super::dialog::Close;
 use crate::{
-    Dialog, DialogClose, DialogConfirm, DialogWidth, Fielded, InputEvent, InputState, ProblemLine, TextField, word,
+    Dialog, DialogClose, DialogConfirm, DialogWidth, Fielded, InputEvent, InputState, ProblemLine, SecretField,
+    TextField, word,
 };
 
 type Check = Rc<dyn Fn(&str) -> Option<SharedString>>;
@@ -27,6 +28,7 @@ pub struct PromptDialog {
     placeholder: Option<SharedString>,
     value: SharedString,
     mono: bool,
+    secret: bool,
     allow_empty: bool,
     busy: bool,
     failed: Option<SharedString>,
@@ -38,6 +40,8 @@ pub struct PromptDialog {
 
 struct Asked {
     input: Entity<InputState>,
+    /// What a [`SecretField`] holds, which has an input of its own.
+    secret: SharedString,
     /// Submit was pressed, so what is wrong is said though nothing was typed.
     tried: bool,
     _heard: Subscription,
@@ -56,6 +60,7 @@ impl PromptDialog {
             placeholder: None,
             value: SharedString::default(),
             mono: false,
+            secret: false,
             allow_empty: false,
             busy: false,
             failed: None,
@@ -98,6 +103,12 @@ impl PromptDialog {
     /// The value in the code face, for codes, keys and addresses.
     pub fn mono(mut self) -> Self {
         self.mono = true;
+        self
+    }
+
+    /// The value is a secret: masked, with a button that shows it.
+    pub fn secret(mut self) -> Self {
+        self.secret = true;
         self
     }
 
@@ -144,11 +155,22 @@ impl PromptDialog {
     }
 }
 
+/// `field` with its hint, its help and what is wrong with it.
+fn worded<F: Fielded>(
+    mut field: F,
+    (hint, help, error): (Option<SharedString>, Option<SharedString>, Option<SharedString>),
+) -> F {
+    let own = field.field_mut();
+    own.hint = hint;
+    own.help = help;
+    field.error(error)
+}
+
 impl RenderOnce for PromptDialog {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let first = self.value;
         let asked = window.use_keyed_state((self.id.clone(), "asked"), cx, |window, cx| {
-            let input = cx.new(|cx| InputState::new(window, cx).default_value(first));
+            let input = cx.new(|cx| InputState::new(window, cx).default_value(first.clone()));
             Asked {
                 _heard: cx.subscribe(&input, |_, _, event, cx| {
                     if matches!(event, InputEvent::Change) {
@@ -156,11 +178,15 @@ impl RenderOnce for PromptDialog {
                     }
                 }),
                 input,
+                secret: first,
                 tried: false,
             }
         });
         let input = asked.read(cx).input.clone();
-        let value = input.read(cx).value();
+        let value = match self.secret {
+            true => asked.read(cx).secret.clone(),
+            false => input.read(cx).value(),
+        };
         let issue = self.check.as_ref().and_then(|check| check(&value));
         let said = issue.clone().filter(|_| asked.read(cx).tried || !value.is_empty());
         let why = match value.is_empty() && !self.allow_empty {
@@ -169,7 +195,7 @@ impl RenderOnce for PromptDialog {
         };
         let refused = issue.is_some() || (value.is_empty() && !self.allow_empty);
         let submit: Rc<dyn Fn(&mut Window, &mut App)> = {
-            let (asked, busy, tell) = (asked.clone(), self.busy, self.submit);
+            let (asked, value, busy, tell) = (asked.clone(), value.clone(), self.busy, self.submit);
             Rc::new(move |window, cx| {
                 asked.update(cx, |asked, cx| {
                     asked.tried = true;
@@ -181,19 +207,27 @@ impl RenderOnce for PromptDialog {
             })
         };
 
-        let mut field = TextField::new(&input, self.label)
-            .read_only(self.busy)
-            .placeholder(self.placeholder.unwrap_or_default())
-            .error(said);
-        if self.mono {
-            field = field.mono();
-        }
-        if let Some(hint) = self.hint {
-            field = field.hint(hint);
-        }
-        if let Some(help) = self.help {
-            field = field.help(help);
-        }
+        let words = (self.hint, self.help, said);
+        let placeholder = self.placeholder.unwrap_or_default();
+        let field = if self.secret {
+            let field = SecretField::new("secret", self.label)
+                .value(Some(value).filter(|value| !value.is_empty()))
+                .placeholder(placeholder)
+                .read_only(self.busy)
+                .on_change(move |typed, _, cx| {
+                    asked.update(cx, |asked, cx| {
+                        asked.secret = typed.clone().unwrap_or_default();
+                        cx.notify();
+                    });
+                });
+            worded(field, words).into_any_element()
+        } else {
+            let field = TextField::new(&input, self.label)
+                .read_only(self.busy)
+                .placeholder(placeholder);
+            let field = if self.mono { field.mono() } else { field };
+            worded(field, words).into_any_element()
+        };
         let entered = submit.clone();
         let label = self.submit_label.unwrap_or_else(|| word(cx, "promptDialog.submit"));
         let confirm = DialogConfirm::new(label, move |_, window, cx| submit(window, cx))
@@ -203,9 +237,11 @@ impl RenderOnce for PromptDialog {
         let mut dialog = Dialog::new(self.id, self.title)
             .width(DialogWidth::Sm)
             .fit_on_phone()
-            .initial_focus(input.focus_handle(cx))
             .cancel_label(word(cx, "promptDialog.cancel"))
             .confirm(confirm);
+        if !self.secret {
+            dialog = dialog.initial_focus(input.focus_handle(cx));
+        }
         if let Some(words) = self.description {
             dialog = dialog.description(words);
         }

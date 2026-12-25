@@ -3,6 +3,8 @@
 
 use super::CodeLanguage;
 use super::edit::floor_char;
+use super::html::html;
+use super::python::python;
 
 use CodeTag as Kind;
 use CodeToken as Token;
@@ -98,6 +100,8 @@ pub(crate) fn tokens(language: CodeLanguage, text: &str) -> Vec<Token> {
         CodeLanguage::Sql => sql(text, &mut out),
         CodeLanguage::Shell => shell(text, &mut out),
         CodeLanguage::Jinja => jinja(text, &mut out),
+        CodeLanguage::Python => python(text, &mut out),
+        CodeLanguage::Html => html(text, &mut out),
         // a plugin's is read where the app is at hand
         CodeLanguage::Text | CodeLanguage::Plugin(_) => {}
     }
@@ -105,10 +109,10 @@ pub(crate) fn tokens(language: CodeLanguage, text: &str) -> Vec<Token> {
 }
 
 #[derive(Default)]
-struct Out(Vec<Token>);
+pub(super) struct Out(Vec<Token>);
 
 impl Out {
-    fn push(&mut self, from: usize, to: usize, kind: Kind) {
+    pub(super) fn push(&mut self, from: usize, to: usize, kind: Kind) {
         if to > from {
             self.0.push(Token { from, to, kind });
         }

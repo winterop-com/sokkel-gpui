@@ -110,12 +110,15 @@ impl MapFrame {
     }
 }
 
+pub(crate) type Grab = Rc<dyn Fn(&MapPress, &mut Window, &mut App)>;
+
 /// What lies under the pointer.
 #[derive(Clone)]
 pub struct MapHit {
     pub id: SharedString,
     pub(crate) group: Option<SharedString>,
     pub(crate) act: Option<Rc<dyn Fn(&mut Window, &mut App)>>,
+    pub(crate) grab: Option<Grab>,
 }
 
 impl MapHit {
@@ -125,6 +128,7 @@ impl MapHit {
             id: id.into(),
             group: None,
             act: None,
+            grab: None,
         }
     }
 
@@ -137,6 +141,13 @@ impl MapHit {
     /// A press does this in place of selecting it.
     pub fn act(mut self, act: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.act = Some(Rc::new(act));
+        self
+    }
+
+    /// It is taken by hand: this hears the press on it through to its end, and the map stays where it
+    /// is. A press that goes nowhere is still one that selects it.
+    pub fn grab(mut self, grab: impl Fn(&MapPress, &mut Window, &mut App) + 'static) -> Self {
+        self.grab = Some(Rc::new(grab));
         self
     }
 }

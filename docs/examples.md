@@ -13,13 +13,18 @@ An example is a package under `examples/`, ported from sokkel-ui's folder of the
 | `tests/web.rs` | Where the app has data or rules of its own: they are held against what the web's modules gave, kept in `tests/web/`. |
 | `docs/parity/<name>.md` | What differs from the web's, and why. |
 
+The data of dataviz, dhis2, fhir, models, music and scene-editor is made by `bun scripts/web.ts <name> --from <a checkout of
+sokkel-ui>`: alone it says whether the file is still what the web gives, and with `--write` it keeps what it gives now.
+
 The workspace, `make app NAME=<name>` and `make snap` find it by its folder; `make snap NAME=<name>` builds and takes
 its pictures alone.
 
 ## What the shared crate does
 
-- `Demo` is what an app says of itself: its name, its themes, how it starts, what it keeps and puts back, and what it
-  does each second. `Kept` is written to `sokkel-gpui-<name>/settings.json` with the look and the rail, by a window only.
+- `Demo` is what an app says of itself: its name, its title where that is not its name (its manifest gives `make app`
+  the same one, under `package.metadata.bundle`), its themes, how it starts, what it keeps and puts back, and what it
+  does each second. `Kept` is written to `sokkel-gpui-<name>/settings.json` with the look and the rail, by a window
+  only.
 - `Frame` holds what every app has: the address, the open settings and their search, the reset question, whether the
   rail is folded, and whether the changes are saved. `app.go("larkspur")` goes to a page, `settings/appearance` opens a
   section over it.

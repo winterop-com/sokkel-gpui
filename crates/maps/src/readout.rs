@@ -3,12 +3,12 @@
 use std::rc::Rc;
 
 use gpui::{App, Role, SharedString, Window, div, prelude::*, px};
-use sokkel_gpui::{PaintExt, TextExt, TextRole, col, word};
+use sokkel_gpui::{PaintExt, TextExt, TextRole, col, locale, word};
 
 use crate::control::plate;
 use crate::{
-    CoordinateFormat, DistanceUnit, Drawn, Hemispheres, MapCorner, MapFrame, MapPart, Position, format_coordinates,
-    scale_bar,
+    CoordinateFormat, DistanceUnit, Drawn, Hemispheres, MapCorner, MapFrame, MapPart, Position, format_coordinates_in,
+    scale_bar_in,
 };
 
 /// The longest the scale bar grows.
@@ -79,13 +79,13 @@ impl MapPart for MapCoordinates {
                 let at = frame.map.position(at);
                 let text = match &self.write {
                     Some(write) => write(at),
-                    None => format_coordinates(at, self.format, &Hemispheres::said(cx)).into(),
+                    None => format_coordinates_in(at, self.format, &Hemispheres::said(cx), locale(cx)).into(),
                 };
                 (text, "rest.position")
             }
             None => (word(cx, "mapCoordinates.offscreen"), "offscreen.position"),
         };
-        let bar = scale_bar(frame.map.meters_per_pixel(), 1.0, self.unit, SCALE).filter(|_| self.scale);
+        let bar = scale_bar_in(frame.map.meters_per_pixel(), 1.0, self.unit, SCALE, locale(cx)).filter(|_| self.scale);
         let scale = paint("rest.scale");
         let role = t.role(TextRole::TwoXs);
         let chip = plate(paint("rest.container"), t.radius("control"), t)

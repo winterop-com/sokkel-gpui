@@ -5,6 +5,11 @@
 - scene-canvas: built (`SceneCanvas`, `SceneObject`, `SceneShape`, `SceneTransform`, `SceneHandle`).
   - A finger does not turn the camera, as gpui tells of none on a desktop; the mouse, the wheel, a trackpad's pinch and
     the keys do.
+  - The handles are three.js's: an axis has its arrow, or its box, at both ends, and its line to one of them; the middle
+    moves an object across the view or scales it whole, and a plane moves it, or scales it, along two axes. The handle
+    under the pointer lights the axes it works along with it.
+  - Dragged by its middle, an object scales with how far the pointer has gone up and to the right, where three.js divides
+    by how far from the middle the press was, which jumps where that is next to nothing.
   - The words for a computer without a GPU have no picture of their own; they stand where `failed` has its words.
 - viewport-overlay: built (`ViewportOverlay`, `ViewportPlacement`).
 - axis-gizmo: built (`AxisGizmo`).

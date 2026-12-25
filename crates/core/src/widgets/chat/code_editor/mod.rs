@@ -18,9 +18,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, HighlightStyle, Hsla, KeyDownEvent,
-    MouseButton, MouseDownEvent, Pixels, Point, Role, ScrollStrategy, SharedString, Subscription, Task, UnderlineStyle,
-    UniformListScrollHandle, Window, div, prelude::*, px,
+    AnyElement, App, Bounds, ContentMask, Context, Entity, EventEmitter, FocusHandle, Focusable, FontStyle, FontWeight,
+    HighlightStyle, Hsla, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Role, ScrollStrategy, SharedString,
+    Subscription, Task, UnderlineStyle, UniformListScrollHandle, Window, div, prelude::*, px,
 };
 use gpui_base::input::{
     Editor, EditorState, Enter, Escape, GutterColumn, IndentInline, InputAccessibility, InputEditorStyle, InputEvent,
@@ -36,11 +36,11 @@ pub use shared::{SharedDocument, SharedDocumentChange};
 use super::code::check::{self, Rules};
 use super::code::document::{self, ReadDocument};
 use super::code::edit::{self, Offsets};
-use super::code::{CodeLanguage, MarkTone, YamlVersion, complete};
+use super::code::{CodeLanguage, CodeTag, MarkTone, YamlVersion, complete};
 use crate::wiki_links::wiki_links_in;
 use crate::{
-    Align, MarkdownNote, PaintExt, Place, Side, TextRole, TextSpec, Tokens, attach, col, icons, phrase, probe, ring,
-    row, tokens, word,
+    Align, MarkdownNote, PaintExt, Place, Side, TextRole, TextSpec, Tokens, Weight, attach, col, icons, phrase, probe,
+    ring, row, tokens, word,
 };
 use find::Find;
 use line::GoTo;
@@ -60,6 +60,8 @@ const SELECTED: usize = 1000;
 const HOVER: Duration = Duration::from_millis(300);
 /// How long typing in the address of a schema pauses before the schema is asked for.
 const RESOLVE: Duration = Duration::from_millis(500);
+/// Over the first line and under the last.
+const PAD: Pixels = px(8.0);
 /// Between the gutter and the text.
 const AFTER_GUTTER: Pixels = px(12.0);
 const DRAFT_2020: &str = "https://json-schema.org/draft/2020-12/schema";
@@ -196,6 +198,7 @@ struct Config {
     bracket_colors: bool,
     indent_guides: bool,
     max_height: Option<Pixels>,
+    fill: bool,
     invalid: bool,
     phrases: Rc<HashMap<SharedString, SharedString>>,
 }
@@ -227,6 +230,7 @@ impl Default for Config {
             bracket_colors: false,
             indent_guides: false,
             max_height: None,
+            fill: false,
             invalid: false,
             phrases: Rc::default(),
         }
@@ -322,6 +326,9 @@ struct Drawn {
     brackets: (RangeDecorationCollection, Option<Brackets>),
     matches: (RangeDecorationCollection, Option<Matches>),
     underlines: (TextDecorationCollection, Option<Underlines>),
+    /// The words in a weight or a slant of their own, by the text's version and the weight. Said
+    /// here and not by the inks, as this is what the editor wraps its lines by.
+    faces: (TextDecorationCollection, Option<(usize, f32)>),
     washes: (LineDecorationCollection, Rc<Washes>),
     ground: Option<Hsla>,
 }
@@ -332,6 +339,14 @@ type Brackets = (usize, Option<usize>, crate::Paint);
 type Matches = (Option<(usize, edit::Query)>, Range<usize>, [Hsla; 2]);
 /// The check, whether links are held, and the marks' colors.
 type Underlines = (usize, bool, Vec<Option<Hsla>>);
+
+/// What is left to do on the way to a place gone to.
+enum Aim {
+    /// To bring its line to the middle.
+    Middle(Range<usize>),
+    /// To scroll along its line.
+    Along(Range<usize>),
+}
 
 /// A document being edited.
 pub struct CodeEditorState {
@@ -362,6 +377,7 @@ pub struct CodeEditorState {
     /// Mod is held over links.
     held: bool,
     frame: Rc<Cell<Bounds<Pixels>>>,
+    aim: Option<Aim>,
     /// The text's laid-out height.
     height: Rc<Cell<Pixels>>,
     drawn: Drawn,
@@ -398,6 +414,7 @@ impl CodeEditorState {
             brackets: (editor.create_range_decorations_collection(Vec::new(), cx), None),
             matches: (editor.create_range_decorations_collection(Vec::new(), cx), None),
             underlines: (editor.create_decorations_collection(Vec::new(), cx), None),
+            faces: (editor.create_decorations_collection(Vec::new(), cx), None),
             washes: (
                 editor.create_line_decorations_collection(Rc::new(Washes::default()), cx),
                 Rc::default(),
@@ -429,6 +446,7 @@ impl CodeEditorState {
             quieted: false,
             held: false,
             frame: Rc::default(),
+            aim: None,
             height: Rc::default(),
             drawn,
             _heard: heard,
@@ -525,8 +543,8 @@ impl CodeEditorState {
         self.editor.read(cx).selected_range()
     }
 
-    /// Selects a place in the text, brings it into sight and puts the focus there; false where there
-    /// is no such place.
+    /// Selects a place in the text, brings its line to the middle and puts the focus there; false
+    /// where there is no such place.
     pub fn reveal(&mut self, place: &MarkPlace, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let shown = self.show(place, cx);
         if shown {
@@ -543,8 +561,75 @@ impl CodeEditorState {
             find_place(place, text, &Offsets::new(text), self.checked.read.as_ref())
         };
         let Some(range) = range else { return false };
-        self.select(range, cx);
+        self.select_in_middle(range, cx);
         true
+    }
+
+    /// Selects a range and scrolls so that its first line is in the middle, as far as the text
+    /// goes.
+    fn select_in_middle(&mut self, range: Range<usize>, cx: &mut Context<Self>) {
+        self.select(range.clone(), cx);
+        self.aim = Some(match self.center(range.start, cx) {
+            true => Aim::Along(range),
+            false => Aim::Middle(range),
+        });
+    }
+
+    /// The next step to a place gone to, once the text is laid out: the editor knows how far along
+    /// its line a place stands only while the line is in sight.
+    fn take_aim(&mut self, cx: &mut Context<Self>) {
+        match self.aim.take() {
+            Some(Aim::Middle(range)) => {
+                self.aim = Some(match self.center(range.start, cx) {
+                    true => Aim::Along(range),
+                    false => Aim::Middle(range),
+                });
+            }
+            Some(Aim::Along(range)) => self.scroll_along(&range, cx),
+            None => {}
+        }
+    }
+
+    /// Scrolls the line at `at` to the middle; false while the text is not laid out.
+    fn center(&self, at: usize, cx: &mut Context<Self>) -> bool {
+        let room = self.frame.get().size.height;
+        self.editor.update(cx, |editor, cx| {
+            let Some(line) = editor.line_height().filter(|_| room > px(0.0)) else {
+                return false;
+            };
+            let row = editor.display_map().offset_to_display_row(at, false);
+            let middle = (row as f64 + 0.5) * f64::from(line);
+            let y = f64::from(room) / 2.0 - f64::from(PAD) - middle;
+            editor.set_scroll_y_f64(y.min(0.0), cx);
+            true
+        })
+    }
+
+    /// Scrolls sideways until both ends of `range` are in sight, or its start where there is no
+    /// room for both.
+    fn scroll_along(&self, range: &Range<usize>, cx: &mut Context<Self>) {
+        let first = {
+            let text = &self.reading.borrow().text;
+            text.get(..range.start)
+                .map_or(0, |before| before.rfind('\n').map_or(0, |at| at + 1))
+        };
+        self.editor.update(cx, |editor, cx| {
+            let left = |at: usize| Some(editor.range_to_bounds(&(at..at))?.left());
+            let (Some(line), Some(start)) = (left(first), left(range.start)) else {
+                return;
+            };
+            let end = left(range.end).unwrap_or(start);
+            let offset = editor.scroll_offset();
+            let (from, to) = (line - offset.x, editor.input_bounds().right() - px(10.0));
+            let mut by = px(0.0);
+            for place in [end, start] {
+                by += (to - place - by).min(px(0.0));
+                by += (from - place - by).max(px(0.0));
+            }
+            if by != px(0.0) {
+                editor.set_scroll_offset(gpui::point((offset.x + by).min(px(0.0)), offset.y), cx);
+            }
+        });
     }
 
     fn select(&mut self, range: Range<usize>, cx: &mut Context<Self>) {
@@ -1363,6 +1448,25 @@ impl CodeEditorState {
             (drawn, underlines)
         });
 
+        let faces = (reading.version, t.weight(Weight::Semibold));
+        let faces = (self.drawn.faces.1 != Some(faces)).then(|| {
+            let drawn = reading.tokens.iter().filter_map(|token| {
+                let style = match token.kind {
+                    CodeTag::Heading | CodeTag::Strong => HighlightStyle {
+                        font_weight: Some(FontWeight(faces.1)),
+                        ..Default::default()
+                    },
+                    CodeTag::Emphasis => HighlightStyle {
+                        font_style: Some(FontStyle::Italic),
+                        ..Default::default()
+                    },
+                    _ => return None,
+                };
+                Some(TextDecoration::new(token.from..token.to, style))
+            });
+            (drawn.collect::<Vec<_>>(), faces)
+        });
+
         let grounds = MarkTone::ALL.map(|tone| base(&format!("{}.lineMark", tone.key())).ground);
         let lines = self.checked.lines.iter();
         let washes = Washes {
@@ -1385,6 +1489,10 @@ impl CodeEditorState {
         if let Some((decorations, from)) = underlines {
             drawn.underlines.0.set(decorations, cx);
             drawn.underlines.1 = Some(from);
+        }
+        if let Some((decorations, from)) = faces {
+            drawn.faces.0.set(decorations, cx);
+            drawn.faces.1 = Some(from);
         }
         if *drawn.washes.1 != washes {
             drawn.washes.1 = Rc::new(washes);
@@ -1521,6 +1629,12 @@ impl CodeEditor {
         self
     }
 
+    /// A field as tall as the room it is given, scrolling its text, however much of it there is.
+    pub fn fill(mut self) -> Self {
+        self.config.fill = true;
+        self
+    }
+
     /// The app's words, offered while typing.
     pub fn completions(mut self, words: impl Into<Rc<[CodeCompletion]>>) -> Self {
         self.config.completions = words.into();
@@ -1590,12 +1704,13 @@ impl RenderOnce for CodeEditor {
 
         let line = config.variant == CodeVariant::Line;
         let pane = config.variant == CodeVariant::Pane;
+        let fills = pane || (config.fill && !line);
         let text = spec(config.size, &t);
         let control = t.target(t.density("control"));
         let pad = if line {
             ((control - px(text.line_height)) / 2.0 - px(1.0)).max(px(0.0))
         } else {
-            px(8.0)
+            PAD
         };
         let paint = t.paint(&format!(
             "code-editor.base.{}.box",
@@ -1697,6 +1812,10 @@ impl RenderOnce for CodeEditor {
                 let (editor, state, laid) = (editor.clone(), state.clone(), laid.clone());
                 move |bounds, window, cx| {
                     frame.set(bounds);
+                    if state.read(cx).aim.is_some() {
+                        let state = state.clone();
+                        window.defer(cx, move |_, cx| state.update(cx, |state, cx| state.take_aim(cx)));
+                    }
                     let tall = laid_out(editor.read(cx));
                     if (tall - laid.get()).abs() > px(0.5) {
                         laid.set(tall);
@@ -1710,20 +1829,24 @@ impl RenderOnce for CodeEditor {
                         fold_ink,
                         window.mouse_position(),
                     );
-                    marks
-                        .into_iter()
-                        .map(|(center, side, mut mark)| {
-                            let origin = center - gpui::point(side / 2.0, side / 2.0);
-                            mark.prepaint_as_root(origin, gpui::size(side, side).into(), window, cx);
-                            mark
-                        })
-                        .collect::<Vec<_>>()
+                    window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                        marks
+                            .into_iter()
+                            .map(|(center, side, mut mark)| {
+                                let origin = center - gpui::point(side / 2.0, side / 2.0);
+                                mark.prepaint_as_root(origin, gpui::size(side, side).into(), window, cx);
+                                mark
+                            })
+                            .collect::<Vec<_>>()
+                    })
                 }
             },
-            |_, marks, window, cx| {
-                for mut mark in marks {
-                    mark.paint(window, cx);
-                }
+            |bounds, marks, window, cx| {
+                window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                    for mut mark in marks {
+                        mark.paint(window, cx);
+                    }
+                });
             },
         )
         .absolute()
@@ -1747,14 +1870,14 @@ impl RenderOnce for CodeEditor {
             .relative()
             .flex()
             .flex_col()
-            .when(pane, |el| el.flex_1().min_h_0())
-            .when(!pane, |el| {
+            .when(fills, |el| el.flex_1().min_h_0())
+            .when(!fills, |el| {
                 let height = tall + pad * 2.0;
                 let least = if line { control - px(2.0) } else { px(94.0) };
                 let most = config.max_height.unwrap_or(px(f32::MAX));
                 el.flex_none().h(height.max(least).min(most.max(least)))
             })
-            .font_family(t.mono(400.0))
+            .font_family(crate::assets::EDITOR)
             .text_size(px(text.size))
             .line_height(px(text.line_height))
             .child(Editor::new(&editor).with_line_number_renderer(numbers))
@@ -1766,7 +1889,7 @@ impl RenderOnce for CodeEditor {
             .relative()
             .w_full()
             .min_w_0()
-            .when(pane, |el| el.h_full().min_h_0())
+            .when(fills, |el| el.h_full().min_h_0())
             .paint(paint)
             .when(!pane, |el| el.border_1().rounded(radius))
             .when(pane, |el| el.bg(t.color("background")))

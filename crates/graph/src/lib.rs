@@ -58,4 +58,4 @@ pub use pipeline::{PipelineGraph, PipelineStep, step_links};
 pub use run::{RunGraph, RunStep, run_link};
 pub use toolbar::{GraphLayoutChoice, GraphLayoutMenu, GraphToolbar, GraphToolbarButton};
 pub use view::GraphView;
-pub use view_buttons::{GraphControlButton, GraphViewButtons};
+pub use view_buttons::{GraphControlButton, GraphViewButtons, GraphViewHints};

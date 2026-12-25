@@ -4,7 +4,7 @@
 use gpui::{App, IntoElement, SharedString, prelude::*, px};
 use sokkel_gpui::{
     Button, ControlSize, LinkedText, SecretField, Segment, Segmented, Setting, SettingLayout, SettingsGroup,
-    SettingsSection, Switch, TextField, TextLinkVariant, col, icons, open_link,
+    SettingsSection, Switch, TextField, TextLinkVariant, col, icons,
 };
 use tidevann_shared::{appearance_section, demo_section, settings_dialog};
 
@@ -56,14 +56,10 @@ fn credited(credit: &'static Credit, limit: &'static str) -> LinkedText {
     let inline = TextLinkVariant::Inline;
     let words = LinkedText::new("credit")
         .text("Data from ")
-        .link_as(inline, credit.feed.owner, |_, window, cx| {
-            open_link(credit.feed.page, window, cx)
-        });
+        .external(inline, credit.feed.owner, credit.feed.page);
     let words = words.text(". ");
     let words = match credit.license_page {
-        Some(page) => words.link_as(inline, credit.feed.license, move |_, window, cx| {
-            open_link(page, window, cx);
-        }),
+        Some(page) => words.external(inline, credit.feed.license, page),
         None => words.text(credit.feed.license),
     };
     words.text(format!(". {limit}"))

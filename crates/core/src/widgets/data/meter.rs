@@ -1,6 +1,6 @@
 //! Meter (sokkel-design `parts/meter`): how much of something there is on a known scale.
 
-use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*};
 
 use super::pieces::bar;
 use crate::{PaintExt, TextExt, TextRole, Weight, col, numbers::percent, row, tokens};
@@ -145,11 +145,11 @@ impl RenderOnce for Meter {
             .aria_min_numeric_value(self.min)
             .aria_max_numeric_value(self.max)
             .w_full()
-            .gap(px(6.0))
+            .gap(t.px(6.0))
             .when(self.label.is_some() || self.show_value, |meter| {
                 meter.child(
                     row()
-                        .gap(px(12.0))
+                        .gap(t.px(12.0))
                         .children(
                             self.label
                                 .map(|label| div().min_w_0().text_role(&t, TextRole::Action).child(label)),
@@ -168,7 +168,7 @@ impl RenderOnce for Meter {
                         }),
                 )
             })
-            .child(bar(share as f32, px(6.0), paint("track"), paint("indicator")))
+            .child(bar(share as f32, t.px(6.0), paint("track"), paint("indicator")))
     }
 }
 

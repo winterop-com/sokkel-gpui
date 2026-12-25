@@ -4,9 +4,11 @@
 use std::rc::Rc;
 
 use gpui::{App, ElementId, Hsla, Pixels, Role, SharedString, Window, div, prelude::*, px};
-use sokkel_gpui::{PaintExt, TextExt, TextRole, Tokens, code_width, col, focus, probe, ring, row, tokens, word};
+use sokkel_gpui::numbers::number_to;
+use sokkel_gpui::{
+    PaintExt, TextExt, TextRole, Tokens, code_width, col, focus, locale, probe, ring, row, tokens, word,
+};
 
-use crate::data::format_value;
 use crate::look::token_color;
 use crate::slices::scatter_groups;
 use crate::spec::{ChartKind, ChartSpec, Format};
@@ -234,10 +236,9 @@ impl LegendStat {
     }
 }
 
-/// A legend's figure: grouped, at most two decimals below ten and one above.
-fn figure_of(value: f64) -> String {
-    let written = format_value(value, Some(if value.abs() < 10.0 { 2 } else { 1 }));
-    written.trim_end_matches('0').trim_end_matches('.').to_owned()
+/// A legend's figure in a locale: grouped, at most two decimals below ten and one above.
+fn figure_of(value: f64, locale: &str) -> String {
+    number_to(value, 0..=if value.abs() < 10.0 { 2 } else { 1 }, locale)
 }
 
 /// What a legend holds for its chart: the series it hides, and the one hovered or focused.
@@ -342,10 +343,10 @@ impl ChartLegend {
         self
     }
 
-    fn written(&self, value: f64) -> String {
+    fn written(&self, value: f64, cx: &App) -> String {
         match &self.format {
             Some(format) => format(value),
-            None => figure_of(value),
+            None => figure_of(value, locale(cx)),
         }
     }
 
@@ -431,7 +432,7 @@ impl ChartLegend {
                                 .code_role(t, TextRole::Help)
                                 .tabular()
                                 .paint(t.paint("chart.base.rest.legendFigure"))
-                                .child(self.written(value)),
+                                .child(self.written(value, cx)),
                         )
                     }),
             );
@@ -448,7 +449,7 @@ impl ChartLegend {
             .map(|item| {
                 let figures = stats.iter().map(|stat| stat.of(&item.values));
                 figures
-                    .map(|value| value.map_or("\u{2014}".into(), |value| self.written(value).into()))
+                    .map(|value| value.map_or("\u{2014}".into(), |value| self.written(value, cx).into()))
                     .collect()
             })
             .collect();
@@ -533,10 +534,11 @@ mod tests {
 
     #[test]
     fn a_legend_figure_has_two_decimals_below_ten() {
-        assert_eq!(figure_of(1.23456), "1.23");
-        assert_eq!(figure_of(1234.56), "1,234.6");
-        assert_eq!(figure_of(-12.0), "-12");
-        assert_eq!(figure_of(2.5), "2.5");
+        assert_eq!(figure_of(1.23456, "en-US"), "1.23");
+        assert_eq!(figure_of(1234.56, "en-US"), "1,234.6");
+        assert_eq!(figure_of(-12.0, "en-US"), "-12");
+        assert_eq!(figure_of(2.5, "en-US"), "2.5");
+        assert_eq!(figure_of(1234.56, "nb-NO"), "1\u{a0}234,6");
     }
 
     #[test]

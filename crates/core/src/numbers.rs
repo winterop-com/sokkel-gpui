@@ -3,6 +3,8 @@
 //! a few places (`toFixed`), each rounded from the number's exact or shortest decimal as the browser
 //! rounds it, so a count reads the same here as on the web.
 
+use std::ops::RangeInclusive;
+
 use gpui::App;
 
 use crate::locale;
@@ -176,9 +178,37 @@ pub(crate) fn number_in(value: f64, tag: &str) -> String {
     }
 }
 
+/// A number with at least and at most so many places after the point, as `locale` writes it: 2.5 to
+/// `2..=2` places is `2.50`, and `2,50` in nb-NO.
+pub fn number_to(value: f64, places: RangeInclusive<usize>, locale: &str) -> String {
+    if !value.is_finite() {
+        return locale_number(value);
+    }
+    let (whole, mut fraction) = shifted(value, 0, *places.end());
+    while fraction.len() > *places.start() && fraction.ends_with('0') {
+        fraction.pop();
+    }
+    let nought = whole == "0" && fraction.bytes().all(|digit| digit == b'0');
+    let sign = if value < 0.0 && !nought { "-" } else { "" };
+    let point = if fraction.is_empty() { "" } else { "." };
+    tongue(locale).number(&format!("{sign}{whole}{point}{fraction}"))
+}
+
 /// A share of 1 in whole percent as the app's locale writes it: `42%`, `42 %` in nb-NO.
 pub fn percent(share: f64, cx: &App) -> String {
     percent_in(share, locale(cx))
+}
+
+/// A share of 1 held to 0 to 1, in whole percent as `locale` writes it, as the web's
+/// `formatPercent`: one above nothing that rounds to 0 is `<1%` and one short of everything that
+/// rounds to 100 is `>99%`, so neither reads as certain.
+pub fn format_percent(share: f64, locale: &str) -> String {
+    let share = if share.is_finite() { share.clamp(0.0, 1.0) } else { 0.0 };
+    match (share * 100.0).round() {
+        0.0 if share > 0.0 => format!("<{}", percent_in(0.01, locale)),
+        100.0 if share < 1.0 => format!(">{}", percent_in(0.99, locale)),
+        _ => percent_in(share, locale),
+    }
 }
 
 pub(crate) fn percent_in(share: f64, tag: &str) -> String {
@@ -190,7 +220,8 @@ pub fn compact(value: f64, cx: &App) -> String {
     compact_in(value, locale(cx))
 }
 
-pub(crate) fn compact_in(value: f64, tag: &str) -> String {
+/// [`compact`] as `tag` writes it.
+pub fn compact_in(value: f64, tag: &str) -> String {
     let written = compact_number(value);
     let end = written.trim_end_matches(|c: char| c.is_ascii_uppercase()).len();
     let (number, unit) = written.split_at(end);
@@ -251,6 +282,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_number_keeps_its_least_places_and_drops_noughts_past_them() {
+        assert_eq!(number_to(2.5, 2..=2, "en-US"), "2.50");
+        assert_eq!(number_to(2.5, 0..=2, "en-US"), "2.5");
+        assert_eq!(number_to(1234.0, 0..=2, "en-US"), "1,234");
+        assert_eq!(number_to(-0.004, 0..=2, "en-US"), "0");
+        assert_eq!(number_to(-1234.56, 1..=1, "nb-NO"), "\u{2212}1\u{a0}234,6");
+    }
+
+    #[test]
     fn counts_are_written_as_en_us_writes_them() {
         assert_eq!(compact_number(48_201.0), "48.2K");
         assert_eq!(compact_number(1_249_999.0), "1.2M");
@@ -261,6 +301,11 @@ mod tests {
         assert_eq!(number_in(-0.000_1, "en-US"), "0");
         assert_eq!(compact_in(52_400.0, "nb-NO"), "52,4K");
         assert_eq!(percent_in(0.42, "nb-NO"), "42\u{a0}%");
+        assert_eq!(
+            [0.0, 0.004, 0.42, 0.996, 1.0].map(|share| format_percent(share, "en-US")),
+            ["0%", "<1%", "42%", ">99%", "100%"]
+        );
+        assert_eq!(format_percent(0.996, "nb-NO"), ">99\u{a0}%");
         assert_eq!(to_fixed(1.25, 1), "1.3");
         assert_eq!(to_fixed(0.35, 1), "0.3");
         assert_eq!(

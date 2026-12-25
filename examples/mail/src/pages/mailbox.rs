@@ -260,6 +260,10 @@ fn thread_row(
         true => counted(selected.len(), "conversation"),
         false => thread.subject.clone(),
     };
+    let mut drag = DragData::new(CONVERSATION, thread.id.clone(), carried).icon(icons::MAIL);
+    if on {
+        drag = drag.ids(selected.to_vec());
+    }
     let [check, star, open] = [(); 3].map(|()| thread.id.clone());
     MessageRow::new(
         SharedString::from(thread.id.clone()),
@@ -277,7 +281,7 @@ fn thread_row(
     .open(app.open_id() == Some(&thread.id))
     .checked(on)
     .highlight(query.clone())
-    .drag(DragData::new(CONVERSATION, thread.id.clone(), carried).icon(icons::MAIL))
+    .drag(drag)
     .on_check(hand.hear(move |app, on: &bool, _, _| app.check(&check, *on)))
     .on_star(hand.hear(move |app, on: &bool, _, _| app.set_starred(std::slice::from_ref(&star), *on)))
     .on_open(hand.press(move |app, _, _| app.open(Some(&open))))

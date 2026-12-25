@@ -484,7 +484,7 @@ impl RenderOnce for MediaGrid {
         let tiling = Tiling {
             min: self.min.unwrap_or(px(if wide { 240.0 } else { 152.0 })),
             gap: px(20.0),
-            row_gap: wide.then_some(px(24.0)),
+            row_gap: Some(px(24.0)),
             height: Rc::new(move |width| if wide { width * 9.0 / 16.0 } else { width } + words),
             more: wide.then_some(more),
             large: None,

@@ -400,6 +400,8 @@ pub(crate) struct Painter {
     marks: Rc<RefCell<Vec<(Option<Rect>, Mark)>>>,
     text: Rc<WindowTextSystem>,
     clip: Option<Rect>,
+    /// How many pixels of the screen one of ours has.
+    pub scale: f32,
 }
 
 impl Painter {
@@ -408,6 +410,7 @@ impl Painter {
             marks: Rc::default(),
             text: window.text_system().clone(),
             clip: None,
+            scale: window.scale_factor(),
         }
     }
 

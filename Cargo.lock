@@ -1163,6 +1163,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
+name = "dataviz"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "miniz_oxide 0.9.1",
+ "serde",
+ "serde_json",
+ "sokkel-gpui",
+ "sokkel-gpui-charts",
+ "sokkel-gpui-maps",
+ "sokkel-gpui-testkit",
+ "tidevann-shared",
+]
+
+[[package]]
 name = "departures"
 version = "0.46.0"
 dependencies = [
@@ -1199,6 +1214,20 @@ dependencies = [
  "quote",
  "rustc_version",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "dhis2"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "serde",
+ "serde_json",
+ "sokkel-gpui",
+ "sokkel-gpui-charts",
+ "sokkel-gpui-dhis2",
+ "sokkel-gpui-testkit",
+ "tidevann-shared",
 ]
 
 [[package]]
@@ -1451,6 +1480,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c"
 dependencies = [
  "simd-adler32",
+]
+
+[[package]]
+name = "fhir"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "regex",
+ "serde",
+ "serde_json",
+ "sokkel-gpui",
+ "sokkel-gpui-charts",
+ "sokkel-gpui-fhir",
+ "sokkel-gpui-testkit",
+ "tidevann-shared",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -3462,6 +3507,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "models"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "serde",
+ "serde_json",
+ "sokkel-gpui",
+ "sokkel-gpui-charts",
+ "sokkel-gpui-testkit",
+ "tidevann-shared",
+]
+
+[[package]]
 name = "moxcms"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5235,6 +5293,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502"
 dependencies = [
  "winapi-util",
+]
+
+[[package]]
+name = "scene-editor"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "regex",
+ "serde",
+ "serde_json",
+ "sokkel-gpui",
+ "sokkel-gpui-dock",
+ "sokkel-gpui-scene",
+ "sokkel-gpui-testkit",
+ "tidevann-shared",
 ]
 
 [[package]]

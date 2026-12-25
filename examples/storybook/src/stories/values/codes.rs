@@ -192,6 +192,10 @@ pub fn stories() -> Vec<Story> {
                 s.click("Sign-in code");
                 s.keys("cmd-v");
             })
+            .act("over", |s| {
+                s.click("Code from the app");
+                s.keys("left left left");
+            })
             .act("taken back", |s| {
                 s.click("Code from the app");
                 s.keys("backspace backspace");

@@ -468,6 +468,13 @@ pub fn moment(at: i64, date: bool, locale: &str, zone: &Zone) -> String {
     tongue(locale).moment(day, seconds.rem_euclid(86_400) as u32, date)
 }
 
+/// A moment as `Intl.DateTimeFormat`'s hour and minute in `locale` on `zone`'s wall clock:
+/// `2:29 PM` in en-US, `14:29` in nb-NO.
+pub fn hour_minute(at: i64, locale: &str, zone: &Zone) -> String {
+    let (_, minutes) = on_clock(at, zone);
+    tongue(locale).minute(minutes as u32 * 60)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

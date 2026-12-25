@@ -1,11 +1,13 @@
 # media
 
 The parts of `sokkel-gpui-media`. Playing is the app's: a part is given frames as images and the position as a number.
+Numbers, speeds and days are written as the app's language does.
 
 - playback-timeline: built; its axis is `TimeAxis` in the core, which the run timeline can share.
 - clip-timeline: built.
 - camera-control: built; the stop is told however a hold ends: let go, shut, the focus or the window gone, or the control itself.
 - camera-wall: built. A `VideoPlayer` in a tile draws no controls, as the tile says what it shows.
+  With no tile beside its lower half, its two rows are as tall as the large tile.
 - detection-gallery: built; the clip shown on hover is the frame the app gives as `preview`.
 - detection-overlay: built.
 - detection-timeline: built.

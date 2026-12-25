@@ -1,9 +1,12 @@
 //! The parts for pickers of dates and records, and what a form is built of.
 
+mod code_field;
 mod component_section;
+mod cron_field;
 mod date_field;
 mod date_time_field;
 mod day_picker;
+mod drop_zone;
 mod file_field;
 mod inline_field;
 mod issue_count;
@@ -19,15 +22,20 @@ mod repeated_group;
 mod schema_form;
 mod scrub;
 mod section;
+mod steps;
 mod time_field;
 mod time_range;
 mod tree_select;
 mod unfoldable;
+mod upload_tray;
 
+pub use code_field::{CodeField, code_problem, normalize_code};
 pub use component_section::*;
+pub use cron_field::*;
 pub use date_field::*;
 pub use date_time_field::*;
 pub use day_picker::*;
+pub use drop_zone::*;
 pub use file_field::*;
 pub use inline_field::*;
 pub use issue_count::*;
@@ -43,11 +51,13 @@ pub use repeated_group::*;
 pub use schema_form::*;
 pub use scrub::*;
 pub use section::*;
+pub use steps::*;
 pub use time_field::*;
 pub(crate) use time_field::{TimeList, clock_format};
 pub use time_range::*;
 pub use tree_select::*;
 pub use unfoldable::*;
+pub use upload_tray::*;
 
 use gpui::{App, ElementId, Window};
 

@@ -9,15 +9,15 @@ use gpui::{
 };
 use sokkel_gpui::parts::pressable;
 use sokkel_gpui::{
-    Button, ChangeWay, ControlSize, MenuItem, PaintExt, TextExt, TextRole, Tokens, Weight, col, icons, open_link, ring,
-    row, tokens, word,
+    Button, ChangeWay, ControlSize, MenuItem, PaintExt, TextExt, TextRole, Tokens, Weight, col, icons, locale,
+    open_link, ring, row, tokens, word,
 };
 
 use super::figure::change_mark;
 use super::frame::{Frame, Hears, PanelState, ToolPaints, ToolSize, arranged_tools, info_tool, menu_tool, stale_mark};
 use super::loading::loading_over;
 use super::threshold_color;
-use crate::data::{format_value, share_on};
+use crate::data::{format_value_in, share_on};
 use crate::look::mix_oklab;
 use crate::sparkline::spark_area;
 use crate::{ChartStep, Format, token_color};
@@ -224,10 +224,10 @@ impl StatPanel {
         self
     }
 
-    fn write(&self, value: f64) -> String {
+    fn write(&self, value: f64, cx: &App) -> String {
         match &self.format {
             Some(format) => format(value),
-            None => format_value(value, self.decimals),
+            None => format_value_in(value, self.decimals, locale(cx)),
         }
     }
 }
@@ -263,7 +263,7 @@ impl RenderOnce for StatPanel {
             .map(|tone| token_color(&t, tone));
         let face = if filled.is_some() { "filled" } else { "rest" };
         let written: SharedString = match self.value {
-            Some(value) => self.write(value).into(),
+            Some(value) => self.write(value, cx).into(),
             None => self.none.take().unwrap_or_else(|| word(cx, "statPanel.noData")),
         };
         let target = self.target.zip(self.value);
@@ -437,7 +437,7 @@ impl RenderOnce for StatPanel {
                             .child(word(cx, "statPanel.target"))
                             .child(div().code_role(&t, TextRole::Help).tabular().child(format!(
                                 "{}{}",
-                                self.write(target),
+                                self.write(target, cx),
                                 self.unit.clone().unwrap_or_default()
                             ))),
                     )

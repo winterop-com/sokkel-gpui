@@ -14,6 +14,7 @@ use gpui::{
 use gpui_base::{TextSelectionHandle, TextSelectionRegistration, TextSelectionRun};
 
 use super::formula::Formula;
+use super::page_text;
 use crate::{Icon, Outline, TextSpec, Tokens, Tooltip, focus, focus_outline, one_line, probe, ring, tokens};
 
 /// A space no line breaks at, which holds the room beside a chip's words.
@@ -77,7 +78,7 @@ pub(crate) struct RichLink {
     /// Underlined in this ink while the pointer is on it.
     pub hover_line: Option<Hsla>,
     /// Told where the words stand, for a link elsewhere to come back to.
-    pub placed: Option<Rc<dyn Fn(Bounds<Pixels>)>>,
+    pub placed: Option<Rc<dyn Fn(Bounds<Pixels>, &mut Window, &mut App)>>,
 }
 
 /// What is drawn over room held among the words, in a size of its own.
@@ -85,6 +86,8 @@ pub(crate) struct RichLink {
 pub(crate) enum Aside {
     /// An icon so large, before the words after it.
     Icon(Icon, f32, Hsla),
+    /// An icon so large at the end of its room, on the baseline as a letter stands.
+    Mark(Icon, f32, Hsla),
     /// Words in the plain face at this size.
     Words(SharedString, f32, Hsla),
 }
@@ -100,6 +103,8 @@ pub(crate) struct RichText {
     links: Vec<RichLink>,
     raised: Vec<(Range<usize>, Hsla)>,
     formulas: Vec<(Range<usize>, Formula, Hsla)>,
+    /// How far under the top of its line the baseline of a formula on a line of its own is.
+    display: Option<f32>,
     asides: Vec<(Range<usize>, Aside)>,
     size: f32,
     line_height: f32,
@@ -121,6 +126,7 @@ impl RichText {
             links: Vec::new(),
             raised: Vec::new(),
             formulas: Vec::new(),
+            display: None,
             asides: Vec::new(),
             size: spec.size,
             line_height: spec.line_height,
@@ -215,6 +221,12 @@ impl RichText {
         from..self.text.len()
     }
 
+    /// Adds words that stand for others, as spaces for a tab: read out and copied as `words`.
+    pub fn push_for(&mut self, shown: &str, words: String, face: &Face) {
+        let range = self.push(shown, face);
+        self.rooms.push((range, words));
+    }
+
     /// Adds words with room beside them, a quarter of an em each side in `family`.
     pub fn push_chip(&mut self, words: &str, face: &Face, family: &SharedString) -> Range<usize> {
         let from = self.text.len();
@@ -240,6 +252,16 @@ impl RichText {
         let range = self.hold(formula.width(), source, family);
         self.formulas.push((range.clone(), formula, ink));
         range
+    }
+
+    /// A formula alone on its line, which is as tall as the formula.
+    pub fn display(mut self, formula: Formula, source: String, family: &SharedString, ink: Hsla) -> Self {
+        let (over, under) = formula.reach();
+        self.line_height = over + under;
+        self.display = Some(over);
+        let range = self.hold(formula.width(), source, family);
+        self.formulas.push((range, formula, ink));
+        self.no_wrap()
     }
 
     /// Holds room so wide, which stands for `words`: spaces of the text's own face, which keep the
@@ -351,6 +373,13 @@ impl RichText {
         let rows = Rows::new(layout, self.align);
         for (n, link) in self.links.iter().enumerate() {
             let rows = rows.of(link.range.clone());
+            // a mark at its end is pressed with it, and not underlined
+            let mark = self.asides.iter().find_map(|(range, aside)| match aside {
+                Aside::Mark(..) if range.end == link.range.end => Some(range.clone()),
+                _ => None,
+            });
+            let mark = mark.and_then(|range| Rows::new(layout, self.align).of(range).pop());
+            let mark = mark.map_or(px(0.0), |mark| mark.right - mark.left);
             let focus = focus((self.id.clone(), n.to_string()), window, cx);
             let outline = Outline {
                 offset: px(1.0),
@@ -361,7 +390,7 @@ impl RichText {
                 if k == 0
                     && let Some(placed) = &link.placed
                 {
-                    placed(bounds);
+                    placed(bounds, window, cx);
                 }
                 let mut hit = div()
                     .id((self.id.clone(), format!("link-{n}-{k}")))
@@ -382,7 +411,13 @@ impl RichText {
                         .aria_label(link.name.clone())
                         .child(probe(link.name.clone()));
                 }
-                if let Some(ink) = link.hover_line {
+                if let Some(ink) = link.hover_line.filter(|_| mark > px(0.0)) {
+                    let group = SharedString::from(format!("{}-link-{n}-{k}", self.id));
+                    let line = div().absolute().bottom_0().left_0().h(px(1.0));
+                    let short = if k + 1 == rows.len() { mark } else { px(0.0) };
+                    let line = line.right(short).group_hover(group.clone(), move |s| s.bg(ink));
+                    hit = hit.group(group).child(line);
+                } else if let Some(ink) = link.hover_line {
                     hit = hit
                         .border_b_1()
                         .border_color(gpui::transparent_black())
@@ -654,6 +689,7 @@ impl Element for RichText {
                     let copied = picked.clone();
                     handle.copy_with(move |_| copied.borrow().clone(), cx);
                     let refresh = handle.refresh_window_on_change(window, cx);
+                    page_text::remember_press(&handle, cx);
                     Selected {
                         handle,
                         picked,
@@ -667,6 +703,7 @@ impl Element for RichText {
             .with_rendered_element(&handle, window, cx)
             .in_paint_order();
         handle.register(registration, window, cx);
+        page_text::drawn(&handle, cx);
         let run = TextSelectionRun::new(self.text.clone(), layout.clone(), bounds);
         let selection = t
             .paint("code-editor.base.rest.selection")
@@ -696,7 +733,8 @@ impl Element for RichText {
         }
         for (range, formula, ink) in &self.formulas {
             if let Some(row) = rows.of(range.clone()).first() {
-                formula.paint(point(row.left, row.baseline), *ink, window);
+                let baseline = self.display.map_or(row.baseline, |over| row.top + px(over));
+                formula.paint(point(row.left, baseline), *ink, window);
             }
         }
         for (range, aside) in &self.asides {
@@ -719,6 +757,10 @@ impl Aside {
             Self::Icon(icon, side, ink) => {
                 // an eighth of it under the baseline, as a word's own descent
                 let at = point(row.left, row.baseline - px(side * 0.875));
+                icon.paint(Bounds::new(at, size(px(*side), px(*side))), *ink, window, cx);
+            }
+            Self::Mark(icon, side, ink) => {
+                let at = point(row.right - px(*side), row.baseline - px(*side));
                 icon.paint(Bounds::new(at, size(px(*side), px(*side))), *ink, window, cx);
             }
             Self::Words(words, em, ink) => {

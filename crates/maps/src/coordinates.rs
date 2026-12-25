@@ -2,12 +2,9 @@
 //! first with each hemisphere's letter, in decimal degrees or degrees, minutes and seconds.
 
 use gpui::{App, SharedString};
-use sokkel_gpui::{
-    numbers::{fixed_number, locale_number},
-    word,
-};
+use sokkel_gpui::{numbers::number_to, word};
 
-use crate::{DistanceUnit, Position};
+use crate::{DistanceUnit, Position, geodesy::ENGLISH};
 
 /// How a position is written: decimal degrees, or degrees, minutes and seconds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -67,7 +64,18 @@ fn dms(value: f64) -> String {
 
 /// A position written latitude first, each with its hemisphere: `60.3913° N, 5.3221° E`, or in
 /// degrees, minutes and seconds: `60° 23′ 29″ N, 5° 19′ 20″ E`.
-pub fn format_coordinates((lat, lon): Position, format: CoordinateFormat, hemispheres: &Hemispheres) -> String {
+pub fn format_coordinates(at: Position, format: CoordinateFormat, hemispheres: &Hemispheres) -> String {
+    format_coordinates_in(at, format, hemispheres, ENGLISH)
+}
+
+/// [`format_coordinates`] with its figures as a locale writes them: `60,3913° N` in nb-NO. Degrees,
+/// minutes and seconds are written alike everywhere.
+pub fn format_coordinates_in(
+    (lat, lon): Position,
+    format: CoordinateFormat,
+    hemispheres: &Hemispheres,
+    locale: &str,
+) -> String {
     let lat_letter = if lat < 0.0 {
         &hemispheres.south
     } else {
@@ -82,8 +90,8 @@ pub fn format_coordinates((lat, lon): Position, format: CoordinateFormat, hemisp
         CoordinateFormat::Dms => format!("{} {lat_letter}, {} {lon_letter}", dms(lat), dms(lon)),
         CoordinateFormat::Decimal => format!(
             "{}° {lat_letter}, {}° {lon_letter}",
-            fixed_number(lat.abs(), 4),
-            fixed_number(lon.abs(), 4)
+            number_to(lat.abs(), 4..=4, locale),
+            number_to(lon.abs(), 4..=4, locale)
         ),
     }
 }
@@ -110,6 +118,17 @@ pub fn round_scale(max_meters: f64, unit: DistanceUnit) -> (f64, f64, bool) {
 /// The scale bar for a map whose `meters` span `pixels` across its middle: the longest round
 /// length that fits in `max_width`, as its width and its words (`20 km`, `500 m`).
 pub fn scale_bar(meters: f64, pixels: f64, unit: DistanceUnit, max_width: f64) -> Option<(f32, String)> {
+    scale_bar_in(meters, pixels, unit, max_width, ENGLISH)
+}
+
+/// [`scale_bar`] with its figures as a locale writes them.
+pub fn scale_bar_in(
+    meters: f64,
+    pixels: f64,
+    unit: DistanceUnit,
+    max_width: f64,
+    locale: &str,
+) -> Option<(f32, String)> {
     if meters.is_nan() || pixels.is_nan() || meters <= 0.0 || pixels <= 0.0 {
         return None;
     }
@@ -121,7 +140,7 @@ pub fn scale_bar(meters: f64, pixels: f64, unit: DistanceUnit, max_width: f64) -
     let symbol = if small { "m" } else { unit.symbol() };
     Some((
         (round / per_pixel).round() as f32,
-        format!("{} {symbol}", locale_number(value)),
+        format!("{} {symbol}", number_to(value, 0..=3, locale)),
     ))
 }
 
@@ -233,6 +252,10 @@ mod tests {
         assert_eq!(
             format_coordinates((-33.9, -18.4), CoordinateFormat::Decimal, &words),
             "33.9000° S, 18.4000° W"
+        );
+        assert_eq!(
+            format_coordinates_in(BERGEN, CoordinateFormat::Decimal, &words, "nb-NO"),
+            "60,3913° N, 5,3221° E"
         );
         assert_eq!(
             format_coordinates((62.357_15, 0.0), CoordinateFormat::Decimal, &words),

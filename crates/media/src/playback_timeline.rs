@@ -8,9 +8,10 @@ use gpui::{
     App, Bounds, Context, ElementId, KeyDownEvent, Pixels, Role, SharedString, Task, Window, canvas, div, fill,
     pattern_slash, point, prelude::*, px, relative, size,
 };
+use sokkel_gpui::dates::short_day;
 use sokkel_gpui::{
     Button, ButtonVariant, ControlSize, DragAt, DragPhase, IconButton, PaintExt, TextExt, TextRole, TimeAxis, Tooltip,
-    Zone, col, drag_area, focus, focus_outline, icons, probe, ring, row, tokens, word,
+    Zone, col, drag_area, focus, focus_outline, icons, locale, probe, ring, row, tokens, word,
 };
 
 /// How near the live edge a drag ends before it is live.
@@ -140,11 +141,11 @@ fn step_time(value: Option<i64>, by: i64, from: i64, live: i64) -> Option<i64> {
     (next < live).then_some(next.max(from))
 }
 
-/// `Nov 20, 12:30:00`.
-fn readout(axis: &TimeAxis, at: i64) -> String {
+/// `Nov 20, 12:30:00`, `20. nov., 12:30:00` in nb-NO.
+fn readout(axis: &TimeAxis, at: i64, locale: &str) -> String {
     let seconds = (at + axis.zone.offset_at(at)).div_euclid(1000).rem_euclid(86_400);
     let (hour, minute, second) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
-    format!("{}, {hour:02}:{minute:02}:{second:02}", axis.day(at).short())
+    format!("{}, {hour:02}:{minute:02}:{second:02}", short_day(axis.day(at), locale))
 }
 
 /// Playing, and what the last drawing gave to play with.
@@ -207,7 +208,7 @@ impl RenderOnce for PlaybackTimeline {
         let said: SharedString = if is_live {
             live_word.clone()
         } else {
-            readout(&axis, shown).into()
+            readout(&axis, shown, locale(cx)).into()
         };
         let paint = |state: &str, piece: &str| t.paint(&format!("playback-timeline.base.{state}.{piece}"));
 
@@ -455,6 +456,8 @@ mod tests {
     #[test]
     fn the_readout_says_the_day_and_the_time() {
         let axis = TimeAxis::new(0, 1);
-        assert_eq!(readout(&axis, 1_795_177_800_000), "Nov 20, 12:30:00");
+        let said = |locale: &str| readout(&axis, 1_795_177_800_000, locale);
+        assert_eq!(said("en-US"), "Nov 20, 12:30:00");
+        assert_eq!(said("nb-NO"), "20. nov., 12:30:00");
     }
 }

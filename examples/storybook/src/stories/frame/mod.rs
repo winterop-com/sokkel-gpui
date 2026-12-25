@@ -1,6 +1,7 @@
 use crate::Story;
 pub(super) use shells::window_buttons;
 
+mod app_bars;
 mod headers;
 mod kiosks;
 mod notices;
@@ -16,6 +17,7 @@ pub fn stories() -> Vec<Story> {
     [
         notices::stories(),
         headers::stories(),
+        app_bars::stories(),
         kiosks::stories(),
         palettes::stories(),
         panels::stories(),

@@ -76,6 +76,10 @@ impl Demo for Podcast {
     const THEMES: &'static [&'static str] = &["tidevann", "paper", "contrast", "ocean"];
     type Kept = Kept;
 
+    fn title() -> String {
+        "Podcasts".to_owned()
+    }
+
     fn start(window: &mut Window, cx: &mut Context<Self>) -> Self {
         // the place and the time listened as the window goes, before the store reads them
         cx.on_release(|app, _| app.podcasts.away()).detach();

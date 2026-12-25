@@ -1,6 +1,8 @@
 //! The round steps a value axis ticks at, and how its ticks are written.
 
-use crate::data::format_tick;
+use sokkel_gpui::numbers::number_to;
+
+use crate::data::format_tick_in;
 
 /// How many steps a value axis up the side of a chart `height` tall draws: two below 140 (the
 /// height rounded to 24, as the web measures its room), so a short chart's labels keep apart, and
@@ -46,8 +48,17 @@ pub fn min_step_of(decimals: usize) -> f64 {
 
 /// A tick written by a chart's own writer, short, as the web's `compactWritten`: the figure the
 /// writer writes for the tick is swapped for the compact one, keeping the words around it, so
-/// `$30,000` reads `$30K`. Where it writes another figure, its text is kept.
-pub(crate) fn compact_written(text: &str, value: f64) -> String {
+/// `$30,000` reads `$30K`. Where it writes another figure, its text is kept. A figure written as
+/// `locale` writes one is found too, where the web finds an English one alone.
+pub(crate) fn compact_written(text: &str, value: f64, locale: &str) -> String {
+    let size = value.abs();
+    let short = format_tick_in(size, locale);
+    if !locale.starts_with("en") {
+        let own = (0..=3).rev().map(|places| number_to(size, places..=places, locale));
+        if let Some((before, after)) = own.into_iter().find_map(|own| text.split_once(&own)) {
+            return format!("{before}{short}{after}");
+        }
+    }
     let bytes = text.as_bytes();
     let Some(start) = bytes.iter().position(u8::is_ascii_digit) else {
         return text.to_owned();
@@ -63,11 +74,10 @@ pub(crate) fn compact_written(text: &str, value: f64) -> String {
         }
     }
     let figure: f64 = text[start..end].replace(',', "").parse().unwrap_or(f64::NAN);
-    let size = value.abs();
     if (figure - size).abs() > (size * 0.01).max(0.5) {
         return text.to_owned();
     }
-    format!("{}{}{}", &text[..start], format_tick(size), &text[end..])
+    format!("{}{short}{}", &text[..start], &text[end..])
 }
 
 /// A value axis' ticks: from a round start to a round end about five steps apart, reaching zero
@@ -115,10 +125,17 @@ mod tests {
 
     #[test]
     fn a_writers_ticks_read_short() {
-        assert_eq!(compact_written("$30,000", 30_000.0), "$30K");
-        assert_eq!(compact_written("$5,000", 5000.0), "$5K");
-        assert_eq!(compact_written("$0", 0.0), "$0");
-        assert_eq!(compact_written("2 h 5 min", 125.0), "2 h 5 min");
+        let written = |text: &str, value: f64| compact_written(text, value, "en-US");
+        assert_eq!(written("$30,000", 30_000.0), "$30K");
+        assert_eq!(written("$5,000", 5000.0), "$5K");
+        assert_eq!(written("$0", 0.0), "$0");
+        assert_eq!(written("2 h 5 min", 125.0), "2 h 5 min");
+        let nb = |text: &str, value: f64| compact_written(text, value, "nb-NO");
+        assert_eq!(nb("30\u{a0}000 kr", 30_000.0), "30K kr");
+        assert_eq!(nb("\u{2212}1\u{a0}250,0 kr", -1250.0), "\u{2212}1,3K kr");
+        assert_eq!(nb("0,30", 0.3), "0,3");
+        assert_eq!(nb("$30,000", 30_000.0), "$30K");
+        assert_eq!(nb("2 t 5 min", 125.0), "2 t 5 min");
     }
 
     #[test]

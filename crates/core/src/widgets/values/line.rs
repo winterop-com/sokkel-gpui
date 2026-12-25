@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, ElementId, Entity, Role, SharedString, Subscription, Window, div, prelude::*};
+use gpui::{AnyElement, App, ElementId, Entity, Role, SharedString, Subscription, Window, div, prelude::*, px};
 use gpui_base::input::{Input, InputEvent, InputState};
 
 use crate::{Paint, Tokens};
@@ -49,6 +49,12 @@ pub(crate) fn write(input: &Entity<InputState>, text: impl Into<SharedString>, w
     if input.read(cx).value() != text {
         input.update(cx, |input, cx| input.set_value(text, window, cx));
     }
+}
+
+/// The room a bare input of text this large asks for where nothing says how wide it is, such as at
+/// the end of a setting's row: twenty letters, as a browser's does. It draws nothing and gives way.
+pub(crate) fn twenty_letters(size: f32) -> impl IntoElement {
+    div().h_0().w(px(size * 11.5))
 }
 
 /// The input, or while its field is shut its text alone in `paint`: gpui-base keeps an input it has

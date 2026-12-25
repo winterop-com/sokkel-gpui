@@ -1,13 +1,13 @@
 use std::rc::Rc;
 
-use gpui::{AnyView, App, Window, div, point, prelude::*, px};
+use gpui::{AnyView, App, Context, Modifiers, ScrollHandle, SharedString, Window, div, point, prelude::*, px};
 use sokkel_gpui::mentions::MentionPerson;
 use sokkel_gpui::{
-    Button, CodeBlock, CodeLanguage, CodeText, MarkdownFrontmatter, MarkdownInlineCode, MarkdownScale, MarkdownView,
-    TextRole, col, icons, scroll_state,
+    Button, CodeBlock, CodeLanguage, CodeText, ContentsEntry, MarkdownFrontmatter, MarkdownInlineCode, MarkdownScale,
+    MarkdownView, TableOfContents, TextRole, col, icons, markdown_headings, row, scroll_state,
 };
 
-use crate::{Story, shelf, still};
+use crate::{Story, page, shelf, still};
 
 const REPLY: &str = "## Hand-over
 
@@ -240,6 +240,79 @@ fn code(_: &mut Window, cx: &mut App) -> AnyView {
     })
 }
 
+const SCRIPT: &str = "from decimal import Decimal\n\nLIMIT = 1_000\n\n@dataclass(frozen=True)\nclass Order(Row):\n    \
+    amount: float = 0.0\n\n    def total(self, *rows: int, key=None) -> Decimal:\n        \"\"\"The rows that count.\"\"\"\n        \
+    if not rows and key is not None:\n            raise ValueError(f\"no {key!r} in {len(rows):>3} rows\\n\")\n        \
+    return sum(row.amount for row in rows)  # all of them";
+
+const MARKUP: &str = "<!DOCTYPE html>\n<!-- the day's runs -->\n<main class=\"wide\" hidden data-count=3>\n  <h1>Runs \
+    &amp; jobs</h1>\n  <tide-chart href='/runs?state=failed'></tide-chart>\n  <script>const runs = 3</script>\n</main>";
+
+fn languages(_: &mut Window, cx: &mut App) -> AnyView {
+    still(cx, |_, _| {
+        col()
+            .w(px(528.0))
+            .gap(px(16.0))
+            .child(
+                CodeBlock::new("python", SCRIPT)
+                    .language(CodeLanguage::Python)
+                    .title("orders.py"),
+            )
+            .child(
+                CodeBlock::new("html", MARKUP)
+                    .language(CodeLanguage::Html)
+                    .title("runs.html"),
+            )
+    })
+}
+
+const WATCH: &str = "# Night watch\n\nThe harbor keeps one person awake from ten to six.\n\n## Before the watch\n\n\
+    Read the day's note and look at the tide.\n\nWind over 14 m/s is called in at once.\n\n## Rounds\n\nWalk the quay \
+    every second hour, from the crane to the gate.\n\nNote the lamps that are out.\n\nA round takes forty \
+    minutes.\n\n### The outer breakwater\n\nOnly in calm weather, and never alone.\n\n## After it\n\nWrite the \
+    note, and hand the keys over in person.\n\nSleep.\n\nCome back at ten.";
+
+/// A page beside its contents, which mark the heading that is read.
+struct Watch {
+    scroll: ScrollHandle,
+    active: Option<SharedString>,
+}
+
+impl Render for Watch {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entries = markdown_headings(WATCH).into_iter();
+        let entries = entries.map(|heading| ContentsEntry::new(heading.id, heading.text, heading.level));
+        let text = MarkdownView::new("watch", WATCH)
+            .scrolls(&self.scroll)
+            .on_active_heading(
+                3,
+                cx.listener(|this, active: &SharedString, _, cx| {
+                    this.active = Some(active.clone());
+                    cx.notify();
+                }),
+            );
+        page_of(
+            TableOfContents::new("contents", entries).active(self.active.clone()),
+            div()
+                .id("page")
+                .size_full()
+                .overflow_y_scroll()
+                .track_scroll(&self.scroll)
+                .child(text),
+        )
+    }
+}
+
+fn page_of(contents: impl IntoElement, text: impl IntoElement) -> gpui::Div {
+    page().child(
+        row()
+            .items_start()
+            .gap(px(32.0))
+            .child(div().flex_1().min_w_0().h(px(260.0)).child(text))
+            .child(div().w(px(200.0)).child(contents)),
+    )
+}
+
 pub fn stories() -> Vec<Story> {
     vec![
         Story::new("Markdown", "Reply", (496.0, 470.0), reply)
@@ -264,8 +337,27 @@ pub fn stories() -> Vec<Story> {
         })
         .act("selected", |s| {
             s.drag(point(px(200.0), px(30.0)), point(px(300.0), px(80.0)))
+        })
+        .act("block", |s| {
+            s.drag(point(px(200.0), px(30.0)), point(px(300.0), px(170.0)))
         }),
         Story::new("Markdown", "Rest", (496.0, 660.0), rest),
         Story::new("Code", "Blocks", (496.0, 470.0), code).act("copy", |s| s.hover("Copy")),
+        Story::new("Code", "Languages", (576.0, 620.0), languages),
+        Story::new("Markdown", "Contents", (640.0, 310.0), |_, cx| {
+            cx.new(|_| Watch {
+                scroll: ScrollHandle::new(),
+                active: None,
+            })
+            .into()
+        })
+        .act("scrolled", |s| {
+            s.scroll(
+                point(px(100.0), px(100.0)),
+                point(px(0.0), px(-190.0)),
+                Modifiers::default(),
+            )
+        })
+        .light_only(),
     ]
 }

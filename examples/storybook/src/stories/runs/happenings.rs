@@ -1,7 +1,7 @@
 //! What happened while the person was away.
 
 use gpui::{App, Context, Render, SharedString, Window, div, prelude::*, px};
-use sokkel_gpui::{ActivityItem, ActivityList, ActivityTone, Icon, icons, row, tokens};
+use sokkel_gpui::{ActivityItem, ActivityList, ActivityMenu, ActivityTone, Crumb, Icon, TopBar, icons, row, tokens};
 
 use crate::{Story, still};
 
@@ -109,8 +109,69 @@ fn plain(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         ))
 }
 
+fn runs() -> impl Iterator<Item = ActivityItem> {
+    [
+        ("export", "nightly-export succeeded in harbor", "2 min ago", "Today"),
+        ("digest", "send-digest succeeded in larkspur", "4 min ago", "Today"),
+        ("index", "rebuild-index succeeded in juniper", "9 min ago", "Today"),
+        ("tides", "read-tides succeeded in harbor", "yesterday", "Yesterday"),
+        (
+            "letters",
+            "send-letters succeeded in larkspur",
+            "yesterday",
+            "Yesterday",
+        ),
+    ]
+    .into_iter()
+    .map(|(id, text, when, day)| {
+        ActivityItem::new(id, text, when)
+            .group(day)
+            .icon(icons::CIRCLE_CHECK)
+            .tone(ActivityTone::Good)
+    })
+}
+
+/// Two panels of a wall, each with as many of the items as fit it.
+fn fitted(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let t = tokens(window, cx);
+    let framed = |tall: f32, list: ActivityList| {
+        div()
+            .flex_1()
+            .min_w_0()
+            .h(px(tall))
+            .border_1()
+            .border_color(t.color("border"))
+            .rounded(t.radius("surface"))
+            .child(list)
+    };
+    row()
+        .size_full()
+        .items_start()
+        .gap(px(16.0))
+        .p(px(16.0))
+        .child(framed(240.0, ActivityList::new("some", runs()).fit().more(12)))
+        .child(framed(400.0, ActivityList::new("all", runs()).fit()))
+}
+
+fn bell(_: &mut Window, _: &mut App) -> impl IntoElement + use<> {
+    let failed = ActivityItem::new("failed", "nightly-export failed in harbor", "just now")
+        .group("Today")
+        .icon(icons::CIRCLE_X)
+        .tone(ActivityTone::Critical)
+        .unread(true)
+        .link("See the run", "https://example.com/runs/42");
+    let items = std::iter::once(failed).chain(runs());
+    let list = ActivityList::new("list", items).on_read_all(|_, _| {});
+    let menu = ActivityMenu::new("activity", list).default_open(true);
+    div()
+        .size_full()
+        .child(TopBar::new("bar").trail([Crumb::new("Runs")]).action(menu))
+}
+
 pub fn stories() -> Vec<Story> {
     vec![
+        Story::new("Activity list", "On a wall", (760.0, 432.0), |_, cx| still(cx, fitted)),
+        Story::new("Activity list", "In a top bar", (560.0, 440.0), |_, cx| still(cx, bell)).light_only(),
         Story::new("Activity list", "Inbox", (460.0, 440.0), |_, cx| {
             cx.new(|_| Inbox { read: Vec::new() }).into()
         })

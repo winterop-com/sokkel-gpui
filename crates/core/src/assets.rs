@@ -112,6 +112,7 @@ pub(crate) fn add_fonts(cx: &App) {
     ];
     let mut faces = faces;
     faces.extend(SMALLER.map(|(face, from, to, em)| Cow::Owned(smaller(face, from, to, em))));
+    faces.extend(editor_faces().map(Cow::Owned));
     cx.text_system().add_fonts(faces).expect("the library's own fonts load");
 }
 
@@ -191,27 +192,56 @@ fn collection(faces: &[&[u8]]) -> Vec<u8> {
 
 /// A face under another name of the same length, its glyphs smaller by a larger em.
 fn smaller(face: &[u8], from: &str, to: &str, em: u16) -> Vec<u8> {
+    renamed(face, &[(from, to)], (b"head", 18, em))
+}
+
+/// The code face's cuts and slants as one family, [`EDITOR`], each under the weight it has: for the
+/// text of an editor, which gpui sets in one family and marks up by weight and slant alone.
+fn editor_faces() -> [Vec<u8>; 6] {
+    [
+        (include_bytes!("../assets/fonts/SokkelMono-400.ttf").as_slice(), 400),
+        (include_bytes!("../assets/fonts/SokkelMono-500.ttf"), 500),
+        (include_bytes!("../assets/fonts/SokkelMono-600.ttf"), 600),
+        (include_bytes!("../assets/fonts/SokkelMono-400-Italic.ttf"), 400),
+        (include_bytes!("../assets/fonts/SokkelMono-500-Italic.ttf"), 500),
+        (include_bytes!("../assets/fonts/SokkelMono-600-Italic.ttf"), 600),
+    ]
+    .map(|(face, weight)| {
+        let family = format!("Mono {weight}");
+        // the name each face is told apart by keeps its weight
+        let (own, ours) = (format!("Mono{weight}"), format!("MonE{weight}"));
+        renamed(face, &[(&family, "Mono All"), (&own, &ours)], (b"OS/2", 4, weight))
+    })
+}
+
+/// The family of [`editor_faces`].
+pub(crate) const EDITOR: &str = "Sokkel Mono All";
+
+/// A face with these words of its names changed for others as long, and one number in a table.
+fn renamed(face: &[u8], names: &[(&str, &str)], (tag, place, number): (&[u8; 4], usize, u16)) -> Vec<u8> {
     let mut out = face.to_vec();
     let u16_at = |at: usize| usize::from(u16::from_be_bytes([face[at], face[at + 1]]));
     let u32_at = |at: usize| (u16_at(at) << 16) | u16_at(at + 2);
     for table in (0..u16_at(4)).map(|n| 12 + n * 16) {
         let (start, length) = (u32_at(table + 8), u32_at(table + 12));
-        match &face[table..table + 4] {
-            b"head" => out[start + 18..start + 20].copy_from_slice(&em.to_be_bytes()),
-            b"name" => {
-                let wide = |s: &str| s.encode_utf16().flat_map(u16::to_be_bytes).collect::<Vec<u8>>();
-                for (from, to) in [
+        let kind = &face[table..table + 4];
+        if kind == tag {
+            out[start + place..][..2].copy_from_slice(&number.to_be_bytes());
+        }
+        if kind == b"name" {
+            let wide = |s: &str| s.encode_utf16().flat_map(u16::to_be_bytes).collect::<Vec<u8>>();
+            for (from, to) in names.iter().flat_map(|(from, to)| {
+                [
                     (from.as_bytes().to_vec(), to.as_bytes().to_vec()),
                     (wide(from), wide(to)),
-                ] {
-                    for at in start..start + length - from.len() {
-                        if face[at..at + from.len()] == from[..] {
-                            out[at..at + to.len()].copy_from_slice(&to);
-                        }
+                ]
+            }) {
+                for at in start..=start + length - from.len() {
+                    if face[at..at + from.len()] == from[..] {
+                        out[at..at + to.len()].copy_from_slice(&to);
                     }
                 }
             }
-            _ => {}
         }
     }
     out

@@ -7,12 +7,12 @@ use std::rc::Rc;
 use gpui::{
     App, ElementId, Hsla, Role, SharedString, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative,
 };
-use sokkel_gpui::{PaintExt, TextExt, TextRole, Tokens, Weight, col, tokens};
+use sokkel_gpui::{PaintExt, TextExt, TextRole, Tokens, Weight, col, locale, tokens};
 
 use super::chart_panel::{ChartOptions, ChartPanel, PanelLegend, chart_frame, chart_options};
 use super::frame::{Frame, Hears, frame_options};
 use super::threshold_color;
-use crate::data::{Cell, Row, format_value, share_on};
+use crate::data::{Cell, Row, format_value_in, share_on};
 use crate::{
     ChartExport, ChartKind, ChartSpec, ChartStep, ChartTarget, Fill, Format, SERIES_ORDER, Stack, min_step_of,
     token_color,
@@ -31,24 +31,26 @@ struct Writing {
 }
 
 impl Writing {
-    fn write(&self, value: f64) -> String {
+    fn write(&self, value: f64, cx: &App) -> String {
         match &self.format {
             Some(format) => format(value),
-            None => format!("{}{}", format_value(value, self.decimals), self.unit),
+            None => format!("{}{}", format_value_in(value, self.decimals, locale(cx)), self.unit),
         }
     }
 
     /// The axis' ticks never stand closer than one step of the last place written.
-    fn over(self, spec: ChartSpec) -> ChartSpec {
+    fn over(self, spec: ChartSpec, cx: &App) -> ChartSpec {
         let spec = match self.decimals {
             Some(decimals) => spec.min_step(min_step_of(decimals)),
             None => spec,
         };
         match self.format {
             Some(format) => spec.format(move |value| format(value)),
-            None => spec
-                .format(move |value| format_value(value, self.decimals))
-                .unit(self.unit),
+            None => {
+                let locale = locale(cx).to_owned();
+                spec.format(move |value| format_value_in(value, self.decimals, &locale))
+                    .unit(self.unit)
+            }
         }
     }
 }
@@ -285,7 +287,7 @@ impl RenderOnce for TimeSeriesPanel {
             id: self.id,
             frame: self.frame,
             kind,
-            spec: field_names(self.writing.over(spec), cx),
+            spec: field_names(self.writing.over(spec, cx), cx),
             options: self.options,
         }
     }
@@ -363,7 +365,7 @@ impl RenderOnce for BarPanel {
             id: self.id,
             frame: self.frame,
             kind: ChartKind::Bar,
-            spec: field_names(self.writing.over(spec), cx),
+            spec: field_names(self.writing.over(spec, cx), cx),
             options,
         }
     }
@@ -476,7 +478,7 @@ impl RenderOnce for HeatmapPanel {
             id: self.id,
             frame: self.frame,
             kind: ChartKind::Heatmap,
-            spec: field_names(self.writing.over(spec), cx),
+            spec: field_names(self.writing.over(spec, cx), cx),
             options: self.options,
         }
     }
@@ -571,7 +573,7 @@ impl RenderOnce for GaugePanel {
             id: self.id,
             frame: self.frame,
             kind: ChartKind::Gauge,
-            spec: self.writing.over(spec),
+            spec: self.writing.over(spec, cx),
             options: ChartOptions {
                 legend: PanelLegend::None,
                 height: self.height.unwrap_or(px(if phone { 112.0 } else { 128.0 })),
@@ -700,7 +702,7 @@ impl RenderOnce for BarGauge {
                 name: name.clone(),
                 tone: token_color(&t, threshold_color(*value, &self.steps).unwrap_or(&self.color)),
                 share: value.map_or(0.0, |value| share_on(value, self.min, self.max) as f32),
-                written: value.map_or_else(|| "\u{2014}".into(), |value| self.writing.write(value).into()),
+                written: value.map_or_else(|| "\u{2014}".into(), |value| self.writing.write(value, cx).into()),
             })
             .collect();
         let (id, flat) = (self.id.clone(), self.flat);

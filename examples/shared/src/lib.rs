@@ -43,6 +43,12 @@ pub trait Demo: Render + Sized {
     /// put `#[serde(default)]` on it.
     type Kept: Clone + Default + PartialEq + Serialize + DeserializeOwned + 'static;
 
+    /// What the menus and the window call it: `scene-editor` is "Scene editor".
+    fn title() -> String {
+        let words = Self::NAME.replace('-', " ");
+        words[..1].to_uppercase() + &words[1..]
+    }
+
     /// What it sets for the whole app, such as a zone or the names of its states.
     fn init(_: &mut App) {}
 
@@ -121,17 +127,11 @@ pub fn open<V: Demo>() {
             if let Some(client) = V::http_client() {
                 cx.set_http_client(client);
             }
-            let title = title(V::NAME);
+            let title = V::title();
             desktop::start(title.clone(), cx);
             cx.set_global(Keeps);
             desktop::open_window(title, cx, |window, cx| cx.new(|cx| resume::<V>(window, cx)));
         });
-}
-
-/// What the menus and the window call an app: `scene-editor` is "Scene editor".
-fn title(name: &str) -> String {
-    let words = name.replace('-', " ");
-    words[..1].to_uppercase() + &words[1..]
 }
 
 /// Set where the app was opened by [`open`], so its windows keep what changes for the next start.
@@ -142,7 +142,7 @@ impl Global for Keeps {}
 /// Opens one more window of the app, on the view `build` makes. It hears its own seconds, and what
 /// changes in it is kept as in the first; what the two are to share, the app has them share.
 pub fn open_beside<V: Demo>(cx: &mut App, build: impl FnOnce(&mut Window, &mut Context<V>) -> V + 'static) {
-    desktop::open_window(title(V::NAME), cx, |window, cx| {
+    desktop::open_window(V::title(), cx, |window, cx| {
         cx.new(|cx| {
             let app = build(window, cx);
             let store = cx.has_global::<Keeps>().then(|| Store::open(V::NAME));

@@ -7,7 +7,7 @@ use sokkel_gpui::TaskState;
 use sokkel_gpui_maps::{
     Basemap, CoverageLayer, DistanceUnit, LegendEntry, LegendShape, LinkLayer, LinkPath, MapCompass, MapCoordinates,
     MapCorner, MapEvent, MapFollow, MapFollowRelease, MapGoTo, MapLegend, MapLink, MapRuler, MapState, MapTone,
-    MapView, Position, RangeRings, SensorCone, Track, TrackLayer, Zone, ZoneLayer, affiliation_counts,
+    MapView, Position, RangeRings, SensorCone, Track, TrackLayer, Zone, ZoneLayer, ZoomPitch, affiliation_counts,
 };
 use sokkel_gpui_tracking::simulate::{COAST_CENTER, COAST_HARBORS};
 
@@ -144,6 +144,7 @@ pub fn draw(app: &Harbor, tools: bool, hand: &Hand, cx: &App) -> Option<MapView>
     let mut view = MapView::new(app.desk.map.as_ref()?, label)
         .basemap(Basemap::world())
         .turns(tools)
+        .pitch_with_zoom(ZoomPitch::default())
         .with(ZoneLayer::new(zones.iter().copied().map(zone)));
     if tools && settings.coverage {
         let radars = RADARS.iter().zip(COAST_HARBORS);

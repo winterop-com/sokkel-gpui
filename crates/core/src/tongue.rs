@@ -45,7 +45,7 @@ struct Asked {
     month: bool,
     year: bool,
     long: bool,
-    clock: bool,
+    clock: Option<TimePrecision>,
 }
 
 /// The locale a BCP 47 tag names, American English when it names none.
@@ -134,7 +134,7 @@ impl Tongue {
             month: long('M') > 0,
             year: long('y') > 0,
             long: long('E').max(long('M')) == 4,
-            clock: false,
+            clock: None,
         };
         self.write(asked, day, 0)
     }
@@ -147,9 +147,22 @@ impl Tongue {
             month: date,
             year: date,
             long: false,
-            clock: true,
+            clock: Some(TimePrecision::Second),
         };
         self.write(asked, day, second)
+    }
+
+    /// The time `second`s into a day to the minute: `2:29 PM`.
+    pub fn minute(&self, second: u32) -> String {
+        let asked = Asked {
+            weekday: false,
+            date: false,
+            month: false,
+            year: false,
+            long: false,
+            clock: Some(TimePrecision::Minute),
+        };
+        self.write(asked, Day(0), second)
     }
 
     fn write(&self, asked: Asked, day: Day, second: u32) -> String {
@@ -185,7 +198,7 @@ impl Tongue {
         };
         fields.length = Some(if asked.long { Length::Long } else { Length::Medium });
         fields.year_style = asked.year.then_some(YearStyle::Full);
-        fields.time_precision = asked.clock.then_some(TimePrecision::Second);
+        fields.time_precision = asked.clock;
         let fields = fields.build_composite_datetime().ok()?;
         DateTimeFormatter::try_new((&self.locale).into(), fields).ok()
     }

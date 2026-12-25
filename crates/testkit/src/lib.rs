@@ -12,9 +12,9 @@ use std::time::Duration;
 pub use held::{Held, Test, run, stage};
 
 use gpui::{
-    AnyView, AnyWindowHandle, App, AssetSource, Bounds, ExternalPaths, FileDropEvent, HeadlessAppContext, KeyUpEvent,
-    Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput,
-    PlatformTextSystem, Point, ScrollDelta, ScrollEvent, Window, point, px, size,
+    AnyView, AnyWindowHandle, App, AssetSource, Bounds, ExternalPaths, FileDropEvent, HeadlessAppContext, KeyDownEvent,
+    KeyUpEvent, Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput,
+    PlatformTextSystem, Point, ScrollDelta, ScrollEvent, TouchEvent, TouchPhase, Window, point, px, size,
 };
 use gpui_base::ScrollbarMotion;
 pub use image::RgbaImage;
@@ -241,6 +241,19 @@ impl Stage {
         self.press(at, MouseButton::Left, held, 1);
     }
 
+    /// A finger's tap, as a touch screen sends it.
+    #[track_caller]
+    pub fn tap(&mut self, name: &str) {
+        let position = self.find(name).center();
+        for phase in [TouchPhase::Started, TouchPhase::Ended] {
+            self.send(PlatformInput::Touch(TouchEvent {
+                phase,
+                position,
+                ..Default::default()
+            }));
+        }
+    }
+
     /// A press with the right button.
     #[track_caller]
     pub fn click_right(&mut self, name: &str) {
@@ -340,6 +353,21 @@ impl Stage {
                 .unwrap_or_else(|| panic!("not a keystroke: {key}"));
             self.stroke(keystroke);
         }
+    }
+
+    /// A key pressed and held until it has come `again` times more.
+    pub fn hold_key(&mut self, key: &'static str, again: usize) {
+        let keystroke = Keystroke::parse(key)
+            .ok()
+            .unwrap_or_else(|| panic!("not a keystroke: {key}"));
+        for nth in 0..=again {
+            self.send(PlatformInput::KeyDown(KeyDownEvent {
+                keystroke: keystroke.clone(),
+                is_held: nth > 0,
+                prefer_character_input: false,
+            }));
+        }
+        self.send(PlatformInput::KeyUp(KeyUpEvent { keystroke }));
     }
 
     /// Text typed into whatever has the focus.

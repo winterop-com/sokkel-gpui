@@ -5,7 +5,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ClickEvent, Div, ElementId, FocusHandle, Hsla, Pixels, Role, SharedString, Window, div, prelude::*, px,
+    AnyElement, App, ClickEvent, Div, ElementId, FocusHandle, Hsla, Pixels, Role, SharedString, Window, div,
+    prelude::*, px,
 };
 
 use super::columns::lined_up;
@@ -101,6 +102,13 @@ pub enum IssuePlacement {
 
 type Turn = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
+/// What stands after a field's label and hint: words, or a part the app draws.
+#[derive(Clone)]
+pub(crate) enum Note {
+    Words(SharedString),
+    Part(Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>),
+}
+
 /// What every field takes. A field part holds one and implements [`Fielded`], which gives it the
 /// builder methods.
 #[derive(Clone)]
@@ -111,6 +119,7 @@ pub struct Field {
     pub(crate) hint: Option<SharedString>,
     pub(crate) key_hint: bool,
     pub(crate) mono_label: bool,
+    pub(crate) note: Option<Note>,
     pub(crate) description: Option<SharedString>,
     pub(crate) help: Option<SharedString>,
     pub(crate) fallback: Option<SharedString>,
@@ -138,6 +147,7 @@ impl Field {
             hint: None,
             key_hint: false,
             mono_label: false,
+            note: None,
             description: None,
             help: None,
             fallback: None,
@@ -286,6 +296,17 @@ impl Field {
                     })
                     .text_color(ink("hint"))
                     .child(hint)
+            }))
+            .children(self.note.clone().map(|note| {
+                match note {
+                    Note::Words(words) => div()
+                        .min_w_0()
+                        .text_role(&t, TextRole::Help)
+                        .text_color(ink("hint"))
+                        .child(words)
+                        .into_any_element(),
+                    Note::Part(draw) => draw(window, cx),
+                }
             }));
 
         let control = self.marked(control, &t);
@@ -348,17 +369,14 @@ impl Field {
             });
         let below = below.collect::<Vec<_>>();
         let helps = self.help.is_some() || self.fallback.is_some();
-        let headed = !self.hide_label || self.description.is_some();
-        let head = col()
-            .gap(px(6.0))
-            .when(!self.hide_label, |head| head.child(label))
-            .children(self.description.clone().map(|words| line("description", words)));
-        let (head, control) = lined_up(head, control, cx);
+        let label = (!self.hide_label).then_some(label);
+        let description = self.description.clone().map(|words| line("description", words));
+        let (head, control) = lined_up(label, description, control, cx);
         col()
             .w_full()
             .min_w_0()
             .gap(px(6.0))
-            .when(headed, |f| f.child(head))
+            .children(head)
             .child(control)
             .children(below)
             .when(helps, |f| {
@@ -438,6 +456,7 @@ pub(crate) fn explain(
         .aria_description(reason.clone())
         .track_focus(&focus.handle.tab_stop(true));
     Tooltip::new(reason)
+        .tap()
         .on((id.clone(), "why"), focus.visible, part, window, cx)
         .into_any_element()
 }
@@ -644,6 +663,20 @@ pub trait Fielded: Sized {
     fn key_hint(mut self, key: impl Into<SharedString>) -> Self {
         self.field_mut().hint = Some(key.into());
         self.field_mut().key_hint = true;
+        self
+    }
+
+    /// After the label and its hint: a word on the field itself, such as "Set by the server".
+    fn note(mut self, words: impl Into<SharedString>) -> Self {
+        self.field_mut().note = Some(Note::Words(words.into()));
+        self
+    }
+
+    /// A note the app draws: a badge, a link to the docs.
+    fn note_ui<E: IntoElement>(mut self, draw: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
+        self.field_mut().note = Some(Note::Part(Rc::new(move |window, cx| {
+            draw(window, cx).into_any_element()
+        })));
         self
     }
 

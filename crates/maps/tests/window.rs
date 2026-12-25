@@ -11,9 +11,11 @@ use gpui::{App, AppContext as _, Context, Entity, Pixels, SharedString, Task, di
 use image::RgbaImage;
 use sokkel_gpui::{Button, TrackAffiliation, TrackKind};
 use sokkel_gpui_maps::{
-    Basemap, BoundaryLayer, Camera, ColorScale, CoverageLayer, CoverageSweep, Credit, DrawnArea, LinkLayer, MapArea,
-    MapControls, MapEvent, MapFeature, MapFollow, MapLegend, MapLink, MapPopup, MapState, MapView, PointLayer,
-    Position, RangeRings, SensorCone, TileError, TileId, TileSource, Track, TrackCluster, TrackLayer, Zone, ZoneLayer,
+    Basemap, BasemapItem, BoundaryLayer, Camera, ColorScale, CoverageLayer, CoverageSweep, Credit, DrawnArea,
+    GridLayer, LayerOpacity, LayerShown, LinkLayer, MapArea, MapControls, MapCorner, MapEvent, MapFeature, MapFollow,
+    MapGrid, MapLayerItem, MapLayerList, MapLegend, MapLink, MapPopup, MapState, MapView, Period, PeriodSlider,
+    PointLayer, PointMoved, Position, RangeRings, SensorCone, TileError, TileId, TileSource, Track, TrackCluster,
+    TrackLayer, Zone, ZoneLayer, ZoomPitch,
 };
 use sokkel_gpui_testkit::{Held, Stage, Test, run, stage};
 
@@ -46,6 +48,7 @@ const TESTS: &[Test] = &[
     ("tiles_of_a_busy_source_wait", tiles_of_a_busy_source_wait),
     ("tiles_of_another_source_are_new", tiles_of_another_source_are_new),
     ("tiles_lie_under_a_turned_map", tiles_lie_under_a_turned_map),
+    ("a_map_leans_close_in", a_map_leans_close_in),
     ("the_keyboard_chooses_a_track", the_keyboard_chooses_a_track),
     ("a_press_chooses_an_area", a_press_chooses_an_area),
     ("a_press_on_a_count_comes_in", a_press_on_a_count_comes_in),
@@ -62,6 +65,13 @@ const TESTS: &[Test] = &[
         "tiles_that_fail_leave_the_other_ground",
         tiles_that_fail_leave_the_other_ground,
     ),
+    ("a_hidden_ground_asks_for_no_tiles", a_hidden_ground_asks_for_no_tiles),
+    ("a_grid_lies_where_its_cells_are", a_grid_lies_where_its_cells_are),
+    ("a_press_tells_where_it_was", a_press_tells_where_it_was),
+    ("a_point_is_moved_by_hand", a_point_is_moved_by_hand),
+    ("a_fit_keeps_clear_of_the_corners", a_fit_keeps_clear_of_the_corners),
+    ("periods_play_to_the_last", periods_play_to_the_last),
+    ("a_list_shows_and_fades_layers", a_list_shows_and_fades_layers),
 ];
 
 fn main() {
@@ -222,6 +232,38 @@ fn a_map_becomes_a_globe_and_back() {
     assert!((camera(&mut stage, &state).zoom - 6.0).abs() < 1e-6);
 }
 
+fn a_map_leans_close_in() {
+    let (mut stage, state, _) = map(MapState::at(HARBOR, 9.0), |map, _| {
+        map.pitch_with_zoom(ZoomPitch::default())
+    });
+    // how much wider the ground is at the head of the map than at its foot
+    let lean = |stage: &mut Stage| {
+        stage.update(|_, cx| {
+            let map = state.read(cx).projection().expect("a size");
+            let across = |from, to| {
+                let (from, to): (Position, Position) = (map.position(from), map.position(to));
+                to.1 - from.1
+            };
+            let b = map.bounds;
+            across(b.origin, b.top_right()) / across(b.bottom_left(), b.bottom_right())
+        })
+    };
+    assert!((lean(&mut stage) - 1.0).abs() < 1e-6, "from straight above");
+    stage.update(|_, cx| state.update(cx, |state, cx| state.fly_to(HARBOR, Some(14.0), cx)));
+    settled(&mut stage);
+    assert!(lean(&mut stage) > 1.8);
+    // the place under the hand stays there
+    let (from, to) = (point(px(200.0), px(250.0)), point(px(320.0), px(140.0)));
+    let place = |stage: &mut Stage, at| stage.update(|_, cx| state.read(cx).projection().expect("a size").position(at));
+    let held = place(&mut stage, from);
+    stage.drag_and_hold(from, to);
+    let now = place(&mut stage, to);
+    assert!(
+        (held.0 - now.0).abs() < 1e-6 && (held.1 - now.1).abs() < 1e-6,
+        "{held:?} {now:?}"
+    );
+}
+
 fn a_place_out_of_view_is_brought_in() {
     let (mut stage, state, _) = map(MapState::at(HARBOR, 7.0), |map, _| map);
     let reveal = |stage: &mut Stage, at: Position, least: f64| {
@@ -282,6 +324,225 @@ fn tiles_that_fail_leave_the_other_ground() {
     stage.advance(Duration::from_secs(61));
     stage.settle();
     assert!(stage.has("Tidevann Charts"), "the tiles are back");
+}
+
+fn a_hidden_ground_asks_for_no_tiles() {
+    let service = Rc::new(Service::default());
+    let (source, opacity) = (service.clone(), Rc::new(Cell::new(0.0)));
+    let shown = opacity.clone();
+    let (mut stage, _, _) = map(MapState::at(HARBOR, 7.0), move |map, _| {
+        map.basemap(chart(&source, "one", usize::MAX))
+            .basemap_opacity(shown.get())
+    });
+    stage.settle();
+    assert!(service.asked.borrow().is_empty() && !stage.has("Tidevann Charts"));
+    opacity.set(0.4);
+    stage.update(|window, _| window.refresh());
+    stage.settle();
+    assert!(!service.asked.borrow().is_empty() && stage.has("Tidevann Charts"));
+}
+
+fn a_grid_lies_where_its_cells_are() {
+    let red = gpui::rgb(0xff_00_00).into();
+    let blue: gpui::Hsla = gpui::rgb(0x00_00_ff).into();
+    for (bearing, smooth) in [(0.0, false), (0.0, true), (90.0, false)] {
+        let state = MapState::looking(Camera::new(HARBOR, 6.0).bearing(bearing));
+        let (mut stage, state, _) = map(state, move |map, _| {
+            // west of the harbor red, and nothing told east of it
+            let bounds = [HARBOR.1 - 6.0, HARBOR.0 - 3.0, HARBOR.1 + 6.0, HARBOR.0 + 3.0];
+            let grid = MapGrid::new(bounds, 2, 1, [Some(1.0), None]);
+            let scale = ColorScale::sequential([5.0], "chart-2").colors([red, blue]);
+            map.basemap(Basemap::blank())
+                .with(GridLayer::new(grid, scale).smooth(smooth).opacity(1.0))
+        });
+        let mut asked = stage.update(|_, cx| state.update(cx, |state, cx| state.picture(cx)));
+        stage.settle();
+        let made = smol::block_on(smol::future::poll_once(&mut asked))
+            .expect("drawn")
+            .expect("a picture");
+        let png = stage.update(|_, cx| made.png(cx)).expect("a PNG");
+        let image = image::load_from_memory(&png).expect("a PNG").to_rgba8();
+        let red_at = |x: f32, y: f32| {
+            let [r, g, _, _] = image
+                .get_pixel((image.width() as f32 * x) as u32, (image.height() as f32 * y) as u32)
+                .0;
+            r > 240 && g < 20
+        };
+        // with east up, west is down
+        let (west, east) = if bearing == 0.0 {
+            ((0.04, 0.5), (0.96, 0.5))
+        } else {
+            ((0.5, 0.65), (0.5, 0.35))
+        };
+        assert!(red_at(west.0, west.1), "{bearing} {smooth}");
+        assert!(!red_at(east.0, east.1), "{bearing} {smooth}");
+    }
+}
+
+fn a_press_tells_where_it_was() {
+    let heard: Rc<Cell<Option<Position>>> = Rc::default();
+    let tell = heard.clone();
+    let (mut stage, state, _) = map(MapState::at(HARBOR, 7.0), move |map, _| {
+        let tell = tell.clone();
+        map.with(BoundaryLayer::new(squares()))
+            .on_press(move |at, _, _| tell.set(Some(*at)))
+    });
+    let at = middle(&mut stage, &state);
+    stage.press_at(at, 1);
+    let (lat, lon) = heard.get().expect("a place");
+    assert!((lat - HARBOR.0).abs() < 1e-6 && (lon - HARBOR.1).abs() < 1e-6);
+    assert_eq!(
+        chosen(&mut stage, &state).as_deref(),
+        Some("near"),
+        "the area hears it too"
+    );
+}
+
+fn a_point_is_moved_by_hand() {
+    let heard: Rc<RefCell<Vec<PointMoved>>> = Rc::default();
+    let tell = heard.clone();
+    let (mut stage, state, _) = map(MapState::at(HARBOR, 9.0), move |map, _| {
+        let tell = tell.clone();
+        let points =
+            [("buoy", HARBOR.1), ("pier", HARBOR.1 + 0.3)].map(|(id, lon)| MapFeature::point(id, (HARBOR.0, lon)));
+        let layer = PointLayer::new(points)
+            .draggable_where(|one| one.id == "buoy")
+            .on_position_change(move |moved, _, _| tell.borrow_mut().push(moved.clone()));
+        map.controls(MapControls::none()).with(layer)
+    });
+    let at = middle(&mut stage, &state);
+    let by = point(px(60.0), px(0.0));
+    let east = |stage: &mut Stage, at| {
+        let map = stage.update(|_, cx| state.read(cx).projection().expect("a size"));
+        map.position(at).1
+    };
+    // put back, it was never moved
+    stage.drag_and_hold(at, at + by);
+    stage.keys("escape");
+    stage.let_go();
+    assert!(heard.borrow().is_empty());
+    stage.drag(at, at + by);
+    let moved = heard.borrow().last().cloned().expect("it was moved");
+    assert_eq!(moved.id, "buoy");
+    assert!((moved.at.1 - east(&mut stage, at + by)).abs() < 1e-6, "{moved:?}");
+    assert_eq!(camera(&mut stage, &state).center, HARBOR, "the map stays");
+    // it is where it was put, and a press on it selects it
+    stage.press_at(at, 1);
+    assert_eq!(chosen(&mut stage, &state), None);
+    stage.press_at(at + by, 1);
+    assert_eq!(chosen(&mut stage, &state).as_deref(), Some("buoy"));
+    stage.keys("right");
+    let nudged = heard.borrow().last().cloned().expect("nudged").at.1;
+    assert!(nudged > moved.at.1 && heard.borrow().len() == 2);
+    // the other stays, and the map goes in its place
+    let pier = stage.update(|_, cx| state.read(cx).projection().unwrap().at((HARBOR.0, HARBOR.1 + 0.3)));
+    stage.drag(pier, pier + point(px(0.0), px(50.0)));
+    assert_eq!(heard.borrow().len(), 2);
+    assert_ne!(camera(&mut stage, &state).center, HARBOR);
+}
+
+fn a_fit_keeps_clear_of_the_corners() {
+    let (mut stage, state, _) = map(MapState::new(), |map, _| {
+        let card = div().w(px(200.0)).h(px(380.0));
+        map.controls(MapControls::none())
+            .with(BoundaryLayer::new(squares()))
+            .with(sokkel_gpui_maps::MapOverlay::new(MapCorner::TopLeft, card))
+    });
+    settled(&mut stage);
+    let (left, shows) = stage.update(|_, cx| {
+        let map = state.read(cx).projection().expect("a size");
+        (
+            map.at((60.4, 4.27)).x - map.bounds.left(),
+            map.at((60.4, 8.27)).x < map.bounds.right(),
+        )
+    });
+    assert!(left >= px(219.0) && shows, "{left:?}");
+    // a place under the card is brought out from under it
+    let under = stage.update(|_, cx| {
+        let map = state.read(cx).projection().expect("a size");
+        map.position(map.bounds.origin + point(px(150.0), px(200.0)))
+    });
+    let before = camera(&mut stage, &state).center;
+    stage.update(|_, cx| state.update(cx, |state, cx| state.reveal(under, 0.0, cx)));
+    settled(&mut stage);
+    assert_ne!(camera(&mut stage, &state).center, before);
+}
+
+fn periods_play_to_the_last() {
+    let (mut stage, held) = stage(SharedString::from("b"), |shown, _, cx| {
+        let periods = ["a", "b", "c"].map(|id| Period::new(id, format!("Month {id}")));
+        PeriodSlider::new("month", "Month", periods)
+            .value(shown.clone())
+            .on_change(cx.listener(|shown: &mut Held<SharedString>, id: &SharedString, _, cx| {
+                shown.state = id.clone();
+                cx.notify();
+            }))
+    });
+    let shown = |stage: &mut Stage| stage.update(|_, cx| held.read(cx).state.clone());
+    let wait = |stage: &mut Stage, ms| stage.advance(Duration::from_millis(ms));
+    stage.click("Play");
+    wait(&mut stage, 700);
+    // drawn again, it still waits from when it began
+    stage.update(|_, cx| held.update(cx, |_, cx| cx.notify()));
+    wait(&mut stage, 600);
+    assert_eq!(shown(&mut stage), "c");
+    assert!(stage.has("Play"), "it stops at the last");
+    wait(&mut stage, 5000);
+    assert_eq!(shown(&mut stage), "c");
+    stage.click("Play");
+    assert_eq!(shown(&mut stage), "a", "from the first again");
+    stage.click("Pause");
+    wait(&mut stage, 5000);
+    assert_eq!(shown(&mut stage), "a");
+    stage.click("Next period");
+    assert_eq!(shown(&mut stage), "b");
+    stage.click("Previous period");
+    assert_eq!(shown(&mut stage), "a");
+}
+
+/// Whether the layer is shown, its opacity, and the ground.
+type Listed = (bool, f32, SharedString);
+
+fn a_list_shows_and_fades_layers() {
+    let (mut stage, held) = stage((true, 0.5_f32, SharedString::from("one")), |held, _, cx| {
+        let (visible, opacity, ground) = held.clone();
+        let item = MapLayerItem::new("rain", "Rainfall")
+            .visible(visible)
+            .opacity(opacity)
+            .legend(Button::new("legend", "The legend"));
+        let service = Rc::new(Service::default());
+        let grounds = [chart(&service, "one", 1), Basemap::blank()];
+        MapLayerList::new("layers", [item])
+            .on_visible_change(
+                cx.listener(|held: &mut Held<Listed>, shown: &LayerShown, _, _| held.state.0 = shown.visible),
+            )
+            .on_opacity_change(
+                cx.listener(|held: &mut Held<Listed>, faded: &LayerOpacity, _, _| held.state.1 = faded.opacity),
+            )
+            .basemap(BasemapItem::new(grounds, ground).on_change(cx.listener(
+                |held: &mut Held<Listed>, id: &SharedString, _, cx| {
+                    held.state.2 = id.clone();
+                    cx.notify();
+                },
+            )))
+    });
+    let now = |stage: &mut Stage| {
+        stage.update(|window, cx| {
+            window.refresh();
+            held.read(cx).state.clone()
+        })
+    };
+    assert!(stage.has("The legend"));
+    stage.click("Opacity: Rainfall");
+    stage.keys("right");
+    assert!((now(&mut stage).1 - 0.55).abs() < 0.011, "{:?}", now(&mut stage));
+    stage.click("Hide layer: Rainfall");
+    assert!(!now(&mut stage).0);
+    stage.settle();
+    assert!(!stage.has("The legend") && stage.has("Show layer: Rainfall"));
+    let blank = Basemap::blank().name.clone();
+    stage.click(&blank);
+    assert_eq!(now(&mut stage).2, "blank");
 }
 
 type Shown = (Stage, Entity<MapState>, Rc<Cell<usize>>);

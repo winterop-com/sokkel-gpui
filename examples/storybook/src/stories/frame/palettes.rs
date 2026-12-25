@@ -87,7 +87,13 @@ impl Render for Palettes {
                 .placeholder("Search runs")
                 .title("Choose a run")
                 .empty("No run is named that.")
-                .foot(PaletteFoot::new().mark(icons::WAVES).name("Tidevann").keys("mod-o"))
+                .foot(
+                    PaletteFoot::new()
+                        .mark(icons::WAVES)
+                        .name("Tidevann")
+                        .keys("mod-o")
+                        .words("Runs"),
+                )
         } else {
             CommandPalette::new("palette", commands())
                 .on_close(close)

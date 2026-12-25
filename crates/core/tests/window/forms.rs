@@ -1,12 +1,12 @@
 use std::time::Duration;
 
-use gpui::{App, SharedString, Task, Window, div, prelude::*};
+use gpui::{App, SharedString, Task, Window, div, prelude::*, px};
 use sokkel_gpui::{
-    ApiParamHint, ApiPlayground, ApiPlaygroundState, ApiRequest, ApiSent, Button, ComponentSection, Day, DayTime,
-    Fielded, InputState, Issue, NumberField, PeriodPicker, PropertyRow, QuickAdd, RepeatField, RepeatFrequency,
-    RepeatRule, RepeatedGroup, SelectField, SelectOption, SignIn, SignInServer, SignInState, TimeRange,
-    TimeRangePicker, TreeNode, TreeSelect, Typed, Unfoldable, col, now, periods::PeriodType, probe, set_now, set_today,
-    today,
+    ApiParamHint, ApiPlayground, ApiPlaygroundState, ApiRequest, ApiSent, Button, ComponentSection, DateTimeField, Day,
+    DayTime, Fielded, InputState, Issue, NumberField, PeriodPicker, PromptDialog, PropertyRow, QuickAdd, RepeatField,
+    RepeatFrequency, RepeatRule, RepeatedGroup, SelectField, SelectOption, SettingRow, SignIn, SignInServer,
+    SignInState, TimeRange, TimeRangePicker, TreeNode, TreeSelect, Typed, Unfoldable, col, now, periods::PeriodType,
+    probe, set_now, set_today, today,
 };
 
 use crate::{
@@ -31,6 +31,9 @@ pub const TESTS: &[Test] = &[
     ("what two unfoldables hold keeps apart", apart),
     ("a form's issue puts the focus on its field", sent_to),
     ("a parameter's name is completed", named_param),
+    ("a bare field has a width of its own", bare_width),
+    ("a prompt for a secret tells what was typed", secret_asked),
+    ("a moment is typed to the second", typed_seconds),
 ];
 
 fn apart() {
@@ -47,6 +50,54 @@ fn apart() {
     play.stage.click("Harbor's more");
     assert!(play.stage.has("What Harbor's more holds"));
     assert!(!play.stage.has("What Juniper's more holds"));
+}
+
+fn bare_width() {
+    let mut play = Play::new((700.0, 300.0), (), |_, _, _| {
+        let days = NumberField::new("days", "Days").bare().value(30.0);
+        div()
+            .w_full()
+            .child(SettingRow::new("keep", "Keep runs").control(days))
+            .into_any_element()
+    });
+    let width = play.stage.find("Days").size.width;
+    assert!(width > px(150.0), "{width}");
+}
+
+fn secret_asked() {
+    let mut play = Play::new((700.0, 500.0), 0, |_, _, cx| {
+        let tell = put(cx, |held: &mut usize, typed: &SharedString| *held = typed.len());
+        PromptDialog::new("prompt", "Sign in", "Token")
+            .secret()
+            .on_submit(tell)
+            .into_any_element()
+    });
+    assert!(play.stage.has("Sign in dialog"));
+    play.stage.type_text("larkspur");
+    play.stage.keys("enter");
+    assert_eq!(play.held(), 8);
+}
+
+fn typed_seconds() {
+    let mut play = Play::new(
+        (500.0, 200.0),
+        Some(SharedString::from("2026-11-18T09:15:42")),
+        |held, _, cx| {
+            let tell = put(cx, |held: &mut Option<SharedString>, moment: &Option<SharedString>| {
+                held.clone_from(moment)
+            });
+            DateTimeField::new("began", "Began")
+                .seconds()
+                .value(held.clone())
+                .on_change(tell)
+                .into_any_element()
+        },
+    );
+    play.stage.click("Began");
+    play.stage.keys("cmd-a");
+    play.stage.type_text("2026-11-18 10:20:07");
+    play.stage.keys("enter");
+    assert_eq!(play.held(), Some("2026-11-18T10:20:07".into()));
 }
 
 fn sent_to() {

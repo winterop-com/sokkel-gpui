@@ -74,9 +74,14 @@ impl FileLimits {
         names
     }
 
+    /// Its types in one phrase: the app's own, or their names in a row.
+    fn kinds(&self, own: Option<&str>, cx: &App) -> String {
+        own.map_or_else(|| self.types(cx).join(", "), str::to_owned)
+    }
+
     /// The limits as one line: "CSV, up to 10 MB each, at most 3 files" with a dot between.
-    fn said(&self, cx: &App) -> String {
-        let types = self.types(cx).join(", ");
+    fn said(&self, kinds: Option<&str>, cx: &App) -> String {
+        let types = self.kinds(kinds, cx);
         let many = self.max_files != Some(1);
         let size = self.max_size.map(|most| {
             let args = [("each", many.to_string().into()), ("limit", format_size(most).into())];
@@ -95,10 +100,10 @@ impl FileLimits {
             .map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
     }
 
-    fn words(&self, why: FileRefusal, file: &BroughtFile, cx: &App) -> SharedString {
+    fn words(&self, why: FileRefusal, file: &BroughtFile, kinds: Option<&str>, cx: &App) -> SharedString {
         match why {
             FileRefusal::Type => {
-                let types = self.types(cx).join(", ");
+                let types = self.kinds(kinds, cx);
                 phrase(cx, "fileField.type", &[("types", types.into())])
             }
             FileRefusal::Size => {
@@ -155,6 +160,8 @@ type Remove = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 pub struct FileField {
     id: ElementId,
     label: SharedString,
+    description: Option<SharedString>,
+    kinds: Option<SharedString>,
     files: Vec<HeldFile>,
     limits: FileLimits,
     disabled: bool,
@@ -169,6 +176,8 @@ impl FileField {
         Self {
             id: id.into(),
             label: label.into(),
+            description: None,
+            kinds: None,
             files: Vec::new(),
             limits: FileLimits::default(),
             disabled: false,
@@ -184,6 +193,19 @@ impl FileField {
         self
     }
 
+    /// Between a zone's label and the zone: what the question asks.
+    pub fn description(mut self, words: impl Into<SharedString>) -> Self {
+        self.description = Some(words.into());
+        self
+    }
+
+    /// The types taken as they are said, such as "CSV or YAML"; else their names in a row.
+    pub fn kinds(mut self, words: impl Into<SharedString>) -> Self {
+        self.kinds = Some(words.into());
+        self
+    }
+
+    /// With at most one file, one brought takes the place of the one held.
     pub fn limits(mut self, limits: FileLimits) -> Self {
         self.limits = limits;
         self
@@ -228,14 +250,15 @@ impl RenderOnce for FileField {
         });
         let problem = window.use_keyed_state((self.id.clone(), "problem"), cx, |_, _| None::<SharedString>);
         let takes = !self.disabled;
-        let limits = self.limits.said(cx);
+        let limits = self.limits.said(self.kinds.as_deref(), cx);
         let many = self.limits.max_files != Some(1);
         let take: Add = {
-            let (refused, limits, held, add) = (refused.clone(), self.limits, self.files.len(), self.add);
+            let (refused, limits, kinds, add) = (refused.clone(), self.limits, self.kinds, self.add);
+            let held = if many { self.files.len() } else { 0 };
             Rc::new(move |files, window, cx| {
                 let (taken, others) = limits.check(files.clone(), held);
                 let said = others.into_iter().map(|(file, why)| {
-                    let words = limits.words(why, &file, cx);
+                    let words = limits.words(why, &file, kinds.as_deref(), cx);
                     (file, words)
                 });
                 let said = said.collect();
@@ -267,6 +290,7 @@ impl RenderOnce for FileField {
         let shown = if self.zone {
             let zone = Zone {
                 label: self.label,
+                description: self.description,
                 files: self.files,
                 error: self.error,
                 limits,
@@ -345,8 +369,7 @@ impl RenderOnce for FileField {
 fn drops(el: Stateful<Div>, take: Option<Add>, room: Pixels, t: &Tokens) -> Stateful<Div> {
     let Some(take) = take else { return el };
     let (over, primary) = (t.color_at("primary", 0.05), t.color("primary"));
-    el.group("file-field")
-        .drag_over::<ExternalPaths>(move |el, _, _, _| el.bg(over))
+    el.drag_over::<ExternalPaths>(move |el, _, _, _| el.bg(over))
         .can_drop(|dragged, _, _| dragged.is::<ExternalPaths>())
         .on_drop(move |paths: &ExternalPaths, window, cx| {
             let files = paths.paths().iter().map(|path| BroughtFile::read(path)).collect();
@@ -361,7 +384,7 @@ fn drops(el: Stateful<Div>, take: Option<Add>, room: Pixels, t: &Tokens) -> Stat
                 .border_dashed()
                 .border_color(primary)
                 .invisible()
-                .group_drag_over::<ExternalPaths>("file-field", |el| el.visible()),
+                .drag_over::<ExternalPaths>(|el, _, _, _| el.visible()),
         )
 }
 
@@ -420,6 +443,7 @@ impl Beside {
 /// The large form: a labeled zone and the files listed under it.
 struct Zone {
     label: SharedString,
+    description: Option<SharedString>,
     files: Vec<HeldFile>,
     error: Option<SharedString>,
     limits: String,
@@ -437,7 +461,8 @@ impl Zone {
     ) -> AnyElement {
         let t = tokens(window, cx);
         let takes = take.is_some();
-        let field = Field::new("zone", self.label).error(self.error);
+        let mut field = Field::new("zone", self.label).error(self.error);
+        field.description = self.description;
         let args = [("many", self.many.to_string().into())];
         let (drop, choose) = (
             phrase(cx, "fileField.drop", &args),
@@ -540,7 +565,7 @@ mod tests {
                 max_files: Some(10),
             };
             assert_eq!(
-                limits.said(cx),
+                limits.said(None, cx),
                 "CSV, JSON \u{b7} up to 400 KB each \u{b7} at most 10 files"
             );
             let one = FileLimits {
@@ -548,9 +573,10 @@ mod tests {
                 ..FileLimits::default()
             };
             assert_eq!(
-                (one.said(cx), FileLimits::default().said(cx)),
+                (one.said(None, cx), FileLimits::default().said(None, cx)),
                 ("One file".into(), String::new())
             );
+            assert_eq!(limits.kinds(Some("CSV or JSON"), cx), "CSV or JSON");
         });
     }
 

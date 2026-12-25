@@ -50,6 +50,12 @@ pub fn stories() -> Vec<Story> {
         .act("focus", |s| s.keys("tab"))
         .act("stepped", |s| s.keys("tab right right right"))
         .act("end", |s| s.keys("tab end")),
+        Story::new("Chart", "Norwegian", (1040.0, 364.0), |_, cx| {
+            still(cx, |_, _| norwegian())
+        })
+        .light_only()
+        .act("hover", |s| s.move_to(at(109.0, 175.0)))
+        .act("share", |s| s.move_to(at(847.0, 148.0))),
         Story::new("Chart", "Phone", (390.0, 360.0), |_, cx| {
             still(cx, |_, _| {
                 board([panel("Duration by project", "", ChartKind::Line, daily().series("project")).into_any_element()])
@@ -94,6 +100,19 @@ fn daily() -> ChartSpec {
         .y("duration")
         .aggregate(Aggregate::Avg)
         .unit(" s")
+}
+
+/// Numbers as another language writes them, whatever the app's is.
+fn norwegian() -> impl IntoElement {
+    let sent = [18_250.5, 9_420.0, 12_800.0, 4_310.25, 7_905.0];
+    let rows: Vec<Row> = JOBS
+        .into_iter()
+        .zip(sent)
+        .map(|(job, runs)| super::job_runs(job, runs))
+        .collect();
+    let spec = || ChartSpec::new(rows.clone()).x("job").y("runs").locale("nb-NO");
+    let rows_sent = panel("Rows sent", "", ChartKind::Bar, spec());
+    pair(rows_sent, panel("Share of the rows", "", ChartKind::Donut, spec()))
 }
 
 fn scatter() -> impl IntoElement {

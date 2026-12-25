@@ -68,7 +68,9 @@ pub use transcript::{Transcript, TranscriptLine, transcript_line_at};
 pub use up_next::UpNext;
 pub use video_follow::{VideoFollow, follow_region};
 pub use video_player::{VideoChange, VideoPlayer, VideoQuality, VideoTrouble};
-pub use video_stats_overlay::{VideoStats, VideoStatsOverlay, VideoStatsTone, format_bitrate, format_resolution};
+pub use video_stats_overlay::{
+    VideoStats, VideoStatsOverlay, VideoStatsTone, format_bitrate, format_bitrate_in, format_resolution,
+};
 pub use watch_layout::WatchLayout;
 pub use waveform::Waveform;
 // what a deck needs too stands in the core

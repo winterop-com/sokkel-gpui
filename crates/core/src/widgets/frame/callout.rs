@@ -1,6 +1,6 @@
 //! Callout (sokkel-ui `Callout`): a boxed note in the content, beside what it is about.
 
-use gpui::{AnyElement, App, ElementId, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, ElementId, Role, SharedString, Window, div, prelude::*};
 
 use super::prose::prose;
 use crate::{Icon, TextExt, TextRole, Weight, col, icons, row, spoken, tokens};
@@ -99,7 +99,7 @@ impl RenderOnce for Callout {
         let head = color.map_or(t.color("foreground"), |_| ink);
         let body = col()
             .min_w_0()
-            .gap(px(4.0))
+            .gap(t.px(4.0))
             .children(
                 self.title
                     .map(|title| div().weight(&t, Weight::Medium).text_color(head).child(title)),
@@ -111,9 +111,9 @@ impl RenderOnce for Callout {
             .w_full()
             .min_w_0()
             .items_start()
-            .gap(px(8.0))
-            .px(px(12.0))
-            .py(px(10.0))
+            .gap(t.px(8.0))
+            .px(t.px(12.0))
+            .py(t.px(10.0))
             .rounded(t.radius("surface"))
             .border_1()
             .map(|el| match color {
@@ -125,17 +125,17 @@ impl RenderOnce for Callout {
             .child(
                 div()
                     .flex_none()
-                    .mt(px(2.0))
-                    .child(self.icon.unwrap_or(self.tone.icon()).size(px(16.0)).ink(ink)),
+                    .mt(t.px(2.0))
+                    .child(self.icon.unwrap_or(self.tone.icon()).size(t.px(16.0)).ink(ink)),
             )
             .child(
                 col()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(4.0))
+                    .gap(t.px(4.0))
                     .child(spoken("said", said).urgent(urgent).around(body))
                     .when(!self.actions.is_empty(), |el| {
-                        el.child(row().flex_wrap().gap(px(8.0)).pt(px(4.0)).children(self.actions))
+                        el.child(row().flex_wrap().gap(t.px(8.0)).pt(t.px(4.0)).children(self.actions))
                     }),
             )
     }

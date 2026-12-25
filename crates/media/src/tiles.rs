@@ -41,19 +41,26 @@ impl Tiling {
         let rows = cells.div_ceil(columns).max(if spans { 2 } else { 0 });
         let tall = (self.height)(wide);
         let row_gap = self.row_gap.unwrap_or(self.gap);
+        let large_cell = spans.then(|| {
+            let side = wide * 2.0 + self.gap;
+            size(side, (self.height)(side))
+        });
+        // the large one keeps its shape, a little less than two tiles and the gap between them: with
+        // no tile in the second row beside it, the two rows are as tall as it is
+        let slack = large_cell
+            .filter(|_| columns == 2 || count < columns)
+            .map_or(px(0.0), |large| tall * 2.0 + row_gap - large.height);
         Arranged {
             columns,
             cell: size(wide, tall),
-            large_cell: spans.then(|| {
-                let side = wide * 2.0 + self.gap;
-                size(side, (self.height)(side))
-            }),
+            large_cell,
+            slack,
             gap: self.gap,
             row_gap,
             large,
             count,
             rows: Vec::new(),
-            tall: (tall * rows as f32 + row_gap * (rows as f32 - 1.0)).max(px(0.0)),
+            tall: (tall * rows as f32 + row_gap * (rows as f32 - 1.0) - slack).max(px(0.0)),
         }
     }
 
@@ -82,6 +89,8 @@ pub(crate) struct Arranged {
     cell: Size<Pixels>,
     /// The large one's size, where there is room for it to be large.
     large_cell: Option<Size<Pixels>>,
+    /// How much less than two rows of tiles its two rows are.
+    slack: Pixels,
     gap: Pixels,
     row_gap: Pixels,
     large: Option<usize>,
@@ -122,7 +131,10 @@ impl Arranged {
         let left = step.width * column as f32;
         match self.rows.get(row) {
             Some((top, tall)) => Bounds::new(point(left, *top), size(self.cell.width, *tall)),
-            None => Bounds::new(point(left, step.height * row as f32), self.cell),
+            None => {
+                let under = if row > 1 { self.slack } else { px(0.0) };
+                Bounds::new(point(left, step.height * row as f32 - under), self.cell)
+            }
         }
     }
 
@@ -137,7 +149,7 @@ impl Arranged {
             return (0..self.count).filter(shows).collect();
         }
         let first = ((from / step).floor().max(0.0) as usize).min(self.count);
-        let last = (to / step).ceil().max(0.0) as usize;
+        let last = ((to + self.slack) / step).ceil().max(0.0) as usize;
         // a row holds `columns` tiles, or fewer beside the large one, which comes before its place
         let start = (first * self.columns).saturating_sub(4);
         let end = (last * self.columns + 1).min(self.count);
@@ -289,6 +301,17 @@ mod tests {
             boxes(&wall, 6, 700.0).0[5].origin,
             point(px(0.0), (cell.height + px(8.0)) * 2.0)
         );
+        // with none beside its second row, the wall ends where it does
+        let (few, height) = boxes(&wall, 3, 1200.0);
+        assert_eq!(height, few[2].size.height);
+        assert!(height < few[0].size.height * 2.0 + px(8.0));
+        // and so do the rows under it where it fills the wall
+        let wall_of_two = Tiling {
+            min: px(300.0),
+            ..wall.clone()
+        };
+        let (two, _) = boxes(&wall_of_two, 4, 700.0);
+        assert_eq!(two[0].origin, point(px(0.0), two[2].size.height + px(8.0)));
         // too narrow a wall only moves it to the front
         let (narrow, _) = boxes(&wall, 4, 400.0);
         assert_eq!(narrow[2].size.width, narrow[0].size.width);

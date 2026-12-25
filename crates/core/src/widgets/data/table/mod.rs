@@ -157,6 +157,7 @@ struct GridCard<R> {
     least: Pixels,
     height: Pixels,
     draw: Draw<R>,
+    bare: bool,
 }
 
 /// A listing of rows of `R`. It takes its rows' height, and scrolls in less.
@@ -704,7 +705,17 @@ impl<R: 'static> Table<R> {
             least: least.into(),
             height: height.into(),
             draw: Rc::new(move |row, window, cx| draw(row, window, cx).into_any_element()),
+            bare: false,
         });
+        self
+    }
+
+    /// The grid's cards draw their own frame, as an [`ItemCard`](crate::ItemCard) that fills its box
+    /// does.
+    pub fn bare_cards(mut self) -> Self {
+        if let Some(card) = &mut self.card {
+            card.bare = true;
+        }
         self
     }
 
@@ -933,7 +944,10 @@ struct View<R: 'static> {
     top: Vec<usize>,
     selected: HashSet<SharedString>,
     search: Option<Entity<InputState>>,
-    searching: bool,
+    /// Whether the rows can be put in order now, and whether they are dragged by a grip: to be put
+    /// in order, or out to another part.
+    reorders: bool,
+    grips: bool,
     focus: FocusHandle,
     focused: bool,
     keyboard: bool,
@@ -1149,6 +1163,10 @@ impl<R: 'static> View<R> {
         let found = known.and_then(|key| flat.iter().position(|entry| keys[entry.row] == *key));
         let active = found.unwrap_or(now.stood).min(flat.len().saturating_sub(1));
         let searching = kept.found.is_some();
+        // rows move only while they stand as given, in one list
+        let one = table.group.is_none() && table.parent.is_none();
+        let reorders = table.on_move.is_some() && sort.is_none() && one && !searching;
+        let grips = reorders || (table.drag_kind.is_some() && one);
         let resized = now.widths.clone();
         let selected = table
             .selected
@@ -1164,16 +1182,13 @@ impl<R: 'static> View<R> {
         for (place, at) in shown.iter().enumerate() {
             let column = &table.columns[*at];
             let arrow = if column.sort.is_some() { ARROW } else { px(0.0) };
-            let grip = if place == 0 && (table.on_move.is_some() || table.drag_kind.is_some()) {
-                GRIP
-            } else {
-                px(0.0)
-            };
+            let grip = if place == 0 && grips { GRIP } else { px(0.0) };
             heads.push(head_role(&column.header, window) + arrow + grip + pad);
             let wide = resized.get(&column.id).copied();
             tracks.push(match (wide, column.width) {
-                (Some(width), _) | (None, ColumnWidth::Fixed(width)) => Track::Fixed(width),
-                (None, ColumnWidth::Share { least, share }) => Track::Share(least, share),
+                (Some(width), _) => Track::Fixed(width),
+                (None, ColumnWidth::Fixed(width)) => Track::Fixed(width + grip),
+                (None, ColumnWidth::Share { least, share }) => Track::Share(least + grip, share),
                 (None, ColumnWidth::Content { least, most }) => {
                     let words = column.header.split_whitespace().map(|word| word.to_owned().into());
                     let word = words.map(|word| head_role(&word, window)).fold(px(0.0), Pixels::max);
@@ -1186,7 +1201,7 @@ impl<R: 'static> View<R> {
                     let before = grip + if opens { px(24.0) } else { px(0.0) };
                     let head = heads[heads.len() - 1];
                     let wide = (widest + before + pad).max(head).max(least).min(most);
-                    Track::Fixed(wide.max(word + arrow + pad))
+                    Track::Fixed(wide.max(word + arrow + grip + pad))
                 }
             });
         }
@@ -1211,7 +1226,8 @@ impl<R: 'static> View<R> {
             top,
             selected,
             search,
-            searching,
+            reorders,
+            grips,
             focus: own.handle.clone(),
             focused: own.handle.contains_focused(window, cx),
             keyboard: own.visible,
@@ -1287,8 +1303,15 @@ impl<R: 'static> View<R> {
         let total = room.max(columns);
         let widths = column::widths(&self.tracks, total - select - self.end - gaps);
         let wraps = (0..self.shown.len()).any(|place| {
-            // a name of one word is cut, never broken
-            self.heads[place] > widths[place] && self.column(place).header.contains(' ')
+            // the arrow takes its room once it shows; a name of one word is cut, never broken
+            let column = self.column(place);
+            let sorted = self.sort.as_ref().is_some_and(|sort| sort.column == column.id);
+            let hidden = if column.sort.is_some() && !sorted {
+                ARROW
+            } else {
+                px(0.0)
+            };
+            self.heads[place] - hidden > widths[place] && column.header.contains(' ')
         });
         let bands = self.shown.iter().any(|at| table.columns[*at].band.is_some());
         let mut head = px(0.0);

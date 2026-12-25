@@ -3,14 +3,14 @@
 
 use std::rc::Rc;
 
-use gpui::{App, DragMoveEvent, ElementId, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{App, DragMoveEvent, ElementId, Hsla, Role, SharedString, Window, div, prelude::*, px};
 
 use crate::widgets::{
     field::explain,
     values::{Change, FrameButton},
 };
 use crate::{
-    Align, ControlSize, DragData, Icon, PaintExt, Place, Popover, SearchList, SearchPage, SearchSource, Searched,
+    Align, ControlSize, DragData, Icon, Lead, PaintExt, Place, Popover, SearchList, SearchPage, SearchSource, Searched,
     SelectOption, Side, TextExt, TextRole, drop_place, focus, icons, phrase, popup_surface, probe, row, tokens, word,
 };
 
@@ -22,6 +22,7 @@ pub struct Reference {
     /// What sort of thing it is, `texture` or `prefab`, by which a field says whether it takes it.
     pub kind: Option<SharedString>,
     pub icon: Option<Icon>,
+    pub ink: Option<Hsla>,
 }
 
 impl Reference {
@@ -31,6 +32,7 @@ impl Reference {
             label: label.into(),
             kind: None,
             icon: None,
+            ink: None,
         }
     }
 
@@ -41,6 +43,12 @@ impl Reference {
 
     pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
         self.icon = icon.into();
+        self
+    }
+
+    /// Its icon in this color, such as a kind of file's, rather than the field's.
+    pub fn ink(mut self, ink: impl Into<Option<Hsla>>) -> Self {
+        self.ink = ink.into();
         self
     }
 }
@@ -55,7 +63,14 @@ impl From<&DragData> for Reference {
 
 impl Searched for Reference {
     fn option(&self) -> SelectOption {
-        SelectOption::new(self.id.clone(), self.label.clone()).icon(self.icon)
+        let option = SelectOption::new(self.id.clone(), self.label.clone());
+        match (self.icon, self.ink) {
+            (Some(icon), Some(ink)) => SelectOption {
+                lead: Lead::picture(move || icon.size(px(16.0)).ink(ink)),
+                ..option
+            },
+            (icon, _) => option.icon(icon),
+        }
     }
 }
 
@@ -234,13 +249,17 @@ impl RenderOnce for ReferenceField {
             .when_some(invalid, |f, edge| f.border_color(edge))
             .when(coming.is_some(), |f| f.border_dashed())
             .when(shut, |f| f.opacity(t.number("disabled-opacity")).cursor_not_allowed())
-            .children(shown.and_then(|thing| thing.icon).map(|face| {
-                let ink = match coming.is_some() {
-                    true => look.ink,
-                    false => paint("rest", "icon").ink,
-                };
-                face.size(px(icon)).ink(ink)
-            }))
+            .children(
+                shown
+                    .and_then(|thing| Some((thing.icon?, thing.ink)))
+                    .map(|(face, own)| {
+                        let ink = match coming.is_some() {
+                            true => look.ink,
+                            false => own.or(paint("rest", "icon").ink),
+                        };
+                        face.size(px(icon)).ink(ink)
+                    }),
+            )
             .child(
                 div()
                     .flex_1()
@@ -342,5 +361,12 @@ mod tests {
         let dropped = Reference::from(&DragData::new("audio", "gulls", "gulls"));
         assert_eq!(dropped.kind.as_deref(), Some("audio"));
         assert!(!textures.takes(&dropped));
+    }
+
+    #[test]
+    fn an_icon_keeps_its_own_ink_in_the_list() {
+        let beam = Reference::new("beam", "beam.lua").icon(icons::FILE_CODE);
+        assert_eq!(beam.option().lead, Lead::Icon(icons::FILE_CODE));
+        assert!(matches!(beam.ink(gpui::red()).option().lead, Lead::Picture(_)));
     }
 }

@@ -1,7 +1,7 @@
 //! Empty (sokkel-ui `Empty`): the middle of a page or a panel with nothing in it, and what to do
 //! about it.
 
-use gpui::{AnyElement, App, ElementId, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, ElementId, Role, SharedString, Window, div, prelude::*};
 
 use crate::{Icon, TextExt, TextRole, Weight, col, row, tokens};
 
@@ -50,11 +50,11 @@ impl RenderOnce for Empty {
         let tile = self.icon.map(|icon| {
             row()
                 .justify_center()
-                .size(px(32.0))
-                .mb(px(8.0))
+                .size(t.px(32.0))
+                .mb(t.px(8.0))
                 .rounded(t.radius("surface"))
                 .bg(t.color("muted"))
-                .child(icon.size(px(16.0)))
+                .child(icon.size(t.px(16.0)))
         });
         col()
             .id(self.id)
@@ -65,15 +65,15 @@ impl RenderOnce for Empty {
             .flex_1()
             .items_center()
             .justify_center()
-            .gap(px(16.0))
-            .p(px(24.0))
+            .gap(t.px(16.0))
+            .p(t.px(24.0))
             .text_center()
             .text_role(&t, TextRole::Body)
             .child(
                 col()
                     .items_center()
-                    .max_w(px(384.0))
-                    .gap(px(8.0))
+                    .max_w(t.px(384.0))
+                    .gap(t.px(8.0))
                     .children(tile)
                     .child(div().weight(&t, Weight::Medium).child(self.title))
                     .children(
@@ -82,7 +82,7 @@ impl RenderOnce for Empty {
                     ),
             )
             .when(!self.actions.is_empty(), |empty| {
-                empty.child(row().flex_wrap().justify_center().gap(px(8.0)).children(self.actions))
+                empty.child(row().flex_wrap().justify_center().gap(t.px(8.0)).children(self.actions))
             })
     }
 }

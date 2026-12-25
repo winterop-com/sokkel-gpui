@@ -5,9 +5,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{App, Bounds, Hsla, Pixels, Point, SharedString, Window, px};
-use sokkel_gpui::{TextRole, TextSpec};
+use sokkel_gpui::{TextRole, TextSpec, locale};
 
-use crate::geodesy::{arc, joined_bounds, ring_distance, shape_bounds};
+use crate::geodesy::{arc, joined_bounds, ring_distance_in, shape_bounds};
 use crate::layer::id_phase;
 use crate::paint::{Sketch, Stroke, Tag, around, closed, lines, over, shape};
 use crate::tone::{ToneColors, mix_white};
@@ -260,13 +260,13 @@ impl CoverageLayer {
     }
 
     /// Each ring's distance, and where it is written.
-    fn ring_labels(&self) -> Vec<(String, Position)> {
+    fn ring_labels(&self, locale: &str) -> Vec<(String, Position)> {
         let rings = self.rings.iter().filter(|rings| rings.label_bearing.is_finite());
         rings
             .flat_map(|rings| {
                 rings.reaches().map(|meters| {
                     (
-                        ring_distance(meters, self.unit),
+                        ring_distance_in(meters, self.unit, locale),
                         destination(rings.position, rings.label_bearing, meters),
                     )
                 })
@@ -339,7 +339,7 @@ impl CoverageLayer {
 }
 
 impl MapPart for CoverageLayer {
-    fn draw(self: Box<Self>, frame: &mut MapFrame, window: &mut Window, _: &mut App) -> Drawn {
+    fn draw(self: Box<Self>, frame: &mut MapFrame, window: &mut Window, cx: &mut App) -> Drawn {
         if !self.visible {
             return Drawn::new();
         }
@@ -404,7 +404,7 @@ impl MapPart for CoverageLayer {
                 line_height: (role.size * 1.25).round(),
                 ..role
             };
-            for (words, at) in self.ring_labels() {
+            for (words, at) in self.ring_labels(locale(cx)) {
                 let shows = frame.map.sees(at);
                 let at = frame.map.at(at);
                 if shows && view.contains(&at) {
@@ -446,7 +446,7 @@ mod tests {
     fn each_ring_is_written_at_its_bearing() {
         let harbor = (60.4, 5.27);
         let rings = RangeRings::new("harbor", harbor, [20_000.0, 40_000.0, 0.0]).label_bearing(90.0);
-        let labels = CoverageLayer::new([]).rings([rings]).ring_labels();
+        let labels = CoverageLayer::new([]).rings([rings]).ring_labels("en-US");
         assert_eq!(labels.len(), 2);
         assert_eq!((labels[0].0.as_str(), labels[1].0.as_str()), ("20 km", "40 km"));
         let (lat, lon) = labels[0].1;
@@ -455,7 +455,7 @@ mod tests {
             CoverageLayer::new([])
                 .unit(DistanceUnit::Nmi)
                 .rings([RangeRings::new("harbor", harbor, [4_630.0])]);
-        assert_eq!(nautical.ring_labels()[0].0, "2.5 NM");
+        assert_eq!(nautical.ring_labels("en-US")[0].0, "2.5 NM");
     }
 
     #[test]
@@ -475,7 +475,7 @@ mod tests {
             let rings = RangeRings::new("rings", (60.0, 5.0), [bad, 2000.0]);
             assert_eq!(rings.reaches().collect::<Vec<_>>(), [2000.0]);
             let layer = CoverageLayer::new([]).rings([rings.label_bearing(bad)]);
-            assert!(layer.ring_labels().is_empty());
+            assert!(layer.ring_labels("en-US").is_empty());
         }
         assert!(
             !SensorCone::new("width", (60.0, 5.0), 1.0)

@@ -9,13 +9,18 @@ mod places;
 mod ranges;
 mod references;
 mod repeats;
+mod schedules;
 mod schemas;
 mod searches;
 mod sections;
+mod uploads;
+mod wizards;
 
 pub fn stories() -> Vec<Story> {
     [
         sections::stories(),
+        schedules::stories(),
+        wizards::stories(),
         avatars::stories(),
         dates::stories(),
         groups::stories(),
@@ -27,6 +32,7 @@ pub fn stories() -> Vec<Story> {
         repeats::stories(),
         schemas::stories(),
         searches::stories(),
+        uploads::stories(),
     ]
     .concat()
 }

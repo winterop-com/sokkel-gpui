@@ -15,7 +15,7 @@ use super::button::Click;
 use crate::parts::keep_focus;
 use crate::{
     Button, ButtonVariant, ControlSize, IconButton, Layer, PaintExt, TextExt, TextRole, Tokens, col, fade_in, focus,
-    icons, over_window, row, scroll_area, tokens, word,
+    icons, over_window, probe, row, scroll_area, tokens, word,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -56,7 +56,7 @@ pub struct DialogConfirm {
     label: SharedString,
     busy_label: Option<SharedString>,
     reason: Option<SharedString>,
-    busy: bool,
+    pub(crate) busy: bool,
     destructive: bool,
     act: Click,
 }
@@ -374,7 +374,15 @@ impl Dialog {
             .flex_none()
             .gap(px(8.0))
             .when(corner, |h| h.pr(px(32.0)))
-            .child(div().text_role(&t, TextRole::DetailTitle).child(self.title.clone()))
+            .child(
+                div()
+                    .id("title")
+                    .role(Role::Heading)
+                    .aria_level(2)
+                    .aria_label(self.title.clone())
+                    .text_role(&t, TextRole::DetailTitle)
+                    .child(self.title.clone()),
+            )
             .children(self.description.map(|words| {
                 div()
                     .text_role(&t, TextRole::Body)
@@ -414,9 +422,10 @@ impl Dialog {
         let sheet = col()
             .id("box")
             .role(Role::Dialog)
-            .aria_label(self.title)
+            .aria_label(self.title.clone())
             .relative()
             .occlude()
+            .child(probe(format!("{} dialog", self.title)))
             .paint(paint(if fills { "phone" } else { "rest" }, "box"))
             .text_role(&t, TextRole::Body)
             .map(|b| {

@@ -973,6 +973,7 @@ impl RenderOnce for Select {
 
         if let Some(reason) = self.reason {
             return Tooltip::new(reason)
+                .tap()
                 .on((self.id, "why"), visible, trigger, window, cx)
                 .into_any_element();
         }

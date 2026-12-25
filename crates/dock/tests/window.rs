@@ -1,12 +1,14 @@
 //! What the workspace does in a window, with no picture taken.
 
 use gpui::prelude::*;
+use sokkel_gpui::{col, probe};
 use sokkel_gpui_dock::{DockLayout, DockLayoutInput, DockPaneInput, DockPanel};
 use sokkel_gpui_testkit::{Test, run, stage};
 
 const TESTS: &[Test] = &[
     ("a pane folded leaves the focus in the workspace", folded_pane),
     ("a named layout is remembered", a_named_layout_is_remembered),
+    ("a panel that fills its pane is no taller", a_panel_fills_its_pane),
 ];
 
 fn main() {
@@ -25,6 +27,27 @@ fn folded_pane() {
     assert!(!stage.has("Fold"));
     stage.keys("tab enter");
     assert!(stage.has("Fold"), "the strip's button is next: {:?}", stage.names());
+}
+
+fn a_panel_fills_its_pane() {
+    let foot = |fill: bool| {
+        let (mut stage, _) = stage((), move |_, _, _| {
+            let layout = DockLayoutInput {
+                left: Some(DockPaneInput::with(["log"])),
+                ..Default::default()
+            };
+            let lines = gpui::div().flex_1().min_h_0().child(gpui::div().h(gpui::px(2000.0)));
+            let log = col().size_full().child(lines).child(probe("Foot")).child("the foot");
+            let panel = DockPanel::new("log", "Log").content(log);
+            let panel = if fill { panel.fill() } else { panel };
+            DockLayout::new("workspace", [panel]).default_value(layout)
+        });
+        let window = stage.update(|window, _| window.viewport_size().height);
+        (stage.find("Foot").bottom(), window)
+    };
+    let (filled, window) = foot(true);
+    assert!(filled <= window);
+    assert!(foot(false).0 > window);
 }
 
 fn a_named_layout_is_remembered() {

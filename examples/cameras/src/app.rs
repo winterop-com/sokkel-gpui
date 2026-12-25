@@ -95,6 +95,10 @@ impl Demo for Cameras {
     const THEMES: &'static [&'static str] = &["tidevann", "darkroom", "contrast", "steel"];
     type Kept = Kept;
 
+    fn title() -> String {
+        "Camera watch".to_owned()
+    }
+
     fn start(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let kept = Kept::default();
         let now = seconds(cx);

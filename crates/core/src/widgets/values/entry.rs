@@ -10,7 +10,7 @@ use gpui::{
 };
 use gpui_base::input::{InputAccessibility, InputEvent, InputState};
 
-use super::line::input_or_text;
+use super::line::{input_or_text, twenty_letters};
 use crate::{
     Align, ControlSize, Field, Fielded, Icon, Issue, Outline, PaintExt, Place, Popover, PopoverHandle, Room, Scrub,
     Side, TextExt, TextRole, Tokens, Tooltip, focus, focus_outline, icons, phrase, popover_state, probe, ring,
@@ -568,6 +568,7 @@ impl<V: Clone + PartialEq + 'static> RenderOnce for TypedField<V> {
                 div()
                     .flex_1()
                     .min_w_0()
+                    .when(self.bare, |el| el.child(twenty_letters(entry_size(self.size, &t))))
                     .child(input_or_text(&input, &label, field.shut(), paint, &t, cx)),
             )
             .children(self.suffix.map(affix))

@@ -6,9 +6,10 @@ use std::rc::Rc;
 use gpui::{App, ElementId, Pixels, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{
     Align, AudioScrubber, Button, ControlSize, Icon, IconButton, MediaSlider, Menu, MenuItem, Side, TextExt, TextRole,
-    Weight, dot, icons, phrase, row, tokens, word,
+    Weight, dot, icons, locale, phrase, row, tokens, word,
 };
 
+use sokkel_gpui::numbers::format_percent;
 use sokkel_gpui::seconds::{format_length, format_remaining};
 
 /// How large a player's controls are drawn: in a bar, in a tall panel, on a screen of their own, or
@@ -212,7 +213,7 @@ pub const MEDIA_RATES: [f64; 7] = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 
 /// A speed as its button and its menu say it.
 fn rate_words(rate: f64, cx: &App) -> SharedString {
-    phrase(cx, "mediaBar.rate", &[("rate", rate.to_string().into())])
+    phrase(cx, "mediaBar.rate", &[("rate", rate.into())])
 }
 
 /// The rows of a menu of speeds.
@@ -299,11 +300,12 @@ pub(crate) fn volume(id: impl Into<ElementId>, v: Volume, window: &mut Window, c
     let button = step_button((id.clone(), "mute"), icon, name, scale, press)
         .when(!on_picture, |b| b.ink(t.color("muted-foreground")));
     let scrubbed = change.clone();
+    let tongue = locale(cx).to_owned();
     let slider = MediaSlider::new((id, "level"), word(cx, "mediaBar.volume"))
         .value(f64::from(level * 100.0).round())
         .max(100.0)
         .on_picture(on_picture)
-        .written(|level| format!("{}%", level.round()))
+        .written(move |level| format_percent(level.round() / 100.0, &tongue))
         .on_scrub(move |level, window, cx| {
             if let Some(level) = level {
                 scrubbed(*level as f32 / 100.0, window, cx);

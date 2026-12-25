@@ -60,6 +60,7 @@ pub struct PageHeader {
     trail: Vec<Crumb>,
     trail_in_top: bool,
     back: Option<Click>,
+    back_label: Option<SharedString>,
     single_line: Option<bool>,
 }
 
@@ -99,6 +100,7 @@ impl PageHeader {
             trail: Vec::new(),
             trail_in_top: true,
             back: None,
+            back_label: None,
             single_line: None,
         }
     }
@@ -195,6 +197,12 @@ impl PageHeader {
 
     pub fn on_back(mut self, back: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.back = Some(Rc::new(back));
+        self
+    }
+
+    /// Where the way back leads, in place of "Back".
+    pub fn back_label(mut self, words: impl Into<SharedString>) -> Self {
+        self.back_label = Some(words.into());
         self
     }
 
@@ -352,6 +360,7 @@ impl PageHeader {
         let folding = !self.items.is_empty() || self.primary.is_some();
         let fill = folding || self.actions_fill;
         let square = t.density("control-sm");
+        let back_label = self.back_label.unwrap_or_else(|| word(cx, "pageHeader.back"));
         let back = self.back.map(|back| {
             // level with the title's line, under the trail's
             let over = if trailed { help.line_height } else { 0.0 };
@@ -359,7 +368,7 @@ impl PageHeader {
                 .self_start()
                 .mt(px(over + (title_spec.line_height - f32::from(t.target(square))) / 2.0))
                 .child(
-                    IconButton::new("back", icons::CHEVRON_LEFT, word(cx, "pageHeader.back"))
+                    IconButton::new("back", icons::CHEVRON_LEFT, back_label)
                         .on_click(move |event, window, cx| back(event, window, cx)),
                 )
         });

@@ -5,8 +5,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    App, ClickEvent, ClipboardItem, ElementId, Entity, FocusHandle, Hsla, Role, SharedString, Window, div, prelude::*,
-    px,
+    App, ClickEvent, ClipboardItem, Div, ElementId, Entity, FocusHandle, Hsla, Role, ScrollHandle, SharedString,
+    Window, div, prelude::*, px,
 };
 
 use super::code::{CodeLanguage, CodeTag, CodeToken};
@@ -170,9 +170,11 @@ impl CopyButton {
 }
 
 impl CopyButton {
-    /// Says its words beside `icon`, among other buttons with words.
+    /// Says its words beside `icon`, among other buttons with words: as high as the small ones
+    /// unless a `size` after this says otherwise.
     pub fn labeled(mut self, icon: Icon) -> Self {
         self.labeled = Some(icon);
+        self.size = ControlSize::Sm;
         self
     }
 
@@ -217,7 +219,7 @@ impl RenderOnce for CopyButton {
         let button = match self.labeled {
             Some(icon) => Button::new(self.id, label)
                 .ghost()
-                .size(ControlSize::Sm)
+                .size(self.size)
                 .icon(if done { icons::CHECK } else { icon })
                 .on_click(copy)
                 .into_any_element(),
@@ -229,6 +231,32 @@ impl RenderOnce for CopyButton {
         };
         div().flex_none().child(button).child(spoken(said, told))
     }
+}
+
+/// The frame code stands in, its content relative to it.
+pub(super) fn code_frame(t: &Tokens, focused: bool, critical: bool) -> Div {
+    col()
+        .relative()
+        .w_full()
+        .min_w_0()
+        .corner(t, "surface")
+        .border_1()
+        .border_color(if focused {
+            t.color("ring")
+        } else if critical {
+            t.color_at("critical", if t.dark { 0.4 } else { 0.3 })
+        } else {
+            t.color("input")
+        })
+        .when(t.dark && !critical, |el| el.bg(t.color_at("input", 0.3)))
+        .child(
+            // the editor's ground washes the frame's own
+            div()
+                .absolute()
+                .inset_0()
+                .rounded((t.radius("surface") - px(1.0)).max(px(0.0)))
+                .bg(t.color("editor-ground")),
+        )
 }
 
 /// Code in a frame of its own: scrolled sideways where its lines are long, with a copy over its
@@ -247,6 +275,7 @@ pub struct CodeBlock {
     start_line: Option<usize>,
     max_height: Option<f32>,
     line_height: Option<f32>,
+    scroll: Option<ScrollHandle>,
 }
 
 impl CodeBlock {
@@ -264,6 +293,7 @@ impl CodeBlock {
             start_line: None,
             max_height: None,
             line_height: None,
+            scroll: None,
         }
     }
 
@@ -316,6 +346,12 @@ impl CodeBlock {
         self
     }
 
+    /// Where it is scrolled to, for one whose own state is not kept.
+    pub(super) fn scrolls(mut self, handle: ScrollHandle) -> Self {
+        self.scroll = Some(handle);
+        self
+    }
+
     pub(crate) fn lines(mut self, height: f32) -> Self {
         self.line_height = Some(height);
         self
@@ -333,7 +369,7 @@ impl RenderOnce for CodeBlock {
         let pad = px(if self.small { 10.0 } else { 12.0 });
         let on_copy = focus((id.clone(), "copy-focus"), window, cx);
         let focus = focus((id.clone(), "code"), window, cx);
-        let scroll = scroll_state(id.clone(), window, cx);
+        let scroll = self.scroll.unwrap_or_else(|| scroll_state(id.clone(), window, cx));
         let done = *copied(&ElementId::from((id.clone(), "copy")), window, cx).read(cx) > 0;
 
         let read = tokens_of(&id, &self.code, self.language, window, cx);
@@ -378,29 +414,8 @@ impl RenderOnce for CodeBlock {
         };
         let group: SharedString = format!("code-{id}").into();
         let corner = px(if self.small { 6.0 } else { 8.0 });
-        col()
+        code_frame(&t, focus.visible, self.critical)
             .group(group.clone())
-            .relative()
-            .w_full()
-            .min_w_0()
-            .corner(&t, "surface")
-            .border_1()
-            .border_color(if focus.visible {
-                t.color("ring")
-            } else if self.critical {
-                t.color_at("critical", if t.dark { 0.4 } else { 0.3 })
-            } else {
-                t.color("input")
-            })
-            .when(t.dark && !self.critical, |el| el.bg(t.color_at("input", 0.3)))
-            .child(
-                // the editor's ground washes the frame's own
-                div()
-                    .absolute()
-                    .inset_0()
-                    .rounded((t.radius("surface") - px(1.0)).max(px(0.0)))
-                    .bg(t.color("editor-ground")),
-            )
             .when_some(self.title, |el, title| {
                 el.child(
                     row()

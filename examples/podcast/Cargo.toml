@@ -9,6 +9,9 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[package.metadata.bundle]
+name = "Podcasts"
+
 [dependencies]
 sokkel-gpui.workspace = true
 sokkel-gpui-media.workspace = true

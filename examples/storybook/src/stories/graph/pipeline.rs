@@ -4,7 +4,7 @@ use gpui::{AnyView, App, Context, IntoElement, Modifiers, Render, SharedString, 
 use sokkel_gpui::{Button, Issue, PaintExt, TextExt, TextRole, row, tokens};
 use sokkel_gpui_graph::{
     GraphCanvas, GraphControls, GraphDirection, GraphFrame, GraphLink, GraphNode, GraphNodeWords, GraphOptioned,
-    GraphRouting, GraphSpacing, GraphViewButtons, PipelineGraph, PipelineStep,
+    GraphRouting, GraphSpacing, GraphViewButtons, GraphViewHints, PipelineGraph, PipelineStep,
 };
 
 use super::data::{edited, large, long_names, nightly_export};
@@ -40,6 +40,10 @@ pub fn stories() -> Vec<Story> {
             Chosen::view(nightly_export, GraphFrame::Fitted, cx)
         }),
         Story::new("Pipeline graph", "Filled", (1100.0, 420.0), |_, cx| Headed::view(cx))
+            .act("hint", |s| {
+                s.hover("Zoom in");
+                s.advance(std::time::Duration::from_secs(1));
+            })
             .act("in", |stage| stage.click("Closer"))
             .act("notch", |stage| {
                 stage.scroll(
@@ -150,7 +154,11 @@ impl Render for Headed {
                             .outline()
                             .on_click(move |_, _, cx| controls.zoom_in(cx)),
                     )
-                    .child(GraphViewButtons::new("buttons", &self.controls)),
+                    .child(GraphViewButtons::new("buttons", &self.controls).hints(GraphViewHints {
+                        zoom_in: Some("Zoom in, or scroll up".into()),
+                        zoom_out: Some("Zoom out, or scroll down".into()),
+                        fit: None,
+                    })),
             );
         let graph = PipelineGraph::new("steps", nightly_export())
             .frame(GraphFrame::Filled)

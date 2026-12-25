@@ -587,7 +587,7 @@ impl RenderOnce for Button {
             }
         });
         let tooltip = match self.reason {
-            Some(reason) => Some(Tooltip::new(reason)),
+            Some(reason) => Some(Tooltip::new(reason).tap()),
             None => self.tooltip.filter(|_| !open),
         };
         match tooltip {

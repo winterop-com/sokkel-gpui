@@ -10,6 +10,7 @@ use crate::data::{Row, label_of, number_of};
 use crate::look::{axis_font, mix_oklab};
 use crate::pen::{Face, Galley, Painter, Pos2, Rect, len, pos2, vec2};
 use crate::sheet::{Sheet, TipRow};
+use crate::spec::ChartSpec;
 
 /// One group of the tree: its name, its total and what is under it.
 #[derive(Clone, Debug, PartialEq)]
@@ -167,10 +168,10 @@ fn squarify(values: &[f64], rect: Rect, half_gap: f64) -> Vec<Rect> {
 /// its own. Under the pointer, the path to a leaf with its figure and its share.
 pub(crate) fn paint_treemap(
     s: &Sheet,
+    spec: &ChartSpec,
     tree: &[TreeGroup],
     top: &dyn Fn(&str) -> Hsla,
     named: &dyn Fn(&str) -> Option<Hsla>,
-    written: &dyn Fn(f64) -> String,
 ) {
     let total: f64 = tree.iter().map(|one| one.value).sum();
     let t = s.t;
@@ -191,7 +192,7 @@ pub(crate) fn paint_treemap(
             s,
             painter: s.painter.with_clip_rect(s.rect),
             look: &look,
-            written,
+            spec,
             named,
             hovered: &mut hovered,
         };
@@ -204,7 +205,7 @@ pub(crate) fn paint_treemap(
             vec![TipRow::new(
                 Some(color),
                 "",
-                format!("{} ({share:.1}%)", written(value)),
+                format!("{} ({})", spec.written(Some(value)), spec.share(share)),
             )],
         );
     }
@@ -225,7 +226,7 @@ struct Node<'n> {
     s: &'n Sheet<'n>,
     painter: Painter,
     look: &'n Look,
-    written: &'n dyn Fn(f64) -> String,
+    spec: &'n ChartSpec,
     named: &'n dyn Fn(&str) -> Option<Hsla>,
     hovered: &'n mut Option<(String, f64, Hsla)>,
 }
@@ -301,7 +302,7 @@ impl Node<'_> {
         let line = look.label.size;
         painter.galley(pos2(content.left() + 5.0, top), name, look.ink);
         if tall >= line + 2.0 + look.figure.size {
-            let figure = self.truncated(&(self.written)(group.value), &look.figure, room);
+            let figure = self.truncated(&self.spec.written(Some(group.value)), &look.figure, room);
             painter.galley(pos2(content.left() + 5.0, top + line + 2.0), figure, look.ink);
         }
     }

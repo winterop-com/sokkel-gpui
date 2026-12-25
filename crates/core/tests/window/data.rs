@@ -3,11 +3,11 @@ use std::rc::Rc;
 
 use gpui::{IntoElement, SharedString, div, point, prelude::*, px};
 use sokkel_gpui::{
-    Agenda, ApiLink, Appearance, Asset, AssetGrid, Board, BoardCard, BoardColumn, BoardMove, CalendarEvent,
-    Cell as TableCell, CellEditor, Column, Day, DragData, FileKind, ItemCard, Motion, Moved, Reference, ReferenceField,
-    RepeatedGroup, RowAction, RunTimeline, SavedCell, SearchSource, SortableGrid, SortableItem, Table, TableGroup,
-    TablePage, TableView, TaskAction, TaskCard, TaskState, TimelineLane, TimelineRun, TimelineShift, Tree, TreeNode,
-    WeekStart, Zone, col, drop_place, probe, row as gpui_row, scroll_area,
+    ActivityItem, ActivityList, Agenda, ApiLink, Appearance, Asset, AssetGrid, Board, BoardCard, BoardColumn,
+    BoardMove, CalendarEvent, Cell as TableCell, CellEditor, Column, Day, DragData, FileKind, ItemCard, Motion, Moved,
+    Reference, ReferenceField, RepeatedGroup, RowAction, RunTimeline, SavedCell, SearchSource, SortableGrid,
+    SortableItem, Table, TableGroup, TablePage, TableView, TaskAction, TaskCard, TaskState, TimelineLane, TimelineRun,
+    TimelineShift, Tree, TreeNode, WeekStart, Zone, col, drop_place, probe, row as gpui_row, scroll_area,
 };
 use sokkel_gpui_testkit::Stage;
 
@@ -27,6 +27,10 @@ pub const TESTS: &[Test] = &[
     ("sorting: the others glide aside", the_others_glide_aside),
     ("table: no column is shown", no_column_is_shown),
     ("cards: a title holds a line break", a_title_holds_a_line_break),
+    (
+        "activity: a list fits its items to its height",
+        a_list_fits_its_items_to_its_height,
+    ),
     ("table: two in one parent", two_tables_in_one_parent),
     ("table: the edited row goes", the_edited_row_goes),
     ("table: a refused number is kept", a_refused_number_is_kept),
@@ -905,6 +909,31 @@ fn a_question_goes_with_its_action() {
         });
     }
     assert!(!stage.has("Keep"));
+}
+
+fn a_list_fits_its_items_to_its_height() {
+    let (mut stage, view) = stage(150.0, |height, _, _| {
+        let items = (1..=5).map(|nth| {
+            ActivityItem::new(format!("{nth}"), format!("Run {nth}"), "today")
+                .action(format!("Open {nth}"), |_, _, _| {})
+        });
+        gpui::div()
+            .w(px(400.0))
+            .h(px(*height))
+            .child(ActivityList::new("list", items).no_head().fit())
+    });
+    let mut shown = |height: f32| {
+        stage.update(|_, cx| {
+            view.update(cx, |held, cx| {
+                held.state = height;
+                cx.notify();
+            })
+        });
+        (1..=5).filter(|nth| stage.has(&format!("Open {nth}"))).count()
+    };
+    assert_eq!(shown(150.0), 2, "and the line that counts the rest");
+    assert_eq!(shown(400.0), 5);
+    assert_eq!(shown(20.0), 0);
 }
 
 fn a_title_holds_a_line_break() {

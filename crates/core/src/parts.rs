@@ -3,8 +3,9 @@
 use std::sync::Arc;
 
 use gpui::{
-    App, Div, ElementId, FocusHandle, ImageSource, ImgResourceLoader, Pixels, Point, RenderImage, Role, SharedString,
-    Stateful, Subscription, Window, div, img, prelude::*, px,
+    App, Div, ElementId, FocusHandle, Hsla, ImageSource, ImgResourceLoader, Pixels, Point, RenderImage, Role,
+    ScrollHandle, SharedString, Stateful, Subscription, Window, div, img, linear_color_stop, linear_gradient,
+    prelude::*, px,
 };
 
 use crate::{Focus, focus, probe};
@@ -95,6 +96,29 @@ pub fn wide_picture(source: ImageSource, radius: Pixels, window: &mut Window, cx
         .w_full()
         .when_some(own, |el, own| el.aspect_ratio(own.width / own.height.max(1.0)))
         .child(img(source).size_full().rounded(radius))
+}
+
+/// What a row that scrolls sideways fades into at each end it runs on past: `ground` at that end,
+/// full once 96 are left to scroll. `round` is its box's corner. The row draws them over itself.
+pub fn side_fades(area: &ScrollHandle, ground: Hsla, round: Pixels) -> impl Iterator<Item = Div> + use<> {
+    let (at, most) = (-area.offset().x, area.max_offset().x);
+    let width = (area.bounds().size.width * 0.12).min(px(40.0));
+    [(at, 90.0), (most - at, 270.0)]
+        .into_iter()
+        .filter(|(left, _)| *left > px(0.5))
+        .map(move |(left, angle)| {
+            let share = (f32::from(left) / 96.0).clamp(0.0, 1.0);
+            let fade = div().absolute().top_0().bottom_0().w(width).bg(linear_gradient(
+                angle,
+                linear_color_stop(ground.opacity(share), 0.0),
+                linear_color_stop(ground.opacity(0.0), 1.0),
+            ));
+            if angle == 90.0 {
+                fade.left_0().rounded_l(round)
+            } else {
+                fade.right_0().rounded_r(round)
+            }
+        })
 }
 
 struct Keeper {

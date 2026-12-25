@@ -69,6 +69,7 @@ pub struct FilterChip {
     order: ChosenOrder,
     select: Option<Rc<dyn Fn(&[SharedString], &mut Window, &mut App)>>,
     editor: Option<Editor>,
+    editor_name: Option<SharedString>,
     default_open: bool,
     held: Option<PopoverHandle>,
     face: Option<FocusHandle>,
@@ -94,6 +95,7 @@ impl FilterChip {
             order: ChosenOrder::default(),
             select: None,
             editor: None,
+            editor_name: None,
             default_open: false,
             held: None,
             face: None,
@@ -169,6 +171,12 @@ impl FilterChip {
         self.editor = Some(Box::new(|handle, room, window, cx| {
             editor(handle, room, window, cx).into_any_element()
         }));
+        self
+    }
+
+    /// The editor's name in place of the facet's.
+    pub fn editor_name(mut self, name: impl Into<SharedString>) -> Self {
+        self.editor_name = Some(name.into());
         self
     }
 
@@ -405,6 +413,7 @@ impl RenderOnce for FilterChip {
             phrase(cx, "filterChip.clear", &[("facet", facet.into())])
         });
         let facet = self.facet.clone();
+        let editor_name = self.editor_name.unwrap_or_else(|| facet.clone());
         let look = Look {
             id: id.clone(),
             facet: self.facet,
@@ -441,7 +450,7 @@ impl RenderOnce for FilterChip {
                     popup_surface(&t)
                         .id("editor")
                         .role(Role::Dialog)
-                        .aria_label(facet)
+                        .aria_label(editor_name)
                         .w(px(320.0))
                         .max_w(room.window.width - px(32.0))
                         .child(editor)

@@ -1,20 +1,22 @@
 //! Places on the map, as sokkel-ui's `PointLayer` draws them.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use gpui::{App, Bounds, Hsla, Pixels, Point, SharedString, Window, point, px};
-use sokkel_gpui::numbers::compact_number;
+use sokkel_gpui::numbers::compact;
 use sokkel_gpui::{Paint, TextRole, TextSpec, Tokens, mix_oklab};
 
+use crate::control::Heard;
 use crate::geodesy::{bounds_of, joined_bounds};
+use crate::layer::Grab;
 use crate::paint::{Tag, circle, disc, glow};
 use crate::scale::no_data_point;
 use crate::track::{Cluster, gather};
 use crate::zone::small;
 use crate::{
-    ColorScale, Drawn, MapBounds, MapColor, MapFeature, MapFrame, MapHit, MapPart, MapStop, Position, TrackCluster,
-    TrackMark,
+    ColorScale, Drawn, MapBounds, MapColor, MapFeature, MapFrame, MapHit, MapPart, MapPress, MapStop, Position,
+    PressPhase, Projection, TrackCluster, TrackMark,
 };
 
 /// Sizes points by what their features' `size` says: its square root, so a point's area grows with it.
@@ -51,6 +53,65 @@ const REACH: f32 = 4.0;
 /// The room a name keeps clear on each side, across and down.
 const NAME_ROOM: (f32, f32) = (8.0, 2.5);
 
+/// How far an arrow key moves a point, and with Shift, on the screen.
+const NUDGE: (f32, f32) = (4.0, 24.0);
+
+/// Where a point was moved to.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PointMoved {
+    pub id: SharedString,
+    pub at: Position,
+}
+
+/// The points moved by hand, kept for as long as the layer is given the same ones, and the one held.
+#[derive(Default)]
+struct Moves {
+    of: Rc<[MapFeature]>,
+    at: HashMap<SharedString, Position>,
+    held: Option<HeldPoint>,
+}
+
+/// A point under the hand.
+struct HeldPoint {
+    id: SharedString,
+    from: Position,
+    /// Where it was taken, from its middle.
+    off: Point<Pixels>,
+}
+
+impl Moves {
+    /// Follows a press on the point `id`, which stood at `from`; where it was let go of.
+    fn follow(&mut self, press: &MapPress, id: &SharedString, from: Position, map: &Projection) -> Option<PointMoved> {
+        if press.phase == PressPhase::Start {
+            let (id, off) = (id.clone(), map.at(from) - press.at);
+            self.held = Some(HeldPoint { id, from, off });
+            return None;
+        }
+        let held = self.held.as_ref()?;
+        if press.dragged {
+            let at = map.position(press.at + held.off);
+            self.at.insert(held.id.clone(), at);
+        }
+        if press.phase != PressPhase::End {
+            return None;
+        }
+        let held = self.held.take()?;
+        let at = *self.at.get(&held.id)?;
+        (press.dragged && at != held.from).then_some(PointMoved { id: held.id, at })
+    }
+
+    /// Puts the held point back; false where none is.
+    fn put_back(&mut self) -> bool {
+        let held = self.held.take();
+        if let Some(HeldPoint { id, from, .. }) = &held {
+            self.at.insert(id.clone(), *from);
+        }
+        held.is_some()
+    }
+}
+
+type Movable = Rc<dyn Fn(&MapFeature) -> bool>;
+
 /// Points on the map, in one color or their values' under a scale, ringed in the card so neighbors
 /// stay apart; the largest are drawn first. A press on one selects it.
 #[derive(Clone)]
@@ -68,6 +129,8 @@ pub struct PointLayer {
     visible: bool,
     interactive: bool,
     highlighted: HashSet<SharedString>,
+    movable: Option<Movable>,
+    moved: Option<Heard<PointMoved>>,
 }
 
 impl PointLayer {
@@ -86,6 +149,8 @@ impl PointLayer {
             visible: true,
             interactive: true,
             highlighted: HashSet::new(),
+            movable: None,
+            moved: None,
         }
     }
 
@@ -159,6 +224,33 @@ impl PointLayer {
         self
     }
 
+    /// Lets the reader move every point, unless they are gathered: with the pointer, where Escape puts
+    /// it back, and the selected one with the arrow keys, further with Shift. It stays where it was
+    /// put until the layer is given other points.
+    pub fn draggable(mut self, draggable: bool) -> Self {
+        self.movable = draggable.then(|| Rc::new(|_: &MapFeature| true) as Movable);
+        self
+    }
+
+    /// [`Self::draggable`] for those this is true of.
+    pub fn draggable_where(mut self, movable: impl Fn(&MapFeature) -> bool + 'static) -> Self {
+        self.movable = Some(Rc::new(movable));
+        self
+    }
+
+    /// Hears which point was moved, and where to, once it is let go of.
+    pub fn on_position_change(mut self, moved: impl Fn(&PointMoved, &mut Window, &mut App) + 'static) -> Self {
+        self.moved = Some(Rc::new(moved));
+        self
+    }
+
+    fn moves(&self, one: &MapFeature) -> bool {
+        self.interactive
+            && self.cluster.is_none()
+            && one.points.len() == 1
+            && self.movable.as_ref().is_some_and(|movable| movable(one))
+    }
+
     fn radius_of(&self, one: &MapFeature) -> f32 {
         self.size.map_or(self.radius, |size| size.radius(one.size))
     }
@@ -175,6 +267,8 @@ impl PointLayer {
 
 /// A point on the screen.
 struct Laid {
+    /// Whether it is under the hand.
+    up: bool,
     nth: usize,
     from: Position,
     at: Point<Pixels>,
@@ -196,14 +290,31 @@ fn count_radius(count: usize) -> f32 {
 }
 
 impl MapPart for PointLayer {
-    fn draw(self: Box<Self>, frame: &mut MapFrame, window: &mut Window, _: &mut App) -> Drawn {
+    fn draw(self: Box<Self>, frame: &mut MapFrame, window: &mut Window, cx: &mut App) -> Drawn {
         if !self.visible {
             return Drawn::new();
         }
         let t = frame.t.clone();
         let map = frame.map;
+        let moves = self.movable.is_some().then(|| {
+            let moves = window.use_keyed_state("moves", cx, |_, _| Moves::default());
+            moves.update(cx, |moves, _| {
+                if !Rc::ptr_eq(&moves.of, &self.points) && moves.of != self.points {
+                    moves.at.clear();
+                }
+                moves.of = self.points.clone();
+            });
+            moves
+        });
+        let (put, lifted) = moves.as_ref().map_or_else(Default::default, |moves| {
+            let moves = moves.read(cx);
+            (moves.at.clone(), moves.held.as_ref().map(|held| held.id.clone()))
+        });
+        let place = |one: &MapFeature| put.get(&one.id).or(one.points.first()).copied();
         let selected = |one: &MapFeature| frame.is_selected(&one.id, one.group.as_ref());
         let hovered = |one: &MapFeature| self.interactive && frame.is_hovered(&one.id);
+        let nudged = self.points.iter().find(|one| selected(one) && self.moves(one));
+        let nudged = nudged.and_then(|one| Some((one.id.clone(), place(one)?)));
         let mut laid: Vec<Laid> = Vec::new();
         for (nth, one) in self.points.iter().enumerate() {
             let (chosen, over, lit) = (selected(one), hovered(one), self.highlighted.contains(&one.id));
@@ -214,6 +325,8 @@ impl MapPart for PointLayer {
             } else {
                 0.0
             };
+            let up = lifted.as_ref() == Some(&one.id);
+            let grown = if up { grown + 2.0 } else { grown };
             let plain = self.scale.is_none() || self.glow;
             let mark = if chosen { "map-selection" } else { "map-highlight" };
             let fill = if plain && (chosen || lit) {
@@ -227,8 +340,10 @@ impl MapPart for PointLayer {
                 (false, _, true) => (2.0, t.color(mark)),
                 _ => (1.25, t.color("card")),
             };
-            for &from in one.points.iter().filter(|at| map.sees(**at)) {
+            let points = put.get(&one.id).map_or(one.points.as_slice(), std::slice::from_ref);
+            for &from in points.iter().filter(|at| map.sees(**at)) {
                 laid.push(Laid {
+                    up,
                     nth,
                     from,
                     at: map.at(from),
@@ -265,7 +380,7 @@ impl MapPart for PointLayer {
                     cluster.center,
                     count_radius(cluster.members.len()),
                     bounds_of(cluster.members.iter().map(|&i| laid[i].from)),
-                    compact_number(cluster.members.len() as f64),
+                    compact(cluster.members.len() as f64, cx),
                 )
             })
             .collect();
@@ -329,13 +444,59 @@ impl MapPart for PointLayer {
             }
         }
 
+        let follow = |one: &MapFeature, from: Position| -> Option<Grab> {
+            let moves = moves.as_ref().filter(|_| self.moves(one))?.clone();
+            let (id, tell) = (one.id.clone(), self.moved.clone());
+            Some(Rc::new(move |press, window, cx| {
+                let moved = moves.update(cx, |moves, cx| {
+                    cx.notify();
+                    moves.follow(press, &id, from, &map)
+                });
+                if let (Some(moved), Some(tell)) = (moved, &tell) {
+                    tell(&moved, window, cx);
+                }
+            }))
+        };
         let hits: Vec<_> = laid
             .iter()
             .map(|one| {
                 let of = &self.points[one.nth];
-                (of.id.clone(), of.group.clone(), one.at, one.radius)
+                let follow = follow(of, one.from);
+                (of.id.clone(), of.group.clone(), follow, one.at, one.radius)
             })
             .collect();
+        let keys = moves.clone().map(|moves| {
+            let tell = self.moved.clone();
+            move |key: &str, window: &mut Window, cx: &mut App| {
+                if key == "escape" {
+                    return moves.update(cx, |moves, cx| {
+                        cx.notify();
+                        moves.put_back()
+                    });
+                }
+                let held = window.modifiers();
+                let (Some((id, from)), false) = (&nudged, held.control || held.platform || held.alt) else {
+                    return false;
+                };
+                let step = px(if held.shift { NUDGE.1 } else { NUDGE.0 });
+                let by = match key {
+                    "left" => point(-step, px(0.0)),
+                    "right" => point(step, px(0.0)),
+                    "up" => point(px(0.0), -step),
+                    "down" => point(px(0.0), step),
+                    _ => return false,
+                };
+                let (id, at) = (id.clone(), map.position(map.at(*from) + by));
+                moves.update(cx, |moves, cx| {
+                    moves.at.insert(id.clone(), at);
+                    cx.notify();
+                });
+                if let Some(tell) = &tell {
+                    tell(&PointMoved { id, at }, window, cx);
+                }
+                true
+            }
+        });
         let stops: Vec<_> = laid
             .iter()
             .map(|one| (&self.points[one.nth], one.at))
@@ -365,6 +526,12 @@ impl MapPart for PointLayer {
                         disc(one.at, one.radius, core.opacity(0.95 * opacity), brush);
                         continue;
                     }
+                    if one.up {
+                        // the darker ink of the scheme, a little below what is held up
+                        let ink = t.color(if t.dark { "background" } else { "foreground" });
+                        let under = one.at + point(px(0.0), px(5.0));
+                        glow(under, one.radius + 3.0, ink.opacity(0.5 * opacity), brush);
+                    }
                     let (width, ring) = one.ring;
                     if shape == TrackMark::Circle {
                         disc(one.at, one.radius, one.fill.opacity(0.95 * opacity), brush);
@@ -388,6 +555,10 @@ impl MapPart for PointLayer {
         if !interactive {
             return drawn;
         }
+        let drawn = match keys {
+            Some(keys) => drawn.keys(keys),
+            None => drawn,
+        };
         drawn.stops(stops).hit(move |at| {
             let away = |from: Point<Pixels>| (from - at).magnitude() as f32;
             let count = counts
@@ -402,12 +573,15 @@ impl MapPart for PointLayer {
             // the one drawn on top, then the nearest whose edge is within reach
             let inside = hits.iter().rev().find(|(.., place, radius)| away(*place) <= *radius);
             let near = || {
-                let past = |(.., place, radius): &&(_, _, Point<Pixels>, f32)| away(*place) - radius;
+                let past = |(.., place, radius): &&(_, _, _, Point<Pixels>, f32)| away(*place) - radius;
                 let near = hits.iter().filter(|one| past(one) <= REACH);
                 near.min_by(|a, b| past(a).total_cmp(&past(b)))
             };
-            let (id, group, ..) = inside.or_else(near)?;
-            Some(MapHit::new(id.clone()).group(group.clone()))
+            let (id, group, follow, ..) = inside.or_else(near)?;
+            Some(MapHit {
+                grab: follow.clone(),
+                ..MapHit::new(id.clone()).group(group.clone())
+            })
         })
     }
 

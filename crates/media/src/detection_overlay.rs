@@ -8,8 +8,9 @@ use gpui::{
     canvas, div, point, prelude::*, px, relative,
 };
 use sokkel_gpui::detections::{DetectionBox, DetectionTiming, detection_at, detection_trail};
+use sokkel_gpui::numbers::format_percent;
 use sokkel_gpui::{
-    Detection, Outline, PaintExt, TextExt, TextRole, Tokens, Weight, dot, focus, probe, ring, row, tokens, word,
+    Detection, Outline, PaintExt, TextExt, TextRole, Tokens, Weight, dot, focus, locale, probe, ring, row, tokens, word,
 };
 
 use crate::video_follow::name_of;
@@ -29,9 +30,12 @@ pub enum DetectionLook {
 type Select = Rc<dyn Fn(&Option<SharedString>, &mut Window, &mut App)>;
 pub(crate) type Percent = Rc<dyn Fn(f32) -> String>;
 
-/// A confidence as a whole percent.
-pub(crate) fn percent() -> Percent {
-    Rc::new(|value| format!("{}%", (value * 100.0).round()))
+/// A confidence as the app writes it, or as a whole percent in its language.
+pub(crate) fn sureness(sure: f32, format: Option<&Percent>, cx: &App) -> String {
+    match format {
+        Some(format) => format(sure),
+        None => format_percent(f64::from(sure), locale(cx)),
+    }
 }
 
 /// The detections at one moment, over the `relative()` area the picture is drawn in, such as
@@ -45,7 +49,7 @@ pub struct DetectionOverlay {
     trail: f64,
     look: DetectionLook,
     ids: bool,
-    format: Percent,
+    format: Option<Percent>,
     selected: Option<SharedString>,
     select: Option<Select>,
 }
@@ -61,7 +65,7 @@ impl DetectionOverlay {
             trail: 0.0,
             look: DetectionLook::default(),
             ids: false,
-            format: percent(),
+            format: None,
             selected: None,
             select: None,
         }
@@ -98,7 +102,7 @@ impl DetectionOverlay {
 
     /// Writes a confidence, in place of a whole percent.
     pub fn format(mut self, write: impl Fn(f32) -> String + 'static) -> Self {
-        self.format = Rc::new(write);
+        self.format = Some(Rc::new(write));
         self
     }
 
@@ -114,10 +118,10 @@ impl DetectionOverlay {
         self
     }
 
-    fn tag(&self, detection: &Detection, at: &DetectionBox) -> String {
+    fn tag(&self, detection: &Detection, at: &DetectionBox, cx: &App) -> String {
         let id = self.ids.then(|| detection.id.clone());
         let sure = at.confidence.filter(|sure| sure.is_finite());
-        let sure = sure.map(|sure| (self.format)(sure));
+        let sure = sure.map(|sure| sureness(sure, self.format.as_ref(), cx));
         let parts = [detection.label.clone(), id, sure];
         parts.into_iter().flatten().collect::<Vec<_>>().join(" ")
     }
@@ -218,7 +222,7 @@ impl DetectionOverlay {
                     .into_any_element()
             }
         };
-        let words = self.tag(detection, at);
+        let words = self.tag(detection, at, cx);
         let tag = (!words.is_empty()).then(|| {
             let tag = row()
                 .flex_none()

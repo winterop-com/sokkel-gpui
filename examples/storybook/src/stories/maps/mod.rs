@@ -4,6 +4,7 @@ mod globes;
 mod glyphs;
 mod grounds;
 mod layers;
+mod panel;
 mod rosters;
 mod scene;
 mod tools;
@@ -16,6 +17,7 @@ pub fn stories() -> Vec<Story> {
         globes::stories(),
         data::stories(),
         layers::stories(),
+        panel::stories(),
         tools::stories(),
         glyphs::stories(),
         rosters::stories(),

@@ -1,6 +1,7 @@
 //! The parts. What the others build on stands here; the rest stand in a folder by family.
 
 mod account_menu;
+mod ansi_text;
 mod avatar;
 mod button;
 mod chat;
@@ -23,10 +24,12 @@ mod media;
 mod menu;
 mod meta_line;
 mod not_found;
+mod people_filter;
 mod prompt_dialog;
 mod quick_add;
 mod relative_time;
 mod saved_views;
+mod scheme_toggle;
 mod search_list;
 mod select;
 mod show_more;
@@ -38,9 +41,11 @@ mod text_field;
 mod text_link;
 mod theme_picker;
 mod timeline;
+mod typed_confirm;
 mod values;
 
 pub use account_menu::*;
+pub use ansi_text::*;
 pub use avatar::*;
 pub use button::*;
 pub use choices_field::*;
@@ -56,10 +61,12 @@ pub use log_view::*;
 pub use menu::*;
 pub use meta_line::*;
 pub use not_found::*;
+pub use people_filter::*;
 pub use prompt_dialog::*;
 pub use quick_add::*;
 pub use relative_time::*;
 pub use saved_views::*;
+pub use scheme_toggle::*;
 pub use search_list::*;
 pub use select::*;
 pub use show_more::*;
@@ -71,5 +78,6 @@ pub use text_field::*;
 pub use text_link::*;
 pub use theme_picker::*;
 pub use timeline::*;
+pub use typed_confirm::*;
 #[allow(unused_imports)]
 pub use {chat::*, data::*, deck::*, forms::*, frame::*, maps::*, media::*, values::*};

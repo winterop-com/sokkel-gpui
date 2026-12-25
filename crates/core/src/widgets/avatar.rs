@@ -17,8 +17,8 @@ pub enum Presence {
 #[derive(IntoElement)]
 pub struct PresenceDot {
     presence: Presence,
-    side: Pixels,
-    edge: Pixels,
+    side: f32,
+    edge: f32,
     ground: Option<Hsla>,
 }
 
@@ -26,8 +26,8 @@ impl PresenceDot {
     pub fn new(presence: Presence) -> Self {
         Self {
             presence,
-            side: px(8.0),
-            edge: px(2.0),
+            side: 8.0,
+            edge: 2.0,
             ground: None,
         }
     }
@@ -39,8 +39,8 @@ impl PresenceDot {
     }
 
     fn drawn(mut self, side: f32, edge: f32) -> Self {
-        self.side = px(side);
-        self.edge = px(edge);
+        self.side = side;
+        self.edge = edge;
         self
     }
 }
@@ -55,16 +55,16 @@ impl RenderOnce for PresenceDot {
             Presence::Offline => ("offline", "faint"),
         };
         let color = t.color(color);
-        let cut = px(2.0);
+        let (side, edge, cut) = (t.px(self.side), t.px(self.edge), t.px(2.0));
         div()
             .id("presence")
             .role(Role::Image)
             .aria_label(word(cx, &format!("personAvatar.presence.{name}")))
             .relative()
             .flex_none()
-            .size(self.side)
+            .size(side)
             .rounded_full()
-            .border(self.edge)
+            .border(edge)
             .border_color(color)
             .bg(if self.presence == Presence::Active {
                 color
@@ -74,7 +74,7 @@ impl RenderOnce for PresenceDot {
             .child(
                 div()
                     .absolute()
-                    .inset(-(cut + self.edge))
+                    .inset(-(cut + edge))
                     .rounded_full()
                     .border(cut)
                     .border_color(ground),
@@ -230,7 +230,7 @@ impl RenderOnce for PersonAvatar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);
         let fit = self.size.fit();
-        let side = self.fit.map_or(px(fit.side), |(side, _)| side);
+        let side = self.fit.map_or(t.px(fit.side), |(side, _)| side);
         let radius = match (self.square, self.size) {
             (false, _) => side / 2.0,
             (true, AvatarSize::Xl | AvatarSize::Xxl) => t.length("radius-xl"),
@@ -272,7 +272,7 @@ impl RenderOnce for PersonAvatar {
                 let (dot, out, edge) = fit.dot;
                 let mut mark = PresenceDot::new(presence).drawn(dot, edge);
                 mark.ground = self.ground;
-                div().absolute().right(px(-out)).bottom(px(-out)).child(mark)
+                div().absolute().right(t.px(-out)).bottom(t.px(-out)).child(mark)
             }))
     }
 }

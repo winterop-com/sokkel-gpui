@@ -1,12 +1,15 @@
 //! The kinds drawn as lines and bands along categories, after sokkel-ui's `range`, `fan`,
 //! `stream` and `dual` kinds and their legends (the `step` kind is the line chart's, stepped).
 
+use std::cell::RefCell;
+
 use gpui::{Hsla, transparent_black};
 use sokkel_gpui::Tokens;
 
 use crate::axis::{self, Layout, Plot, Scale, fill_between, smooth};
-use crate::data::{PivotSpec, Series, aggregate_at, distinct, extent, label_of, number_of, pivot, places, quantile};
+use crate::data::{PivotSpec, Series, aggregate_at, extent, places, quantile};
 use crate::flows::day_of;
+use crate::kept::{Shelf, kept, kept_pivot, labels, numbers};
 use crate::legend::LegendItem;
 use crate::look::{
     Blur, SERIES_ORDER, axis_font, draw_across, draw_down, grid_color, lone_point, mark_corner, mark_room, mix_oklab,
@@ -88,6 +91,7 @@ fn bare(spec: &ChartSpec, value: Option<f64>) -> String {
 }
 
 /// One range: its name and each category's low, middle and high.
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RangeSeries {
     pub name: String,
     pub low: Figures,
@@ -102,7 +106,7 @@ pub(crate) fn spread(spec: &ChartSpec) -> (Vec<String>, Vec<RangeSeries>) {
     let Some(x) = spec.x.as_deref() else {
         return (Vec::new(), Vec::new());
     };
-    let categories = distinct(&spec.rows, x, spec.order.as_deref());
+    let categories = spec.distinct(x, spec.order.as_deref());
     if spec.y.len() == 3 {
         let of = |index: usize| {
             let how = if spec.aggregate.is_empty() {
@@ -110,16 +114,19 @@ pub(crate) fn spread(spec: &ChartSpec) -> (Vec<String>, Vec<RangeSeries>) {
             } else {
                 aggregate_at(&spec.aggregate, index)
             };
-            pivot(&PivotSpec {
-                rows: &spec.rows,
-                x,
-                y: std::slice::from_ref(&spec.y[index]),
-                series: spec.series.as_deref(),
-                aggregate: &[how],
-                order: Some(&categories),
-                series_order: spec.series_order.as_deref(),
-                count: None,
-            })
+            kept_pivot(
+                &spec.rows,
+                &PivotSpec {
+                    rows: &spec.rows,
+                    x,
+                    y: std::slice::from_ref(&spec.y[index]),
+                    series: spec.series.as_deref(),
+                    aggregate: &[how],
+                    order: Some(&categories),
+                    series_order: spec.series_order.as_deref(),
+                    count: None,
+                },
+            )
             .series
         };
         let (low, middle, high) = (of(0), of(1), of(2));
@@ -142,41 +149,74 @@ pub(crate) fn spread(spec: &ChartSpec) -> (Vec<String>, Vec<RangeSeries>) {
     let Some(field) = spec.y.first() else {
         return (categories, Vec::new());
     };
-    let groups: Vec<Option<String>> = match &spec.series {
-        None => vec![None],
-        Some(series) => distinct(&spec.rows, series, spec.series_order.as_deref())
-            .into_iter()
-            .map(Some)
-            .collect(),
+    let series = percentiles(spec, x, field, &categories);
+    (categories, series)
+}
+
+/// What a spread by percentiles is read by, beside the rows.
+#[derive(PartialEq)]
+struct SpreadBy {
+    x: String,
+    field: String,
+    series: Option<String>,
+    order: Option<Vec<String>>,
+    series_order: Option<Vec<String>>,
+}
+
+thread_local! {
+    static SPREADS: Shelf<SpreadBy, Vec<RangeSeries>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The 10th, 50th and 90th percentile of `field` in each of `categories`, for each label of the
+/// spec's `series`.
+fn percentiles(spec: &ChartSpec, x: &str, field: &str, categories: &[String]) -> Vec<RangeSeries> {
+    let by = || SpreadBy {
+        x: x.to_owned(),
+        field: field.to_owned(),
+        series: spec.series.clone(),
+        order: spec.order.clone(),
+        series_order: spec.series_order.clone(),
     };
-    let at = places(&categories);
-    let series = groups
-        .into_iter()
-        .map(|group| {
-            let mut buckets: Vec<Vec<f64>> = vec![Vec::new(); categories.len()];
-            for row in spec.rows.iter() {
-                if let (Some(group), Some(series)) = (&group, &spec.series)
-                    && label_of(row.get(series)) != *group
-                {
-                    continue;
-                }
-                let at = at.get(label_of(row.get(x)).as_str());
-                if let (Some(at), Some(value)) = (at, number_of(row.get(field))) {
-                    buckets[*at].push(value);
-                }
+    let now = by();
+    let read = || {
+        let split = spec.series.as_ref().map(|series| {
+            let names = spec.distinct(series, spec.series_order.as_deref());
+            (names, labels(&spec.rows, series))
+        });
+        let count = split.as_ref().map_or(1, |(names, _)| names.len());
+        let along = labels(&spec.rows, x);
+        let place_of = |names: &[String], all: &[String]| -> Vec<Option<usize>> {
+            let at = places(all);
+            names.iter().map(|name| at.get(name.as_str()).copied()).collect()
+        };
+        let columns = place_of(&along.names, categories);
+        let groups = split.as_ref().map(|(names, of)| place_of(&of.names, names));
+        let mut buckets = vec![vec![Vec::new(); categories.len()]; count];
+        for (row, value) in numbers(&spec.rows, field).iter().enumerate() {
+            let group = match (&split, &groups) {
+                (Some((_, of)), Some(groups)) => groups[of.of[row] as usize],
+                _ => Some(0),
+            };
+            if let (Some(group), Some(column), false) = (group, columns[along.of[row] as usize], value.is_nan()) {
+                buckets[group][column].push(*value);
             }
+        }
+        let names = split.map_or_else(|| vec![field.to_owned()], |(names, _)| names);
+        let series = names.into_iter().zip(buckets).map(|(name, mut buckets)| {
             for bucket in &mut buckets {
                 bucket.sort_by(f64::total_cmp);
             }
+            let at = |share: f64| buckets.iter().map(|bucket| quantile(bucket, share)).collect();
             RangeSeries {
-                name: group.unwrap_or_else(|| field.clone()),
-                low: buckets.iter().map(|b| quantile(b, 0.1)).collect(),
-                middle: buckets.iter().map(|b| quantile(b, 0.5)).collect(),
-                high: buckets.iter().map(|b| quantile(b, 0.9)).collect(),
+                name,
+                low: at(0.1),
+                middle: at(0.5),
+                high: at(0.9),
             }
-        })
-        .collect();
-    (categories, series)
+        });
+        (by(), series.collect())
+    };
+    kept(&SPREADS, &spec.rows, |by| *by == now, read).as_ref().clone()
 }
 
 /// A range chart's legend: its series, each with its middle line's figures.
@@ -353,26 +393,29 @@ pub(crate) fn fan_shape(spec: &ChartSpec) -> (Vec<String>, Vec<Fan>) {
     let (Some(x), Some(median)) = (spec.x.as_deref(), spec.y.first()) else {
         return (Vec::new(), Vec::new());
     };
-    let categories = distinct(&spec.rows, x, spec.order.as_deref());
+    let categories = spec.distinct(x, spec.order.as_deref());
     let names: Vec<String> = match &spec.series {
         None => vec![median.clone()],
-        Some(series) => distinct(&spec.rows, series, spec.series_order.as_deref()),
+        Some(series) => spec.distinct(series, spec.series_order.as_deref()),
     };
     let nothing = || vec![None; categories.len()];
     let read = |field: Option<&String>| -> Vec<Figures> {
         let Some(field) = field else {
             return names.iter().map(|_| nothing()).collect();
         };
-        let data = pivot(&PivotSpec {
-            rows: &spec.rows,
-            x,
-            y: std::slice::from_ref(field),
-            series: spec.series.as_deref(),
-            aggregate: &spec.aggregate,
-            order: spec.order.as_deref(),
-            series_order: spec.series_order.as_deref(),
-            count: None,
-        });
+        let data = kept_pivot(
+            &spec.rows,
+            &PivotSpec {
+                rows: &spec.rows,
+                x,
+                y: std::slice::from_ref(field),
+                series: spec.series.as_deref(),
+                aggregate: &spec.aggregate,
+                order: spec.order.as_deref(),
+                series_order: spec.series_order.as_deref(),
+                count: None,
+            },
+        );
         (0..names.len())
             .map(|index| data.series.get(index).map_or_else(nothing, |s| s.values.clone()))
             .collect()
@@ -715,16 +758,19 @@ pub(crate) fn fan(s: &Sheet, spec: &ChartSpec) {
 /// The rows as a stream's categories and series, as the web's `stream` pivots them.
 fn stream_data(spec: &ChartSpec) -> Option<crate::data::Pivot> {
     let x = spec.x.as_deref()?;
-    Some(pivot(&PivotSpec {
-        rows: &spec.rows,
-        x,
-        y: &spec.y,
-        series: spec.series.as_deref(),
-        aggregate: &spec.aggregate,
-        order: spec.order.as_deref(),
-        series_order: spec.series_order.as_deref(),
-        count: Some(&spec.wording().count),
-    }))
+    Some(kept_pivot(
+        &spec.rows,
+        &PivotSpec {
+            rows: &spec.rows,
+            x,
+            y: &spec.y,
+            series: spec.series.as_deref(),
+            aggregate: &spec.aggregate,
+            order: spec.order.as_deref(),
+            series_order: spec.series_order.as_deref(),
+            count: Some(&spec.wording().count),
+        },
+    ))
 }
 
 /// A stream, as the web's `stream` kind (ECharts' theme river): each series a band flowing along
@@ -877,16 +923,19 @@ fn layer_of(spec: &ChartSpec, name: &str, index: usize) -> (LayerMark, AxisSide)
 /// series per `y` field.
 fn dual_data(spec: &ChartSpec) -> Option<crate::data::Pivot> {
     let x = spec.x.as_deref()?;
-    Some(pivot(&PivotSpec {
-        rows: &spec.rows,
-        x,
-        y: &spec.y,
-        series: spec.series.as_deref(),
-        aggregate: &spec.aggregate,
-        order: spec.order.as_deref(),
-        series_order: spec.series_order.as_deref(),
-        count: Some(&spec.wording().count),
-    }))
+    Some(kept_pivot(
+        &spec.rows,
+        &PivotSpec {
+            rows: &spec.rows,
+            x,
+            y: &spec.y,
+            series: spec.series.as_deref(),
+            aggregate: &spec.aggregate,
+            order: spec.order.as_deref(),
+            series_order: spec.series_order.as_deref(),
+            count: Some(&spec.wording().count),
+        },
+    ))
 }
 
 /// One value axis of a two-axis chart as it writes its figures.
@@ -907,7 +956,7 @@ impl Side {
 
     fn tick(&self, spec: &ChartSpec, value: f64) -> String {
         match &self.format {
-            Some(format) => compact_written(&format(value), value),
+            Some(format) => compact_written(&format(value), value, spec.tongue()),
             None => spec.tick(value, &self.unit),
         }
     }
@@ -1152,6 +1201,7 @@ pub(crate) fn dual(s: &Sheet, spec: &ChartSpec) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data::{Cell, Row};
 
     #[test]
     fn a_band_is_named_by_its_fields_figures() {
@@ -1182,6 +1232,39 @@ mod tests {
         assert_eq!(names.observed, "Observed");
         assert_eq!(area_alpha(0.18, Blur::NONE), 0.18);
         assert_eq!(area_alpha(0.18, Blur::BLURRED), 0.04);
+    }
+
+    #[test]
+    fn percentiles_of_many_rows_are_read_once() {
+        let row = |at: usize| {
+            let (day, project) = (["Mon", "Tue"][at % 2], ["harbor", "juniper"][at / 2 % 2]);
+            let took = if at == 0 {
+                Cell::Null
+            } else {
+                Cell::Number((at / 4) as f64)
+            };
+            Row::of([("day", day.into()), ("project", project.into()), ("took", took)])
+        };
+        let of = |count: usize| {
+            let rows: Vec<Row> = (0..count).map(row).collect();
+            ChartSpec::new(rows).x("day").y("took").series("project")
+        };
+        let spec = of(4004);
+        let (days, series) = spread(&spec);
+        assert_eq!(days, ["Mon", "Tue"]);
+        assert_eq!(
+            (series[0].name.as_str(), series[1].name.as_str()),
+            ("harbor", "juniper")
+        );
+        // from 0 to 1000, but the first of harbor's Mondays, which has no figure
+        assert_eq!(series[0].low, [Some(100.9), Some(100.0)]);
+        assert_eq!(series[1].middle, [Some(500.0), Some(500.0)]);
+        assert_eq!(spread(&spec).1, series);
+        assert_eq!(SPREADS.with_borrow(Vec::len), 1);
+        // few rows are read each time, and alike
+        let few = spread(&of(44)).1;
+        assert_eq!(few[1].high, [Some(9.0), Some(9.0)]);
+        assert_eq!(SPREADS.with_borrow(Vec::len), 1);
     }
 
     #[test]

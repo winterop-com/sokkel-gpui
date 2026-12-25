@@ -164,6 +164,8 @@ pub struct DashboardArrange {
     label: Names,
     arranging: bool,
     palette: Rc<Vec<DashboardWidget>>,
+    palette_label: Option<SharedString>,
+    end: Option<SharedString>,
     spans: Vec<PanelSpan>,
     removable: bool,
     dense: bool,
@@ -188,6 +190,8 @@ impl DashboardArrange {
             label: Rc::new(label),
             arranging: true,
             palette: Rc::default(),
+            palette_label: None,
+            end: None,
             spans: PanelSpan::ALL.to_vec(),
             removable: true,
             dense: false,
@@ -212,6 +216,18 @@ impl DashboardArrange {
     ) -> Self {
         self.palette = Rc::new(widgets.into_iter().collect());
         self.add = Some(Rc::new(add));
+        self
+    }
+
+    /// What the palette holds, for a screen reader.
+    pub fn palette_label(mut self, words: impl Into<SharedString>) -> Self {
+        self.palette_label = Some(words.into());
+        self
+    }
+
+    /// Said in the place after the last panel while arranging.
+    pub fn end_words(mut self, words: impl Into<SharedString>) -> Self {
+        self.end = Some(words.into());
         self
     }
 
@@ -732,7 +748,7 @@ impl RenderOnce for DashboardArrange {
                     .paint(paint(if aimed { "aimed" } else { "rest" }, "end"))
                     .on_drag_move(move |event, _, cx| follows.follow(None, event, cx))
                     .child(icons::PLUS.size(px(16.0)))
-                    .child(word(cx, "dashboardArrange.end")),
+                    .child(self.end.unwrap_or_else(|| word(cx, "dashboardArrange.end"))),
             );
         }
         // what is picked up is put back once the focus goes elsewhere
@@ -761,7 +777,10 @@ impl RenderOnce for DashboardArrange {
                     row()
                         .id("palette")
                         .role(Role::List)
-                        .aria_label(word(cx, "dashboardArrange.palette"))
+                        .aria_label(
+                            self.palette_label
+                                .unwrap_or_else(|| word(cx, "dashboardArrange.palette")),
+                        )
                         .flex_wrap()
                         .gap(px(8.0))
                         .children(chips),

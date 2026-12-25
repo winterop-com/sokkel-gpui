@@ -1,10 +1,11 @@
 use gpui::{AnyView, App, Context, IntoElement, Render, RenderOnce, Window, div, prelude::*};
 use sokkel_gpui::{
-    Alert, AlertTicker, AlertTone, ControlSize, Icon, IconButton, Kiosk, KioskAsideWidth, KioskScale, Stat, StatusTile,
-    StatusWall, TextExt, TextRole, WallStatus, col, icons, tokens,
+    Alert, AlertTicker, AlertTone, Badge, Button, Callout, Chip, ControlSize, Countdown, Empty, Freshness, Icon,
+    IconButton, Kiosk, KioskAsideWidth, KioskScale, LineBadge, MetaLine, Meter, PersonAvatar, Presence, ProgressBar,
+    Stat, StatusTile, StatusWall, TextExt, TextRole, WallStatus, col, icons, row, tokens, zoomed,
 };
 
-use crate::Story;
+use crate::{Story, still};
 
 /// 2026-12-03 14:30 UTC.
 const NOW: i64 = 1_796_308_200_000;
@@ -175,6 +176,45 @@ fn operations(window: &Window, cx: &App) -> Kiosk {
         .child(Map)
 }
 
+/// Small parts an app puts in a kiosk, as large as the kiosk draws them.
+#[derive(IntoElement)]
+struct Small(&'static str);
+
+impl RenderOnce for Small {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = tokens(window, cx);
+        let id = |name: &str| format!("{} {name}", self.0);
+        let line = || row().gap(t.px(12.0));
+        col()
+            .w(t.px(280.0))
+            .flex_none()
+            .gap(t.px(12.0))
+            .child(
+                line()
+                    .child(Button::new(id("save"), "Save").icon(icons::CHECK))
+                    .child(Button::new(id("back"), "Back").outline().size(ControlSize::Sm))
+                    .child(IconButton::new(id("leave"), icons::X, "Leave")),
+            )
+            .child(
+                line()
+                    .child(Chip::new(id("harbor"), "Harbor"))
+                    .child(Badge::new(id("feed"), "Feed").icon(icons::ACTIVITY))
+                    .child(LineBadge::new(id("line"), "H1").name("Harbor line")),
+            )
+            .child(
+                line()
+                    .child(PersonAvatar::new("Ada Byron").presence(Presence::Active))
+                    .child(MetaLine::new().item("juniper").item("3 jobs"))
+                    .child(Freshness::new(id("fresh"), NOW - 48_000).now(NOW)),
+            )
+            .child(Callout::new(id("late"), "The feed is late"))
+            .child(Meter::new(id("disk"), 64.0).label("Disk"))
+            .child(ProgressBar::new(id("sync"), 0.4).label("Sync"))
+            .child(Countdown::new(id("left"), NOW - 60_000, NOW + 60_000).now(NOW))
+            .child(Empty::new(id("none"), "No alerts").icon(icons::BELL))
+    }
+}
+
 /// A view that is the whole window, as a wall is.
 struct Whole(fn(&Window, &App) -> Kiosk);
 
@@ -217,5 +257,15 @@ pub fn stories() -> Vec<Story> {
         Story::new("Kiosk", "Room", (1920.0, 1080.0), |_, cx| {
             whole(cx, |window, cx| operations(window, cx).scale(KioskScale::Room))
         }),
+        Story::new("Kiosk", "Small parts and twice as large", (940.0, 860.0), |_, cx| {
+            still(cx, |_, _| {
+                row()
+                    .items_start()
+                    .gap(gpui::px(32.0))
+                    .child(Small("page"))
+                    .child(zoomed(2.0, Small("room")))
+            })
+        })
+        .light_only(),
     ]
 }

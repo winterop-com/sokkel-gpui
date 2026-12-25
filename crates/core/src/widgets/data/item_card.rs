@@ -27,6 +27,7 @@ pub struct ItemCard {
     title: Option<SharedString>,
     code: Option<SharedString>,
     description: Option<SharedString>,
+    below: Option<AnyElement>,
     icon: Option<Icon>,
     media: Option<AnyElement>,
     status: Vec<AnyElement>,
@@ -36,6 +37,7 @@ pub struct ItemCard {
     link: bool,
     selected: Option<bool>,
     title_lines: usize,
+    fill: bool,
 }
 
 impl ItemCard {
@@ -54,6 +56,7 @@ impl ItemCard {
             title,
             code,
             description: None,
+            below: None,
             icon: None,
             media: None,
             status: Vec::new(),
@@ -63,6 +66,7 @@ impl ItemCard {
             link: false,
             selected: None,
             title_lines: 2,
+            fill: false,
         }
     }
 
@@ -78,6 +82,12 @@ impl ItemCard {
         self
     }
 
+    /// What stands where the description does when words do not say it, such as its tags.
+    pub fn description_element(mut self, below: impl IntoElement) -> Self {
+        self.below = Some(below.into_any_element());
+        self
+    }
+
     /// What kind of thing it is, on a tile before the title.
     pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
         self.icon = icon.into();
@@ -87,6 +97,12 @@ impl ItemCard {
     /// Artwork or a preview, edge to edge at the top.
     pub fn media(mut self, media: impl IntoElement) -> Self {
         self.media = Some(media.into_any_element());
+        self
+    }
+
+    /// As tall as the box it stands in, as in a table's grid; its media gives up height first.
+    pub fn fill(mut self) -> Self {
+        self.fill = true;
         self
     }
 
@@ -277,6 +293,7 @@ impl RenderOnce for ItemCard {
         let card = col()
             .relative()
             .w_full()
+            .when(self.fill, |el| el.h_full().overflow_hidden())
             .min_w_0()
             .border_1()
             .rounded(radius)
@@ -296,6 +313,7 @@ impl RenderOnce for ItemCard {
                 col()
                     .flex_1()
                     .min_h(px(0.0))
+                    .when(self.fill, |el| el.flex_basis(gpui::auto()).flex_shrink_0())
                     .gap(px(8.0))
                     .p(px(16.0))
                     .child(
@@ -308,7 +326,8 @@ impl RenderOnce for ItemCard {
                             .children(menu),
                     )
                     .children(status)
-                    .children(description),
+                    .children(description)
+                    .children(self.below),
             )
             .children(facts);
         let own = focus(self.id.clone(), window, cx);

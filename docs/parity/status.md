@@ -23,5 +23,5 @@ make snap NAME=status        # its pictures
 | Maps | The countries are the library's own (`Basemap::world`), with no streets and no choice of basemap. | The web fetches its tiles; an example here never goes to the network. |
 | A service's dependencies | The graph's own engine lays them out: the same ranks, a few edges run otherwise. | The web lays out with elk. |
 | Status page | Subscribe in its bar jumps to the form. | The web scrolls there smoothly; the scroller here has no such motion. |
-| Status page | The page has no rail, in the same `Shell` as the board. | The web's `AppBar` is a part for pages in a browser; a window's bar is the shell's. |
+| Status page | The page has no rail, in the same `Shell` as the board. | The web's stands under an `AppBar`. There is one here too, but the page's banner and its toasts are the shell's. |
 | Reset | From the settings it asks in the web's words, from the account menu in those every example shares; the page is not loaded again. | A window has no page to load. |

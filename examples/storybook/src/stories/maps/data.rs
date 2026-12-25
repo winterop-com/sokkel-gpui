@@ -258,6 +258,23 @@ pub fn stories() -> Vec<Story> {
             })
         })
         .light_only(),
+        Story::new("PointLayer", "moved by hand", (560.0, 380.0), |_, cx| {
+            let depots = depots();
+            on_map(cx, MapState::at((60.4, 6.4), 6.0), move |map, _, _| {
+                map.basemap(coast())
+                    .controls(MapControls::none())
+                    .with(PointLayer::new(depots.clone()).radius(8.0).labels(true).draggable(true))
+            })
+        })
+        .light_only()
+        .act("held", |s| {
+            let harbor = point(px(177.0), px(190.0));
+            s.drag_and_hold(harbor, harbor + point(px(120.0), px(-60.0)));
+        })
+        .act("let go", |s| {
+            let harbor = point(px(177.0), px(190.0));
+            s.drag(harbor, harbor + point(px(120.0), px(-60.0)));
+        }),
         Story::new("ShapeLayer", "round", (640.0, 480.0), |_, cx| {
             let round = round();
             on_map(

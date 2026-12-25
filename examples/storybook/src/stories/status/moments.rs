@@ -1,8 +1,8 @@
-use gpui::{AnyView, App, Context, Render, SharedString, Window, prelude::*, px};
+use gpui::{AnyView, App, Context, Render, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::dates::Zone;
 use sokkel_gpui::{DateTimeField, Day, Typed, col, row};
 
-use crate::{Story, page};
+use crate::{Story, page, still};
 
 /// 9:00 on 18 November 2026.
 const NOW: i64 = 1_794_992_400_000;
@@ -60,8 +60,30 @@ fn window(open: bool, cx: &mut App) -> AnyView {
     .into()
 }
 
+fn to_the_second(_: &mut Window, _: &mut App) -> impl IntoElement + use<> {
+    let field = |id: &'static str, label: &'static str, value: &'static str| {
+        DateTimeField::new(id, label).seconds().value(SharedString::from(value))
+    };
+    page().child(
+        row()
+            .w_full()
+            .items_start()
+            .gap(px(24.0))
+            .child(div().flex_1().child(field("began", "Began", "2026-11-18T09:15:42")))
+            .child(
+                div()
+                    .flex_1()
+                    .child(field("ended", "Ended", "2026-11-18T14:30:05").twelve_hour()),
+            ),
+    )
+}
+
 pub fn stories() -> Vec<Story> {
     vec![
+        Story::new("DateTimeField", "seconds", (680.0, 120.0), |_, cx| {
+            still(cx, to_the_second)
+        })
+        .light_only(),
         Story::new("DateTimeField", "", (680.0, 220.0), |_, cx| window(false, cx)).act("unreadable", |stage| {
             stage.activate();
             stage.click("Starts");

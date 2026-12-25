@@ -3,13 +3,13 @@
 use std::rc::Rc;
 
 use gpui::{App, Context, Entity, Window, point, px};
-use sokkel_gpui::{TextRole, icons, phrase, word};
+use sokkel_gpui::{TextRole, icons, locale, phrase, word};
 
 use crate::control::Heard;
 use crate::paint::{Brush, Stroke, Tag, disc, lines};
 use crate::{
     DistanceUnit, Drawn, MapButton, MapCorner, MapFrame, MapPart, Position, bearing, distance, format_bearing,
-    format_distance, great_circle,
+    format_distance_in, great_circle,
 };
 
 /// What a ruler measured: the way along the great circle, and the bearing it sets out on.
@@ -242,7 +242,10 @@ impl MapPart for MapRuler {
                 cx,
                 "mapRuler.measured",
                 &[
-                    ("distance", format_distance(measured.meters, self.unit).into()),
+                    (
+                        "distance",
+                        format_distance_in(measured.meters, self.unit, locale(cx)).into(),
+                    ),
                     ("bearing", format_bearing(measured.bearing).into()),
                 ],
             );

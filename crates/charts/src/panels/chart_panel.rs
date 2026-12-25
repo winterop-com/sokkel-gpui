@@ -344,6 +344,7 @@ impl RenderOnce for ChartPanel {
             spec,
             options,
         } = self;
+        let spec = spec.said(cx);
         let state = window.use_keyed_state((id.clone(), "legend"), cx, |_, _| LegendState::default());
         let own = window.use_keyed_state((id.clone(), "rows"), cx, |_, _| options.default_data);
         let tabled = options.view.unwrap_or(*own.read(cx));

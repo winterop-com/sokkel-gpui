@@ -165,6 +165,9 @@ pub(crate) fn cover(middle: Point<Pixels>, radius: f32, at: Point<Pixels>) -> f3
 
 /// The box round the globe that is in view.
 pub(crate) fn globe_box(map: &Projection, radius: f32) -> Bounds<Pixels> {
+    if !radius.is_finite() {
+        return map.bounds;
+    }
     crate::paint::around(map.bounds.center(), radius + 1.0).intersect(&map.bounds)
 }
 

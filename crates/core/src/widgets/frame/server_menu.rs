@@ -26,7 +26,7 @@ pub enum ServerState {
 }
 
 impl ServerState {
-    fn look(&self, cx: &App) -> StatusLook {
+    pub(super) fn look(&self, cx: &App) -> StatusLook {
         match self {
             Self::Up => StatusLook::new(word(cx, "serverMenu.up"), StatusColor::Succeeded),
             Self::Down => StatusLook::new(word(cx, "serverMenu.down"), StatusColor::Failed),
@@ -35,7 +35,7 @@ impl ServerState {
         }
     }
 
-    fn well(look: &StatusLook) -> bool {
+    pub(super) fn well(look: &StatusLook) -> bool {
         matches!(look.color, StatusColor::Good | StatusColor::Succeeded)
     }
 
@@ -94,6 +94,7 @@ pub struct ServerMenu {
     recheck: Option<Change<ServerState>>,
     press: Option<Click>,
     default_open: bool,
+    words: Option<(SharedString, SharedString)>,
 }
 
 impl ServerMenu {
@@ -115,7 +116,15 @@ impl ServerMenu {
             recheck: None,
             press: None,
             default_open: false,
+            words: None,
         }
+    }
+
+    /// What it is called where it is not a server, such as Runner, and what its state is then:
+    /// Running, Stopped.
+    pub fn words(mut self, label: impl Into<SharedString>, state: impl Into<SharedString>) -> Self {
+        self.words = Some((label.into(), state.into()));
+        self
     }
 
     pub fn version(mut self, version: impl Into<SharedString>) -> Self {
@@ -186,7 +195,11 @@ impl ServerMenu {
 
 impl RenderOnce for ServerMenu {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let look = self.state.look(cx);
+        let mut look = self.state.look(cx);
+        let mut label = word(cx, "serverMenu.label");
+        if let Some((called, state)) = self.words {
+            (label, look.label) = (called, state);
+        }
         let checking = matches!(self.state, ServerState::Checking);
         let state = self.state.clone();
         let asks = self.recheck.filter(|_| !checking).map(|ask| -> Act {
@@ -198,6 +211,7 @@ impl RenderOnce for ServerMenu {
         if let Some(press) = self.press {
             let open = None;
             return part.child(Face {
+                label,
                 said,
                 look,
                 open,
@@ -244,6 +258,7 @@ impl RenderOnce for ServerMenu {
             .min_width(px(288.0))
             .default_open(self.default_open)
             .trigger(move |handle, _, cx| Face {
+                label,
                 said,
                 look,
                 open: Some(handle.is_open(cx)),
@@ -256,6 +271,7 @@ impl RenderOnce for ServerMenu {
 
 #[derive(IntoElement)]
 struct Face {
+    label: SharedString,
     said: Said,
     look: StatusLook,
     /// The menu's; a face with no menu has no chevron.
@@ -267,6 +283,7 @@ struct Face {
 impl RenderOnce for Face {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self {
+            label,
             said,
             look,
             open,
@@ -277,12 +294,7 @@ impl RenderOnce for Face {
         let paint = |state: &str| t.paint(&format!("button.ghost.{state}.container"));
         let wrong = !ServerState::well(&look) && !look.live;
         let version = said.version.as_ref().map(|v| format!(" {v}")).unwrap_or_default();
-        let name = format!(
-            "{}: {}{version}, {}",
-            word(cx, "serverMenu.label"),
-            said.name,
-            look.label
-        );
+        let name = format!("{label}: {}{version}, {}", said.name, look.label);
         let (face, focus) = pressable("face", name, window, cx);
 
         let asked = window.use_keyed_state("asked", cx, |_, _| false);

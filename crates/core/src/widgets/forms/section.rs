@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use crate::{
-    PaintExt, TextExt, TextRole, Tokens, code_width, col, icons, row, scroll_area, text_width, tokens, tracked,
+    PaintExt, TextExt, TextRole, Tokens, code_width, col, icons, probe, row, scroll_area, text_width, tokens, tracked,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -266,7 +266,8 @@ impl RenderOnce for Section {
             .aria_label(self.title.clone())
             .relative()
             .w_full()
-            .min_w_0();
+            .min_w_0()
+            .child(probe(format!("{} section", self.title)));
 
         if self.flat {
             let rule = t.paint("section.base.toneCritical.flatHead").rule;

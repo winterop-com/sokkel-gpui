@@ -3,7 +3,7 @@
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*};
 
 use super::pieces::progress_bar;
 use crate::clock::clock_until;
@@ -149,16 +149,24 @@ impl RenderOnce for Countdown {
                 .id(self.id)
                 .w_full()
                 .min_w_0()
-                .gap(px(6.0))
+                .gap(t.px(6.0))
                 .child(
                     row()
                         .min_w_0()
                         .justify_between()
-                        .gap(px(12.0))
+                        .gap(t.px(12.0))
                         .children(label)
                         .child(time),
                 )
-                .child(progress_bar("bar", share, name, said, paint("track"), paint("fill"))),
+                .child(progress_bar(
+                    "bar",
+                    share,
+                    t.px(4.0),
+                    name,
+                    said,
+                    paint("track"),
+                    paint("fill"),
+                )),
             CountdownShape::Ring => {
                 let (track, fill) = (paint("track").ground, paint("fill").ground);
                 row()
@@ -170,10 +178,10 @@ impl RenderOnce for Countdown {
                     .aria_min_numeric_value(0.0)
                     .aria_max_numeric_value(100.0)
                     .min_w_0()
-                    .gap(px(8.0))
+                    .gap(t.px(8.0))
                     .child(progress_ring_in(
                         share,
-                        px(16.0),
+                        t.px(16.0),
                         track.unwrap_or_default(),
                         fill.unwrap_or_default(),
                     ))

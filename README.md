@@ -56,17 +56,22 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 - [control](examples/control): a control site's many feeds on one map and one status wall
 - [cut](examples/cut): a video editor with a bin, a preview and a timeline of many tracks
 - [dashboard](examples/dashboard): live dashboards to arrange
+- [dataviz](examples/dataviz): datasets imported and edited, charts built from them, boards and charts shared as links
 - [departures](examples/departures): a station's departure board, and the screen on its wall
+- [dhis2](examples/dhis2): indicators, validation rules and program rules checked against a DHIS2 version and run on made-up data
+- [fhir](examples/fhir): a FHIR server's resources, FHIRPath, CQL libraries and search
 - [flights](examples/flights): aircraft on a map, followed and played back
 - [harbor](examples/harbor): a harbor watch over simulated vessels and aircraft
 - [mail](examples/mail): a mailbox
 - [metrics](examples/metrics): live dashboards of time series, a panel editor and alerts
+- [models](examples/models): a local model runner: a library, pulls, a streaming chat and a comparison, all simulated
 - [music](examples/music): a music library and its player, silent for now
 - [network](examples/network): a machine's connections, on a map and over time
 - [notes](examples/notes): a vault of linked notes
 - [podcast](examples/podcast): podcasts and their player, silent for now
 - [records](examples/records): survey records and their forms
 - [runs](examples/runs): a console for jobs
+- [scene-editor](examples/scene-editor): a 3D scene, moved by hand and played by small scripts
 - [status](examples/status): a live board of services, and the page the public sees
 - [studio](examples/studio): a workspace of pipelines, schemas and queries
 - [tasks](examples/tasks): lists of tasks

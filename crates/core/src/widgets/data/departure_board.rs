@@ -256,7 +256,7 @@ impl DepartureBoard {
 
 /// How many of the rows fit `room`, leaving `last` for the line that counts the rest when some are
 /// left out.
-fn rows_that_fit(heights: &[f32], room: f32, last: f32, more: usize) -> usize {
+pub(super) fn rows_that_fit(heights: &[f32], room: f32, last: f32, more: usize) -> usize {
     let fits = |room: f32| {
         let mut used = 0.0;
         heights

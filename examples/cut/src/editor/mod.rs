@@ -360,7 +360,15 @@ fn to_end(app: &mut Cut, cx: &mut Context<Cut>) {
 }
 
 fn keys(hand: &Hand) -> Vec<Shortcut> {
-    let bound = KEYS.map(|(keys, label, group, act)| Shortcut::new(keys, hand.act(act)).label(label).group(group));
+    let bound = KEYS.map(|(keys, label, group, act)| {
+        let key = Shortcut::new(keys, hand.act(act)).label(label).group(group);
+        // a step goes on while its key is held
+        if keys.ends_with("left") || keys.ends_with("right") {
+            key.repeats()
+        } else {
+            key
+        }
+    });
     // a Mac's delete key
     let back = hand.act(|app, _, cx| app.remove(app.prefs.ripple_by_default, cx));
     bound.into_iter().chain([Shortcut::new("backspace", back)]).collect()

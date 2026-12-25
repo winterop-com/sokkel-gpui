@@ -1,0 +1,35 @@
+[package]
+name = "dhis2"
+description = "The DHIS2 workbench example: indicators, validation rules and program rules checked and run against a simulated server, as a native app."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.bundle]
+name = "DHIS2 Workbench"
+
+[dependencies]
+sokkel-gpui.workspace = true
+sokkel-gpui-charts.workspace = true
+sokkel-gpui-dhis2.workspace = true
+tidevann-shared.workspace = true
+gpui.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+sokkel-gpui-testkit.workspace = true
+tidevann-shared = { workspace = true, features = ["shots"] }
+# the web's numbers read back to the last bit
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[[test]]
+name = "snapshots"
+harness = false
+
+[[test]]
+name = "window"
+harness = false

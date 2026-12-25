@@ -43,5 +43,4 @@ of them kept, and the levels of the four sounds are measured once.
 | Export | Download, in the note at the end, asks the system's dialog for the place. | A window has no downloads. |
 | Export | There is no word for a browser without an encoder. | The movie can always be written. |
 | Inspector | The volume of a clip on a locked track is shown as shut. | The web lets it be moved and drops the change. |
-| Keys | A key held down does its work again and again, so Space held plays and pauses in turn. | gpui does not tell a listener of a window's keys that one is held. |
 | Settings | The section on the look and the question before a reset are the ones every example has. | One section serves every example. |

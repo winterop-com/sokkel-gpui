@@ -184,6 +184,7 @@ impl RenderOnce for SearchField {
                 let own = focus((id.clone(), "reason"), window, cx);
                 let field = field.track_focus(&own.handle.tab_stop(true));
                 Tooltip::new(reason)
+                    .tap()
                     .on((id, "why"), own.visible, field, window, cx)
                     .into_any_element()
             }

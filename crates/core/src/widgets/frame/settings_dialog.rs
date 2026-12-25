@@ -15,7 +15,7 @@ use super::{SearchField, SettingLayout, SettingRow, pressable};
 use crate::widgets::dialog::{Close, DialogState, backdrop, closing, on_top};
 use crate::{
     Button, ConfirmDialog, DialogClose, DialogConfirm, Icon, IconButton, InputState, Layer, Outline, PaintExt, TextExt,
-    TextRole, Tokens, col, icons, over_window, phrase, prose, ring, row, scroll_area, spoken, tokens, word,
+    TextRole, Tokens, col, icons, over_window, phrase, probe, prose, ring, row, scroll_area, spoken, tokens, word,
 };
 
 /// One setting: its words, which the search reads, and its control.
@@ -446,9 +446,10 @@ impl SettingsDialog {
         let sheet = col()
             .id("box")
             .role(Role::Dialog)
-            .aria_label(title)
+            .aria_label(title.clone())
             .relative()
             .occlude()
+            .child(probe(format!("{title} dialog")))
             .text_role(&t, TextRole::Body)
             .paint(paint("rest", "box"))
             .map(|b| match t.phone {

@@ -29,6 +29,7 @@ pub struct DockPanel {
     title: SharedString,
     icon: Option<Icon>,
     content: Option<AnyElement>,
+    fill: bool,
     actions: Vec<AnyElement>,
 }
 
@@ -39,6 +40,7 @@ impl DockPanel {
             title: title.into(),
             icon: None,
             content: None,
+            fill: false,
             actions: Vec::new(),
         }
     }
@@ -51,6 +53,13 @@ impl DockPanel {
 
     pub fn content(mut self, content: impl IntoElement) -> Self {
         self.content = Some(content.into_any_element());
+        self
+    }
+
+    /// The content is as tall as the pane and no taller, for one that scrolls by itself, such as a
+    /// log or a chat over its composer.
+    pub fn fill(mut self) -> Self {
+        self.fill = true;
         self
     }
 
@@ -769,7 +778,15 @@ impl Dock {
                 let panel = panels.iter_mut().find(|panel| *panel.id == **id)?;
                 let mut tab = PaneTab::new(panel.id.clone(), panel.title.clone()).icon(panel.icon);
                 if Some(id) == shown.as_ref() {
-                    tab = tab.content(col().flex_1().children(panel.content.take()));
+                    let content = panel.content.take();
+                    tab = tab.content(match panel.fill {
+                        // out of the flow, so that its own height does not make the pane scroll
+                        true => col()
+                            .relative()
+                            .flex_1()
+                            .child(col().absolute().inset_0().children(content)),
+                        false => col().flex_1().children(content),
+                    });
                     tab = panel.actions.drain(..).fold(tab, |tab, action| tab.action(action));
                 }
                 Some(tab)

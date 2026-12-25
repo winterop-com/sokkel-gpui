@@ -3,6 +3,7 @@ use std::time::Duration;
 use gpui::{SharedString, Task, div, point, prelude::*, px};
 use sokkel_gpui::{
     Day, DocumentTab, DocumentTabs, Item, MiniMonth, Search, SearchGroup, SearchHit, SearchResult, SplitPane,
+    WindowedPane,
 };
 
 use crate::{
@@ -19,6 +20,10 @@ pub const TESTS: &[Test] = &[
     ("the arrows turn a small month", month_keys),
     ("a split's rule shares the room", split_shares),
     ("an item's own control does not open it", item_action),
+    (
+        "a pane's window takes the whole screen and gives it back",
+        pane_fullscreen,
+    ),
 ];
 
 type Log = Vec<String>;
@@ -170,4 +175,21 @@ fn item_action() {
     play.stage.click("Link");
     play.stage.click("Harbor plan");
     assert_eq!(play.held(), ["link", "open"]);
+}
+
+fn pane_fullscreen() {
+    let mut play = Play::new((700.0, 500.0), true, |open, _, cx| {
+        WindowedPane::new("board", "Harbor board", |_, _, _| "Three charts")
+            .own_button()
+            .fullscreen()
+            .close_label("Stop presenting")
+            .away_words("Presented full screen.")
+            .open(*open)
+            .on_open_change(put(cx, |held: &mut bool, open: &bool| *held = *open))
+            .into_any_element()
+    });
+    assert!(play.stage.update(|window, _| window.is_fullscreen()));
+    play.stage.click("Stop presenting");
+    assert!(!play.held());
+    assert!(!play.stage.update(|window, _| window.is_fullscreen()));
 }

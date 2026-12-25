@@ -21,7 +21,7 @@ fn shots() -> Vec<Shot<Dashboards>> {
     let site: Act<Dashboards> = |stage, app| {
         later(stage, app);
         // Dublin, which is slow by then
-        stage.press_at(point(px(549.0), px(451.0)), 1);
+        stage.press_at(point(px(550.0), px(418.0)), 1);
     };
     let edit: Act<Dashboards> = |stage, _| stage.click("Edit");
     let configure: Act<Dashboards> = |stage, _| {

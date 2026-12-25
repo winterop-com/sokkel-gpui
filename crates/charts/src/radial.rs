@@ -6,7 +6,7 @@
 use gpui::{Hsla, transparent_black};
 
 use crate::axis::nice_ceil;
-use crate::data::{Row, Series, aggregate, aggregate_at, distinct, label_of, number_of, share_on};
+use crate::data::{Row, Series, aggregate, aggregate_at, label_of, number_of, share_on};
 use crate::look::{ChartStep, SERIES_ORDER, axis_font, grid_color, small_font, token_color};
 use crate::pen::{Anchor, Face, Pos2, Rect, Stroke, len, pos2, vec2};
 use crate::round::{angle_of, draw_band, polar};
@@ -548,7 +548,8 @@ pub fn ring_figures(spec: &ChartSpec) -> Vec<RingFigure> {
         }
     };
     if let Some(field) = &spec.series {
-        return distinct(&spec.rows, field, spec.series_order.as_deref())
+        return spec
+            .distinct(field, spec.series_order.as_deref())
             .into_iter()
             .map(|name| {
                 let rows: Vec<&Row> = spec

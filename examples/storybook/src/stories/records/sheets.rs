@@ -3,7 +3,7 @@
 use gpui::{AnyElement, div, prelude::*, px};
 use sokkel_gpui::{
     Badge, Button, Chip, ControlSize, DescriptionList, DetailSheet, Fact, Inspector, InspectorSection, MenuItem,
-    Section, SourceSheet, col, icons, row,
+    Section, Sheet, SourceSheet, col, icons, row,
 };
 
 use crate::{Story, still};
@@ -96,11 +96,33 @@ fn source() -> Story {
     })
 }
 
+fn beside() -> Story {
+    Story::new("Sheet", "From the left", (390.0, 420.0), |_, cx| {
+        still(cx, |_, _| {
+            let fresh = Button::new("new", "New place").outline().size(ControlSize::Sm);
+            div().size_full().child(list()).child(
+                Sheet::new("sheet", "Places", |_, _| {})
+                    .left()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .px(px(16.0))
+                            .child("Harbor, Juniper and Larkspur."),
+                    )
+                    .child(row().p(px(16.0)).child(fresh)),
+            )
+        })
+    })
+    .phone()
+}
+
 pub fn stories() -> Vec<Story> {
     vec![
         inspector(),
         detail("Over a list", (820.0, 520.0)),
         detail("On a phone", (390.0, 620.0)).phone().light_only(),
         source(),
+        beside(),
     ]
 }

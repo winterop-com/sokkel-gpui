@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use gpui::{Hsla, div, linear_color_stop, linear_gradient, point, prelude::*, px};
 use sokkel_gpui::{
-    Badge, BadgeVariant, Chip, ChipTone, Fact, ItemCard, MenuItem, TaskAction, TaskCard, TaskEnd, TaskState, col,
-    icons, row, tokens,
+    Badge, BadgeVariant, Chip, ChipTone, DownloadButton, DownloadProgress, DownloadState, Fact, ItemCard, MenuItem,
+    ServerMenu, ServerState, Stat, TagChips, TaskAction, TaskCard, TaskEnd, TaskState, col, icons, row, tokens,
 };
 
 use super::NOW;
@@ -104,6 +104,33 @@ pub fn stories() -> Vec<Story> {
             let card = s.find("Larkspur, the nightly export of every table to the archive in the other building and back");
             s.move_to(card.origin + point(px(60.0), px(30.0)));
             s.advance(std::time::Duration::from_secs(1));
+        }),
+        Story::new("ItemCard", "With elements of the app's own", (700.0, 240.0), |_, cx| {
+            still(cx, |_, cx| {
+                let waits = DownloadProgress::Share(0.0);
+                let half = || div().flex_1().min_w_0();
+                let card = ItemCard::new("card", "tide-7b-instruct")
+                    .code("tidevann \u{b7} Q4_K_M")
+                    .description_element(TagChips::new("tags", ["packed", "tools", "code"]))
+                    .status(Badge::new("format", "packed").variant(BadgeVariant::Secondary).mono())
+                    .fact("Size", "4.1 GB");
+                let stat = Stat::new("state", "State", "ready")
+                    .value_element(Chip::status("chip", "up", cx))
+                    .note("for 5 h 12 min")
+                    .tile();
+                let waiting = DownloadButton::new("pull", DownloadState::Running(waits))
+                    .share_words("Queued")
+                    .on_cancel(|_, _, _| {});
+                let server = ServerMenu::new("runner", "Local runner", ServerState::Down).words("Runner", "Stopped");
+                row().items_start().w_full().gap(px(16.0)).child(half().child(card)).child(
+                    half().child(
+                        col()
+                            .gap(px(12.0))
+                            .child(stat)
+                            .child(row().gap(px(12.0)).child(waiting).child(server)),
+                    ),
+                )
+            })
         }),
         Story::new("TaskCard", "States", (820.0, 440.0), |_, cx| {
             still(cx, |window, cx| {

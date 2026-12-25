@@ -18,7 +18,7 @@ const PICTURE: &str = concat!(
     "/src/stories/chat/fixtures/pier-at-dusk.svg"
 );
 
-fn pier() -> Arc<Image> {
+pub(super) fn pier() -> Arc<Image> {
     Arc::new(Image::from_bytes(ImageFormat::Svg, PIER.as_bytes().to_vec()))
 }
 
@@ -52,7 +52,7 @@ fn model(id: &'static str) -> impl IntoElement {
 }
 
 /// A stand-in for the app's own player.
-fn player(id: &'static str) -> impl IntoElement {
+pub(super) fn player(id: &'static str) -> impl IntoElement {
     row()
         .gap(px(8.0))
         .child(

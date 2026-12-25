@@ -2,15 +2,18 @@
 
 use std::sync::Arc;
 
-use gpui::{AnyElement, App, Entity, Image, ImageFormat, Pixels, SharedString, Window, prelude::*, px};
+use gpui::{AnyElement, App, Entity, Image, ImageFormat, Pixels, SharedString, Window, point, prelude::*, px};
 use sokkel_gpui::mentions::MentionPerson;
 use sokkel_gpui::{
     Button, ChannelEntry, ChannelHeader, ChannelList, ChannelPlace, ChannelSection, ChatDay, ChatEdit, ChatFile,
     ChatMessage, ChatNewDivider, ChatPerson, ChatThread, ComposerState, ControlSize, Conversation, ConversationStart,
-    IconButton, MarkdownView, MenuItem, MessageComposer, Moved, Presence, ProfileRow, PromptDialog, Reaction,
+    DragData, IconButton, MarkdownView, MenuItem, MessageComposer, Moved, Presence, ProfileRow, PromptDialog, Reaction,
     ThreadView, col, icons, row,
 };
 
+use sokkel_gpui_media::{VideoPicture, VideoPlayer};
+
+use super::composers::{pier, player};
 use crate::{Story, page, still};
 
 const BRIDGE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
@@ -214,12 +217,44 @@ fn thread(_: &mut Window, cx: &mut App) -> gpui::AnyView {
     })
 }
 
+/// Files that play in the message, and ones that can be carried off.
+fn played(_: &mut Window, cx: &mut App) -> gpui::AnyView {
+    still(cx, |_, _| {
+        let files = [
+            ChatFile::new("note", "standup-note.m4a").audio(|_, _| player("note")),
+            ChatFile::new("walk", "pier-walk.mp4").video(|_, _| {
+                VideoPlayer::new("video", VideoPicture::new("frame", pier()))
+                    .title("pier-walk.mp4")
+                    .position(4.0, 19.0)
+                    .on_change(|_, _, _| {})
+            }),
+            ChatFile::new("dusk", "pier-at-dusk.svg")
+                .picture(Some(pier().into()))
+                .drag(DragData::new("file", "dusk", "pier-at-dusk.svg")),
+            ChatFile::new("rows", "failed-rows.csv")
+                .detail("CSV, 37 lines")
+                .drag(DragData::new("file", "rows", "failed-rows.csv")),
+        ];
+        let text = "The walk along the pier, with what I said of it.";
+        wide(
+            px(640.0),
+            [said("walk", "margaret", "08:30", text).files(files).into_any_element()],
+        )
+    })
+}
+
 fn wide(width: Pixels, children: impl IntoIterator<Item = AnyElement>) -> gpui::Div {
     page().child(col().w(width).gap(px(16.0)).children(children))
 }
 
 pub fn stories() -> Vec<Story> {
     vec![
+        Story::new("Chat message", "Files", (690.0, 700.0), played)
+            .act("grip", |s| s.hover("Open the image full screen: pier-at-dusk.svg"))
+            .act("lifted", |s| {
+                let from = s.find("Drag failed-rows.csv").center();
+                s.drag_and_hold(from, from + point(px(120.0), px(-60.0)));
+            }),
         Story::new("Channel list", "List", (320.0, 560.0), listed)
             .act("channels", |s| s.click("Show or hide Channels"))
             .act("found", |s| {
@@ -272,5 +307,16 @@ pub fn stories() -> Vec<Story> {
         })
         .light_only()
         .act("refused", |s| s.type_text("two words")),
+        Story::new("Prompt dialog", "Secret", (640.0, 400.0), |_, cx| {
+            still(cx, |_, _| {
+                PromptDialog::new("prompt", "Sign in to harbor", "Token")
+                    .description("The worker asks for it once.")
+                    .help("From the harbor's own settings.")
+                    .secret()
+                    .submit_label("Sign in")
+            })
+        })
+        .light_only()
+        .act("typed", |s| s.type_text("larkspur")),
     ]
 }

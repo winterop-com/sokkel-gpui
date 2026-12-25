@@ -466,13 +466,13 @@ impl Tiles {
         let of = if round {
             *map
         } else {
-            Projection::new(map.camera, map.bounds.dilate(reach))
+            map.in_box(map.bounds.dilate(reach))
         };
         let laid = self.laid(basemap, map, most);
         let (view, basemap, come) = (*map, basemap.clone(), self.come);
         let drawn = cx.background_executor().spawn(async move {
             let every = if coarse { COARSE } else { 1.0 };
-            Arc::new(if round {
+            Arc::new(if round || of.leans() {
                 rounded(&of, &laid, every)
             } else {
                 turned(&of, &laid, every)
@@ -518,8 +518,8 @@ impl Tiles {
 }
 
 /// Whether pictures can be laid under a view as they are: gpui draws them upright and flat.
-fn is_plain(map: &Projection) -> bool {
-    map.camera.bearing == 0.0 && map.roundness() == 0.0
+pub(crate) fn is_plain(map: &Projection) -> bool {
+    map.camera.bearing == 0.0 && map.roundness() == 0.0 && !map.leans()
 }
 
 /// The tiles in view, the nearest to its middle first.
@@ -567,7 +567,7 @@ fn wanted(map: &Projection, most: u8) -> Vec<(TileId, f64)> {
 
 /// A tile with its outermost pixels said twice. gpui samples past a picture's edge into whatever
 /// lies beside it in the atlas, which would show as lines between the tiles.
-fn edged(tile: &RgbaImage) -> RgbaImage {
+pub(crate) fn edged(tile: &RgbaImage) -> RgbaImage {
     let (width, height) = tile.dimensions();
     RgbaImage::from_fn(width + 2, height + 2, |x, y| {
         *tile.get_pixel(x.saturating_sub(1).min(width - 1), y.saturating_sub(1).min(height - 1))
@@ -641,12 +641,13 @@ fn turned(map: &Projection, laid: &[Laid], every: f32) -> RenderImage {
     RenderImage::new(smallvec::smallvec![Frame::new(image)])
 }
 
-/// The tiles as a globe shows them, sampled once for each `every` points of the map, clear round it.
+/// The tiles as a globe or a map that leans shows them, sampled once for each `every` points of the
+/// map; clear round a globe.
 fn rounded(map: &Projection, laid: &[Laid], every: f32) -> RenderImage {
     let samples = |side: Pixels| (side.as_f32() / every).ceil().max(1.0) as u32;
     let (width, height) = (samples(map.bounds.size.width), samples(map.bounds.size.height));
     let mut out = RgbaImage::new(width, height);
-    let radius = map.globe().unwrap_or(f32::MAX);
+    let radius = map.globe().unwrap_or(f32::INFINITY);
     let (middle, origin) = (map.bounds.center(), map.bounds.origin);
     // the tile over each spot of their depth, the last laid on top
     let across = laid

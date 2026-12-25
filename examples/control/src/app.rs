@@ -58,6 +58,10 @@ impl Demo for Control {
     const THEMES: &'static [&'static str] = &["tidevann", "darkroom", "steel", "paper"];
     type Kept = Kept;
 
+    fn title() -> String {
+        "Control site".to_owned()
+    }
+
     /// The states the site's chips and dots say: how a source stands, and how grave an incident is.
     fn init(cx: &mut App) {
         let looks = [

@@ -3,11 +3,15 @@
 
 use std::rc::Rc;
 
-use gpui::{App, ClickEvent, ElementId, Hsla, Role, SharedString, Window, prelude::*, px};
+use gpui::{App, ClickEvent, ElementId, Hsla, Role, SharedString, Window, prelude::*};
 
 use super::button::Click;
-use super::chat::rich_text::{Face, RichLink, RichText};
+use super::chat::rich_text::{Aside, Face, RichLink, RichText};
 use crate::{TextSpec, Tokens, icons, open_link, row, tokens, word};
+
+/// The mark of a link that leads out of the app, and the room before it.
+const MARK: f32 = 12.0;
+const BEFORE_MARK: f32 = 2.0;
 
 /// How a link sits among what is around it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -89,26 +93,19 @@ impl TextLink {
 }
 
 impl RenderOnce for TextLink {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let ink = self.variant.ink(window.text_style().color, &tokens(window, cx));
-        let name = match self.external {
-            true => format!("{} ({})", self.words, word(cx, "textLink.newTab")).into(),
-            false => self.words.clone(),
-        };
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let link = Piece::Link {
             words: self.words,
-            name,
             variant: self.variant,
             code: self.code,
+            external: self.external,
             click: self.click,
         };
         let text = LinkedText {
             id: self.id,
             pieces: vec![link],
         };
-        row().min_w_0().gap(px(2.0)).child(text).when(self.external, |el| {
-            el.child(icons::ARROW_UP_RIGHT.size(px(12.0)).ink(ink))
-        })
+        row().min_w_0().child(text)
     }
 }
 
@@ -119,9 +116,9 @@ enum Piece {
     },
     Link {
         words: SharedString,
-        name: SharedString,
         variant: TextLinkVariant,
         code: bool,
+        external: bool,
         click: Option<Click>,
     },
 }
@@ -174,13 +171,31 @@ impl LinkedText {
         words: impl Into<SharedString>,
         click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        let words = words.into();
         self.pieces.push(Piece::Link {
-            name: words.clone(),
-            words,
+            words: words.into(),
             variant,
             code: false,
+            external: false,
             click: Some(Rc::new(click)),
+        });
+        self
+    }
+
+    /// A link that leads out of the app, with a mark after its words, and follows the address as
+    /// [`open_link`] does.
+    pub fn external(
+        mut self,
+        variant: TextLinkVariant,
+        words: impl Into<SharedString>,
+        href: impl Into<SharedString>,
+    ) -> Self {
+        let href = href.into();
+        self.pieces.push(Piece::Link {
+            words: words.into(),
+            variant,
+            code: false,
+            external: true,
+            click: Some(Rc::new(move |_, window, cx| open_link(&href, window, cx))),
         });
         self
     }
@@ -210,21 +225,31 @@ impl RenderOnce for LinkedText {
                 }
                 Piece::Link {
                     words,
-                    name,
                     variant,
                     code,
+                    external,
                     click,
                 } => {
                     let family = if code { t.mono(400.0) } else { style.font_family.clone() };
                     let ink = variant.ink(style.color, &t);
                     let inline = variant == TextLinkVariant::Inline;
-                    let range = text.push(
+                    let mut range = text.push(
                         &words,
                         &Face {
                             underline: inline.then(|| t.color("muted-foreground")),
                             ..Face::new(family, ink)
                         },
                     );
+                    let name = match external {
+                        true => format!("{words} ({})", word(cx, "textLink.newTab")).into(),
+                        false => words,
+                    };
+                    if external {
+                        let mark = Aside::Mark(icons::ARROW_UP_RIGHT, MARK, ink);
+                        let room = BEFORE_MARK + MARK;
+                        let mark = text.push_aside(mark, room, String::new(), &style.font_family);
+                        range.end = mark.end;
+                    }
                     text.link(RichLink {
                         range,
                         name,

@@ -14,6 +14,7 @@ pub struct TimelineEvent {
     content: Option<AnyElement>,
     tone: SharedString,
     icon: Option<Icon>,
+    turning: bool,
 }
 
 impl TimelineEvent {
@@ -26,6 +27,7 @@ impl TimelineEvent {
             content: None,
             tone: "neutral".into(),
             icon: None,
+            turning: false,
         }
     }
 
@@ -58,6 +60,12 @@ impl TimelineEvent {
         self.icon = icon.into();
         self
     }
+
+    /// The icon turns while the event is under way.
+    pub fn turning(mut self, turning: bool) -> Self {
+        self.turning = turning;
+        self
+    }
 }
 
 #[derive(IntoElement)]
@@ -86,10 +94,13 @@ impl RenderOnce for Timeline {
             let look = status_look(&event.tone, cx);
             let ink = look.color.color(&t);
             let mark = match event.icon {
-                Some(icon) => icon
-                    .size(px(16.0))
-                    .ink(if neutral { muted } else { ink })
-                    .into_any_element(),
+                Some(icon) => {
+                    let icon = icon.size(px(16.0)).ink(if neutral { muted } else { ink });
+                    match event.turning {
+                        true => icon.spin("turning").into_any_element(),
+                        false => icon.into_any_element(),
+                    }
+                }
                 None if event.tone == "running" => live("live", dot(px(8.0), ink)).into_any_element(),
                 None => dot(px(8.0), ink).into_any_element(),
             };

@@ -28,7 +28,6 @@ conversation would have made the second many times the first.
 | Everywhere | No address bar: a page has an address, `library/reef-8b-q4_k_m`, but it can only be gone to from inside. | A window has none. |
 | Everywhere | The first load is not shown, and a change cannot be refused. The made-up waits of the web's backend, 150 ms before a change is told, are left out, so a load begins 150 ms sooner. | There is no backend between; a change shows at once in both. |
 | Downloads | A long name is cut before its rounding, which stays in sight. | The web cuts the two as one text, so the rounding is what goes. |
-| Chat, Compare | Python in an answer is not colored; shell, JSON, SQL, jq and YAML are. | The library reads no Python yet; the web's highlighter does. |
 | Chat | An opened "Thought" is shut again once its answer has been scrolled out of view and back. | Rows out of view are not drawn, and keep nothing of their own. |
 | Chat | A picture attached is shown from its file, and a pasted one is kept only until the app is closed. | The web writes the picture itself into its storage. |
 | Chat, a model's page | A system prompt is kept as it is typed, not once its field is left. | Nothing else shows it, and closing the window loses nothing. |

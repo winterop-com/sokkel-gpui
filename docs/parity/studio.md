@@ -19,6 +19,5 @@ cargo test -p studio         # the web's answers, and what is typed and pressed
 | Everywhere | Nothing waits for the backend: no page shows its first load, no button its spinner, and a change shows at once, the status line alone saying that it is being saved. | The web's waits are made up too, to show the parts' busy states; the storybook has those. |
 | Everywhere | No address bar: a file and a run have addresses, `file/harbor-nightly-export`, but they can only be gone to from inside. | A window has none. |
 | Changes not saved | The window asks before it closes or the app quits. | The web asks as its page is left. |
-| Editors | A place gone to, such as a problem's, is selected and scrolled just into sight. | The web puts its line in the middle. gpui-base's editor, told where to stand, no longer scrolls sideways to a place far along a line, which matters more. |
 | A pipeline | A step chosen on the graph is shown in the text beside it with the focus left on the graph, so Delete removes the step and the arrow keys move on from it. | The web puts the focus in the editor, where Delete takes away text. |
 | Reset | One question for every example, and the page is not loaded again. | A window has no page to load. |

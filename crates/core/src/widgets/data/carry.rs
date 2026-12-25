@@ -6,6 +6,7 @@
 //! with `on_drag_move` and `on_drop` hears this one too. The places have to be known beforehand
 //! though, and each says where it is with a [`drop_place`].
 
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use gpui::{
@@ -14,7 +15,7 @@ use gpui::{
     div, point, prelude::*, px,
 };
 
-use super::{DragData, DragPreview};
+use super::{DragData, DragPreview, gives_file};
 use crate::{ControlSize, IconButton, focus, icons, phrase, spoken};
 
 /// A place on the page and its name.
@@ -256,6 +257,7 @@ pub struct DragGrip {
     group: Option<SharedString>,
     ground: Option<Hsla>,
     lift: Option<Lift>,
+    file: Option<PathBuf>,
 }
 
 impl DragGrip {
@@ -271,6 +273,7 @@ impl DragGrip {
             group: None,
             ground: None,
             lift: None,
+            file: None,
         }
     }
 
@@ -306,6 +309,12 @@ impl DragGrip {
     /// `App::has_active_drag`.
     pub fn on_lift(mut self, lift: impl Fn(&DragData, &mut Window, &mut App) + 'static) -> Self {
         self.lift = Some(Rc::new(lift));
+        self
+    }
+
+    /// The file the thing is, for a program it is let go on out of the window.
+    pub(crate) fn file(mut self, path: Option<PathBuf>) -> Self {
+        self.file = path;
         self
     }
 }
@@ -397,6 +406,7 @@ impl RenderOnce for DragGrip {
                 }
                 DragPreview::new(data, offset, window, cx)
             })
+            .when_some(self.file, gives_file)
             .when_some(self.group.filter(|_| !lit), |el, group| {
                 el.opacity(0.0).group_hover(group, |el| el.opacity(1.0))
             })

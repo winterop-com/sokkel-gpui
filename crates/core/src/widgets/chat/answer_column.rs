@@ -5,7 +5,8 @@ use std::rc::Rc;
 
 use gpui::{App, ClickEvent, ElementId, SharedString, Window, div, prelude::*, px};
 
-use super::reasoning::{Reasoning, breathing};
+use super::reasoning::Reasoning;
+use super::trace::breathing;
 use super::writing::Press;
 use super::{CopyButton, MarkdownInlineCode, MarkdownView, UsageLine};
 use crate::{Chip, Icon, IconButton, PaneHeader, Problem, TextExt, TextRole, col, icons, scroll_area, tokens, word};

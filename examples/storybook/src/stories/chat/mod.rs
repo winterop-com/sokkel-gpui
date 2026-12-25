@@ -6,6 +6,7 @@ mod composers;
 mod diff_view;
 mod emoji;
 mod markdown;
+mod replies;
 mod team;
 
 use crate::Story;
@@ -20,6 +21,7 @@ pub fn stories() -> Vec<Story> {
         composers::stories(),
         team::stories(),
         answers::stories(),
+        replies::stories(),
         comments::stories(),
     ]
     .into_iter()

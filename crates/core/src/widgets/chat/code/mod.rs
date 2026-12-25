@@ -6,6 +6,8 @@ pub(crate) mod complete;
 pub(crate) mod document;
 pub(crate) mod edit;
 pub(crate) mod highlight;
+mod html;
+mod python;
 pub mod regex;
 pub(crate) mod schema;
 
@@ -28,6 +30,8 @@ pub enum CodeLanguage {
     Sql,
     Shell,
     Jinja,
+    Python,
+    Html,
     #[default]
     Text,
     /// A language of the app's own.
@@ -48,6 +52,8 @@ impl CodeLanguage {
             "sql" => Self::Sql,
             "sh" | "bash" | "shell" | "zsh" | "console" => Self::Shell,
             "jinja" | "j2" => Self::Jinja,
+            "py" | "python" => Self::Python,
+            "html" => Self::Html,
             _ => return None,
         })
     }
@@ -74,6 +80,8 @@ impl CodeLanguage {
             ("sh", _) if plain != name => Self::Shell,
             ("shellscript", _) if !application && plain != name => Self::Shell,
             ("jinja" | "jinja2", _) if !application => Self::Jinja,
+            ("python", _) if plain != name => Self::Python,
+            ("html", _) if !application && plain == name => Self::Html,
             _ => Self::Text,
         }
     }
@@ -177,6 +185,8 @@ mod tests {
             ("application/x-sh", CodeLanguage::Shell),
             ("text/x-shellscript", CodeLanguage::Shell),
             ("text/jinja2", CodeLanguage::Jinja),
+            ("text/x-python", CodeLanguage::Python),
+            ("text/html", CodeLanguage::Html),
             ("text/plain", CodeLanguage::Text),
             ("json", CodeLanguage::Text),
         ];

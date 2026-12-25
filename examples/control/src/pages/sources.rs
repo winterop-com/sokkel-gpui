@@ -5,7 +5,7 @@ use gpui::{AnyElement, App, IntoElement, SharedString, div, prelude::*, px};
 use sokkel_gpui::{
     Button, Cell, CheckItem, CheckList, CheckVerdict, Chip, Column, ControlSize, DescriptionList, Empty, Fact,
     Freshness, LinkedText, PageHeader, PaneTab, PanelSection, ShellPage, SidePanel, StackPlace, Switch, Table,
-    Timeline, TimelineEvent, col, icons, now, numbers, open_link, row, tokens,
+    TextLinkVariant, Timeline, TimelineEvent, col, icons, now, numbers, row, tokens,
 };
 use sokkel_gpui_charts::Sparkline;
 use sokkel_gpui_tracking::{CheckResult, CheckStatus, SourceMode, SourceState};
@@ -129,12 +129,12 @@ pub fn draw(app: &Control, opened: Option<&str>, hand: &Hand, cx: &App) -> Shell
 
 /// Whose data a source shows and under which license, with links to both.
 fn credited(credit: &Credit) -> LinkedText {
-    let page = credit.feed.page;
+    let plain = TextLinkVariant::Default;
     let words = LinkedText::new("data")
-        .link(credit.feed.owner, move |_, window, cx| open_link(page, window, cx))
+        .external(plain, credit.feed.owner, credit.feed.page)
         .text(", ");
     match credit.license_page {
-        Some(license) => words.link(credit.feed.license, move |_, window, cx| open_link(license, window, cx)),
+        Some(license) => words.external(plain, credit.feed.license, license),
         None => words.text(credit.feed.license),
     }
 }

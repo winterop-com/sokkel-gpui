@@ -60,6 +60,8 @@ const SELECTED: usize = 1000;
 const HOVER: Duration = Duration::from_millis(300);
 /// How long typing in the address of a schema pauses before the schema is asked for.
 const RESOLVE: Duration = Duration::from_millis(500);
+/// Over the first line and under the last.
+const PAD: Pixels = px(8.0);
 /// Between the gutter and the text.
 const AFTER_GUTTER: Pixels = px(12.0);
 const DRAFT_2020: &str = "https://json-schema.org/draft/2020-12/schema";
@@ -338,6 +340,14 @@ type Matches = (Option<(usize, edit::Query)>, Range<usize>, [Hsla; 2]);
 /// The check, whether links are held, and the marks' colors.
 type Underlines = (usize, bool, Vec<Option<Hsla>>);
 
+/// What is left to do on the way to a place gone to.
+enum Aim {
+    /// To bring its line to the middle.
+    Middle(Range<usize>),
+    /// To scroll along its line.
+    Along(Range<usize>),
+}
+
 /// A document being edited.
 pub struct CodeEditorState {
     editor: Entity<EditorState>,
@@ -367,6 +377,7 @@ pub struct CodeEditorState {
     /// Mod is held over links.
     held: bool,
     frame: Rc<Cell<Bounds<Pixels>>>,
+    aim: Option<Aim>,
     /// The text's laid-out height.
     height: Rc<Cell<Pixels>>,
     drawn: Drawn,
@@ -435,6 +446,7 @@ impl CodeEditorState {
             quieted: false,
             held: false,
             frame: Rc::default(),
+            aim: None,
             height: Rc::default(),
             drawn,
             _heard: heard,
@@ -531,8 +543,8 @@ impl CodeEditorState {
         self.editor.read(cx).selected_range()
     }
 
-    /// Selects a place in the text, brings it into sight and puts the focus there; false where there
-    /// is no such place.
+    /// Selects a place in the text, brings its line to the middle and puts the focus there; false
+    /// where there is no such place.
     pub fn reveal(&mut self, place: &MarkPlace, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let shown = self.show(place, cx);
         if shown {
@@ -549,8 +561,75 @@ impl CodeEditorState {
             find_place(place, text, &Offsets::new(text), self.checked.read.as_ref())
         };
         let Some(range) = range else { return false };
-        self.select(range, cx);
+        self.select_in_middle(range, cx);
         true
+    }
+
+    /// Selects a range and scrolls so that its first line is in the middle, as far as the text
+    /// goes.
+    fn select_in_middle(&mut self, range: Range<usize>, cx: &mut Context<Self>) {
+        self.select(range.clone(), cx);
+        self.aim = Some(match self.center(range.start, cx) {
+            true => Aim::Along(range),
+            false => Aim::Middle(range),
+        });
+    }
+
+    /// The next step to a place gone to, once the text is laid out: the editor knows how far along
+    /// its line a place stands only while the line is in sight.
+    fn take_aim(&mut self, cx: &mut Context<Self>) {
+        match self.aim.take() {
+            Some(Aim::Middle(range)) => {
+                self.aim = Some(match self.center(range.start, cx) {
+                    true => Aim::Along(range),
+                    false => Aim::Middle(range),
+                });
+            }
+            Some(Aim::Along(range)) => self.scroll_along(&range, cx),
+            None => {}
+        }
+    }
+
+    /// Scrolls the line at `at` to the middle; false while the text is not laid out.
+    fn center(&self, at: usize, cx: &mut Context<Self>) -> bool {
+        let room = self.frame.get().size.height;
+        self.editor.update(cx, |editor, cx| {
+            let Some(line) = editor.line_height().filter(|_| room > px(0.0)) else {
+                return false;
+            };
+            let row = editor.display_map().offset_to_display_row(at, false);
+            let middle = (row as f64 + 0.5) * f64::from(line);
+            let y = f64::from(room) / 2.0 - f64::from(PAD) - middle;
+            editor.set_scroll_y_f64(y.min(0.0), cx);
+            true
+        })
+    }
+
+    /// Scrolls sideways until both ends of `range` are in sight, or its start where there is no
+    /// room for both.
+    fn scroll_along(&self, range: &Range<usize>, cx: &mut Context<Self>) {
+        let first = {
+            let text = &self.reading.borrow().text;
+            text.get(..range.start)
+                .map_or(0, |before| before.rfind('\n').map_or(0, |at| at + 1))
+        };
+        self.editor.update(cx, |editor, cx| {
+            let left = |at: usize| Some(editor.range_to_bounds(&(at..at))?.left());
+            let (Some(line), Some(start)) = (left(first), left(range.start)) else {
+                return;
+            };
+            let end = left(range.end).unwrap_or(start);
+            let offset = editor.scroll_offset();
+            let (from, to) = (line - offset.x, editor.input_bounds().right() - px(10.0));
+            let mut by = px(0.0);
+            for place in [end, start] {
+                by += (to - place - by).min(px(0.0));
+                by += (from - place - by).max(px(0.0));
+            }
+            if by != px(0.0) {
+                editor.set_scroll_offset(gpui::point((offset.x + by).min(px(0.0)), offset.y), cx);
+            }
+        });
     }
 
     fn select(&mut self, range: Range<usize>, cx: &mut Context<Self>) {
@@ -1631,7 +1710,7 @@ impl RenderOnce for CodeEditor {
         let pad = if line {
             ((control - px(text.line_height)) / 2.0 - px(1.0)).max(px(0.0))
         } else {
-            px(8.0)
+            PAD
         };
         let paint = t.paint(&format!(
             "code-editor.base.{}.box",
@@ -1733,6 +1812,10 @@ impl RenderOnce for CodeEditor {
                 let (editor, state, laid) = (editor.clone(), state.clone(), laid.clone());
                 move |bounds, window, cx| {
                     frame.set(bounds);
+                    if state.read(cx).aim.is_some() {
+                        let state = state.clone();
+                        window.defer(cx, move |_, cx| state.update(cx, |state, cx| state.take_aim(cx)));
+                    }
                     let tall = laid_out(editor.read(cx));
                     if (tall - laid.get()).abs() > px(0.5) {
                         laid.set(tall);

@@ -1,14 +1,18 @@
 //! Two versions of a text as one list of lines (after sokkel-ui's `DiffView`, which has no spec).
 
 use std::collections::{BTreeSet, HashMap};
+use std::ops::Range;
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, ElementId, FontWeight, SharedString, TextRun, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, ElementId, FontWeight, Pixels, Role, SharedString, TextRun, Window, div, prelude::*, px};
 
 use super::code_block::code_frame;
+use super::page_text::{PageRow, PageTexts, Unseen};
+use super::rich_text::{Face, RichText};
 use crate::parts::pressable;
+use crate::within::within;
 use crate::{
-    RowHeights, TextExt, TextRole, Tokens, Weight, focus, icons, phrase, row, rows_in_view, scroll_state,
+    RowHeights, TextExt, TextRole, TextSpec, Tokens, Weight, focus, icons, phrase, row, rows_in_view, scroll_state,
     scrollbar_across, tokens, word,
 };
 
@@ -18,6 +22,13 @@ const MAX_PAIRS: usize = 4_000_000;
 
 /// The most characters of a line that are drawn.
 const MAX_LINE: usize = 2_000;
+
+/// The most lines drawn as one text. A selection takes a text's own blank lines with it, and leaves
+/// out a text that is all blank.
+const TOGETHER: usize = 32;
+
+/// What a tab is drawn as.
+const TAB: &str = "        ";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DiffKind {
@@ -150,15 +161,53 @@ pub fn diff_counts(lines: &[DiffLine]) -> (usize, usize) {
     (of(DiffKind::Added), of(DiffKind::Removed))
 }
 
-/// A line as it is drawn: no longer than `MAX_LINE`, its tabs as spaces.
-fn drawn(text: &str) -> SharedString {
+/// The part of a line that is drawn, and the rest of one longer than `MAX_LINE`.
+fn cut(text: &str) -> (&str, &str) {
     let text = text.trim_end_matches('\r');
-    let cut = text.char_indices().nth(MAX_LINE).map(|(at, _)| at);
-    let shown = match cut {
-        Some(at) => format!("{}\u{2026}", &text[..at]),
-        None => text.to_owned(),
-    };
-    shown.replace('\t', "        ").into()
+    let at = text.char_indices().nth(MAX_LINE).map(|(at, _)| at);
+    text.split_at(at.unwrap_or(text.len()))
+}
+
+/// A line as it is drawn, its tabs as spaces.
+fn drawn(text: &str) -> SharedString {
+    let (shown, rest) = cut(text);
+    let more = if rest.is_empty() { "" } else { "\u{2026}" };
+    (shown.replace('\t', TAB) + more).into()
+}
+
+/// What stands one under another: lines that follow each other in one text, and folds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Piece {
+    Lines(Range<usize>),
+    Fold { start: usize, count: usize },
+}
+
+/// The rows as pieces. A text ends at a `seam`, where a fold was opened, so that the texts around
+/// it, and what is selected in them, stay what they were.
+fn pieces(rows: &[DiffRow], seams: &BTreeSet<usize>) -> Vec<Piece> {
+    let mut out: Vec<Piece> = Vec::new();
+    for row in rows {
+        match (*row, out.last_mut()) {
+            (DiffRow::Line(at), Some(Piece::Lines(lines)))
+                if lines.end == at && !at.is_multiple_of(TOGETHER) && !seams.contains(&at) =>
+            {
+                lines.end += 1;
+            }
+            (DiffRow::Line(at), _) => out.push(Piece::Lines(at..at + 1)),
+            (DiffRow::Fold { start, count }, _) => out.push(Piece::Fold { start, count }),
+        }
+    }
+    out
+}
+
+/// The words of the lines in these pieces, as a selection over all of them copies them.
+fn words_of(pieces: &[Piece], lines: &[DiffLine]) -> String {
+    let shown = pieces.iter().filter_map(|piece| match piece {
+        Piece::Lines(range) => Some(&lines[range.clone()]),
+        Piece::Fold { .. } => None,
+    });
+    let words = shown.flatten().map(|line| line.text.trim_end_matches('\r'));
+    words.collect::<Vec<_>>().join("\n")
 }
 
 #[derive(Clone)]
@@ -168,6 +217,9 @@ struct Kept {
     lines: Rc<Vec<DiffLine>>,
     longest: SharedString,
     opened: BTreeSet<usize>,
+    /// Where the opened folds began and ended.
+    seams: BTreeSet<usize>,
+    texts: Rc<PageTexts>,
 }
 
 impl Kept {
@@ -181,13 +233,16 @@ impl Kept {
             lines,
             longest,
             opened: BTreeSet::new(),
+            seams: BTreeSet::new(),
+            texts: Rc::default(),
         }
     }
 }
 
 /// Two versions of a text as one list of lines, the removed ones marked `-` and the added ones `+`,
 /// with a count of each. Without a title the counts float at its top end. Unchanged lines far from
-/// a change fold into a row that opens them.
+/// a change fold into a row that opens them. The lines are selected and copied without their marks,
+/// and without what is folded.
 #[derive(IntoElement)]
 pub struct DiffView {
     id: ElementId,
@@ -257,11 +312,13 @@ impl RenderOnce for DiffView {
             }
         };
         let lines = kept.lines;
-        let rows = fold_diff(&lines, self.context, &kept.opened);
+        let rows = Rc::new(pieces(&fold_diff(&lines, self.context, &kept.opened), &kept.seams));
 
         let role = if self.small { TextRole::Xs } else { TextRole::Body };
         let spec = t.role(role);
-        let (size, height) = (px(spec.size * t.mono_scale(spec.size)), px(spec.size * 1.625));
+        let size = px(spec.size * t.mono_scale(spec.size));
+        // as a text of several lines has it, or its lines would leave the rows behind them
+        let height = window.pixel_snap(px(spec.size * 1.625));
         let pad = px(if self.small { 10.0 } else { 12.0 });
         let run = TextRun {
             len: kept.longest.len(),
@@ -294,13 +351,35 @@ impl RenderOnce for DiffView {
             });
 
         let titled = self.title.is_some();
-        let heights = RowHeights::Even(rows.len(), height);
-        let (part, ink) = (id.clone(), t.clone());
-        let body = rows_in_view(heights, move |shown, _, window, cx| {
-            let t = &ink;
-            let draw = |row: &DiffRow| match *row {
-                DiffRow::Line(at) => line_row(&lines[at], t).h(height).into_any_element(),
-                DiffRow::Fold { start, count } => {
+        let heights = RowHeights::each(rows.iter().map(|piece| match piece {
+            Piece::Lines(lines) => height * lines.len() as f32,
+            Piece::Fold { .. } => height,
+        }));
+        // what a selection starts and ends in is drawn wherever it stands
+        let ends = kept.texts.take_ends(cx).into_iter();
+        let held = |line: usize| {
+            rows.iter()
+                .position(|piece| matches!(piece, Piece::Lines(lines) if lines.contains(&line)))
+        };
+        let ends: Vec<usize> = ends.filter_map(held).collect();
+        let code = TextSpec {
+            size: size.into(),
+            line_height: height.into(),
+            ..spec
+        };
+        let draw: Rc<dyn Fn(usize, &mut Window, &mut App) -> AnyElement> = {
+            let (part, t, texts) = (id.clone(), t.clone(), kept.texts.clone());
+            let (rows, lines) = (rows.clone(), lines.clone());
+            Rc::new(move |at, window, cx| match rows[at].clone() {
+                Piece::Lines(range) => {
+                    let page = PageRow {
+                        row: range.start,
+                        texts: texts.clone(),
+                    };
+                    let id = ElementId::from((part.clone(), format!("line-{}", range.start)));
+                    within(page, lines_text(id, &lines[range], code, height, &t)).into_any_element()
+                }
+                Piece::Fold { start, count } => {
                     let state = state.clone();
                     let words = phrase(cx, "diffView.folded", &[("count", count.into())]);
                     let (face, focus) = pressable((part.clone(), start.to_string()), words.clone(), window, cx);
@@ -330,14 +409,24 @@ impl RenderOnce for DiffView {
                             state.update(cx, |kept, cx| {
                                 if let Some(kept) = kept {
                                     kept.opened.insert(start);
+                                    kept.seams.extend([start, start + count]);
                                 }
                                 cx.notify();
                             });
                         })
                         .into_any_element()
                 }
-            };
-            rows[shown].iter().map(draw).collect()
+            })
+        };
+        let (one, unseen) = (draw.clone(), ElementId::from((id.clone(), "unseen")));
+        let body = rows_in_view(heights, move |shown, _, window, cx| {
+            shown.map(|at| draw(at, window, cx)).collect()
+        })
+        .keeping(ends, move |at, window, cx| one(at, window, cx))
+        .unseen(move |left_out, _, _| {
+            let (rows, lines) = (rows.clone(), lines.clone());
+            let id = (unseen.clone(), left_out.start.to_string());
+            Unseen::new(id, move |_| words_of(&rows[left_out.clone()], &lines)).into_any_element()
         });
         let content = div()
             .id((id.clone(), "scroll"))
@@ -409,26 +498,52 @@ impl RenderOnce for DiffView {
     }
 }
 
-fn line_row(line: &DiffLine, t: &Tokens) -> gpui::Div {
-    let (mark, tone) = match line.kind {
-        DiffKind::Same => return div().pl(px(28.0)).whitespace_nowrap().child(drawn(&line.text)),
-        DiffKind::Added => ("+", "good"),
-        DiffKind::Removed => ("\u{2212}", "critical"),
-    };
+/// Lines that follow each other as one text, each on the ground of its kind and with its mark.
+fn lines_text(id: ElementId, lines: &[DiffLine], spec: TextSpec, height: Pixels, t: &Tokens) -> impl IntoElement {
+    let face = Face::new(t.mono(400.0), t.color("foreground"));
+    let mut text = RichText::new(id, spec).role(Role::Code).no_wrap();
+    for (nth, line) in lines.iter().enumerate() {
+        if nth > 0 {
+            text.push("\n", &face);
+        }
+        let (shown, rest) = cut(&line.text);
+        for (nth, words) in shown.split('\t').enumerate() {
+            if nth > 0 {
+                text.push_for(TAB, "\t".into(), &face);
+            }
+            text.push(words, &face);
+        }
+        if !rest.is_empty() {
+            text.push_for("\u{2026}", rest.to_owned(), &face);
+        }
+    }
+    if text.is_empty() {
+        text.push_room(&face.family);
+    }
+    let grounds = lines.iter().enumerate().filter_map(|(nth, line)| {
+        let (mark, tone) = match line.kind {
+            DiffKind::Same => return None,
+            DiffKind::Added => ("+", "good"),
+            DiffKind::Removed => ("\u{2212}", "critical"),
+        };
+        let ground = div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .top(height * nth as f32)
+            .h(height)
+            .pl(px(12.0))
+            .bg(t.color_at(tone, 0.12))
+            .text_color(t.color(tone))
+            .child(mark);
+        Some(ground)
+    });
     div()
         .relative()
+        .h(height * lines.len() as f32)
         .pl(px(28.0))
-        .whitespace_nowrap()
-        .bg(t.color_at(tone, 0.12))
-        .child(
-            div()
-                .absolute()
-                .left(px(12.0))
-                .top_0()
-                .text_color(t.color(tone))
-                .child(mark),
-        )
-        .child(drawn(&line.text))
+        .children(grounds)
+        .child(text)
 }
 
 #[cfg(test)]
@@ -454,6 +569,34 @@ mod tests {
         assert_eq!(marked("one\n", ""), ["-one"]);
         assert_eq!(marked("", ""), [""; 0]);
         assert_eq!(marked("a\nb\na\nb", "b\na\nb\na"), ["-a", " b", " a", " b", "+a"]);
+    }
+
+    #[test]
+    fn lines_stand_in_texts_between_folds_and_seams() {
+        let before: String = (0..100).map(|n| format!("{n}\n")).collect();
+        let lines = diff_lines(&before, &before.replace("\n50\n", "\n\n"));
+        let shut = pieces(&fold_diff(&lines, 3, &BTreeSet::new()), &BTreeSet::new());
+        let (top, end) = (
+            Piece::Fold { start: 0, count: 47 },
+            Piece::Fold { start: 55, count: 46 },
+        );
+        assert_eq!(shut, [top, Piece::Lines(47..55), end.clone()]);
+        assert_eq!(words_of(&shut, &lines), "47\n48\n49\n50\n\n51\n52\n53");
+        // the text by an opened fold is the one it was
+        let (opened, seams) = (BTreeSet::from([0]), BTreeSet::from([0, 47]));
+        let open = pieces(&fold_diff(&lines, 3, &opened), &seams);
+        assert_eq!(
+            open,
+            [Piece::Lines(0..32), Piece::Lines(32..47), Piece::Lines(47..55), end]
+        );
+    }
+
+    #[test]
+    fn a_long_line_is_cut_where_it_is_drawn() {
+        let long = "\u{e9}".repeat(MAX_LINE + 5) + "\r";
+        assert_eq!(drawn(&long).chars().count(), MAX_LINE + 1);
+        assert_eq!(cut(&long).1.chars().count(), 5);
+        assert_eq!((cut("a\tb\r"), &*drawn("a\tb")), (("a\tb", ""), "a        b"));
     }
 
     #[test]

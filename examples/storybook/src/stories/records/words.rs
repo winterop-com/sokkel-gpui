@@ -44,7 +44,13 @@ fn links() -> Story {
                                 "the cold store and its spare parts",
                                 |_, _, _| {},
                             )
-                            .text(" again. ")
+                            .text(" again, as ")
+                            .external(
+                                TextLinkVariant::Inline,
+                                "the guide to monthly counts",
+                                "https://records.example.org/guide",
+                            )
+                            .text(" says. ")
                             .muted("Two days left."),
                     ),
                 )

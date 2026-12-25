@@ -22,7 +22,7 @@ use gpui::{
 
 use self::inline::{Reading, Run, RunLink};
 use self::outline::{Goal, Outline, Piece, note_path, sentences};
-use self::page::Page;
+use self::page::{Headings, Page};
 use self::parse::{Block, Callout, CalloutHead, ColumnAlign, Lines, ListItem, Source, UniqueIds};
 use self::table::Table;
 use super::code::CodeLanguage;
@@ -164,6 +164,7 @@ pub struct MarkdownView {
     reveal: Option<SharedString>,
     scroll: Option<ScrollHandle>,
     answers: Answers,
+    active: Option<(u8, Told)>,
     link_marks: bool,
     ending: Option<(SharedString, Option<SharedString>)>,
     ink: &'static str,
@@ -199,6 +200,7 @@ impl MarkdownView {
             reveal: None,
             scroll: None,
             answers: Answers::default(),
+            active: None,
             link_marks: false,
             ending: None,
             ink: "foreground",
@@ -354,6 +356,18 @@ impl MarkdownView {
         self
     }
 
+    /// Hears the id of the heading a reader is in, of those down to `level`, at first and each time
+    /// it is another as the area around scrolls: the last that has come within 96 pixels of its top,
+    /// or the first. For the entry a [`crate::TableOfContents`] marks as `active`.
+    pub fn on_active_heading(
+        mut self,
+        level: u8,
+        active: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.active = Some((level, Rc::new(active)));
+        self
+    }
+
     /// Reads `[[links]]` between notes; `exists` says whether a note does, and one that does not
     /// is drawn faint.
     pub fn links(mut self, exists: impl Fn(&str) -> bool + 'static) -> Self {
@@ -497,8 +511,13 @@ impl RenderOnce for MarkdownView {
                 .role(Role::Label)
                 .into_any_element();
         }
+        let active = draw.tells_active(cx);
         if draw.is_long() {
-            return draw.in_view(window, cx).into_any_element();
+            let text = draw.in_view(window, cx);
+            return match active {
+                Some(active) => col().min_w_0().w_full().child(text).child(active).into_any_element(),
+                None => text.into_any_element(),
+            };
         }
         let measure = draw.md.measure.then(|| draw.measure(window)).flatten();
         let mut out = col().min_w_0().w_full();
@@ -511,7 +530,7 @@ impl RenderOnce for MarkdownView {
         for at in 0..draw.read.outline.notes.len() {
             out = out.child(draw.note(at, window, cx));
         }
-        out.into_any_element()
+        out.children(active).into_any_element()
     }
 }
 
@@ -570,6 +589,7 @@ impl MarkdownView {
             marked: page.read(cx).marked > 0,
             folds: page.read(cx).folds.clone(),
             page,
+            headings: self.active.is_some().then(Rc::default),
             goal,
             row: 0,
             count: 0,
@@ -693,6 +713,7 @@ struct Draw {
     body: TextSpec,
     relaxed: f32,
     page: Entity<Page>,
+    headings: Option<Rc<Headings>>,
     /// The place to bring into view.
     goal: Option<Goal>,
     marked: bool,
@@ -1083,6 +1104,7 @@ impl Draw {
         let id = self.read.outline.heading(&self.path).unwrap_or_default().to_owned();
         div()
             .relative()
+            .children(self.stands(&id))
             .children(self.spot(&Goal::Heading(id)))
             .child(heading)
             .into_any_element()
@@ -1181,8 +1203,9 @@ impl Draw {
         self.page.update(cx, |page, _| page.scroll(self.row, id))
     }
 
-    /// A formula on lines of its own, moved sideways where it is wider than the pane; its source in
-    /// the ink of a failure when it is not LaTeX, and in the text's while it still arrives.
+    /// A formula on lines of its own, selected as its source and moved sideways where it is wider
+    /// than the pane; its source in the ink of a failure when it is not LaTeX, and in the text's
+    /// while it still arrives.
     fn formula(&mut self, source: &str, arriving: bool, ink: Hsla, cx: &mut App) -> AnyElement {
         let id = self.id("formula");
         let read = (!arriving).then(|| Formula::read(source, true, self.body.size, cx));
@@ -1197,21 +1220,18 @@ impl Draw {
             words.push(source, &Face::new(self.t.mono_within(400.0, self.body.size), ink));
             return div().py(px(4.0)).child(words).into_any_element();
         };
-        let ((over, under), width) = (formula.reach(), formula.width());
-        let drawn = canvas(
-            |_, _, _| (),
-            move |bounds, _, window, _| formula.paint(bounds.origin + point(px(0.0), px(over)), ink, window),
-        );
+        let width = formula.width();
+        let plain = self.t.sans(400.0);
+        let drawn = RichText::new((id.clone(), "source"), self.body).role(Role::Math);
+        let drawn = drawn.display(formula, source.to_owned(), &plain, ink);
         let scroll = self.scroll(&id, cx);
         div()
             .id(id)
             .track_scroll(&scroll)
-            .role(Role::Math)
-            .aria_label(source.to_owned())
             .flex()
             .py(px(4.0))
             .overflow_x_scroll()
-            .child(drawn.flex_none().mx_auto().w(px(width)).h(px(over + under)))
+            .child(div().flex_none().mx_auto().w(px(width)).child(drawn))
             .into_any_element()
     }
 

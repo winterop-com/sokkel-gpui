@@ -98,7 +98,7 @@ impl CodeEditorState {
             })
         };
         if let Some(at) = at {
-            self.select(at..at, cx);
+            self.select_in_middle(at..at, cx);
         }
         self.close_line(window, cx);
     }

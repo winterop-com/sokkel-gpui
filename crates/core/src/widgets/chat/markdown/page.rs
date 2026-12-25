@@ -15,7 +15,6 @@ use super::inline::RunLink;
 use super::outline::{Goal, Piece, alike, note_path, sentences};
 use super::parse::{Block, ListItem};
 use super::{Draw, INDENT, Kept, PARAGRAPH, Read, SET_OFF, callout_title};
-use crate::widgets::chat::formula::Formula;
 use crate::widgets::chat::page_text::{PageRow, PageTexts, Unseen};
 use crate::within::within;
 use crate::{RowHeights, innermost, rows_in_view};
@@ -43,6 +42,8 @@ pub(super) struct Page {
     pub line: Option<(usize, gpui::SharedString)>,
     pub marked: usize,
     pub revealed: Option<gpui::SharedString>,
+    /// The heading the app was last told a reader is in.
+    active: Option<gpui::SharedString>,
     /// The callouts pressed open or shut, by their path.
     pub folds: HashMap<Vec<usize>, bool>,
     /// The place to bring into view, and the frames it was sought in.
@@ -57,6 +58,18 @@ pub(super) struct Page {
     texts: Rc<PageTexts>,
     focus: HashMap<usize, FocusHandle>,
 }
+
+/// Where the headings stand in a frame, for the app that asks which one a reader is in.
+#[derive(Default)]
+pub(super) struct Headings {
+    /// The tops of those drawn, by their ids.
+    tops: RefCell<HashMap<String, Pixels>>,
+    /// The first row in sight where only some are drawn.
+    first: Cell<usize>,
+}
+
+/// How far under the top a heading is taken to have reached it.
+const AT_TOP: Pixels = px(96.0);
 
 impl Page {
     /// Takes a text read anew, with the heights of the rows it has as before.
@@ -134,6 +147,53 @@ impl Page {
 }
 
 impl Draw {
+    /// Laid over a heading, for [`Self::tells_active`] to know where it stands.
+    pub fn stands(&self, id: &str) -> Option<impl IntoElement + use<>> {
+        let (headings, id) = (self.headings.clone()?, id.to_owned());
+        let stand = move |bounds: Bounds<Pixels>, _: &mut Window, _: &mut App| {
+            headings.tops.borrow_mut().insert(id.clone(), bounds.top());
+        };
+        Some(canvas(stand, |_, _, _, _| {}).absolute().inset_0())
+    }
+
+    /// After the text, tells the app which heading a reader is in, when it is another.
+    pub fn tells_active(&self, cx: &App) -> Option<impl IntoElement + use<>> {
+        let (level, told) = self.md.active.clone()?;
+        let (headings, page, read) = (self.headings.clone()?, self.page.clone(), self.read.clone());
+        let scroll = self.md.scroll.clone().or_else(|| innermost::<ScrollHandle>(cx));
+        let find = move |_: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
+            let top = match &scroll {
+                Some(scroll) => scroll.bounds().top(),
+                None => window.content_mask().bounds.top(),
+            };
+            let at_end = scroll.as_ref().is_some_and(|scroll| {
+                let down = -scroll.offset().y;
+                down > px(0.0) && down >= scroll.max_offset().y - px(2.0)
+            });
+            let tops = headings.tops.borrow();
+            let passed = |id: &str, row: Option<usize>| match tops.get(id) {
+                Some(at) => *at - top <= AT_TOP,
+                None => row.is_some_and(|row| row < headings.first.get()),
+            };
+            let active = read.outline.active(level, at_end, passed);
+            if active == page.read(cx).active.as_deref() {
+                return;
+            }
+            let active = active.map(|id| gpui::SharedString::from(id.to_owned()));
+            let (page, told) = (page.clone(), told.clone());
+            window.defer(cx, move |window, cx| {
+                if page.read(cx).active == active {
+                    return;
+                }
+                page.update(cx, |page, _| page.active = active.clone());
+                if let Some(id) = active {
+                    told(&id, window, cx);
+                }
+            });
+        };
+        Some(canvas(find, |_, _, _, _| {}).absolute().size_0())
+    }
+
     pub fn is_long(&self) -> bool {
         self.read.outline.rows.len() > LONG
     }
@@ -147,6 +207,7 @@ impl Draw {
         let heights = self.heights(cx);
         let scroll = self.md.scroll.clone().or_else(|| innermost::<ScrollHandle>(cx));
         let unseen = ElementId::from((self.md.id.clone(), "unseen"));
+        let headings = self.headings.clone();
 
         let draw = Rc::new(RefCell::new(self));
         let row = {
@@ -166,6 +227,9 @@ impl Draw {
         let drawn_at = wide.clone();
         rows_in_view(heights, move |shown, width, window, cx| {
             drawn_at.set(width);
+            if let Some(headings) = &headings {
+                headings.first.set(shown.start);
+            }
             shown.map(|at| row(at, window, cx)).collect()
         })
         .keeping(kept, kept_row)
@@ -404,13 +468,7 @@ impl Draw {
                 }
             }
             Block::Code(_, code) => out.push(code.clone()),
-            // a formula is drawn, and one that is none is its source
-            Block::Math(formula, _) if self.md.math => {
-                if Formula::read(formula, true, spec.size, cx).is_none() {
-                    out.push(formula.clone());
-                }
-            }
-            Block::Math(formula, written) if written.is_empty() => out.push(formula.clone()),
+            Block::Math(formula, written) if self.md.math || written.is_empty() => out.push(formula.clone()),
             Block::Math(_, written) => out.push(self.sentence(written, spec, ink, cx).words()),
             Block::Table(_, head, rows) => {
                 for cell in head.iter().chain(rows.iter().flatten()) {

@@ -41,6 +41,7 @@ pub(super) enum Goal {
 }
 
 struct Heading {
+    level: u8,
     path: Vec<usize>,
     id: String,
     words: String,
@@ -129,6 +130,15 @@ impl Outline {
         self.by_path.get(path).map(|at| self.headings[*at].id.as_str())
     }
 
+    /// The heading a reader is in, of those down to `level`: the last one `passed`, told each by its
+    /// id and its row, or the first while none is; the last at the text's end, which may never
+    /// reach the top.
+    pub fn active(&self, level: u8, at_end: bool, passed: impl Fn(&str, Option<usize>) -> bool) -> Option<&str> {
+        let own = || self.headings.iter().filter(|heading| heading.level <= level);
+        let last = own().rfind(|heading| at_end || passed(&heading.id, self.row(&heading.path)));
+        Some(last.or_else(|| own().next())?.id.as_str())
+    }
+
     /// The first heading with this id or these words.
     pub fn named(&self, name: &str) -> Option<Goal> {
         let id = heading_id(name);
@@ -162,13 +172,14 @@ impl Walk<'_> {
                 self.references(sentence, path);
             }
             match block {
-                Block::Heading(_, text) => {
+                Block::Heading(level, text) => {
                     let words = self.read.plain(text);
                     let id = self.ids.take(heading_id(&words));
                     let at = self.out.headings.len();
                     self.out.by_path.insert(path.clone(), at);
                     self.out.by_id.insert(id.clone(), at);
                     self.out.headings.push(Heading {
+                        level: *level,
                         path: path.clone(),
                         id,
                         words,
@@ -286,6 +297,20 @@ mod tests {
             (row(Goal::Note(0)), row(Goal::Note(3)), row(Goal::Line(vec![9]))),
             (None, None, None)
         );
+    }
+
+    #[test]
+    fn the_heading_read_is_the_last_one_passed() {
+        let read = read("# Tides\n\nHigh water.\n\n## Ebb\n\n### Low\n\n## Flood\n");
+        let at = |level, at_end, top: usize| {
+            let passed = move |_: &str, row: Option<usize>| row.is_some_and(|row| row < top);
+            read.outline.active(level, at_end, passed).map(str::to_owned)
+        };
+        assert_eq!(at(3, false, 0).as_deref(), Some("tides"), "none is passed");
+        assert_eq!(at(3, false, 4).as_deref(), Some("low"));
+        assert_eq!(at(2, false, 4).as_deref(), Some("ebb"), "one deeper is not told");
+        assert_eq!(at(3, true, 0).as_deref(), Some("flood"));
+        assert_eq!(at(0, false, 9), None);
     }
 
     #[test]

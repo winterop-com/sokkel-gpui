@@ -32,5 +32,3 @@ cargo test -p fhir         # the web's answers, and what is typed and pressed
 | FHIRPath | An error the package did not mean, such as JavaScript's own `TypeError`, is worded otherwise. | Its words name the package's insides. |
 | FHIRPath | `toChars` and `split` cut between characters, never within one. | A string here cannot hold half a character. |
 | FHIRPath | `trace` writes nowhere. | There is no console. |
-| Versions compared | The lines of a diff cannot be selected. | See `DiffView` in [docs/parts/beyond.md](../parts/beyond.md). |
-| Editors | A place gone to, such as a problem's, is selected and scrolled just into sight. | As in [studio](studio.md). |

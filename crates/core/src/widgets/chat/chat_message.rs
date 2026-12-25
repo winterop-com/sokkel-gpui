@@ -1,11 +1,12 @@
 //! Chat message (sokkel-ui `ChatMessage`): one message in a team chat, the days they stand under,
 //! where the new ones begin and who is typing.
 
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, Entity, Focusable as _, ImageSource, Role, ScrollHandle, SharedString,
-    Subscription, Window, div, point, prelude::*, px, size,
+    AnyElement, App, ClickEvent, ElementId, Entity, Focusable as _, ImageSource, Pixels, Role, ScrollHandle,
+    SharedString, Subscription, Window, div, point, prelude::*, px, size,
 };
 use gpui_base::input::{Enter, Escape};
 
@@ -15,13 +16,13 @@ use super::emoji_picker::Select;
 use super::writing::{Hear, Press};
 use crate::overlay::lifted;
 use crate::parts::pressable;
-use crate::widgets::data::sticky::sticky;
+use crate::widgets::data::{gives_file, sticky::sticky};
 use crate::widgets::media::LightboxImage;
 use crate::{
-    Align, AvatarSize, Button, ControlSize, Fielded, IconButton, ImageLightbox, InputEvent, MarkdownView, Menu,
-    MenuItem, PaintExt, PersonAvatar, Place, Reaction, ReactionBar, ReactionChips, ReactionPopover, Side, TextExt,
-    TextField, TextRole, TextareaState, Tooltip, Weight, col, focus, focus_outline, icons, innermost, phrase,
-    popup_surface, probe, ring, row, spoken, tokens, word,
+    Align, AvatarSize, Button, ControlSize, DragData, DragGrip, DragPreview, Fielded, IconButton, ImageLightbox,
+    InputEvent, MarkdownView, Menu, MenuItem, PaintExt, PersonAvatar, Place, Reaction, ReactionBar, ReactionChips,
+    ReactionPopover, Side, TextExt, TextField, TextRole, TextareaState, Tooltip, Weight, col, focus, focus_outline,
+    icons, innermost, phrase, popup_surface, probe, ring, row, spoken, tokens, word,
 };
 
 /// The replies under a message, folded into one line.
@@ -43,13 +44,20 @@ impl ChatThread {
     }
 }
 
-/// A file sent with a message: a picture where it has one, else a card.
+/// What the app draws in a file's place, so wide at most.
+type Player = (Pixels, Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>);
+
+/// A file sent with a message: a picture where it has one, a recording or a video in the app's
+/// player, else a card.
 #[derive(Clone)]
 pub struct ChatFile {
     id: SharedString,
     name: SharedString,
     detail: Option<SharedString>,
     picture: Option<ImageSource>,
+    player: Option<Player>,
+    drag: Option<DragData>,
+    path: Option<PathBuf>,
 }
 
 impl ChatFile {
@@ -59,6 +67,9 @@ impl ChatFile {
             name: name.into(),
             detail: None,
             picture: None,
+            player: None,
+            drag: None,
+            path: None,
         }
     }
 
@@ -71,6 +82,36 @@ impl ChatFile {
     /// Shown in the message, and full screen when pressed.
     pub fn picture(mut self, picture: impl Into<Option<ImageSource>>) -> Self {
         self.picture = picture.into();
+        self
+    }
+
+    /// A recording, in the app's player: the media crate's `AudioPlayer` as a card.
+    pub fn audio<E: IntoElement>(self, player: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
+        self.played(px(320.0), player)
+    }
+
+    /// A video, in the app's player: the media crate's `VideoPlayer`.
+    pub fn video<E: IntoElement>(self, player: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
+        self.played(px(384.0), player)
+    }
+
+    fn played<E: IntoElement>(mut self, width: Pixels, player: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
+        self.player = Some((width, Rc::new(move |window, cx| player(window, cx).into_any_element())));
+        self
+    }
+
+    /// Lets a picture or a card be dragged to a place elsewhere in the window that takes `drag`: by
+    /// the pointer, or by its grip from the keyboard. One in a player stays where it is.
+    pub fn drag(mut self, drag: impl Into<Option<DragData>>) -> Self {
+        self.drag = drag.into();
+        self
+    }
+
+    /// Where the file is on this computer: a picture or a card dragged out of the window is then
+    /// given to the program it is let go on. The system has to know such drags: macOS does, and
+    /// Linux under Wayland.
+    pub fn path(mut self, path: impl Into<Option<PathBuf>>) -> Self {
+        self.path = path.into();
         self
     }
 }
@@ -396,7 +437,7 @@ impl ChatMessage {
                 body.into_any_element()
             }
         };
-        let files = (!self.files.is_empty()).then(|| draw_files(std::mem::take(&mut self.files), &t));
+        let files = (!self.files.is_empty()).then(|| draw_files(std::mem::take(&mut self.files), &t, window, cx));
         let reactions = (!self.reactions.is_empty()).then(|| {
             let mut chips = ReactionChips::new("reactions", self.reactions.clone());
             if let Some(toggle) = self.toggle.clone() {
@@ -551,63 +592,156 @@ impl RenderOnce for Revealed {
     }
 }
 
-fn draw_files(files: Vec<ChatFile>, t: &crate::Tokens) -> impl IntoElement + use<> {
+fn draw_files(files: Vec<ChatFile>, t: &crate::Tokens, window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     let pictures: Vec<LightboxImage> = files
         .iter()
+        .filter(|file| file.player.is_none())
         .filter_map(|file| Some(LightboxImage::new(file.picture.clone()?, file.name.clone())))
         .collect();
     let mut at = 0;
-    let files = files.into_iter().map(|file| -> AnyElement {
-        if let Some(picture) = file.picture {
-            at += 1;
-            let shown = ImageLightbox::new(file.id, picture, file.name)
-                .images(pictures.clone(), at - 1)
-                .framed(size(px(384.0), px(240.0)));
-            return shown.into_any_element();
+    let files = files.into_iter().map(|mut file| -> AnyElement {
+        if let Some((width, player)) = file.player.take() {
+            let player = window.with_id(file.id.clone(), |window| player(window, cx));
+            return div()
+                .id(file.id)
+                .role(Role::Group)
+                .aria_label(file.name)
+                .w(width)
+                .max_w_full()
+                .child(player)
+                .into_any_element();
         }
-        row()
-            .id(file.id)
-            .w(px(288.0))
-            .max_w_full()
-            .gap(px(12.0))
-            .px(px(12.0))
-            .py(px(8.0))
-            .corner(t, "surface")
-            .border_1()
-            .border_color(t.color("border"))
-            .bg(t.color("card"))
-            .child(
-                row()
-                    .flex_none()
-                    .justify_center()
-                    .size(px(36.0))
-                    .rounded(t.length("radius-md"))
-                    .bg(t.color_at("primary", 0.15))
-                    .child(icons::FILE_TEXT.size(px(18.0)).ink(t.color("primary-ink"))),
-            )
-            .child(
-                col()
-                    .flex_1()
-                    .min_w_0()
-                    .child(
-                        div()
-                            .truncate()
-                            .text_role(t, TextRole::Sm)
-                            .weight(t, Weight::Medium)
-                            .child(file.name),
-                    )
-                    .children(file.detail.map(|detail| {
-                        div()
-                            .truncate()
-                            .text_role(t, TextRole::Xs)
-                            .text_color(t.color("muted-foreground"))
-                            .child(detail)
-                    })),
-            )
-            .into_any_element()
+        let carried = Carried::of(&file, window, cx);
+        let shown = match file.picture {
+            Some(picture) => {
+                at += 1;
+                let shown = ImageLightbox::new(file.id.clone(), picture, file.name)
+                    .images(pictures.clone(), at - 1)
+                    .framed(size(px(384.0), px(240.0)));
+                let Some(carried) = carried else {
+                    return shown.into_any_element();
+                };
+                let grip = carried.grip(cx).map(|grip| {
+                    let grip = grip.ground(t.color("secondary"));
+                    div().absolute().top(px(6.0)).right(px(6.0)).child(grip)
+                });
+                return carried.around(div().child(shown).children(grip));
+            }
+            None => file_card(&file, t),
+        };
+        match carried {
+            Some(carried) => {
+                let grip = carried.grip(cx);
+                carried.around(shown.children(grip.map(|grip| div().flex_none().mr(px(-6.0)).child(grip))))
+            }
+            None => shown.id(file.id).into_any_element(),
+        }
     });
     let files: Vec<AnyElement> = files.collect();
     row().mt(px(6.0)).items_start().flex_wrap().gap(px(8.0)).children(files)
+}
+
+fn file_card(file: &ChatFile, t: &crate::Tokens) -> gpui::Div {
+    row()
+        .w(px(288.0))
+        .max_w_full()
+        .gap(px(12.0))
+        .px(px(12.0))
+        .py(px(8.0))
+        .corner(t, "surface")
+        .border_1()
+        .border_color(t.color("border"))
+        .bg(t.color("card"))
+        .child(
+            row()
+                .flex_none()
+                .justify_center()
+                .size(px(36.0))
+                .rounded(t.length("radius-md"))
+                .bg(t.color_at("primary", 0.15))
+                .child(icons::FILE_TEXT.size(px(18.0)).ink(t.color("primary-ink"))),
+        )
+        .child(
+            col()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    div()
+                        .truncate()
+                        .text_role(t, TextRole::Sm)
+                        .weight(t, Weight::Medium)
+                        .child(file.name.clone()),
+                )
+                .children(file.detail.clone().map(|detail| {
+                    div()
+                        .truncate()
+                        .text_role(t, TextRole::Xs)
+                        .text_color(t.color("muted-foreground"))
+                        .child(detail)
+                })),
+        )
+}
+
+/// A file that can be dragged: to a place in the window, out of it, or both.
+struct Carried {
+    id: SharedString,
+    name: SharedString,
+    data: DragData,
+    /// Whether a place in the window may take it.
+    inside: bool,
+    path: Option<PathBuf>,
+    group: SharedString,
+    lifted: Entity<bool>,
+    away: bool,
+}
+
+impl Carried {
+    fn of(file: &ChatFile, window: &mut Window, cx: &mut App) -> Option<Self> {
+        let inside = file.drag.is_some();
+        let own = || DragData::new("chat-file", file.id.clone(), file.name.clone()).icon(icons::FILE_TEXT);
+        let data = file.drag.clone().or_else(|| file.path.is_some().then(own))?;
+        let lifted = window.use_keyed_state((ElementId::from(file.id.clone()), "lifted"), cx, |_, _| false);
+        let away = *lifted.read(cx) && cx.has_active_drag();
+        if *lifted.read(cx) && !away {
+            lifted.update(cx, |lifted, _| *lifted = false);
+        }
+        Some(Self {
+            id: file.id.clone(),
+            name: file.name.clone(),
+            data,
+            inside,
+            path: file.path.clone(),
+            group: format!("chat-file/{}", file.id).into(),
+            lifted,
+            away,
+        })
+    }
+
+    /// What the keyboard picks it up by, where there is somewhere to bring it.
+    fn grip(&self, cx: &App) -> Option<DragGrip> {
+        let name = phrase(cx, "chatMessage.dragFile", &[("name", (&self.name).into())]);
+        let (id, lifted) = ((ElementId::from(self.id.clone()), "grip"), self.lifted.clone());
+        self.inside.then(|| {
+            DragGrip::new(id, name, self.data.clone())
+                .on_hover(self.group.clone())
+                .on_lift(move |_, _, cx| lifted.update(cx, |lifted, _| *lifted = true))
+                .file(self.path.clone())
+        })
+    }
+
+    fn around(self, el: gpui::Div) -> AnyElement {
+        let (lifted, path) = (self.lifted, self.path);
+        el.id(self.id)
+            .relative()
+            .group(self.group)
+            .when(self.away, |el| el.opacity(0.4))
+            .on_drag(self.data, move |data, offset, window, cx| {
+                lifted.update(cx, |lifted, _| *lifted = true);
+                DragPreview::new(data, offset, window, cx)
+            })
+            .when_some(path, gives_file)
+            .into_any_element()
+    }
 }
 
 fn thread_line(

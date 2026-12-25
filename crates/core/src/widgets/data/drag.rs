@@ -1,7 +1,12 @@
 //! What is carried from one place to another: a tree's row, a board's card, a table's row by its
 //! grip. A place that takes things hears them with gpui's `on_drop::<DragData>`.
 
-use gpui::{App, Context, ElementId, Pixels, Point, Render, SharedString, Window, div, prelude::*, px};
+use std::path::PathBuf;
+
+use gpui::{
+    App, Context, Div, ElementId, ExternalDragPayload, FileDragPaths, Pixels, Point, Render, SharedString, Stateful,
+    Window, div, prelude::*, px,
+};
 
 use crate::{Icon, PaintExt, TextExt, TextRole, row, text_width, tokens};
 
@@ -57,6 +62,15 @@ impl DragData {
         self.from = Some(part.clone());
         self
     }
+}
+
+/// Hands the file at `path` to the system once a drag of `el` leaves the window, for the program it
+/// is let go on. After `on_drag`, of a [`DragData`].
+pub(crate) fn gives_file(el: Stateful<Div>, path: PathBuf) -> Stateful<Div> {
+    el.external_drag_payload(move |_: &DragData, _, _| {
+        let file = FileDragPaths::new([(path.clone(), false)]);
+        Some(ExternalDragPayload::Files(file))
+    })
 }
 
 /// The copy that follows the pointer: the thing's name on a surface, below and right of it.

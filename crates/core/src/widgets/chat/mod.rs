@@ -15,6 +15,7 @@ mod code_editor;
 mod comment_thread;
 mod composer;
 mod composer_files;
+mod confirm_card;
 mod conversation;
 mod conversation_history;
 mod diff_view;
@@ -27,11 +28,13 @@ mod page_text;
 mod reaction_bar;
 mod reasoning;
 pub(crate) mod rich_text;
+mod tool_calls;
+mod trace;
 mod usage_line;
 mod writing;
 
 pub use answer_column::{AnswerColumn, AnswerStage};
-pub use assistant_reply::{AssistantReply, ReplyStage};
+pub use assistant_reply::{AssistantReply, ReplyLayout, ReplyStage};
 pub use bubble::{Bubble, BubbleTone};
 pub use call_bar::{CallBar, CallBarMenu, CallDevices};
 pub use call_stage::CallStage;
@@ -51,6 +54,7 @@ pub use code_editor::{
 pub use comment_thread::{CommentComposer, CommentThread, ThreadComment};
 pub use composer::{Composer, ComposerContext, ComposerLayout, Dictation, DictationAsk, DictationProblem};
 pub use composer_files::ComposerAttachment;
+pub use confirm_card::{ConfirmCard, ConfirmLook, ConfirmState};
 pub use conversation::{Conversation, ConversationStart, ThreadView};
 pub use conversation_history::{ConversationEntry, ConversationHistory};
 pub use diff_view::{DiffKind, DiffLine, DiffRow, DiffView, diff_counts, diff_lines, fold_diff};
@@ -65,6 +69,7 @@ pub use message_composer::{
     fence_languages,
 };
 pub use reaction_bar::{QUICK_REACTIONS, ReactionBar, ReactionChips, ReactionPopover};
+pub use tool_calls::{ToolCall, ToolCalls, ToolStatus};
 pub use usage_line::UsageLine;
 pub use writing::{ComposerMentions, ComposerState};
 

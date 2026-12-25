@@ -8,7 +8,7 @@ use sokkel_gpui::{
     CompletionKind, MarkPlace, MarkTone, col,
 };
 
-use crate::{Story, shelf};
+use crate::{Story, shelf, still};
 
 const JSON: &str = r#"{
   "job": "nightly-export",
@@ -172,6 +172,17 @@ fn looks(window: &mut Window, cx: &mut App) -> AnyView {
     )
 }
 
+/// A long text gone to at a line far down.
+fn far_down(window: &mut Window, cx: &mut App) -> AnyView {
+    let text = (1..=200).map(|nth| format!("step-{nth}: done\n")).collect::<String>();
+    let state = cx.new(|cx| CodeEditorState::new(text, window, cx));
+    state.update(cx, |state, cx| state.show(&MarkPlace::Line(120), cx));
+    still(cx, move |_, _| {
+        let editor = CodeEditor::new(&state, "Steps").language(CodeLanguage::Yaml).fill();
+        col().w(px(400.0)).h(px(240.0)).child(editor)
+    })
+}
+
 pub fn stories() -> Vec<Story> {
     vec![
         Story::new("Code", "Editor", (528.0, 400.0), checked)
@@ -221,5 +232,6 @@ pub fn stories() -> Vec<Story> {
                 s.keys("down");
             }),
         Story::new("Code", "Editor looks", (496.0, 500.0), looks),
+        Story::new("Code", "Editor at a line", (440.0, 280.0), far_down).light_only(),
     ]
 }

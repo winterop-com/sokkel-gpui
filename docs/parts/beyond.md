@@ -32,7 +32,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `DueText` | `DueText` | Always in the muted ink where it is not toned. |
 | `QuickAdd` | `QuickAdd` | The app holds the text in an `InputState`, and says `adding` and `refused` itself where the web awaits a promise. |
 | `NotFound` | `NotFound` | |
-| `TextLink`, `LinkedText` | `TextLink` | `LinkedText` is a sentence with links among its words, which in the web are elements in the text. No dotted `data` variant: gpui draws no dotted underline. |
+| `TextLink`, `LinkedText` | `TextLink` | `LinkedText` is a sentence with links among its words, which in the web are elements in the text; its `external` ones have the mark too. No dotted `data` variant: gpui draws no dotted underline. |
 | `Inspector`, `InspectorSection` | `Inspector`, `InspectorSection` | `full()` stands it under its list on a phone. |
 | `DetailSheet`, `SourceSheet` | `DetailSheet`, `SourceSheet` | Drawn while open, as a `Dialog` is. The chips and the actions of the head are both `item`s of one line. |
 | `FormBar` | `FormBar` | A page has one, which the shell draws under what scrolls. |
@@ -58,7 +58,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `EventDetails`, `EventPerson` | `EventDetails` | |
 | `ToolbarTitle` | `ToolbarTitle` | `level(1)` is the web's `as="h1"`. `Toolbar::title` stands one in the items' room, as the web's `itemsLead` can. |
 | `ConsequenceList` | `ConsequenceList` | |
-| `TableOfContents` | `TableOfContents` | It follows no scroll itself: the app says which heading is `active`, and scrolls in `on_jump`. |
+| `TableOfContents` | `TableOfContents` | The app says which heading is `active`, and scrolls in `on_jump`. `MarkdownView::on_active_heading` tells it which one is read as the page scrolls, as the web's `useActiveHeading` does. |
 | `Item` | `Item` | Two sizes. |
 | `TagChips` | `TagChips` | |
 | `marked_words` | `Highlight` | Marks each word of a query; `marked_text` marks the query as one. |
@@ -89,13 +89,15 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `ChannelList` | `ChannelList` | `Shell::channels` stands it beside the rail, and with it in the drawer of a phone. |
 | `ChannelHeader` | `ChannelHeader` | |
 | `Conversation`, `ConversationStart`, `ThreadView` | `Conversation`, `ConversationStart`, `ThreadView` | A `ThreadView` scrolls with the side panel it stands in. |
-| `ChatMessage`, `ChatDay`, `ChatNewDivider`, `ChatTyping` | `ChatMessage`, `ChatDay`, `ChatNewDivider`, `ChatTyping` | The text is a `MarkdownView`. A file is a picture or a card: no player for a sound or a video, and a file does not drag out. |
+| `ChatMessage`, `ChatDay`, `ChatNewDivider`, `ChatTyping` | `ChatMessage`, `ChatDay`, `ChatNewDivider`, `ChatTyping` | The text is a `MarkdownView`. A file is a picture, a card, or a player the app draws (`ChatFile::audio`, `ChatFile::video`). One with a `drag` goes to a place in the window that takes it, by the pointer or by its grip's keys; one with a `path` on this computer goes to another program, on macOS and on Linux under Wayland: gpui sends no file out under X11 or on Windows. The web gives an address for the other program to fetch. |
 | `ProfileRow` | `ProfileRow` | |
 | `PromptDialog` | `PromptDialog` | Drawn while open. The app says `busy` and `failed` itself where the web awaits a promise. |
 | `Tabs` | the primitive `tabs` | Its line look only, laid across. The app draws what the shown tab holds. |
 | `CommentThread`, `ThreadComment`, `CommentComposer` | `CommentThread`, `CommentComposer` | The app gives the comments as a tree and hears each change by the comment's id. |
 | `ShowMore` | `ShowMore` | Its text is plain words. |
-| `AssistantReply`, `ReplyStage` | `AssistantReply` | The stage is the app's, `thinking` says what it waits for. Its text is a `MarkdownView`, its reasoning folds shut once the answer begins. Not here yet: tool calls, the answer read aloud, a change held for approval, and the layout in steps. |
+| `AssistantReply`, `ReplyStage`, `ReplyLayout` | `AssistantReply` | The stage is the app's, `thinking` says what it waits for. Its text is a `MarkdownView`, its reasoning folds shut once the answer begins. The library has no voice: `speak` takes the app's own button, such as `SpeakButton` of `sokkel-gpui-media`, and a reading already made is a player among the children, where the web fetches and plays it itself. |
+| `ToolCalls`, `ToolCall`, `ToolStatus` | `ToolCalls` | A payload is drawn up to 32 KB or 400 lines, an ellipsis after it. |
+| `ConfirmCard`, `ConfirmState`, `ConfirmLook` | `ConfirmCard` | The app hears Approve or Deny and says what became of it (`state`). |
 | `AnswerColumn`, `AnswerStage` | `AnswerColumn` | |
 | `UsageLine` | `UsageLine` | |
 | `ConversationHistory`, `ConversationEntry` | `ConversationHistory` | |
@@ -103,4 +105,4 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `Sheet` | The primitive `sheet` | From the left or the right, as wide as the primitive's `sm`. |
 | `ProgressBar` | The primitive `progress` | |
 | `LazyColumn` | None | Rows of any height by their keys, inside a scrolled box: those in view are drawn, and the heights of the rest are kept. For a conversation whose last answer streams. What a row held itself, such as a fold opened, is forgotten once it is out of view. |
-| `DiffView` | `DiffView` | Its lines cannot be selected. Past four million pairs of lines the changed middle is shown as one block taken out and one put in, and a line is cut at 2,000 characters. `diff_lines`, `fold_diff` and `diff_counts` give the lines without a part. |
+| `DiffView` | `DiffView` | Its lines are copied without their signs, and without the lines a fold hides. Past four million pairs of lines the changed middle is shown as one block taken out and one put in, and a line is cut at 2,000 characters. `diff_lines`, `fold_diff` and `diff_counts` give the lines without a part. |

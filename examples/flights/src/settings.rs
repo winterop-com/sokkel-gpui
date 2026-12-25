@@ -4,7 +4,7 @@
 use gpui::{App, Context, IntoElement, SharedString};
 use sokkel_gpui::{
     LinkedText, Segment, Segmented, Setting, SettingLayout, SettingsGroup, SettingsSection, Switch, TextLinkVariant,
-    icons, open_link,
+    icons,
 };
 use tidevann_shared::{appearance_section, demo_section, settings_dialog};
 
@@ -48,11 +48,9 @@ fn attribution() -> LinkedText {
     let inline = TextLinkVariant::Inline;
     LinkedText::new("attribution")
         .text("Aircraft data from ")
-        .link_as(inline, "adsb.lol", |_, window, cx| open_link(live::PAGE, window, cx))
+        .external(inline, "adsb.lol", live::PAGE)
         .text(", under the ")
-        .link_as(inline, "Open Database License", |_, window, cx| {
-            open_link(live::LICENSE, window, cx);
-        })
+        .external(inline, "Open Database License", live::LICENSE)
         .text(".")
 }
 

@@ -65,5 +65,4 @@ at the foot never says that it follows another, and closing one never hands the 
 | Live | A source that cannot be reached is said to be so by its name; an answer that is not 200 is said by its status. | The web's proxy turns both into an answer of its own, 502, which the checks then show instead of the reason. |
 | Live | An answer that sends the reader on to another address is a failed read. | The app asks the hosts it names, and no others. |
 | Settings | The notes under a source speak of this app: no word of the site's own server or its proxy. | They would name what is not here. |
-| Settings | The links of a source's note carry no mark that they lead outside. | A sentence with links wraps as one text here, and has no place for a drawing among its words. |
 | Settings | A reset puts everything back at once, in every window, each on the page it shows. What the live sources gave is kept, as their limits go on. | The web loads the page again; a window has no page to load. |

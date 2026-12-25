@@ -1,4 +1,4 @@
-use gpui::{AnyView, App, prelude::*};
+use gpui::{AnyView, App, point, prelude::*, px};
 use sokkel_gpui::{CopyButton, DiffView, col};
 
 use crate::{Story, page, still};
@@ -151,6 +151,9 @@ pub fn stories() -> Vec<Story> {
                 diff.title("nightly-export.yaml")
                     .action(CopyButton::new("copy", LONG[1]))
             })
+        })
+        .act("selected", |s| {
+            s.drag(point(px(120.0), px(110.0)), point(px(260.0), px(330.0)))
         }),
         Story::new("Code", "Diff untitled", (640.0, 560.0), |_, cx| {
             diff(cx, LONG, |diff| diff.action(CopyButton::new("copy", LONG[1])))

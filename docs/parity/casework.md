@@ -20,4 +20,3 @@ make snap NAME=casework      # its pictures
 | Everywhere | No table shows its first load, and only adding files keeps a button busy. | The web's waits for its database in the browser are over before they show; here there is nothing to wait for. |
 | Everywhere | A file is saved, and the report exported, where the system's dialog is told to. | A window has no downloads. |
 | Timeline | One vehicle in a picture is "1 vehicle seen from above."; the web writes "1 vehicles". | It reads better, and changes no figure. |
-| A capture | A web page is plain text, without colors. | The editor reads JSON, YAML, Markdown, SQL and shell; HTML is no language of it. |

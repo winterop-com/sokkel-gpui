@@ -317,6 +317,19 @@ impl<T: 'static> SourceEngine<T> {
         self.switch(id, |state| std::mem::replace(&mut state.live, live) != live, cx);
     }
 
+    /// Gives a source other checks, as a server signed in to has more to answer. Its next read is
+    /// judged by them; how it stands is kept until then.
+    pub fn set_checks(&mut self, id: &str, checks: impl IntoIterator<Item = Check>) {
+        if let Some(slot) = self.slots.iter_mut().find(|slot| slot.source.id == id) {
+            slot.source.checks = checks.into_iter().collect();
+        }
+    }
+
+    /// What a source's reads must pass.
+    pub fn checks(&self, id: &str) -> &[Check] {
+        self.slot(id).map_or(&[], |slot| &slot.source.checks)
+    }
+
     /// Forgets what a source read and how it stood, when `change` changed it.
     fn switch(&mut self, id: &str, change: impl FnOnce(&mut SourceState) -> bool, cx: &mut Context<Self>) {
         let monitor = self.monitor.clone();
@@ -564,6 +577,23 @@ mod tests {
             engine.set_enabled("quakes", true, cx);
         });
         assert_eq!(poll(&engine, MINUTE + 1, cx).as_deref(), Some("live 60001"));
+    }
+
+    #[gpui::test]
+    fn other_checks_judge_the_next_read(cx: &mut TestAppContext) {
+        let engine = engine(cx, quakes(&[Some(200), Some(200)]));
+        poll(&engine, 0, cx);
+        engine.update(cx, |engine, _| {
+            engine.set_checks(
+                "quakes",
+                [check(), Check::new("shape", "Answer reads", "").body("features")],
+            );
+            assert_eq!(engine.checks("quakes").len(), 2);
+        });
+        assert_eq!(state(&engine, cx).results.len(), 1, "as it was read");
+        poll(&engine, MINUTE, cx);
+        let found = state(&engine, cx).results;
+        assert_eq!(found[1].seen.status, CheckStatus::Down, "nothing answered the new one");
     }
 
     #[gpui::test]

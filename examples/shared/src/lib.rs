@@ -13,12 +13,14 @@ pub mod shots;
 mod store;
 
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::marker::PhantomData;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::http_client::HttpClient;
-use gpui::{App, AssetSource, Context, Render, SharedString, Window, prelude::*};
+use gpui::{App, AssetSource, Context, Global, Render, SharedString, Window, prelude::*};
 use serde::{Serialize, de::DeserializeOwned};
 use sokkel_gpui::{Assets, Icon, desktop};
 
@@ -121,6 +123,7 @@ pub fn open<V: Demo>() {
             }
             let title = title(V::NAME);
             desktop::start(title.clone(), cx);
+            cx.set_global(Keeps);
             desktop::open_window(title, cx, |window, cx| cx.new(|cx| resume::<V>(window, cx)));
         });
 }
@@ -131,7 +134,25 @@ fn title(name: &str) -> String {
     words[..1].to_uppercase() + &words[1..]
 }
 
-/// The app as it was left, kept again each second it changed and once more as its window goes.
+/// Set where the app was opened by [`open`], so its windows keep what changes for the next start.
+struct Keeps;
+
+impl Global for Keeps {}
+
+/// Opens one more window of the app, on the view `build` makes. It hears its own seconds, and what
+/// changes in it is kept as in the first; what the two are to share, the app has them share.
+pub fn open_beside<V: Demo>(cx: &mut App, build: impl FnOnce(&mut Window, &mut Context<V>) -> V + 'static) {
+    desktop::open_window(title(V::NAME), cx, |window, cx| {
+        cx.new(|cx| {
+            let app = build(window, cx);
+            let store = cx.has_global::<Keeps>().then(|| Store::open(V::NAME));
+            follow(store, window, cx);
+            app
+        })
+    });
+}
+
+/// The app as it was left.
 fn resume<V: Demo>(window: &mut Window, cx: &mut Context<V>) -> V {
     let mut app = V::start(window, cx);
     let store = Store::<V::Kept>::open(V::NAME);
@@ -140,15 +161,27 @@ fn resume<V: Demo>(window: &mut Window, cx: &mut Context<V>) -> V {
         app.frame_mut().rail_collapsed = kept.rail_collapsed;
         app.restore(kept.own, window, cx);
     }
-    let store = std::rc::Rc::new(std::cell::RefCell::new(store));
-    let last = store.clone();
-    cx.on_release(move |app, cx| last.borrow_mut().keep(app, cx)).detach();
+    follow(Some(store), window, cx);
+    app
+}
+
+/// Tells the app each second, and keeps it in `store` each second it changed and once more as its
+/// window goes.
+fn follow<V: Demo>(store: Option<Store<V::Kept>>, window: &mut Window, cx: &mut Context<V>) {
+    let store = Rc::new(RefCell::new(store));
+    let keep = move |app: &V, cx: &App| {
+        if let Some(store) = store.borrow_mut().as_mut() {
+            store.keep(app, cx);
+        }
+    };
+    let last = keep.clone();
+    cx.on_release(move |app, cx| last(app, cx)).detach();
     cx.spawn_in(window, async move |app, cx| {
         loop {
             cx.background_executor().timer(Duration::from_secs(1)).await;
             let told = app.update_in(cx, |app, window, cx| {
                 app.tick(window, cx);
-                store.borrow_mut().keep(app, cx);
+                keep(app, cx);
             });
             if told.is_err() {
                 break;
@@ -156,5 +189,4 @@ fn resume<V: Demo>(window: &mut Window, cx: &mut Context<V>) -> V {
         }
     })
     .detach();
-    app
 }

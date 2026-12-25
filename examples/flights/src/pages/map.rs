@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use gpui::{App, AppContext as _, Context, IntoElement, SharedString, Window, div, prelude::*};
-use sokkel_gpui::{TrackAffiliation, tokens};
+use sokkel_gpui::TrackAffiliation;
 use sokkel_gpui_maps::{
     Basemap, LinkLayer, MapCompass, MapControls, MapCoordinates, MapEvent, MapFollow, MapGoTo, MapLink, MapRuler,
     MapState, MapView, destination,
@@ -80,7 +80,7 @@ fn route_ahead(flight: &Flight, color_by: ColorBy) -> Option<MapLink> {
     })
 }
 
-pub fn draw(app: &Flights, hand: &Hand, window: &mut Window, cx: &App) -> impl IntoElement + use<> {
+pub fn draw(app: &Flights, hand: &Hand, cx: &App) -> impl IntoElement + use<> {
     let page = div().size_full();
     let Some(map) = &app.map else { return page };
     let (feed, prefs) = (&app.feed, &app.prefs);
@@ -105,7 +105,7 @@ pub fn draw(app: &Flights, hand: &Hand, window: &mut Window, cx: &App) -> impl I
         .framed(false)
         .file("flight-watch")
         .with(LinkLayer::new(routes).dashed(true).interactive(false))
-        .with(layer(tracks, prefs, &tokens(window, cx)).transition(glide))
+        .with(layer(tracks, prefs).transition(glide))
         .with(MapRuler::new().unit(unit))
         .with(MapCompass::new())
         .with(MapGoTo::new().zoom(9.0))

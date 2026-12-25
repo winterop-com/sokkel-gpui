@@ -206,7 +206,15 @@ impl RenderOnce for MapView {
         let label = self.label.clone();
         let full_state = state.clone();
         let map = self;
-        let ground = over_box(move |bounds, window, cx| map.ground(shown, bounds, window, cx));
+        let ground = over_box(move |bounds, window, cx| {
+            // under a dark ground that covers less than the map, as outlines do, it is dark too
+            let under = dark.then(|| tokens(window, cx).color("card"));
+            let ground = map.ground(shown, bounds, window, cx);
+            div()
+                .size_full()
+                .when_some(under, |under, color| under.bg(color))
+                .child(ground)
+        });
         let map = col()
             .id(id.clone())
             .role(Role::Region)

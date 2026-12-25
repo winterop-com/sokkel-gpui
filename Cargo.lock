@@ -875,6 +875,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
 
 [[package]]
+name = "control"
+version = "0.46.0"
+dependencies = [
+ "futures-channel",
+ "gpui",
+ "serde",
+ "serde_json",
+ "sokkel-gpui",
+ "sokkel-gpui-charts",
+ "sokkel-gpui-dhis2",
+ "sokkel-gpui-maps",
+ "sokkel-gpui-media",
+ "sokkel-gpui-testkit",
+ "sokkel-gpui-tracking",
+ "tidevann-shared",
+]
+
+[[package]]
 name = "convert_case"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

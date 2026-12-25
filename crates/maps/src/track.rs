@@ -15,7 +15,7 @@ use crate::motion::{Movers, Pace, RIPPLE, Spot};
 use crate::paint::{Brush, Stroke, Tag, around, circle, disc, fading, glow, lengths, lines, shape};
 use crate::tone::ToneColors;
 use crate::zone::small;
-use crate::{Drawn, LabelRank, MapBounds, MapFrame, MapHit, MapPart, MapStop, Position, TrackMotion};
+use crate::{Drawn, LabelRank, MapBounds, MapColor, MapFrame, MapHit, MapPart, MapStop, Position, TrackMotion};
 
 /// A small shape that marks a track, such as one carrying a load.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -197,7 +197,7 @@ pub struct TrackLayer {
     labels: bool,
     size: f32,
     colors: ToneColors,
-    bands: Vec<(SharedString, Hsla)>,
+    bands: Vec<(SharedString, MapColor)>,
     cluster: Option<TrackCluster>,
     motion: Option<TrackMotion>,
     transition: Duration,
@@ -248,9 +248,12 @@ impl TrackLayer {
     }
 
     /// Colors by band, in order: a track whose band is named is painted in its color, its trail too
-    /// for the first eight.
-    pub fn bands(mut self, bands: impl IntoIterator<Item = (impl Into<SharedString>, Hsla)>) -> Self {
-        self.bands = bands.into_iter().map(|(band, color)| (band.into(), color)).collect();
+    /// for the first eight. A color named by its token follows a map that is darker than its page.
+    pub fn bands(mut self, bands: impl IntoIterator<Item = (impl Into<SharedString>, impl Into<MapColor>)>) -> Self {
+        self.bands = bands
+            .into_iter()
+            .map(|(band, color)| (band.into(), color.into()))
+            .collect();
         self
     }
 
@@ -297,7 +300,7 @@ impl TrackLayer {
     fn color_of(&self, t: &Tokens, track: &Track, most: usize) -> Hsla {
         let named = track.band.as_ref();
         let band = named.and_then(|band| self.bands.iter().take(most).find(|(name, _)| name == band));
-        band.map_or_else(|| self.side_color(t, track.affiliation), |(_, color)| *color)
+        band.map_or_else(|| self.side_color(t, track.affiliation), |(_, color)| color.resolve(t))
     }
 }
 

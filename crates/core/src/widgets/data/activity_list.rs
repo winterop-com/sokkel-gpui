@@ -107,6 +107,7 @@ pub struct ActivityList {
     empty: Option<SharedString>,
     read: Option<Change<SharedString>>,
     read_all: Option<Rc<dyn Fn(&mut Window, &mut App)>>,
+    read_all_label: Option<SharedString>,
 }
 
 impl ActivityList {
@@ -119,6 +120,7 @@ impl ActivityList {
             empty: None,
             read: None,
             read_all: None,
+            read_all_label: None,
         }
     }
 
@@ -148,6 +150,12 @@ impl ActivityList {
 
     pub fn on_read_all(mut self, read: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.read_all = Some(Rc::new(read));
+        self
+    }
+
+    /// What the button for all of them says in place of Mark all read, such as Acknowledge all.
+    pub fn read_all_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.read_all_label = Some(label.into());
         self
     }
 }
@@ -221,7 +229,8 @@ impl RenderOnce for ActivityList {
                     .child(unread.to_string())
             });
             let all = self.read_all.map(|read| {
-                Button::new("read-all", word(cx, "activity.markAllRead"))
+                let label = self.read_all_label.unwrap_or_else(|| word(cx, "activity.markAllRead"));
+                Button::new("read-all", label)
                     .ghost()
                     .size(ControlSize::Xs)
                     .disabled(unread == 0)

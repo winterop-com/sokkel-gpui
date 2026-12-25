@@ -187,7 +187,20 @@ pub fn text_width(text: &SharedString, role: TextRole, t: &Tokens, window: &Wind
     t.role(role).width(text, t, window)
 }
 
-/// The same for a code, in the mono face.
+/// How many lines `text` takes set as `spec` where it wraps `width` wide: for a part that must know
+/// its height before it is laid out.
+pub fn text_lines(text: &SharedString, spec: TextSpec, width: Pixels, t: &Tokens, window: &Window) -> usize {
+    let mut style = window.text_style();
+    style.font_family = t.sans(spec.weight);
+    let run = style.to_run(text.len());
+    // half a pixel for what layout rounds
+    let shaped = window
+        .text_system()
+        .shape_text(text.clone(), px(spec.size), &[run], Some(width + px(0.5)), None);
+    shaped.map_or(1, |rows| rows.iter().map(|row| row.wrap_boundaries().len() + 1).sum())
+}
+
+/// [`text_width`] for a code, in the mono face.
 pub fn code_width(text: &SharedString, role: TextRole, t: &Tokens, window: &Window) -> Pixels {
     let spec = t.role(role);
     let mut style = window.text_style();

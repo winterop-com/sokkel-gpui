@@ -6536,6 +6536,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
+name = "video"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "serde",
+ "serde_json",
+ "sokkel-gpui",
+ "sokkel-gpui-media",
+ "sokkel-gpui-testkit",
+ "tidevann-shared",
+]
+
+[[package]]
 name = "vswhom"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -11,6 +11,8 @@ use crate::{
     icons, row, text_width, tokens, widgets::dialog::Act, word,
 };
 
+type Drawn = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
 /// An action that is a button in the row and an entry in More.
 #[derive(Clone)]
 pub struct ToolbarItem {
@@ -23,6 +25,7 @@ pub struct ToolbarItem {
     destructive: bool,
     pressed: Option<bool>,
     ways: Vec<MenuItem>,
+    drawn: Option<Drawn>,
     act: Act,
 }
 
@@ -42,6 +45,7 @@ impl ToolbarItem {
             destructive: false,
             pressed: None,
             ways: Vec::new(),
+            drawn: None,
             act: Rc::new(act),
         }
     }
@@ -85,6 +89,13 @@ impl ToolbarItem {
         self
     }
 
+    /// A part of the app's in its button's place, such as a download that shows how far it is; what
+    /// folds into More is still an entry.
+    pub fn drawn<E: IntoElement>(mut self, draw: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
+        self.drawn = Some(Rc::new(move |window, cx| draw(window, cx).into_any_element()));
+        self
+    }
+
     fn words(&self) -> SharedString {
         self.face.clone().unwrap_or_else(|| self.label.clone())
     }
@@ -100,6 +111,30 @@ impl ToolbarItem {
             t.target(ControlSize::Sm.height(t)) + px(1.0)
         };
         words + px(side(icon) + 10.0 + 2.0) + split
+    }
+
+    /// The app's part and how wide it stood when it was last drawn, or as a button would.
+    fn measured(self, icons: bool, t: &Tokens, window: &mut Window, cx: &mut App) -> (Pixels, Placed) {
+        let guess = self.width(icons, t, window);
+        let Some(draw) = self.drawn.clone() else {
+            return (guess, Placed { item: self, own: None });
+        };
+        let (width, ruler) = own_width((ElementId::from(self.id.clone()), "drawn"), window, cx);
+        let own = Box::new(move |window: &mut Window, cx: &mut App| {
+            div()
+                .relative()
+                .flex_none()
+                .child(ruler)
+                .child(draw(window, cx))
+                .into_any_element()
+        });
+        (
+            width.unwrap_or(guess),
+            Placed {
+                item: self,
+                own: Some(own),
+            },
+        )
     }
 
     fn button(self, variant: ButtonVariant, icons: bool, more: SharedString, t: &Tokens) -> AnyElement {
@@ -161,6 +196,12 @@ impl ToolbarItem {
         };
         [own].into_iter().chain(self.ways).collect()
     }
+}
+
+/// An item whose width is known, with the app's part where it has one.
+struct Placed {
+    item: ToolbarItem,
+    own: Option<Box<dyn FnOnce(&mut Window, &mut App) -> AnyElement>>,
 }
 
 const GAP: f32 = 8.0;
@@ -396,8 +437,11 @@ impl Toolbar {
         let t = tokens(window, cx);
         let (width, ruler) = own_width(self.id.clone(), window, cx);
         let icons = !self.words_only;
+        let (widths, mut inline): (Vec<f32>, Vec<Placed>) = window.with_id(self.id.clone(), |window| {
+            let measured = self.items.into_iter().map(|item| item.measured(icons, &t, window, cx));
+            measured.map(|(width, item)| (f32::from(width), item)).unzip()
+        });
         let width_of = |item: &ToolbarItem| f32::from(item.width(icons, &t, window));
-        let widths: Vec<f32> = self.items.iter().map(width_of).collect();
         let kept = self.primary.iter().map(|p| width_of(p) + GAP).sum::<f32>()
             + self.lead.as_ref().map_or(0.0, |(_, w)| f32::from(*w) + GAP)
             + self.title.as_ref().map_or(0.0, |title| {
@@ -413,11 +457,10 @@ impl Toolbar {
         };
         let count = width.map_or(widths.len(), |width| fit(&widths, f32::from(width) - kept, more));
         let ways = word(cx, "toolbar.moreWays");
-        let mut inline = self.items;
         let folded = inline.split_off(count);
         let variant = self.variant;
         let rule = (always && !folded.is_empty()).then_some(MenuItem::Separator);
-        let entries = folded.into_iter().flat_map(ToolbarItem::entries);
+        let entries = folded.into_iter().flat_map(|placed| placed.item.entries());
         let entries: Vec<MenuItem> = entries.chain(rule).chain(self.menu).collect();
         let more = (!entries.is_empty()).then(|| {
             Menu::new("more", entries)
@@ -431,6 +474,13 @@ impl Toolbar {
                         .on_click(menu.toggles())
                 })
         });
+        let inline: Vec<AnyElement> = inline
+            .into_iter()
+            .map(|placed| match placed.own {
+                Some(draw) => draw(window, cx),
+                None => placed.item.button(variant, icons, ways.clone(), &t),
+            })
+            .collect();
         row()
             .id(self.id)
             .relative()
@@ -442,11 +492,7 @@ impl Toolbar {
             .child(ruler)
             .children(self.title)
             .children(self.lead.map(|(lead, _)| div().flex_none().child(lead)))
-            .children(
-                inline
-                    .into_iter()
-                    .map(|item| item.button(variant, icons, ways.clone(), &t)),
-            )
+            .children(inline)
             .children(more)
             .children(
                 self.primary

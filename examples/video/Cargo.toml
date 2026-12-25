@@ -1,0 +1,30 @@
+[package]
+name = "video"
+description = "The Video example: a video site with a watch page, comments, playlists and downloads, as a native app."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sokkel-gpui.workspace = true
+sokkel-gpui-media.workspace = true
+tidevann-shared.workspace = true
+gpui.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+sokkel-gpui-testkit.workspace = true
+tidevann-shared = { workspace = true, features = ["shots"] }
+
+[[test]]
+name = "snapshots"
+harness = false
+
+[[test]]
+name = "window"
+harness = false

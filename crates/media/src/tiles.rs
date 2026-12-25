@@ -11,12 +11,20 @@ use gpui::{
 /// From this width a tile may stand two columns wide and two rows tall.
 const LARGE_FROM: Pixels = px(672.0);
 
+/// How much taller than the others a tile is at a width.
+pub(crate) type More = Rc<dyn Fn(usize, Pixels, &Window) -> Pixels>;
+
 #[derive(Clone)]
 pub(crate) struct Tiling {
     pub min: Pixels,
     pub gap: Pixels,
+    /// Between the rows, where that is not `gap`.
+    pub row_gap: Option<Pixels>,
     /// How tall a tile is at a width.
     pub height: Rc<dyn Fn(Pixels) -> Pixels>,
+    /// What a tile needs over that at a width: its row grows with it. Asked of every tile, so for
+    /// grids of a few hundred, none of them large.
+    pub more: Option<More>,
     /// The one taken large, which comes first.
     pub large: Option<usize>,
 }
@@ -32,6 +40,7 @@ impl Tiling {
         let cells = count + if spans { 3 } else { 0 };
         let rows = cells.div_ceil(columns).max(if spans { 2 } else { 0 });
         let tall = (self.height)(wide);
+        let row_gap = self.row_gap.unwrap_or(self.gap);
         Arranged {
             columns,
             cell: size(wide, tall),
@@ -40,10 +49,30 @@ impl Tiling {
                 size(side, (self.height)(side))
             }),
             gap: self.gap,
+            row_gap,
             large,
             count,
-            tall: (tall * rows as f32 + self.gap * (rows as f32 - 1.0)).max(px(0.0)),
+            rows: Vec::new(),
+            tall: (tall * rows as f32 + row_gap * (rows as f32 - 1.0)).max(px(0.0)),
         }
+    }
+
+    /// The same with each row as tall as its tallest tile.
+    fn fitted(&self, count: usize, width: Pixels, window: &Window) -> Arranged {
+        let mut arranged = self.arrange(count, width);
+        let Some(more) = &self.more else {
+            return arranged;
+        };
+        let mut top = px(0.0);
+        for first in (0..count).step_by(arranged.columns) {
+            let row = first..(first + arranged.columns).min(count);
+            let taller = row.map(|nth| more(nth, arranged.cell.width, window));
+            let tall = arranged.cell.height + taller.fold(px(0.0), Pixels::max);
+            arranged.rows.push((top, tall));
+            top += tall + arranged.row_gap;
+        }
+        arranged.tall = (top - arranged.row_gap).max(px(0.0));
+        arranged
     }
 }
 
@@ -54,8 +83,11 @@ pub(crate) struct Arranged {
     /// The large one's size, where there is room for it to be large.
     large_cell: Option<Size<Pixels>>,
     gap: Pixels,
+    row_gap: Pixels,
     large: Option<usize>,
     count: usize,
+    /// Where each row starts and how tall it is, where they are not all alike.
+    rows: Vec<(Pixels, Pixels)>,
     /// How tall they are together.
     pub tall: Pixels,
 }
@@ -86,16 +118,23 @@ impl Arranged {
             (Some(large), None) => self.place(nth + usize::from(nth < large)),
             _ => self.place(nth),
         };
-        let step = self.cell + size(self.gap, self.gap);
-        let origin = point(step.width * column as f32, step.height * row as f32);
-        Bounds::new(origin, self.cell)
+        let step = self.cell + size(self.gap, self.row_gap);
+        let left = step.width * column as f32;
+        match self.rows.get(row) {
+            Some((top, tall)) => Bounds::new(point(left, *top), size(self.cell.width, *tall)),
+            None => Bounds::new(point(left, step.height * row as f32), self.cell),
+        }
     }
 
     /// The tiles any of which shows between two heights.
     pub fn within(&self, from: Pixels, to: Pixels) -> Vec<usize> {
-        let step = self.cell.height + self.gap;
-        if self.count == 0 || step <= px(0.0) {
-            return (0..self.count).collect();
+        let shows = |nth: &usize| {
+            let at = self.tile(*nth);
+            at.bottom() > from && at.top() < to
+        };
+        let step = self.cell.height + self.row_gap;
+        if !self.rows.is_empty() || step <= px(0.0) {
+            return (0..self.count).filter(shows).collect();
         }
         let first = ((from / step).floor().max(0.0) as usize).min(self.count);
         let last = (to / step).ceil().max(0.0) as usize;
@@ -104,11 +143,7 @@ impl Arranged {
         let end = (last * self.columns + 1).min(self.count);
         let near = (start..end.max(start)).filter(|nth| Some(*nth) != self.large);
         let near = self.large.into_iter().chain(near);
-        near.filter(|nth| {
-            let at = self.tile(*nth);
-            at.bottom() > from && at.top() < to
-        })
-        .collect()
+        near.filter(shows).collect()
     }
 }
 
@@ -155,13 +190,13 @@ impl Element for Tiles {
         let mut style = Style::default();
         style.size.width = relative(1.0).into();
         let (tiling, count) = (self.tiling.clone(), self.count);
-        let layout = window.request_measured_layout(style, move |known, room, _, _| {
+        let layout = window.request_measured_layout(style, move |known, room, window, _| {
             let width = known.width.unwrap_or(match room.width {
                 AvailableSpace::Definite(width) => width,
                 AvailableSpace::MinContent => tiling.min,
                 AvailableSpace::MaxContent => (tiling.min + tiling.gap) * count.max(1) as f32,
             });
-            size(width, tiling.arrange(count, width).tall)
+            size(width, tiling.fitted(count, width, window).tall)
         });
         (layout, ())
     }
@@ -175,10 +210,10 @@ impl Element for Tiles {
         window: &mut Window,
         cx: &mut App,
     ) -> Vec<AnyElement> {
-        let arranged = self.tiling.arrange(self.count, bounds.size.width);
+        let arranged = self.tiling.fitted(self.count, bounds.size.width, window);
         let view = window.content_mask().bounds;
         // a row more on either side, for the next Tab
-        let more = arranged.cell.height + arranged.gap;
+        let more = arranged.cell.height + arranged.row_gap;
         let shown = arranged.within(view.top() - bounds.top() - more, view.bottom() - bounds.top() + more);
         let drawn = shown.into_iter().map(|nth| {
             let at = arranged.tile(nth);
@@ -214,7 +249,9 @@ mod tests {
         Tiling {
             min: px(160.0),
             gap: px(8.0),
+            row_gap: None,
             height: Rc::new(|width| width * 0.5),
+            more: None,
             large,
         }
     }

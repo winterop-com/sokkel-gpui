@@ -3,6 +3,8 @@
 What this repository carries of others' work. The crates it builds on (gpui, gpui_platform and gpui-base,
 Apache-2.0, and theirs) come from crates.io under their own licenses.
 
+- cpal 0.18.2, by its contributors, under the Apache License 2.0, and wsola 0.3.0, Copyright (c) Jacob
+  Heider, under the MIT license, in the programs that play sound (`crates/sound`): `crates/sound/licenses`.
 - IBM Plex Sans and IBM Plex Mono, Copyright 2019 IBM Corp., under the SIL Open Font License 1.1:
   `crates/core/assets/fonts/IBMPlexSans-OFL.txt` and `IBMPlexMono-OFL.txt`. `scripts/fonts.py` cuts static
   faces from the files `@fontsource-variable/ibm-plex-sans` and `@fontsource/ibm-plex-mono` ship and names them

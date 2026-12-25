@@ -13,6 +13,7 @@ workspace = true
 sokkel-gpui.workspace = true
 sokkel-gpui-dock.workspace = true
 sokkel-gpui-media.workspace = true
+sokkel-gpui-sound.workspace = true
 tidevann-shared.workspace = true
 gpui.workspace = true
 image = { workspace = true, features = ["jpeg"] }

@@ -22,9 +22,6 @@ const LOG_EVERY: u32 = 15;
 const LATENCY: i64 = 150;
 const CHECK_TAKES: i64 = 900;
 
-/// The longest the playhead goes at once, so it stops at the end of a chapter.
-const STRIDE: i64 = 250;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Where {
     Next,
@@ -95,6 +92,8 @@ pub struct Podcasts {
     /// shows where the last was left.
     loaded: Option<SharedString>,
     at: f64,
+    /// The sound of what plays is yet to be put at the playhead; the app does it.
+    pub placed: bool,
     sleep: SleepState,
     /// When the sleep timer last heard where the episode is.
     slept: i64,
@@ -128,6 +127,7 @@ impl Podcasts {
             told: Vec::new(),
             loaded: None,
             at: 0.0,
+            placed: false,
             sleep: SleepState::default(),
             slept: now,
             heard: Heard::default(),
@@ -193,20 +193,7 @@ impl Podcasts {
         self.playing || !self.jobs.is_empty()
     }
 
-    /// Lets time pass until `to`, the playhead moving with it while something plays.
-    pub fn run(&mut self, to: i64) {
-        while self.now < to {
-            let from = self.now;
-            self.advance((from + STRIDE).min(to));
-            if self.playing {
-                let at = self.at + (self.now - from) as f64 / 1000.0 * self.player.rate;
-                let length = self.loaded.as_deref().map_or(0.0, length_of);
-                if at < length { self.played_to(at) } else { self.ended() }
-            }
-        }
-    }
-
-    /// Does what falls due until `to`, the playhead left where it is.
+    /// Lets time pass until `to` and does what falls due, the playhead left where it is.
     pub fn advance(&mut self, to: i64) {
         loop {
             let next = self.jobs.iter().enumerate().min_by_key(|(_, (at, _))| *at);
@@ -367,8 +354,13 @@ impl Podcasts {
         }
     }
 
+    fn place(&mut self, at: f64) {
+        (self.at, self.placed) = (at, true);
+    }
+
     fn load(&mut self, id: &SharedString, at: f64) {
-        (self.loaded, self.at) = (Some(id.clone()), at);
+        self.loaded = Some(id.clone());
+        self.place(at);
         let show = episode_by_id(id).map_or("", |episode| episode.show);
         if self.heard.show != show {
             self.write_listens();
@@ -394,7 +386,7 @@ impl Podcasts {
         self.player.queue.retain(|one| one != id);
         self.change(id, |row| row.played = false);
         if self.loaded.as_ref() == Some(id) {
-            self.at = from;
+            self.place(from);
         } else {
             self.load(id, from);
         }
@@ -437,7 +429,7 @@ impl Podcasts {
         let Some(id) = self.current().cloned() else { return };
         let to = seconds.min(length_of(&id)).max(0.0);
         if self.sounds() {
-            self.at = to;
+            self.place(to);
         } else {
             self.change(&id, |row| row.position = to);
         }
@@ -537,7 +529,7 @@ impl Podcasts {
         });
         if self.sounds() && self.current().is_some_and(|current| current == id) {
             self.pause();
-            self.at = 0.0;
+            self.place(0.0);
             self.heard_at();
         }
     }

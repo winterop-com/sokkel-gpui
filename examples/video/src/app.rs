@@ -3,9 +3,10 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use gpui::{Context, Entity, SharedString, Task, Window};
+use gpui::{App, Context, Entity, SharedString, Task, Window};
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::{InputEvent, InputState, Toast, now};
+use sokkel_gpui_sound::{SoundPlayer, play_aloud};
 use tidevann_shared::{Demo, Frame};
 
 use crate::catalog::{Channel, Video};
@@ -14,6 +15,7 @@ use crate::data::{self, Download, Keeps, Prefs, WATCH_LATER};
 use crate::dialogs::Sharing;
 use crate::pages::Open;
 use crate::player::Playing;
+use crate::sounds::Sounds;
 
 pub type Hand = tidevann_shared::Hand<VideoSite>;
 
@@ -44,6 +46,9 @@ pub struct VideoSite {
     pub playing: Option<Playing>,
     pub screen: Screen,
     pub stills: Stills,
+    pub sounds: Sounds,
+    /// What is heard.
+    pub output: SoundPlayer,
     pub volume: f32,
     pub muted: bool,
     /// The downloads on their way, by their videos.
@@ -63,6 +68,10 @@ impl Demo for VideoSite {
     const NAME: &'static str = "video";
     const THEMES: &'static [&'static str] = &["tidevann", "paper", "contrast", "ocean"];
     type Kept = Kept;
+
+    fn opened(cx: &mut App) {
+        play_aloud(cx);
+    }
 
     fn start(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let query = Frame::input(window, cx);
@@ -84,6 +93,8 @@ impl Demo for VideoSite {
             playing: None,
             screen: Screen::default(),
             stills: Stills::default(),
+            sounds: Sounds::default(),
+            output: SoundPlayer::new(cx),
             volume: 1.0,
             muted: false,
             fetching: HashMap::new(),

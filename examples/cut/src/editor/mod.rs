@@ -26,6 +26,7 @@ use crate::history::History;
 use crate::media::{Source, source_of};
 use crate::model::{Clip, ClipIds, Edit, FPS, TrackKind, placed_length};
 use crate::playback::Playback;
+use crate::sound;
 use export_dialog::Export;
 use inspector::Fields;
 use preview::Preview;
@@ -54,7 +55,8 @@ pub struct Editor {
     /// How wide a second is drawn; none fits the edit to the timeline, which `fit` follows.
     zoom: Option<f32>,
     fit: f32,
-    /// The mute button is pressed. Nothing plays aloud, so it is only shown.
+    /// What is heard as it plays, unless the mute button is pressed.
+    pub sound: sound::Preview,
     muted: bool,
     preview: Preview,
     fields: Fields,
@@ -110,6 +112,7 @@ impl Cut {
                 began: cx.background_executor().now(),
                 zoom: None,
                 fit: 40.0,
+                sound: sound::Preview::new(cx),
                 muted: false,
                 preview: Preview::default(),
                 fields: Fields::new(window, cx),
@@ -117,9 +120,11 @@ impl Cut {
             });
         }
         if let Some(editor) = &mut self.editor {
-            let (clock, length) = (editor.clock(cx), editor.edit().length());
-            editor.playback.follow(length, self.prefs.looping, clock);
-            editor.playback.advance(clock);
+            let (clock, edit) = (editor.clock(cx), editor.edit().clone());
+            editor.playback.follow(edit.length(), self.prefs.looping, clock);
+            editor
+                .sound
+                .follow(&mut editor.playback, &edit, editor.muted, clock, cx);
             if editor.playback.playing() {
                 window.request_animation_frame();
             }

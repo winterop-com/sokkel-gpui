@@ -12,6 +12,7 @@ publish = false
 sokkel-gpui = { path = "crates/core" }
 sokkel-gpui-charts = { path = "crates/charts" }
 sokkel-gpui-media = { path = "crates/media" }
+sokkel-gpui-sound = { path = "crates/sound" }
 sokkel-gpui-testkit = { path = "crates/testkit" }
 sokkel-gpui-maps = { path = "crates/maps" }
 sokkel-gpui-presentation = { path = "crates/presentation" }
@@ -51,6 +52,10 @@ debug = false
 
 # paints pictures on the CPU, some of them live
 [profile.dev.package.tidevann-shared]
+opt-level = 2
+
+# makes the sound while it plays, and in a test every second of it
+[profile.dev.package.sokkel-gpui-sound]
 opt-level = 2
 
 # compares pictures pixel by pixel

@@ -1,11 +1,10 @@
-//! The songs' sound: made off the window's own thread, a few of the latest kept, and read at the
-//! playhead for the visualizer.
+//! The songs' sound: made off the window's own thread, a few of the latest kept.
 
 use std::rc::Rc;
-use std::time::Duration;
 
 use gpui::{Context, SharedString, Task};
 use sokkel_gpui_media::SoundMeter;
+use sokkel_gpui_sound::Sound;
 
 use crate::app::Music;
 use crate::catalog::Song;
@@ -14,12 +13,9 @@ use crate::synth::{RATE, WAVEFORM_BINS, render, waveform_of};
 /// How many songs stay made: a minute of one is five megabytes.
 const KEEP: usize = 4;
 
-/// The samples the visualizer hears at a time.
-const WINDOW: usize = 2048;
-
 struct Made {
     id: SharedString,
-    samples: Vec<f32>,
+    sound: Sound,
     waveform: Rc<[f32]>,
 }
 
@@ -56,20 +52,21 @@ impl Sounds {
         let made = cx.background_executor().spawn(async move {
             let samples = render(seed, style);
             let waveform = waveform_of(&samples, WAVEFORM_BINS);
-            (samples, waveform)
+            (Sound::mono(samples, RATE), waveform)
         });
         let task = cx.spawn(async move |app, cx| {
-            let (samples, waveform) = made.await;
+            let (sound, waveform) = made.await;
             let told = app.update(cx, |app, cx| {
                 let sounds = &mut app.sounds;
                 sounds.making.retain(|(making, _)| *making != id);
                 sounds.made.push(Made {
                     id,
-                    samples,
+                    sound,
                     waveform: waveform.into_iter().map(|level| level as f32).collect(),
                 });
                 let over = sounds.made.len().saturating_sub(KEEP);
                 sounds.made.drain(..over);
+                app.follow(cx);
                 cx.notify();
             });
             told.ok();
@@ -77,24 +74,13 @@ impl Sounds {
         self.making.push((song.id.clone(), task));
     }
 
-    fn of(&self, song: &str) -> Option<&Made> {
-        self.made.iter().find(|made| made.id == song)
+    /// A song's sound, once it is made.
+    pub fn of(&self, song: &str) -> Option<&Sound> {
+        Some(&self.made.iter().find(|made| made.id == song)?.sound)
     }
 
     /// A song's loudness from start to end, once it is made.
     pub fn waveform(&self, song: &str) -> Option<Rc<[f32]>> {
-        Some(self.of(song)?.waveform.clone())
-    }
-
-    /// Hears what sounds `at` seconds into a song as loud as it plays, or silence without one. Says
-    /// whether the picture still moves.
-    pub fn hear(&mut self, song: Option<(&str, f64)>, volume: f32, elapsed: Duration) -> bool {
-        let samples = song.and_then(|(id, at)| {
-            let samples = &self.of(id)?.samples;
-            let end = ((at.max(0.0) * f64::from(RATE)) as usize).min(samples.len());
-            Some(&samples[end.saturating_sub(WINDOW)..end])
-        });
-        let heard: Vec<f32> = samples.unwrap_or_default().iter().map(|one| one * volume).collect();
-        self.meter.hear(&heard, RATE as f32, elapsed)
+        Some(self.made.iter().find(|made| made.id == song)?.waveform.clone())
     }
 }

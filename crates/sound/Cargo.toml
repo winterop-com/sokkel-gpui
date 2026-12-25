@@ -1,0 +1,20 @@
+[package]
+name = "sokkel-gpui-sound"
+description = "Sound out of an app: a player for samples it makes, with its speed, its volume and where it is."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+gpui.workspace = true
+# the system's sound output
+cpal = "0.18.2"
+# another speed at the same pitch
+wsola = "0.3.0"
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }

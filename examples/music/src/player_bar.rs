@@ -30,6 +30,8 @@ fn hear(app: &mut Music, change: MediaChange, cx: &mut Context<Music>) {
         MediaChange::Lyrics(shown) => settings.lyrics = shown,
         MediaChange::Look(nth) => settings.look = LOOKS[nth].0,
     }
+    // the volume and the speed as they are dragged
+    app.follow(cx);
 }
 
 /// The bar, while there is a song in the queue.

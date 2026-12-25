@@ -12,7 +12,7 @@ make app NAME=video       # the app in a window
 make snap NAME=video      # its pictures
 ```
 
-## The moving pictures
+## The moving pictures and the sound
 
 The web encodes a clip in the browser the first time it plays and hands the file to a video element. Here the picture of
 a second is painted on a background thread at the size of the rendition, 24 times a second, and handed to `VideoPlayer`.
@@ -23,6 +23,11 @@ Auto plays, and 10 ms at 720p; the slowest video takes 24 and 32 ms, within the 
 a playing video keeps a seventh of one core busy beside the window, the slowest more than half of one, and each new
 picture asks the window for a draw of 3.5 ms. That leaves out what the graphics card does.
 
+A clip's sound is made on a background thread as its page opens, that of the video after it too, and played with
+`sokkel-gpui-sound` ([sound.md](../sound.md)) at the speed set, its pitch kept. The playhead goes by what is heard and the
+picture by the playhead, so a video stands at its place for the moment its sound is made. The last three stay made, some
+twenty megabytes a minute. Nobody has listened to it yet: [by-hand.md](../by-hand.md) says what to listen for.
+
 A still is painted once, in 2 ms on a background thread, the first time its card shows, and kept: half a megabyte each
 and never more than the twenty videos have. Home with its stills takes 1.7 ms to draw, and is not drawn while nothing
 changes.
@@ -31,8 +36,8 @@ changes.
 
 | Where | What | Why |
 |:--|:--|:--|
-| Everywhere | No sound. The playhead goes by the clock; volume, mute and speed keep their state and move nothing that is heard. | The library has no sound output yet. |
-| Everywhere | No cover that says the video is being made, no error where it cannot be, and what plays next is not made ahead. | No clip is encoded, so there is nothing to wait for. |
+| Everywhere | Where the system has no sound output, a note says so once and the video plays on in silence. | The browser sees to the output itself. |
+| Everywhere | No cover that says the video is being made, and no error where it cannot be. | No clip is encoded; only its sound is made, in a moment. |
 | Everywhere | What is followed, liked, watched, listed, said and downloaded (once it has changed), the settings, the look and the rail are kept in `sokkel-gpui-video/settings.json` under the person's config folder; the pictures and the tests never read or write it. | The web keeps them in the browser's storage. |
 | Everywhere | No address bar: a video has an address, `watch/night-train/list/later`, but it can only be gone to from inside. | A window has none. |
 | A video | No Picture in picture, and the system's own player panel is not told what plays. | gpui has no window of that kind and no way to tell the system. |

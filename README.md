@@ -25,6 +25,7 @@ reaches the web and the desktop alike.
 | [`sokkel-gpui-media`](crates/media) | Playback and clip timelines, camera walls and detections, players, and a picture of sound. |
 | [`sokkel-gpui-presentation`](crates/presentation) | Slides, decks and titles over a picture. |
 | [`sokkel-gpui-scene`](crates/scene) | A 3D scene with its camera, gizmos and tools. |
+| [`sokkel-gpui-sound`](crates/sound) | A player for the samples an app makes: speed, volume, crossfade, and where it is by what is heard. |
 | [`sokkel-gpui-tracking`](crates/tracking) | What a tracking console follows, read from its feeds: aircraft, vessels, satellites, network flows, incidents and server checks, live or simulated. |
 | [`sokkel-gpui-testkit`](crates/testkit) | Draws a view without a window and compares pictures. |
 
@@ -65,17 +66,17 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 - [mail](examples/mail): a mailbox
 - [metrics](examples/metrics): live dashboards of time series, a panel editor and alerts
 - [models](examples/models): a local model runner: a library, pulls, a streaming chat and a comparison, all simulated
-- [music](examples/music): a music library and its player, silent for now
+- [music](examples/music): a music library whose songs a synthesizer makes, and its player
 - [network](examples/network): a machine's connections, on a map and over time
 - [notes](examples/notes): a vault of linked notes
-- [podcast](examples/podcast): podcasts and their player, silent for now
+- [podcast](examples/podcast): podcasts, spoken by a synthesizer, and their player
 - [records](examples/records): survey records and their forms
 - [runs](examples/runs): a console for jobs
 - [scene-editor](examples/scene-editor): a 3D scene, moved by hand and played by small scripts
 - [status](examples/status): a live board of services, and the page the public sees
 - [studio](examples/studio): a workspace of pipelines, schemas and queries
 - [tasks](examples/tasks): lists of tasks
-- [video](examples/video): a video site, its clips painted as they play
+- [video](examples/video): a video site, its clips painted and their sound made as they play
 
 [`docs/parity`](docs/parity) says what differs in each, [`docs/examples.md`](docs/examples.md) how one is added.
 

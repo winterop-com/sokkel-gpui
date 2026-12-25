@@ -22,7 +22,7 @@ use std::time::Duration;
 use gpui::http_client::HttpClient;
 use gpui::{App, AssetSource, Context, Global, Render, SharedString, Window, prelude::*};
 use serde::{Serialize, de::DeserializeOwned};
-use sokkel_gpui::{Assets, Icon, desktop};
+use sokkel_gpui::{Assets, Icon, Toast, desktop};
 
 pub use frame::{
     Frame, Hand, account_menu, appearance_section, demo_commands, demo_section, reset_question, saving_line,
@@ -62,6 +62,10 @@ pub trait Demo: Render + Sized {
     fn http_client() -> Option<Arc<dyn HttpClient>> {
         None
     }
+
+    /// What it turns on outside itself, such as the sound output: `sokkel_gpui_sound::play_aloud(cx)`.
+    /// Only [`open`] asks for it, so no test and no picture is heard.
+    fn opened(_: &mut App) {}
 
     /// The app as the demo starts. Read the clock by [`sokkel_gpui::now`] and [`sokkel_gpui::today`]:
     /// a picture holds both.
@@ -127,11 +131,27 @@ pub fn open<V: Demo>() {
             if let Some(client) = V::http_client() {
                 cx.set_http_client(client);
             }
+            V::opened(cx);
             let title = V::title();
             desktop::start(title.clone(), cx);
             cx.set_global(Keeps);
             desktop::open_window(title, cx, |window, cx| cx.new(|cx| resume::<V>(window, cx)));
         });
+}
+
+/// Says in the corner that there is no sound output to play through, once what goes on now is done.
+pub fn say_silent(cx: &mut App) {
+    cx.defer(|cx| {
+        let Some(window) = cx.windows().first().copied() else {
+            return;
+        };
+        let told = window.update(cx, |_, window, cx| {
+            Toast::new("No sound output")
+                .description("It plays on without sound until there is one.")
+                .show(window, cx);
+        });
+        told.ok();
+    });
 }
 
 /// Set where the app was opened by [`open`], so its windows keep what changes for the next start.

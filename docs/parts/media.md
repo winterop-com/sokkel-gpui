@@ -1,6 +1,7 @@
 # media
 
-The parts of `sokkel-gpui-media`. Playing is the app's: a part is given frames as images and the position as a number.
+The parts of `sokkel-gpui-media`. Playing is the app's: a part is given frames as images and the position as a number. What sounds is played by
+`sokkel-gpui-sound` ([sound.md](../sound.md)), which these parts do not need.
 Numbers, speeds and days are written as the app's language does.
 
 - playback-timeline: built; its axis is `TimeAxis` in the core, which the run timeline can share.
@@ -24,12 +25,12 @@ Beyond the contract:
 - lyrics: built; the app gives the position, so the line sung changes when the app draws again.
 - sleep timer: built; the minutes left are the app's to count, with `SleepState`.
 - media bar: built in its three layouts, on one line, in a narrow window and over the whole window, where the listener picks the visualizer's look from the names given as `looks`; the desktop's own now-playing panel and media keys are not told, as gpui has no way to.
-- sound visualizer: built, over the levels and samples an app gives or a `SoundMeter` that hears them; a glow is laid up in layers rather than blurred, and trails keep the last few frames' shapes.
-- video player: built; the app decodes and hands in the frame, and tries again itself, saying so as `VideoTrouble`. Full
+- sound visualizer: built, over the levels and samples an app gives or a `SoundMeter` that hears them, as `SoundPlayer::heard` has them; a glow is laid up in layers rather than blurred, and trails keep the last few frames' shapes.
+- video player: built; the app decodes and hands in the frame, plays the sound, and tries again itself, saying so as `VideoTrouble`. Full
   screen is over the whole window. Picture in picture is not there, as gpui has no window of that kind. The controls keep
   clear of nothing the app draws at the picture's foot; `controls(false)` takes them away while a layer needs all of
   the picture.
-- speak button: built; the app fetches and plays the sound and gives the state.
+- speak button: built; the app fetches and plays the sound, with a `SoundPlayer` as the podcast example does, and gives the state.
 - channel row: built; its viewer's actions are a `MediaActions`.
 - media actions: built over the core's `Toolbar`; `ToolbarItem::drawn` puts a part of the app's in a button's place, such as a download that shows how far it is. Folded into More it is an entry again.
 - up next: built.

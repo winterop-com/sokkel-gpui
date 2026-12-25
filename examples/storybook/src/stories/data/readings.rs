@@ -1,5 +1,5 @@
 use gpui::{prelude::*, px};
-use sokkel_gpui::{Freshness, Meter, MeterOptimum, col};
+use sokkel_gpui::{Freshness, Meter, MeterOptimum, ProgressBar, col};
 
 use super::NOW;
 use crate::{Story, shelf, still};
@@ -29,6 +29,16 @@ pub fn stories() -> Vec<Story> {
                         .bounds(20.0, 50.0)
                         .optimum(MeterOptimum::High),
                     Meter::new("bare", 64.0).no_value(),
+                ])
+            })
+        }),
+        Story::new("Progress bar", "Shares", (420.0, 230.0), |_, cx| {
+            still(cx, |_, _| {
+                col().w_full().gap(px(20.0)).children([
+                    ProgressBar::new("begun", 0.002).label("Loading tide-7b-instruct"),
+                    ProgressBar::new("half", 0.46).label("Loading reef-8b"),
+                    ProgressBar::new("quiet", 0.59).label("1.90 GB of 3.20 GB").quiet().sm(),
+                    ProgressBar::new("bare", 0.8).no_value(),
                 ])
             })
         }),

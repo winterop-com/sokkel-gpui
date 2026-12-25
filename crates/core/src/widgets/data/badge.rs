@@ -94,6 +94,7 @@ pub struct Badge {
     icon_end: Option<Icon>,
     dot: Option<Hsla>,
     href: Option<SharedString>,
+    mono: bool,
 }
 
 impl Badge {
@@ -107,7 +108,14 @@ impl Badge {
             icon_end: None,
             dot: None,
             href: None,
+            mono: false,
         }
+    }
+
+    /// In the code face, for a key such as a format's.
+    pub fn mono(mut self) -> Self {
+        self.mono = true;
+        self
     }
 
     pub fn variant(mut self, variant: BadgeVariant) -> Self {
@@ -168,7 +176,10 @@ impl RenderOnce for Badge {
             .border_1()
             .border_color(gpui::transparent_black())
             .corner(&t, "chip")
-            .text_role(&t, TextRole::Badge)
+            .map(|badge| match self.mono {
+                true => badge.code_role(&t, TextRole::Badge),
+                false => badge.text_role(&t, TextRole::Badge),
+            })
             .whitespace_nowrap()
             .paint(rest)
             .when_some(hover, |b, hover| {

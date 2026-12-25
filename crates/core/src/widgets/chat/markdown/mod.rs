@@ -162,6 +162,7 @@ pub struct MarkdownView {
     answers: Answers,
     link_marks: bool,
     ending: Option<(SharedString, Option<SharedString>)>,
+    ink: &'static str,
 }
 
 impl MarkdownView {
@@ -194,7 +195,14 @@ impl MarkdownView {
             answers: Answers::default(),
             link_marks: false,
             ending: None,
+            ink: "foreground",
         }
+    }
+
+    /// The ink of its words, by token: a model's thinking stands in the muted one.
+    pub(crate) fn ink(mut self, ink: &'static str) -> Self {
+        self.ink = ink;
+        self
     }
 
     /// A small link icon before the words of every link to an address, as in a message.
@@ -564,7 +572,7 @@ impl RenderOnce for MarkdownView {
             let gap = if blocks.is_empty() { 0.0 } else { 12.0 };
             out = out.child(div().pb(px(gap)).child(draw.code("yaml", yaml, true)));
         }
-        let ink = t.color("foreground");
+        let ink = t.color(draw.md.ink);
         out = out.children(draw.blocks(blocks, ink, PARAGRAPH, true, window, cx));
         let out = out.children(draw.footnotes(ink, window, cx)).into_any_element();
         if draw.found {

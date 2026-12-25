@@ -1,5 +1,8 @@
 //! The parts for text and conversation: Markdown, code, composers, emoji, calls.
 
+mod answer_column;
+mod assistant_reply;
+mod bubble;
 mod call_bar;
 mod call_stage;
 mod call_tile;
@@ -13,15 +16,21 @@ mod comment_thread;
 mod composer;
 mod composer_files;
 mod conversation;
+mod conversation_history;
 mod edit_preview;
 mod emoji_picker;
 mod formula;
 mod markdown;
 mod message_composer;
 mod reaction_bar;
+mod reasoning;
 pub(crate) mod rich_text;
+mod usage_line;
 mod writing;
 
+pub use answer_column::{AnswerColumn, AnswerStage};
+pub use assistant_reply::{AssistantReply, ReplyStage};
+pub use bubble::{Bubble, BubbleTone};
 pub use call_bar::{CallBar, CallBarMenu, CallDevices};
 pub use call_stage::CallStage;
 pub use call_tile::CallTile;
@@ -41,6 +50,7 @@ pub use comment_thread::{CommentComposer, CommentThread, ThreadComment};
 pub use composer::{Composer, ComposerContext, ComposerLayout, Dictation, DictationAsk, DictationProblem};
 pub use composer_files::ComposerAttachment;
 pub use conversation::{Conversation, ConversationStart, ThreadView};
+pub use conversation_history::{ConversationEntry, ConversationHistory};
 pub use edit_preview::{EditPreview, EditPreviewView};
 pub use emoji_picker::{EmojiMemory, EmojiPicker, EmojiPickerPopover, PickedEmoji};
 pub use markdown::{
@@ -52,6 +62,7 @@ pub use message_composer::{
     fence_languages,
 };
 pub use reaction_bar::{QUICK_REACTIONS, ReactionBar, ReactionChips, ReactionPopover};
+pub use usage_line::UsageLine;
 pub use writing::{ComposerMentions, ComposerState};
 
 use gpui::{App, FocusHandle, KeyDownEvent, Window};

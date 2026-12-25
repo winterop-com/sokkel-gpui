@@ -1,7 +1,14 @@
 //! Messages and code, whose text comes from someone else.
 
-use gpui::{Entity, Focusable as _, SharedString, prelude::*};
-use sokkel_gpui::{CodeEditor, CodeEditorState, MarkPlace, MarkdownView, SharedDocument, col};
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+use std::rc::Rc;
+
+use gpui::{Entity, Focusable as _, SharedString, div, prelude::*, px};
+use sokkel_gpui::{
+    CodeEditor, CodeEditorState, Conversation, ConversationEntry, ConversationHistory, LazyColumn, MarkPlace,
+    MarkdownView, SharedDocument, col, probe,
+};
 
 use crate::{Test, stage};
 
@@ -12,6 +19,14 @@ pub const TESTS: &[Test] = &[
     ),
     ("code editor: two edit one document", two_edit_one_document),
     ("code editor: a line is gone to", a_line_is_gone_to),
+    (
+        "lazy column: a long conversation draws its end alone",
+        a_long_conversation_draws_its_end_alone,
+    ),
+    (
+        "conversation history: a title is changed in place",
+        a_title_is_changed_in_place,
+    ),
 ];
 
 const MAC: bool = cfg!(target_os = "macos");
@@ -133,4 +148,70 @@ fn with_less_stack(megabytes: usize, then: &mut dyn FnMut()) {
     std::hint::black_box(&used);
     with_less_stack(megabytes - 1, then);
     std::hint::black_box(&used);
+}
+
+fn a_long_conversation_draws_its_end_alone() {
+    const ROWS: usize = 300;
+    let drawn = Rc::new(RefCell::new(BTreeSet::new()));
+    let seen = drawn.clone();
+    // how tall the last row is
+    let (mut stage, view) = stage(40.0_f32, move |last, _, _| {
+        let (last, seen) = (*last, seen.clone());
+        let keys = (0..ROWS).map(|nth| nth.to_string().into());
+        Conversation::new("talk").child(LazyColumn::new("rows", keys, move |nth, _, _| {
+            seen.borrow_mut().insert(nth);
+            let height = if nth + 1 == ROWS {
+                last
+            } else {
+                30.0 + (nth % 7) as f32 * 20.0
+            };
+            div().h(px(height)).child(probe(format!("row {nth}")))
+        }))
+    });
+    stage.settle();
+    stage.settle();
+    assert!(drawn.borrow().len() < 40, "the rows out of view are not drawn");
+    let foot = px(500.0);
+    let below = |stage: &mut sokkel_gpui_testkit::Stage| foot - stage.find("row 299").bottom();
+    let at_first = below(&mut stage);
+    assert!(at_first >= px(0.0) && at_first < px(80.0), "it opens at its end");
+
+    drawn.borrow_mut().clear();
+    stage.update(|_, cx| {
+        view.update(cx, |view, cx| {
+            view.state = 400.0;
+            cx.notify();
+        })
+    });
+    stage.settle();
+    assert!(drawn.borrow().len() < 40, "one that grows costs only what is in view");
+    assert!(drawn.borrow().contains(&(ROWS - 1)));
+}
+
+fn a_title_is_changed_in_place() {
+    let (mut stage, view) = stage(SharedString::from("Tides"), |title, _, cx| {
+        let view = cx.entity();
+        div().w(px(320.0)).h(px(300.0)).child(
+            ConversationHistory::new("history", [ConversationEntry::new("one", title.clone(), 0)]).on_rename(
+                move |(_, title), _, cx| {
+                    view.update(cx, |view, cx| {
+                        view.state = title.clone();
+                        cx.notify();
+                    })
+                },
+            ),
+        )
+    });
+    let title = |stage: &mut sokkel_gpui_testkit::Stage| stage.update(|_, cx| view.read(cx).state.clone());
+    stage.activate();
+    stage.click_right("Tides");
+    stage.click("Rename");
+    stage.type_text("Harbor tides");
+    stage.keys("escape");
+    assert_eq!(title(&mut stage), "Tides", "Escape puts it back");
+    stage.click_right("Tides");
+    stage.click("Rename");
+    stage.type_text("Harbor tides");
+    stage.keys("enter");
+    assert_eq!(title(&mut stage), "Harbor tides", "Enter keeps it");
 }

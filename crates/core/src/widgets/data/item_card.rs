@@ -27,6 +27,7 @@ pub struct ItemCard {
     title: Option<SharedString>,
     code: Option<SharedString>,
     description: Option<SharedString>,
+    below: Option<AnyElement>,
     icon: Option<Icon>,
     media: Option<AnyElement>,
     status: Vec<AnyElement>,
@@ -55,6 +56,7 @@ impl ItemCard {
             title,
             code,
             description: None,
+            below: None,
             icon: None,
             media: None,
             status: Vec::new(),
@@ -77,6 +79,12 @@ impl ItemCard {
     /// Up to three lines about it.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(words.into());
+        self
+    }
+
+    /// What stands where the description does when words do not say it, such as its tags.
+    pub fn description_element(mut self, below: impl IntoElement) -> Self {
+        self.below = Some(below.into_any_element());
         self
     }
 
@@ -318,7 +326,8 @@ impl RenderOnce for ItemCard {
                             .children(menu),
                     )
                     .children(status)
-                    .children(description),
+                    .children(description)
+                    .children(self.below),
             )
             .children(facts);
         let own = focus(self.id.clone(), window, cx);

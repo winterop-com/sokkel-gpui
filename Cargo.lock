@@ -3477,6 +3477,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "models"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "serde",
+ "serde_json",
+ "sokkel-gpui",
+ "sokkel-gpui-charts",
+ "sokkel-gpui-testkit",
+ "tidevann-shared",
+]
+
+[[package]]
 name = "moxcms"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

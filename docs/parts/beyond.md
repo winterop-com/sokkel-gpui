@@ -94,3 +94,11 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `Tabs` | the primitive `tabs` | Its line look only, laid across. The app draws what the shown tab holds. |
 | `CommentThread`, `ThreadComment`, `CommentComposer` | `CommentThread`, `CommentComposer` | The app gives the comments as a tree and hears each change by the comment's id. |
 | `ShowMore` | `ShowMore` | Its text is plain words. |
+| `AssistantReply`, `ReplyStage` | `AssistantReply` | The stage is the app's, `thinking` says what it waits for. Its text is a `MarkdownView`, its reasoning folds shut once the answer begins. Not here yet: tool calls, the answer read aloud, a change held for approval, and the layout in steps. |
+| `AnswerColumn`, `AnswerStage` | `AnswerColumn` | |
+| `UsageLine` | `UsageLine` | |
+| `ConversationHistory`, `ConversationEntry` | `ConversationHistory` | |
+| `Bubble`, `BubbleTone` | The primitive `bubble` | No tail and no reactions of its own. |
+| `Sheet` | The primitive `sheet` | From the left or the right, as wide as the primitive's `sm`. |
+| `ProgressBar` | The primitive `progress` | |
+| `LazyColumn` | None | Rows of any height by their keys, inside a scrolled box: those in view are drawn, and the heights of the rest are kept. For a conversation whose last answer streams. What a row held itself, such as a fold opened, is forgotten once it is out of view. |

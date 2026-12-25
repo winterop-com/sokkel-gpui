@@ -104,6 +104,7 @@ pub struct DownloadButton {
     variant: ButtonVariant,
     size: ControlSize,
     words: (Option<SharedString>, Option<SharedString>),
+    share_words: Option<SharedString>,
     kept_detail: Option<SharedString>,
     error: Option<SharedString>,
     compact: Compact,
@@ -133,6 +134,7 @@ impl DownloadButton {
             variant: ButtonVariant::Outline,
             size: ControlSize::default(),
             words: (None, None),
+            share_words: None,
             kept_detail: None,
             error: None,
             compact: Compact::Never,
@@ -174,6 +176,12 @@ impl DownloadButton {
         self
     }
 
+    /// In place of how far it is, such as Queued for one that waits its turn.
+    pub fn share_words(mut self, words: impl Into<SharedString>) -> Self {
+        self.share_words = Some(words.into());
+        self
+    }
+
     /// What is kept, said on hover: its size, where it is.
     pub fn kept_detail(mut self, detail: impl Into<Option<SharedString>>) -> Self {
         self.kept_detail = detail.into();
@@ -205,9 +213,10 @@ impl DownloadButton {
 
     /// How far it is, in the frame of the button it stands in for, and what can be done meanwhile.
     fn under_way(self, progress: DownloadProgress, paused: bool, t: &Tokens, cx: &mut App) -> AnyElement {
-        let said = match paused {
-            true => word(cx, "downloadButton.paused"),
-            false => progress.said(cx),
+        let said = match (&self.share_words, paused) {
+            (_, true) => word(cx, "downloadButton.paused"),
+            (Some(words), false) => words.clone(),
+            (None, false) => progress.said(cx),
         };
         let side = self.size.icon();
         let mark = match progress.share() {

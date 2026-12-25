@@ -170,9 +170,11 @@ impl CopyButton {
 }
 
 impl CopyButton {
-    /// Says its words beside `icon`, among other buttons with words.
+    /// Says its words beside `icon`, among other buttons with words: as high as the small ones
+    /// unless a `size` after this says otherwise.
     pub fn labeled(mut self, icon: Icon) -> Self {
         self.labeled = Some(icon);
+        self.size = ControlSize::Sm;
         self
     }
 
@@ -217,7 +219,7 @@ impl RenderOnce for CopyButton {
         let button = match self.labeled {
             Some(icon) => Button::new(self.id, label)
                 .ghost()
-                .size(ControlSize::Sm)
+                .size(self.size)
                 .icon(if done { icons::CHECK } else { icon })
                 .on_click(copy)
                 .into_any_element(),

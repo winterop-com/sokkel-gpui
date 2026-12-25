@@ -38,4 +38,4 @@ fn wide(caption: &str, part: impl IntoElement, window: &Window, cx: &App) -> Div
 }
 
 /// The moment every story that tells time stands at: 2026-12-03 14:30 UTC.
-const NOW: i64 = 1_796_308_200_000;
+pub(super) const NOW: i64 = 1_796_308_200_000;

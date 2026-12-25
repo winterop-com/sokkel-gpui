@@ -93,6 +93,7 @@ pub struct Composer {
     state: Entity<ComposerState>,
     layout: ComposerLayout,
     placeholder: Option<SharedString>,
+    send_label: Option<SharedString>,
     busy: bool,
     disabled: bool,
     attachments: Vec<ComposerAttachment>,
@@ -119,6 +120,7 @@ impl Composer {
             state: state.clone(),
             layout: ComposerLayout::default(),
             placeholder: None,
+            send_label: None,
             busy: false,
             disabled: false,
             attachments: Vec::new(),
@@ -148,6 +150,12 @@ impl Composer {
     /// "Ask anything" by default.
     pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
         self.placeholder = Some(words.into());
+        self
+    }
+
+    /// What Send is called where it does something else, such as "Run". "Send" by default.
+    pub fn send_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.send_label = Some(label.into());
         self
     }
 
@@ -415,9 +423,13 @@ impl Composer {
                 })
                 .on_click(move |event, window, cx| stop(event, window, cx)),
             None => {
-                let label = if uploading { "composer.waiting" } else { "composer.send" };
+                let label = match self.send_label {
+                    _ if uploading => word(cx, "composer.waiting"),
+                    Some(label) => label,
+                    None => word(cx, "composer.send"),
+                };
                 let send = send.clone();
-                IconButton::new("send", icons::ARROW_UP, word(cx, label))
+                IconButton::new("send", icons::ARROW_UP, label)
                     .variant(ButtonVariant::Default)
                     .waiting(!ready)
                     .on_click(move |_, window, cx| send(window, cx))

@@ -1,3 +1,4 @@
+mod answers;
 mod calls;
 mod code_editor;
 mod comments;
@@ -16,6 +17,7 @@ pub fn stories() -> Vec<Story> {
         calls::stories(),
         composers::stories(),
         team::stories(),
+        answers::stories(),
         comments::stories(),
     ]
     .into_iter()

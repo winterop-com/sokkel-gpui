@@ -34,6 +34,7 @@ pub struct Stat {
     id: ElementId,
     label: SharedString,
     value: SharedString,
+    drawn: Option<AnyElement>,
     unit: Option<SharedString>,
     change: Option<SharedString>,
     way: Option<ChangeWay>,
@@ -54,6 +55,7 @@ impl Stat {
             id: id.into(),
             label: label.into(),
             value: value.into(),
+            drawn: None,
             unit: None,
             change: None,
             way: None,
@@ -67,6 +69,12 @@ impl Stat {
             press: None,
             link: false,
         }
+    }
+
+    /// Draws `value` in place of the number, such as a state's chip; the words still name it.
+    pub fn value_element(mut self, value: impl IntoElement) -> Self {
+        self.drawn = Some(value.into_any_element());
+        self
     }
 
     pub fn unit(mut self, unit: impl Into<SharedString>) -> Self {
@@ -202,7 +210,15 @@ impl RenderOnce for Stat {
         let hover = t.paint("stat.tile.hover.container");
         let edge = self.dot.filter(|_| self.emphasis).map(|dot| dot.opacity(0.55));
         let radius = t.radius("surface");
-        let figure = self.figure(&t, window);
+        let figure = match self.drawn.take() {
+            Some(drawn) => row()
+                .h(px(t
+                    .role(if tile { TextRole::Statistic } else { TextRole::Page })
+                    .line_height))
+                .child(drawn)
+                .into_any_element(),
+            None => self.figure(&t, window).into_any_element(),
+        };
         let name = SharedString::from(format!("{} {}", self.label, self.value));
         let change = self.change.take().map(|change| {
             let state = match self.good {

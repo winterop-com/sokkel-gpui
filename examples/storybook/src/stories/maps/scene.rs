@@ -82,6 +82,18 @@ impl DrawnTiles {
         .dark()
     }
 
+    /// The same land seen from over a town.
+    pub fn town_basemap() -> Basemap {
+        Basemap::tiles(
+            "light",
+            "Light",
+            Self {
+                dark: false,
+                fine: 20_000.0,
+            },
+        )
+    }
+
     /// The same land as continents.
     pub fn globe_basemap() -> Basemap {
         Basemap::tiles(

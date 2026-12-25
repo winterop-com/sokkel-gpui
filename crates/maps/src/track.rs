@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{App, Bounds, Hsla, Pixels, Point, SharedString, Window, point, px};
-use sokkel_gpui::{TextRole, TextSpec, Tokens, TrackAffiliation, TrackKind, numbers::compact_number};
+use sokkel_gpui::{TextRole, TextSpec, Tokens, TrackAffiliation, TrackKind, numbers::compact};
 
 use crate::coverage::readable;
 use crate::geodesy::bounds_of;
@@ -530,7 +530,7 @@ impl MapPart for TrackLayer {
                 ground: None,
                 ..t.paint("track-layer.base.rest.cluster")
             };
-            let count = compact_number(cluster.members.len() as f64);
+            let count = compact(cluster.members.len() as f64, cx);
             let tag = Tag::new(count, small(&t), look, &t, window);
             let place = tag.centered(cluster.center);
             tags.push((tag, place));

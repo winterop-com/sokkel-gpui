@@ -535,7 +535,7 @@ impl Drawing {
         let boxes = net.boxes(&self.live.read(cx).places);
         let empty = net.nodes.is_empty();
         let controls = GraphControls(state.clone());
-        let (corner, held) = self.options.corner(&controls, empty, false, window, cx);
+        let (corner, held) = self.options.corner(&controls, empty, false, room.height, window, cx);
         let fit = Fit {
             least: FIT_LEAST,
             narrow: false,

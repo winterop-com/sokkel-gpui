@@ -3,6 +3,8 @@
 //! a few places (`toFixed`), each rounded from the number's exact or shortest decimal as the browser
 //! rounds it, so a count reads the same here as on the web.
 
+use std::ops::RangeInclusive;
+
 use gpui::App;
 
 use crate::locale;
@@ -176,6 +178,22 @@ pub(crate) fn number_in(value: f64, tag: &str) -> String {
     }
 }
 
+/// A number with at least and at most so many places after the point, as `locale` writes it: 2.5 to
+/// `2..=2` places is `2.50`, and `2,50` in nb-NO.
+pub fn number_to(value: f64, places: RangeInclusive<usize>, locale: &str) -> String {
+    if !value.is_finite() {
+        return locale_number(value);
+    }
+    let (whole, mut fraction) = shifted(value, 0, *places.end());
+    while fraction.len() > *places.start() && fraction.ends_with('0') {
+        fraction.pop();
+    }
+    let nought = whole == "0" && fraction.bytes().all(|digit| digit == b'0');
+    let sign = if value < 0.0 && !nought { "-" } else { "" };
+    let point = if fraction.is_empty() { "" } else { "." };
+    tongue(locale).number(&format!("{sign}{whole}{point}{fraction}"))
+}
+
 /// A share of 1 in whole percent as the app's locale writes it: `42%`, `42 %` in nb-NO.
 pub fn percent(share: f64, cx: &App) -> String {
     percent_in(share, locale(cx))
@@ -249,6 +267,15 @@ pub fn compact_number(value: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_number_keeps_its_least_places_and_drops_noughts_past_them() {
+        assert_eq!(number_to(2.5, 2..=2, "en-US"), "2.50");
+        assert_eq!(number_to(2.5, 0..=2, "en-US"), "2.5");
+        assert_eq!(number_to(1234.0, 0..=2, "en-US"), "1,234");
+        assert_eq!(number_to(-0.004, 0..=2, "en-US"), "0");
+        assert_eq!(number_to(-1234.56, 1..=1, "nb-NO"), "\u{2212}1\u{a0}234,6");
+    }
 
     #[test]
     fn counts_are_written_as_en_us_writes_them() {

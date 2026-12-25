@@ -1,12 +1,13 @@
 //! The map: its ground, what stands on it, its corners with the controls, and how the pointer, the
 //! wheel and the keyboard move it.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, Bounds, CursorStyle, DispatchPhase, ElementId, Entity, Hitbox, HitboxBehavior, KeyDownEvent,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PinchEvent, Pixels, Point, Role, ScrollDelta,
-    ScrollEvent, SharedString, Window, canvas, div, point, prelude::*, px,
+    ScrollEvent, SharedString, Size, Window, canvas, div, point, prelude::*, px,
 };
 use sokkel_gpui::parts::{nearest_toward, pressable};
 use sokkel_gpui::{
@@ -15,7 +16,7 @@ use sokkel_gpui::{
     spinner, spoken, tokens, word,
 };
 
-use crate::control::Joined;
+use crate::control::{Heard, Joined};
 use crate::geodesy::joined_bounds;
 use crate::layer::{Crowd, Drawn, MapFrame, MapPress};
 use crate::paint::Brush;
@@ -23,7 +24,7 @@ use crate::state::{Press, is_drag};
 use crate::tiles::Standing;
 use crate::{
     Basemap, Credit, MapButton, MapCorner, MapHit, MapImage, MapPart, MapState, MapStop, Position, PressPhase,
-    Projection,
+    Projection, ZoomPitch,
 };
 
 /// Which of its own controls a map shows.
@@ -70,6 +71,8 @@ pub struct MapView {
     label: SharedString,
     basemaps: Vec<Basemap>,
     fallback: Option<Basemap>,
+    basemap_opacity: f32,
+    lean: Option<ZoomPitch>,
     parts: Vec<Box<dyn MapPart>>,
     controls: MapControls,
     notes: Vec<SharedString>,
@@ -79,6 +82,7 @@ pub struct MapView {
     interactive: bool,
     turns: bool,
     file: SharedString,
+    pressed: Option<Heard<Position>>,
 }
 
 impl MapView {
@@ -89,6 +93,8 @@ impl MapView {
             label: label.into(),
             basemaps: Vec::new(),
             fallback: None,
+            basemap_opacity: 1.0,
+            lean: None,
             parts: Vec::new(),
             controls: MapControls::default(),
             notes: Vec::new(),
@@ -98,6 +104,7 @@ impl MapView {
             interactive: true,
             turns: true,
             file: "map".into(),
+            pressed: None,
         }
     }
 
@@ -116,6 +123,21 @@ impl MapView {
     /// [`Basemap::world`], which needs no network.
     pub fn fallback(mut self, basemap: Basemap) -> Self {
         self.fallback = Some(basemap);
+        self
+    }
+
+    /// Leans the map toward the horizon the closer it is, `ZoomPitch::default()` from zoom 10 to 14; it
+    /// is seen from straight above without. Tiles under a map that leans are drawn as a turned map's
+    /// are, a little softer.
+    pub fn pitch_with_zoom(mut self, pitch: impl Into<Option<ZoomPitch>>) -> Self {
+        self.lean = pitch.into();
+        self
+    }
+
+    /// How much of the basemap shows over the ground, from 0 to 1. At 0 no tile is asked for and
+    /// nobody is credited.
+    pub fn basemap_opacity(mut self, opacity: f32) -> Self {
+        self.basemap_opacity = opacity.clamp(0.0, 1.0);
         self
     }
 
@@ -162,6 +184,12 @@ impl MapView {
     /// What a picture of it is saved as, without the ending; "map" without one.
     pub fn file(mut self, name: impl Into<SharedString>) -> Self {
         self.file = name.into();
+        self
+    }
+
+    /// Hears where the map is pressed, whatever lies there; a tool that takes the presses keeps them.
+    pub fn on_press(mut self, press: impl Fn(&Position, &mut Window, &mut App) + 'static) -> Self {
+        self.pressed = Some(Rc::new(press));
         self
     }
 
@@ -286,6 +314,7 @@ struct Reach {
     hits: Vec<Rc<dyn Fn(Point<Pixels>) -> Option<MapHit>>>,
     takes: Option<Rc<dyn Fn(&MapPress, &mut Window, &mut App)>>,
     tap: Option<Rc<dyn Fn(Position, &mut Window, &mut App)>>,
+    pressed: Option<Heard<Position>>,
     watches: bool,
     turns: bool,
     map: Projection,
@@ -326,8 +355,11 @@ impl MapView {
         let chosen = self.basemaps[shown].clone();
         let basemap = self.fallback.clone().unwrap_or_else(|| chosen.clone());
         let (moving, now) = state.update(cx, |state, cx| {
+            state.lean = self.lean;
             let moving = state.step(bounds, data, still, cx);
-            state.ask(&chosen, window, cx);
+            if self.basemap_opacity > 0.0 {
+                state.ask(&chosen, window, cx);
+            }
             (moving, state.now(cx))
         });
         let map = state.read(cx).projection();
@@ -397,9 +429,12 @@ impl MapView {
         }
         hits.reverse();
 
-        let credits = basemap.credits().to_vec();
+        let opacity = self.basemap_opacity;
+        let bare = opacity <= 0.0;
+        let credits = if bare { Vec::new() } else { basemap.credits().to_vec() };
         let standing = basemap
             .source()
+            .filter(|_| !bare)
             .map(|source| state.read(cx).tiles.standing(&basemap.id, &map, source.max_zoom()));
         let focus = focus("map", window, cx);
         let held = state.update(cx, |state, _| state.held.take());
@@ -412,6 +447,7 @@ impl MapView {
             hits,
             takes,
             tap,
+            pressed: self.pressed.clone(),
             watches,
             turns: self.turns,
             map,
@@ -440,7 +476,7 @@ impl MapView {
                     let asked = state.update(cx, |state, _| std::mem::take(&mut state.asked_for));
                     let mut brush = Brush::new(window, cx);
                     brush.kept = (!asked.is_empty()).then(Vec::new);
-                    basemap.paint(&map, &mut tiles, &land, &t, &mut brush);
+                    basemap.paint(&map, opacity, &mut tiles, &land, &t, &mut brush);
                     state.update(brush.cx, |state, _| state.tiles = tiles);
                     for (ink, paint) in under {
                         if let Some(ink) = ink {
@@ -493,6 +529,22 @@ impl MapView {
             .into_iter()
             .map(|credit| written(credit, &t, window, cx))
             .collect();
+        let reaches: Rc<Cell<[Option<Size<Pixels>>; 4]>> = Rc::default();
+        // after the corners are laid out, so the next frame's fit keeps clear of them
+        let told = {
+            let (reaches, state) = (reaches.clone(), state.clone());
+            let tell = move |_: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
+                let corners = reaches.get();
+                window.defer(cx, move |_, cx| {
+                    state.update(cx, |state, cx| {
+                        if state.hold_corners(corners) {
+                            cx.notify();
+                        }
+                    });
+                });
+            };
+            canvas(tell, |_, _, _, _| {}).absolute().size_0()
+        };
         let widest = (bounds.size.width - px(24.0)).max(px(0.0));
         div()
             .id("ground")
@@ -510,6 +562,24 @@ impl MapView {
             .children(elements)
             .children(standing.and_then(|standing| waiting(standing, &state, &t, cx)))
             .children(MapCorner::ALL.map(|corner| {
+                let elements = std::mem::take(&mut corners[corner as usize]);
+                let reaches = reaches.clone();
+                let measure = move |held: Bounds<Pixels>, _: &mut Window, _: &mut App| {
+                    let wide = if corner.left() {
+                        held.right() - bounds.left()
+                    } else {
+                        bounds.right() - held.left()
+                    };
+                    let tall = if corner.top() {
+                        held.bottom() - bounds.top()
+                    } else {
+                        bounds.bottom() - held.top()
+                    };
+                    let mut all = reaches.get();
+                    all[corner as usize] = Some(gpui::size(wide, tall));
+                    reaches.set(all);
+                };
+                let ruler = canvas(measure, |_, _, _, _| {}).absolute().inset_0();
                 col()
                     .absolute()
                     .gap(px(8.0))
@@ -528,8 +598,10 @@ impl MapView {
                             c.right(px(12.0)).items_end()
                         }
                     })
-                    .children(std::mem::take(&mut corners[corner as usize]))
+                    .when(!elements.is_empty(), |c| c.child(ruler))
+                    .children(elements)
             }))
+            .child(told)
             .when(!credits.is_empty(), |map| {
                 map.child(
                     row()
@@ -892,9 +964,15 @@ fn wheel_zoom(event: &ScrollEvent) -> (f64, f64) {
 fn listen(reach: Rc<Reach>, hitbox: Hitbox, interactive: bool, window: &mut Window, cx: &App) {
     let state = reach.state.read(cx);
     let crosshair = reach.takes.is_some() || reach.tap.is_some();
+    // a thing to take by hand
+    let loose = state
+        .pointer
+        .and_then(|at| reach.hit(at))
+        .is_some_and(|hit| hit.grab.is_some());
     let cursor = match (&state.press, crosshair, &state.hovered) {
-        (Some(Press::Pan { dragged: true, .. }), ..) => CursorStyle::ClosedHand,
+        (Some(Press::Pan { dragged: true, .. } | Press::Taken { by: Some(_), .. }), ..) => CursorStyle::ClosedHand,
         (_, true, _) => CursorStyle::Crosshair,
+        _ if loose => CursorStyle::OpenHand,
         (_, _, Some(_)) => CursorStyle::PointingHand,
         _ if interactive => CursorStyle::OpenHand,
         _ => CursorStyle::Arrow,
@@ -934,12 +1012,17 @@ fn listen(reach: Rc<Reach>, hitbox: Hitbox, interactive: bool, window: &mut Wind
         }
         window.focus(&here.focus, cx);
         window.capture_pointer(over.id);
-        if let Some(takes) = &here.takes {
+        let grabbed = here
+            .hit(event.position)
+            .and_then(|hit| hit.grab)
+            .filter(|_| interactive);
+        if let Some(takes) = here.takes.as_ref().or(grabbed.as_ref()) {
             here.state.update(cx, |state, _| {
                 state.stop();
                 state.press = Some(Press::Taken {
                     at: event.position,
                     dragged: false,
+                    by: grabbed.clone(),
                 });
             });
             let start = press(PressPhase::Start, event.position, false, event.modifiers, &here.map);
@@ -957,15 +1040,17 @@ fn listen(reach: Rc<Reach>, hitbox: Hitbox, interactive: bool, window: &mut Wind
         }
         let at = event.position;
         let taken = here.state.update(cx, |state, cx| match &mut state.press {
-            Some(Press::Taken { at: from, dragged }) => {
+            Some(Press::Taken { at: from, dragged, by }) => {
                 *dragged |= is_drag(*from, at);
-                let dragged = *dragged;
+                let taken = (*dragged, by.clone());
                 state.point_at(Some(at), None, here.watches, cx);
-                Some(dragged)
+                Some(taken)
             }
             _ => None,
         });
-        if let (Some(dragged), Some(takes)) = (taken, &here.takes) {
+        if let Some((dragged, by)) = taken
+            && let Some(takes) = by.as_ref().or(here.takes.as_ref())
+        {
             takes(
                 &press(PressPhase::Move, at, dragged, event.modifiers, &here.map),
                 window,
@@ -993,17 +1078,20 @@ fn listen(reach: Rc<Reach>, hitbox: Hitbox, interactive: bool, window: &mut Wind
             return;
         }
         let at = event.position;
-        if let Some(Press::Taken { dragged, .. }) = here.state.read(cx).press {
+        if let Some(Press::Taken { dragged, by, .. }) = here.state.read(cx).press.clone() {
             here.state.update(cx, |state, cx| {
                 state.press = None;
                 cx.notify();
             });
-            if let Some(takes) = &here.takes {
+            if let Some(takes) = by.as_ref().or(here.takes.as_ref()) {
                 takes(
                     &press(PressPhase::End, at, dragged, event.modifiers, &here.map),
                     window,
                     cx,
                 );
+            }
+            if by.is_some() && !dragged {
+                here.choose(at, window, cx);
             }
             return;
         }
@@ -1021,6 +1109,9 @@ fn listen(reach: Rc<Reach>, hitbox: Hitbox, interactive: bool, window: &mut Wind
                 here.state.update(cx, |state, cx| state.zoom_at(at, steps, 0.3, cx));
             }
             return;
+        }
+        if let Some(pressed) = here.pressed.as_ref().filter(|_| here.map.on_earth(at)) {
+            pressed(&here.map.position(at), window, cx);
         }
         here.choose(at, window, cx);
     });

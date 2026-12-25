@@ -1,17 +1,18 @@
 //! What a map draws under everything else: tiles, land drawn from outlines, or a plain ground.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 use anyhow::{Context as _, Result};
-use gpui::{AnyElement, Hsla, Pixels, RenderImage, SharedString, canvas, div, img, prelude::*, px};
+use gpui::{AnyElement, Hsla, Pixels, Point, RenderImage, SharedString, canvas, div, img, prelude::*, px};
 use serde_json::Value;
 use sokkel_gpui::Tokens;
 
 use crate::camera::{mercator, unmercator};
 use crate::geodesy::joined_bounds;
 use crate::globe::{paint_air, paint_space};
+use crate::packed;
 use crate::paint::{Brush, Sketch, Stroke, disc, lines, shape};
 use crate::tiles::{Tiles, render_image};
 use crate::{Camera, Credit, MapBounds, Position, Projection, TileSource};
@@ -19,8 +20,61 @@ use crate::{Camera, Credit, MapBounds, Position, Projection, TileSource};
 /// Countries, coasts or any other outlines, as a basemap draws them.
 #[derive(Debug, Default)]
 pub struct Outlines {
-    /// Each a polygon, its holes after its outside, on the world's square.
-    shapes: Vec<Vec<Vec<(f64, f64)>>>,
+    shapes: Vec<Shape>,
+    /// What is drawn in their place from a zoom on.
+    finer: Option<(f64, Rc<Outlines>)>,
+}
+
+type Ring = Vec<(f64, f64)>;
+
+/// How far apart, in pixels, two points of a fine outline are drawn at least.
+const APART: f32 = 0.5;
+
+/// A polygon on the world's square, its holes after its outside.
+#[derive(Debug)]
+struct Shape {
+    from: (f64, f64),
+    upto: (f64, f64),
+    /// Read once it is first in view.
+    rings: OnceCell<Vec<Ring>>,
+    packed: Option<packed::Polygon>,
+}
+
+impl Shape {
+    fn new(rings: Vec<Ring>) -> Self {
+        let (from, upto) = extent(&rings[0]);
+        Self {
+            from,
+            upto,
+            rings: rings.into(),
+            packed: None,
+        }
+    }
+
+    fn rings(&self) -> &[Ring] {
+        self.rings
+            .get_or_init(|| self.packed.map_or_else(Vec::new, packed::Polygon::rings))
+    }
+
+    /// A line of it on the screen. A fine one has many more points than show: without those too near
+    /// the one before to be told from it.
+    fn seen(&self, line: impl Iterator<Item = Point<Pixels>>) -> Vec<Point<Pixels>> {
+        if self.packed.is_none() {
+            return line.collect();
+        }
+        let mut line = line.peekable();
+        let mut kept: Vec<Point<Pixels>> = Vec::new();
+        while let Some(at) = line.next() {
+            let near = |last: &Point<Pixels>| {
+                let by = at - *last;
+                by.x.abs().max(by.y.abs()) < px(APART)
+            };
+            if line.peek().is_none() || !kept.last().is_some_and(near) {
+                kept.push(at);
+            }
+        }
+        kept
+    }
 }
 
 impl Outlines {
@@ -29,24 +83,63 @@ impl Outlines {
         let value: Value = serde_json::from_str(text).context("the outlines are no JSON")?;
         let features = value["features"].as_array().context("the outlines have no features")?;
         Ok(Self {
-            shapes: features.iter().flat_map(|one| polygons(&one["geometry"])).collect(),
+            shapes: features
+                .iter()
+                .flat_map(|one| polygons(&one["geometry"]))
+                .map(Shape::new)
+                .collect(),
+            finer: None,
         })
     }
 
-    /// The world's countries at a continent's scale: Natural Earth's, in the public domain.
+    /// Draws these in their place from `zoom` on, such as the same coasts with their bays.
+    pub fn finer(mut self, zoom: f64, outlines: Rc<Self>) -> Self {
+        self.finer = Some((zoom, outlines));
+        self
+    }
+
+    /// The world's countries, finer the further in: Natural Earth's at 1:110m, from zoom 3.5 at
+    /// 1:50m and from 5 at 1:10m, in the public domain.
     pub fn world() -> Rc<Self> {
         thread_local! {
-            static WORLD: Rc<Outlines> = Rc::new(
-                Outlines::from_geojson(include_str!("../assets/world.json")).expect("the world the crate carries"),
-            );
+            static WORLD: Rc<Outlines> = {
+                let coarse = Outlines::from_geojson(include_str!("../assets/world.json"));
+                let near = Outlines::packed(include_bytes!("../assets/world-10m.bin"));
+                let region = Outlines::packed(include_bytes!("../assets/world-50m.bin"));
+                let world = coarse.expect("the world the crate carries");
+                Rc::new(world.finer(3.5, Rc::new(region.finer(5.0, Rc::new(near)))))
+            };
         }
         WORLD.with(Rc::clone)
     }
 
+    fn packed(bytes: &'static [u8]) -> Self {
+        let shapes = packed::polygons(bytes).map(|one| {
+            let [west, south, east, north] = one.bounds;
+            Shape {
+                from: mercator((north, west)),
+                upto: mercator((south, east)),
+                rings: OnceCell::new(),
+                packed: Some(one),
+            }
+        });
+        Self {
+            shapes: shapes.collect(),
+            finer: None,
+        }
+    }
+
+    /// The ones to draw at a zoom.
+    fn at_zoom(&self, zoom: f64) -> &Self {
+        match &self.finer {
+            Some((from, finer)) if zoom >= *from => finer.at_zoom(zoom),
+            _ => self,
+        }
+    }
+
     fn bounds(&self) -> Option<MapBounds> {
         joined_bounds(self.shapes.iter().map(|shape| {
-            let (from, upto) = extent(&shape[0]);
-            let ((north, west), (south, east)) = (unmercator(from), unmercator(upto));
+            let ((north, west), (south, east)) = (unmercator(shape.from), unmercator(shape.upto));
             [west, south, east, north]
         }))
     }
@@ -54,19 +147,24 @@ impl Outlines {
     /// Its land and its borders as a globe shows them.
     fn round(&self, map: &Projection) -> (Option<Sketch>, Option<Sketch>) {
         let middle = (map.camera.center.1 + 180.0) / 360.0;
+        let [left, top, right, bottom] = map.world_box();
         let (mut fills, mut edges) = (Vec::new(), Vec::new());
         for shape in &self.shapes {
-            let (from, upto) = extent(&shape[0]);
+            let (from, upto) = (shape.from, shape.upto);
             let turn = (middle - (from.0 + upto.0) / 2.0).round();
-            for (nth, ring) in shape.iter().enumerate() {
+            if upto.0 + turn < left || from.0 + turn > right || upto.1 < top || from.1 > bottom {
+                continue;
+            }
+            for (nth, ring) in shape.rings().iter().enumerate() {
                 let mut ring: Vec<_> = ring.iter().map(|&(x, y)| (x + turn, y)).collect();
                 let fill = map.world_ring(&ring);
                 if fill.is_empty() && nth == 0 {
                     break;
                 }
-                fills.push(fill);
+                fills.push(shape.seen(fill.into_iter()));
                 ring.extend(ring.first().copied());
-                edges.extend(map.seen_parts(&ring));
+                let seen = map.seen_parts(&ring).into_iter();
+                edges.extend(seen.map(|part| shape.seen(part.into_iter())));
             }
         }
         (
@@ -76,24 +174,27 @@ impl Outlines {
     }
 
     fn drawn(&self, map: &Projection) -> (Option<Sketch>, Option<Sketch>) {
+        let land = self.at_zoom(map.camera.zoom);
         if map.roundness() > 0.0 {
-            return self.round(map);
+            return land.round(map);
         }
         let [left, top, right, bottom] = map.world_box();
         let mut rings = Vec::new();
         for turn in left.floor() as i64..=right.floor() as i64 {
             let turn = turn as f64;
-            for shape in &self.shapes {
-                let outside = &shape[0];
-                let (from, upto) = extent(outside);
+            for shape in &land.shapes {
+                let (from, upto) = (shape.from, shape.upto);
                 if upto.0 + turn < left || from.0 + turn > right || upto.1 < top || from.1 > bottom {
                     continue;
                 }
-                rings.extend(
-                    shape
-                        .iter()
-                        .map(|ring| ring.iter().map(|&(x, y)| map.world((x + turn, y))).collect::<Vec<_>>()),
-                );
+                let laid = |ring: &Ring| {
+                    let ring = ring.iter().map(|&(x, y)| (x + turn, y));
+                    if map.leans() {
+                        return shape.seen(map.world_ring(&ring.collect::<Vec<_>>()).into_iter());
+                    }
+                    shape.seen(ring.map(|at| map.world(at)))
+                };
+                rings.extend(shape.rings().iter().map(laid));
             }
         }
         (
@@ -111,15 +212,14 @@ fn extent(ring: &[(f64, f64)]) -> ((f64, f64), (f64, f64)) {
 }
 
 /// A GeoJSON geometry's polygons, on the world's square.
-fn polygons(geometry: &Value) -> Vec<Vec<Vec<(f64, f64)>>> {
-    let ring = |ring: &Value| -> Vec<(f64, f64)> {
+fn polygons(geometry: &Value) -> Vec<Vec<Ring>> {
+    let ring = |ring: &Value| -> Ring {
         let points = ring.as_array().into_iter().flatten();
         points
             .filter_map(|at| Some(mercator((at[1].as_f64()?, at[0].as_f64()?))))
             .collect()
     };
-    let polygon =
-        |rings: &Value| -> Vec<Vec<(f64, f64)>> { rings.as_array().into_iter().flatten().map(ring).collect() };
+    let polygon = |rings: &Value| -> Vec<Ring> { rings.as_array().into_iter().flatten().map(ring).collect() };
     let all = match geometry["type"].as_str() {
         Some("Polygon") => vec![polygon(&geometry["coordinates"])],
         Some("MultiPolygon") => geometry["coordinates"]
@@ -197,7 +297,8 @@ impl Basemap {
         Self::new("blank", "Blank", Ground::Blank).graticule(true)
     }
 
-    /// The world's countries drawn as land in the theme's colors: it needs no network.
+    /// The world's countries drawn as land in the theme's colors, with finer coasts from the zoom of a
+    /// region on: it needs no network.
     pub fn world() -> Self {
         Self::outlines("world", "World", Outlines::world())
     }
@@ -251,23 +352,36 @@ impl Basemap {
         }
     }
 
-    /// Draws it under a view.
-    pub(crate) fn paint(&self, map: &Projection, tiles: &mut Tiles, land: &Land, t: &Tokens, brush: &mut Brush) {
+    /// Draws it under a view, so much of it.
+    pub(crate) fn paint(
+        &self,
+        map: &Projection,
+        opacity: f32,
+        tiles: &mut Tiles,
+        land: &Land,
+        t: &Tokens,
+        brush: &mut Brush,
+    ) {
         paint_space(map, t, brush);
+        let veil = |color: Hsla, brush: &mut Brush| match map.globe() {
+            Some(radius) => disc(map.bounds.center(), radius, color, brush),
+            None => brush.fill(map.bounds, 0.0, color),
+        };
         match &self.ground {
+            _ if opacity <= 0.0 => {}
             Ground::Blank => {}
             Ground::Land(outlines) => land.paint(outlines, map, t, brush),
             Ground::Tiles(source) => {
                 tiles.paint(&self.id, map, source.max_zoom(), brush);
                 if t.dark && !self.dark {
                     // light tiles are too bright in the dark
-                    let veil = t.color_at("card", 0.2);
-                    match map.globe() {
-                        Some(radius) => disc(map.bounds.center(), radius, veil, brush),
-                        None => brush.fill(map.bounds, 0.0, veil),
-                    }
+                    veil(t.color_at("card", 0.2), brush);
                 }
             }
+        }
+        if opacity > 0.0 && opacity < 1.0 {
+            // what is under it is the card's color, and gpui paints no picture in part
+            veil(t.color_at("card", 1.0 - opacity), brush);
         }
         if self.graticule {
             paint_graticule(map, t.color("border"), brush);
@@ -277,7 +391,7 @@ impl Basemap {
 
     /// The 44 by 32 look at it in the choice of basemaps.
     pub(crate) fn swatch(&self, t: &Tokens) -> AnyElement {
-        let frame = div()
+        div()
             .flex_none()
             .w(px(44.0))
             .h(px(32.0))
@@ -285,11 +399,16 @@ impl Basemap {
             .overflow_hidden()
             .bg(t.color("card"))
             .border_1()
-            .border_color(t.color_at("foreground", 0.15));
+            .border_color(t.color_at("foreground", 0.15))
+            .child(self.look(t))
+            .into_any_element()
+    }
+
+    /// A small look at it that fills its box.
+    pub(crate) fn look(&self, t: &Tokens) -> AnyElement {
         if let Some(preview) = self.preview {
-            return frame
-                .child(img(preview.image()).size_full().object_fit(gpui::ObjectFit::Cover))
-                .into_any_element();
+            let picture = img(preview.image()).size_full().rounded(t.radius("mini"));
+            return picture.object_fit(gpui::ObjectFit::Cover).into_any_element();
         }
         let land = match &self.ground {
             Ground::Land(outlines) => Some(outlines.clone()),
@@ -297,27 +416,24 @@ impl Basemap {
         };
         let colors = land_colors(t);
         let line = t.color("border");
-        frame
-            .child(
-                canvas(
-                    |_, _, _| {},
-                    move |bounds, _, window, cx| {
-                        let whole = land.as_ref().and_then(|land| land.bounds());
-                        let view = match whole {
-                            Some(whole) => Camera::framing(whole, bounds.size, 0.0, 22.0),
-                            None => Camera::new((50.0, 8.0), 0.2),
-                        };
-                        let look = Projection::new(view, bounds);
-                        let brush = &mut Brush::new(window, cx);
-                        match land {
-                            Some(land) => paint_land(&land.drawn(&look), colors, brush),
-                            None => paint_graticule(&look, line, brush),
-                        }
-                    },
-                )
-                .size_full(),
-            )
-            .into_any_element()
+        canvas(
+            |_, _, _| {},
+            move |bounds, _, window, cx| {
+                let whole = land.as_ref().and_then(|land| land.bounds());
+                let view = match whole {
+                    Some(whole) => Camera::framing(whole, bounds.size, 0.0, 22.0),
+                    None => Camera::new((50.0, 8.0), 0.2),
+                };
+                let look = Projection::new(view, bounds);
+                let brush = &mut Brush::new(window, cx);
+                match land {
+                    Some(land) => paint_land(&land.drawn(&look), colors, brush),
+                    None => paint_graticule(&look, line, brush),
+                }
+            },
+        )
+        .size_full()
+        .into_any_element()
     }
 }
 
@@ -407,6 +523,20 @@ mod tests {
         assert!(land.is_some() && borders.is_some());
         let (land, _) = world.drawn(&Projection::new(Camera::new((-40.0, -120.0), 5.0), room));
         assert!(land.is_none(), "open sea");
+    }
+
+    #[test]
+    fn the_coasts_are_finer_further_in() {
+        let world = Outlines::world();
+        // the outlines round Bergen
+        let (x, y) = mercator((60.4, 5.3));
+        let points = |zoom: f64| -> usize {
+            let near = |one: &&Shape| one.from.0 < x && x < one.upto.0 && one.from.1 < y && y < one.upto.1;
+            let shapes = world.at_zoom(zoom).shapes.iter().filter(near);
+            shapes.flat_map(Shape::rings).map(Vec::len).sum()
+        };
+        let (coarse, region, near) = (points(3.4), points(3.5), points(5.0));
+        assert!(coarse * 3 < region && region * 3 < near, "{coarse}, {region}, {near}");
     }
 
     #[test]

@@ -137,12 +137,14 @@ impl GraphOptions {
     }
 
     /// The zoom buttons in the canvas's corner with the app's own after them, where there are any,
-    /// and the room they take there.
+    /// and the room they take there. They stand in a column, or in a row where the canvas is not
+    /// `tall` enough for one.
     pub(crate) fn corner(
         &self,
         controls: &GraphControls,
         empty: bool,
         row: bool,
+        tall: f32,
         window: &mut Window,
         cx: &mut App,
     ) -> (Option<Div>, Size<f32>) {
@@ -152,7 +154,10 @@ impl GraphOptions {
             return (None, Size::default());
         }
         let count = extra.len() + if empty { 0 } else { VIEW_BUTTONS };
-        let room = corner_room(count, !row, &tokens(window, cx));
+        let t = tokens(window, cx);
+        let column = corner_room(count, true, &t);
+        let row = row || column.height + CORNER_MARGIN > tall;
+        let room = if row { corner_room(count, false, &t) } else { column };
         let buttons = GraphViewButtons::new("view", controls).buttons(extra).hide_when_empty();
         let buttons = if row { buttons } else { buttons.column() };
         let corner = div().absolute().right(px(CORNER_MARGIN)).bottom(px(CORNER_MARGIN));
@@ -521,7 +526,7 @@ impl Drawing {
         let editable = options.editing.is_some();
         let top = if options.toolbar.is_some() { TOOLBAR_ROOM } else { 0.0 };
         let (empty, controls) = (graph.nodes.is_empty(), GraphControls(state.clone()));
-        let (corner, held) = options.corner(&controls, empty, fitted, window, cx);
+        let (corner, held) = options.corner(&controls, empty, fitted, size.height, window, cx);
         // a marker is no node to press, choose or move
         let boxes = graph.nodes.iter().zip(&laid.nodes).filter(|(node, _)| !node.marks());
         let boxes: Vec<_> = boxes.map(|(node, at)| (node.code.clone(), *at)).collect();

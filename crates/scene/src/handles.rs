@@ -1,7 +1,7 @@
 //! The handles on the selected object, after three.js's `TransformControls` as the web's canvas
-//! sets them up (size 0.9): arrows and planes to move, rings to rotate, boxes to scale; X, Y and Z
-//! in the axis colors, the one under the pointer or in a drag in `warning`. They stand at a fixed
-//! size on the screen, drawn over the scene by the window.
+//! sets them up (size 0.9): arrows and planes to move, rings to rotate, boxes to scale, an arrow or a
+//! box at both ends of an axis; X, Y and Z in the axis colors, the one under the pointer or in a drag
+//! in `warning`. They stand at a fixed size on the screen, drawn over the scene by the window.
 
 use glam::{Quat, Vec2, Vec3};
 use gpui::Hsla;
@@ -47,7 +47,7 @@ impl Default for SceneSnap {
     }
 }
 
-/// One handle: an axis's arrow (or a scale handle's box), a plane between two axes (named by the
+/// One handle: an axis's arrows (or a scale handle's boxes), a plane between two axes (named by the
 /// third), a ring about an axis, the ring about the line of sight, the rotate tool's middle that
 /// turns freely (three's trackball, `XYZE`), or the scale handle's middle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,6 +138,19 @@ impl Handles {
         camera.project(room, self.pivot + offset * self.unit)
     }
 
+    /// Where an axis's handle stands on both sides of the pivot, each at `lengths` out; an end
+    /// behind the camera is left out.
+    fn ends<const N: usize>(&self, camera: &Camera, room: Room, axis: usize, lengths: [f32; N]) -> Vec<[Vec2; N]> {
+        let end = |side: f32| {
+            let along = lengths.map(|length| self.at(camera, room, self.axes[axis] * length * side));
+            along
+                .iter()
+                .all(Option::is_some)
+                .then(|| along.map(Option::unwrap_or_default))
+        };
+        [1.0, -1.0].into_iter().filter_map(end).collect()
+    }
+
     /// A ring about `axis` as points on the screen, each with whether it faces the viewer.
     fn ring(&self, camera: &Camera, room: Room, axis: usize) -> Vec<(Vec2, bool)> {
         let (u, v) = (self.axes[(axis + 1) % 3], self.axes[(axis + 2) % 3]);
@@ -185,7 +198,7 @@ impl Handles {
                         continue;
                     }
                     let length = if self.tool == SceneTool::Move { 0.6 } else { 0.54 };
-                    if let Some(end) = self.at(camera, room, self.axes[axis] * length) {
+                    for [end] in self.ends(camera, room, axis, [length]) {
                         offer(segment_distance(pointer, center, end), Handle::Axis(axis));
                     }
                 }
@@ -264,6 +277,11 @@ impl Handles {
             let (a, b) = (Vec2::splat(half), Vec2::new(half, -half));
             Mark::Fill(vec![at - a, at + b, at + a, at - b], ink)
         };
+        // three's line runs to the end that is ahead; the other's arrow or box stands alone
+        let stem = |axis: usize, ink: Hsla| {
+            let end = self.at(camera, room, self.axes[axis] * 0.5)?;
+            Some(Mark::Line(vec![center, end], width, ink))
+        };
         match self.tool {
             SceneTool::Move => {
                 for normal in (0..3).filter(|&normal| self.plane_shows(normal)) {
@@ -274,25 +292,19 @@ impl Handles {
                 }
                 for axis in self.order().into_iter().filter(|&axis| self.axis_shows(axis)) {
                     let ink = color(Handle::Axis(axis), axis);
-                    let (Some(base), Some(tip)) = (
-                        self.at(camera, room, self.axes[axis] * 0.5),
-                        self.at(camera, room, self.axes[axis] * 0.6),
-                    ) else {
-                        continue;
-                    };
-                    marks.push(Mark::Line(vec![center, base], width, ink));
-                    let across = (tip - base).normalize_or_zero().perp() * half;
-                    marks.push(Mark::Fill(vec![tip, base + across, base - across], ink));
+                    marks.extend(stem(axis, ink));
+                    for [base, tip] in self.ends(camera, room, axis, [0.5, 0.6]) {
+                        let across = (tip - base).normalize_or_zero().perp() * half;
+                        marks.push(Mark::Fill(vec![tip, base + across, base - across], ink));
+                    }
                 }
             }
             SceneTool::Scale => {
                 for axis in self.order().into_iter().filter(|&axis| self.axis_shows(axis)) {
                     let ink = color(Handle::Axis(axis), axis);
-                    let Some(end) = self.at(camera, room, self.axes[axis] * 0.5) else {
-                        continue;
-                    };
-                    marks.push(Mark::Line(vec![center, end], width, ink));
-                    marks.push(block(end, ink));
+                    marks.extend(stem(axis, ink));
+                    let ends = self.ends(camera, room, axis, [0.5]);
+                    marks.extend(ends.into_iter().map(|[end]| block(end, ink)));
                 }
                 let ink = if hot == Some(Handle::Uniform) {
                     active
@@ -675,6 +687,29 @@ mod tests {
         };
         assert!(to(450.0).is_some());
         assert_eq!(to(100.0), None);
+    }
+
+    #[test]
+    fn an_axis_is_taken_at_either_end() {
+        use crate::view::SceneCamera;
+        let camera = Camera::from(SceneCamera::new([0.0, 0.0, 10.0], [0.0, 0.0, 0.0]));
+        let room = Room {
+            origin: Vec2::ZERO,
+            size: Vec2::new(800.0, 600.0),
+        };
+        let start = SceneTransform::default();
+        let drag = |tool: SceneTool, by: f32| {
+            let space = TransformSpaceValue::World;
+            let handles = Handles::new(tool, space, &start, &camera, room).unwrap();
+            let [left] = handles.ends(&camera, room, 0, [0.5])[1];
+            assert_eq!(handles.hit(&camera, room, left), Some(Handle::Axis(0)));
+            let mut drag = handles.begin(Handle::Axis(0), &camera, room, left, start);
+            let to = left - Vec2::new(by, 0.0);
+            drag.update(tool, space, None, &camera, room, to).unwrap()
+        };
+        // out to the left: the object goes there, and grows
+        assert!(drag(SceneTool::Move, 40.0).position[0] < -0.1);
+        assert!(drag(SceneTool::Scale, 40.0).scale[0] > 1.1);
     }
 
     #[test]

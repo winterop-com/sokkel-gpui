@@ -1,7 +1,7 @@
 //! The key to a map's colors, as sokkel-ui's `MapLegend` draws it.
 
 use gpui::{App, Hsla, Pixels, Role, SharedString, Window, canvas, div, fill, pattern_slash, prelude::*, px, relative};
-use sokkel_gpui::numbers::locale_number;
+use sokkel_gpui::numbers::number;
 use sokkel_gpui::{
     Button, ButtonVariant, ControlSize, IconButton, Paint, PaintExt, TextExt, TextRole, Tokens, TrackAffiliation,
     Weight, affiliation_name, col, icons, mix_oklab, probe, row, text_width, tokens, word,
@@ -349,7 +349,11 @@ impl MapLegend {
             .as_ref()
             .map(|scale| scale.class_colors().to_vec())
             .unwrap_or_default();
-        let marks = self.scale.as_ref().and_then(ColorScale::marks).filter(|_| !self.listed);
+        let marks = self
+            .scale
+            .as_ref()
+            .and_then(|scale| scale.marks(cx))
+            .filter(|_| !self.listed);
         let listed = marks.is_none();
         let muted = t.color("muted-foreground");
         let ramp = marks.map(|marks| {
@@ -432,7 +436,7 @@ impl MapLegend {
                     .pl(px(12.0))
                     .text_color(muted)
                     .tabular()
-                    .child(locale_number(count as f64))
+                    .child(number(count as f64, cx))
             })
         };
         let line = |swatch: Swatch, label: SharedString, how_many: Option<usize>| {

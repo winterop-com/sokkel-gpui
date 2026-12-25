@@ -4,9 +4,8 @@
 use std::rc::Rc;
 
 use gpui::{App, Hsla, SharedString};
-use sokkel_gpui::{Tokens, mix_oklab, word};
-
-use crate::geodesy::group_number;
+use sokkel_gpui::numbers::number_to;
+use sokkel_gpui::{Tokens, locale, mix_oklab, word};
 
 /// A color on a map: a token by its name, read again under each theme, or one of the app's own.
 #[derive(Clone, Debug, PartialEq)]
@@ -84,14 +83,14 @@ impl<T: Into<MapValue>> From<Option<T>> for MapValue {
     }
 }
 
-type Format = Rc<dyn Fn(f64) -> String>;
+type Write = Rc<dyn Fn(f64) -> String>;
 
 #[derive(Clone)]
 enum Kind {
     /// The value each matches, and what it is called.
     Categories(Vec<(SharedString, SharedString)>),
     /// Ascending; a value at a break is above it.
-    Classes { breaks: Vec<f64>, format: Format },
+    Classes { breaks: Vec<f64>, format: Option<Write> },
 }
 
 /// Which color each value takes. The colors follow the theme.
@@ -189,10 +188,7 @@ impl ColorScale {
         breaks.sort_by(f64::total_cmp);
         Self {
             colors: colors(&breaks),
-            kind: Kind::Classes {
-                breaks,
-                format: Rc::new(|value| group_number(value, 0, 1)),
-            },
+            kind: Kind::Classes { breaks, format: None },
         }
     }
 
@@ -207,7 +203,7 @@ impl ColorScale {
     /// How a break is written; grouped by thousands and to a tenth without.
     pub fn format(mut self, write: impl Fn(f64) -> String + 'static) -> Self {
         if let Kind::Classes { format, .. } = &mut self.kind {
-            *format = Rc::new(write);
+            *format = Some(Rc::new(write));
         }
         self
     }
@@ -220,6 +216,15 @@ impl ColorScale {
                 Some(breaks.iter().take_while(|at| value >= at).count())
             }
             _ => None,
+        }
+    }
+
+    /// Whether every value falls in the same class of another scale.
+    pub(crate) fn classes_as(&self, other: &Self) -> bool {
+        match (&self.kind, &other.kind) {
+            (Kind::Categories(names), Kind::Categories(others)) => names == others,
+            (Kind::Classes { breaks, .. }, Kind::Classes { breaks: others, .. }) => breaks == others,
+            _ => false,
         }
     }
 
@@ -251,6 +256,7 @@ impl ColorScale {
             Kind::Categories(names) => return names.iter().map(|(_, label)| label.clone()).collect(),
             Kind::Classes { breaks, format } => (breaks, format),
         };
+        let format = |at: f64| written(format.as_ref(), at, cx);
         let (Some(first), Some(last)) = (breaks.first(), breaks.last()) else {
             return vec![word(cx, "class.all")];
         };
@@ -265,11 +271,22 @@ impl ColorScale {
     }
 
     /// The breaks as they are written under a ramp; none for categories.
-    pub(crate) fn marks(&self) -> Option<Vec<SharedString>> {
+    pub(crate) fn marks(&self, cx: &App) -> Option<Vec<SharedString>> {
         match &self.kind {
             Kind::Categories(_) => None,
-            Kind::Classes { breaks, format } => Some(breaks.iter().map(|at| format(*at).into()).collect()),
+            Kind::Classes { breaks, format } => {
+                let mark = |at: &f64| written(format.as_ref(), *at, cx).into();
+                Some(breaks.iter().map(mark).collect())
+            }
         }
+    }
+}
+
+/// A break as the scale writes it, or as the app's locale does.
+fn written(format: Option<&Write>, at: f64, cx: &App) -> String {
+    match format {
+        Some(write) => write(at),
+        None => number_to(at, 0..=1, locale(cx)),
     }
 }
 

@@ -5,19 +5,22 @@ use std::time::{Duration, Instant};
 
 use futures_channel::oneshot;
 use gpui::{
-    App, AppContext as _, Bounds, Context, EventEmitter, FocusHandle, Pixels, Point, SharedString, Task, Window, point,
-    px,
+    App, AppContext as _, Bounds, Context, Edges, EventEmitter, FocusHandle, Pixels, Point, SharedString, Size, Task,
+    Window, point, px,
 };
 
 use crate::basemap::{Basemap, Land};
 use crate::camera::{Ease, Flight, MAX_ZOOM, whole_globe};
 use crate::coverage::readable;
 use crate::geodesy::normalize_bearing;
+use crate::layer::Grab;
 use crate::tiles::Tiles;
-use crate::{Camera, MapBounds, MapImage, Position, Projection};
+use crate::{Camera, MapBounds, MapCorner, MapImage, Position, Projection, ZoomPitch};
 
 /// The room a fit leaves around what it frames.
 pub(crate) const FIT_PAD: f32 = 24.0;
+/// The room it leaves beside what stands in a corner.
+const CLEAR: f32 = 8.0;
 /// The deepest a fit goes by itself, so one point is not shown at street level.
 const FIT_ZOOM: f64 = 14.0;
 const WORLD: MapBounds = [-170.0, -56.0, 180.0, 75.0];
@@ -71,7 +74,7 @@ impl Glide {
 }
 
 /// A press the map itself follows.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) enum Press {
     Pan {
         at: Point<Pixels>,
@@ -83,10 +86,11 @@ pub(crate) enum Press {
         at: Point<Pixels>,
         from: f64,
     },
-    /// A tool follows it.
+    /// A tool follows it, or `by` the thing it took.
     Taken {
         at: Point<Pixels>,
         dragged: bool,
+        by: Option<Grab>,
     },
 }
 
@@ -117,6 +121,10 @@ pub struct MapState {
     /// What the app asked the map to frame, and what its parts cover.
     asked: Option<MapBounds>,
     data: Option<MapBounds>,
+    /// How far what stands in each corner reaches in from the map's edges, as last drawn.
+    corners: [Option<Size<Pixels>>; 4],
+    /// Whether one has changed since.
+    refit: bool,
     /// Whether the reader, or a flight, has moved it from what it frames by itself.
     moved: bool,
     fit_zoom: f64,
@@ -124,6 +132,8 @@ pub struct MapState {
     /// How far it is rolled up into a globe now, 0 to 1.
     roundness: f64,
     roll: Option<Roll>,
+    /// How it leans by its zoom, as the view was last given it.
+    pub(crate) lean: Option<ZoomPitch>,
     /// The flat map's zoom, to go back to, and the reader's own moves when it was left.
     flat: Option<(f64, usize)>,
     wish: Option<Wish>,
@@ -168,11 +178,14 @@ impl MapState {
             bounds: Bounds::default(),
             asked: None,
             data: None,
+            corners: [None; 4],
+            refit: false,
             moved: false,
             fit_zoom: FIT_ZOOM,
             globe: false,
             roundness: 0.0,
             roll: None,
+            lean: None,
             flat: None,
             wish: None,
             flight: None,
@@ -248,7 +261,7 @@ impl MapState {
 
     /// A view in the map's box, as round as the map is now.
     fn look(&self, camera: Camera) -> Projection {
-        Projection::new(camera, self.bounds).round(self.roundness)
+        look_at(camera, self.bounds, self.roundness, self.lean)
     }
 
     pub fn selected(&self) -> Option<&SharedString> {
@@ -352,11 +365,13 @@ impl MapState {
     }
 
     /// Brings a place into view, as an app does with what was picked in a list beside the map: goes to
-    /// it where it is out of view or the map is further out than `least`, and else stays where it is.
+    /// it where it is out of view, near an edge or under what stands in a corner, or the map is further
+    /// out than `least`, and else stays where it is.
     pub fn reveal(&mut self, at: Position, least: f64, cx: &mut Context<Self>) {
-        const EDGE: f32 = 24.0;
         let map = self.look(self.bound_for());
-        let inside = self.bounds.dilate(px(-EDGE)).contains(&map.at(at));
+        let edge = self.bounds.size.width.min(self.bounds.size.height) * 0.1;
+        let spot = map.at(at);
+        let inside = self.bounds.dilate(-edge).contains(&spot) && !self.under_corner(spot);
         let near = map.camera.zoom >= least;
         if !(near && inside && map.sees(at)) {
             self.fly_to(at, Some(map.camera.zoom.max(least)), cx);
@@ -517,7 +532,7 @@ impl MapState {
 
     fn home(&self) -> Camera {
         let home = match (self.asked.or(self.data), self.start) {
-            (Some(bounds), _) => Camera::framing(bounds, self.bounds.size, FIT_PAD, self.fit_zoom),
+            (Some(bounds), _) => self.clear_of_corners(bounds),
             (None, Some(start)) => return start,
             (None, None) => Camera::framing(WORLD, self.bounds.size, 0.0, self.fit_zoom),
         };
@@ -530,6 +545,72 @@ impl MapState {
             };
         }
         home
+    }
+
+    /// The view that shows `bounds` largest with every corner's overlay off them, each cleared
+    /// sideways or up and down.
+    fn clear_of_corners(&self, bounds: MapBounds) -> Camera {
+        let size = self.bounds.size;
+        let framed = |pad| Camera::framing_in(bounds, size, pad, self.fit_zoom);
+        let plain = Edges::all(px(FIT_PAD));
+        let held: Vec<_> = MapCorner::ALL
+            .into_iter()
+            .filter_map(|corner| Some((corner, self.corners[corner as usize]?)))
+            .collect();
+        if self.globe || held.is_empty() {
+            return framed(plain);
+        }
+        let ways = (0..1_u32 << held.len()).filter_map(|way| {
+            let mut pad = plain;
+            for (nth, (corner, reach)) in held.iter().enumerate() {
+                let (side, room) = match (way >> nth & 1 == 1, corner.left(), corner.top()) {
+                    (true, true, _) => (&mut pad.left, reach.width),
+                    (true, false, _) => (&mut pad.right, reach.width),
+                    (false, _, true) => (&mut pad.top, reach.height),
+                    (false, _, false) => (&mut pad.bottom, reach.height),
+                };
+                *side = (*side).max(room + px(CLEAR));
+            }
+            let fits = pad.left + pad.right < size.width - px(16.0) && pad.top + pad.bottom < size.height - px(16.0);
+            fits.then(|| framed(pad))
+        });
+        // of two as large, the first
+        ways.reduce(|best, way| if way.zoom > best.zoom { way } else { best })
+            .unwrap_or_else(|| framed(plain))
+    }
+
+    /// What stands in the corners reaches this far now; true when that has changed.
+    pub(crate) fn hold_corners(&mut self, corners: [Option<Size<Pixels>>; 4]) -> bool {
+        let same = |(was, now): (&Option<Size<Pixels>>, &Option<Size<Pixels>>)| match (was, now) {
+            (Some(was), Some(now)) => {
+                (was.width - now.width).abs() < px(0.5) && (was.height - now.height).abs() < px(0.5)
+            }
+            _ => was == now,
+        };
+        if self.corners.iter().zip(&corners).all(same) {
+            return false;
+        }
+        self.corners = corners;
+        self.refit = true;
+        true
+    }
+
+    /// Whether a place on the screen lies under what stands in a corner.
+    fn under_corner(&self, at: Point<Pixels>) -> bool {
+        let map = self.bounds;
+        MapCorner::ALL.into_iter().any(|corner| {
+            let across = if corner.left() {
+                at.x - map.left()
+            } else {
+                map.right() - at.x
+            };
+            let down = if corner.top() {
+                at.y - map.top()
+            } else {
+                map.bottom() - at.y
+            };
+            self.corners[corner as usize].is_some_and(|reach| across < reach.width && down < reach.height)
+        })
     }
 
     /// The reader has taken the map: whatever moved it stops.
@@ -564,7 +645,8 @@ impl MapState {
             self.flight = None;
             self.camera = Camera::framing(wish, bounds.size, pad, most);
         }
-        if !self.moved && (resized || first_data) {
+        let refit = std::mem::take(&mut self.refit);
+        if !self.moved && (resized || first_data || refit) {
             self.flight = None;
             self.camera = self.home();
         }
@@ -629,7 +711,7 @@ impl MapState {
     /// Moves the map with a drag; true once the press is one.
     pub(crate) fn drag(&mut self, to: Point<Pixels>, now: Instant, cx: &mut Context<Self>) {
         let (size, round) = (self.bounds.size, self.is_round());
-        let (bounds, roundness) = (self.bounds, self.roundness);
+        let (bounds, roundness, lean) = (self.bounds, self.roundness, self.lean);
         match &mut self.press {
             Some(Press::Pan {
                 at,
@@ -643,8 +725,8 @@ impl MapState {
                 let first = !std::mem::replace(dragged, true);
                 trail.retain(|(then, _)| now.duration_since(*then) < Duration::from_millis(100));
                 trail.push((now, to));
-                let map = Projection::new(*from, bounds).round(roundness);
-                self.camera = map.pulled(to - *at).held(size, round);
+                let map = look_at(*from, bounds, roundness, lean);
+                self.camera = map.dragged(*at, to).held(size, round);
                 if first {
                     self.pointer = None;
                     self.hovered = None;
@@ -742,8 +824,17 @@ pub(crate) fn is_drag(from: Point<Pixels>, to: Point<Pixels>) -> bool {
     off.x.as_f32().hypot(off.y.as_f32()) > 3.0
 }
 
+/// A view in a box, as round as the map is, or leaning as it does at that zoom.
+fn look_at(camera: Camera, bounds: Bounds<Pixels>, roundness: f64, lean: Option<ZoomPitch>) -> Projection {
+    let map = Projection::new(camera, bounds).round(roundness);
+    lean.map_or(map, |lean| map.leaning(lean.at(camera.zoom)))
+}
+
 /// The view moved so that `place` lies under `at`.
 fn kept_under(map: Projection, at: Point<Pixels>, place: (f64, f64)) -> Camera {
+    if map.leans() {
+        return map.brought(place, at);
+    }
     let mut map = map;
     // on a globe a pull brings it near, and another nearer
     for _ in 0..if map.roundness() > 0.0 { 3 } else { 1 } {

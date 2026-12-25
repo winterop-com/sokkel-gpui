@@ -1,6 +1,10 @@
 use gpui::{App, Modifiers, Task, point, px};
 use image::RgbaImage;
-use sokkel_gpui_maps::{Basemap, Camera, Credit, MapControls, MapState, TileId, TileSource};
+use sokkel_gpui::{TrackAffiliation, TrackKind};
+use sokkel_gpui_maps::{
+    Basemap, Camera, CoverageLayer, Credit, MapControls, MapState, RangeRings, TileId, TileSource, Track, TrackLayer,
+    Zone, ZoneLayer, ZoomPitch, arc, destination,
+};
 
 use super::scene::{DrawnTiles, HARBOR, coast, on_map};
 use crate::Story;
@@ -52,6 +56,16 @@ pub fn stories() -> Vec<Story> {
             s.click("Zoom in");
             s.move_to(point(px(300.0), px(300.0)));
         }),
+        Story::new("Map", "coasts", ROOM, |_, cx| {
+            on_map(cx, MapState::at((60.6, 5.4), 5.6), |map, _, _| map)
+        })
+        .light_only()
+        .act("near", |s| {
+            let middle = point(px(380.0), px(230.0));
+            s.press_at(middle, 2);
+            s.press_at(middle, 2);
+            s.press_at(middle, 2);
+        }),
         Story::new("Map", "tiles", ROOM, |_, cx| {
             on_map(cx, MapState::at(HARBOR, 6.4), |map, _, _| {
                 map.basemap(DrawnTiles::light_basemap())
@@ -72,6 +86,37 @@ pub fn stories() -> Vec<Story> {
             )
         })
         .light_only(),
+        Story::new("Map", "leaning", ROOM, |_, cx| {
+            on_map(cx, MapState::at(HARBOR, 12.4), |map, _, _| {
+                let quay = arc(HARBOR, 900.0, 0.0, 360.0, 6);
+                let boat = |id: &'static str, away: f64, to: f64| {
+                    Track::new(
+                        id,
+                        destination(HARBOR, to, away),
+                        TrackAffiliation::Friend,
+                        TrackKind::Vessel,
+                    )
+                    .heading(to as f32)
+                    .label(id)
+                };
+                map.basemap(DrawnTiles::town_basemap())
+                    .pitch_with_zoom(ZoomPitch::default())
+                    .with(ZoneLayer::new([Zone::new("quay", quay).label("Quay")]))
+                    .with(
+                        CoverageLayer::new([])
+                            .rings([RangeRings::new("rings", HARBOR, [2_000.0, 4_000.0]).label_bearing(110.0)]),
+                    )
+                    .with(TrackLayer::new([
+                        boat("PILOT 2", 1_500.0, 75.0),
+                        boat("FERRY JUNIPER", 1_400.0, 125.0),
+                    ]))
+            })
+        })
+        .light_only()
+        .act("closer", |s| {
+            s.click("Zoom in");
+            s.settle();
+        }),
         Story::new("Map", "dark tiles", ROOM, |_, cx| {
             on_map(cx, MapState::at(HARBOR, 6.4), |map, _, _| {
                 map.basemap(DrawnTiles::dark_basemap())

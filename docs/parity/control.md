@@ -60,7 +60,7 @@ at the foot never says that it follows another, and closing one never hands the 
 |:--|:--|:--|
 | Everywhere | The settings, the satellites' last live answer, the look and the rail are kept in `sokkel-gpui-control/settings.json` under the person's config folder; the pictures and the tests never read or write it. | The web keeps them in the browser's storage. |
 | Everywhere | No address bar: a page has an address, `sources/quakes`, but it can only be gone to from inside. | A window has none. |
-| Maps | The ground is the dark world the maps carry with them. There is no choice of street maps or of satellite pictures, and the coasts are rough up close. | The web's come over the network. No example here needs the network for its ground. |
+| Maps | The ground is the dark world the maps carry with them. There is no choice of street maps or of satellite pictures. | The web's come over the network. No example here needs the network for its ground. |
 | Live | An answer is fresh for so long after the request; the web counts from when the answer came. | The web's sources ask as often as an answer is fresh, so each second question finds the last answer still fresh by the time the request took, and the data is twice as old as it need be. The source is asked no more often than it allows either way. |
 | Live | A source that cannot be reached is said to be so by its name; an answer that is not 200 is said by its status. | The web's proxy turns both into an answer of its own, 502, which the checks then show instead of the reason. |
 | Live | An answer that sends the reader on to another address is a failed read. | The app asks the hosts it names, and no others. |

@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use gpui::{App, Bounds, Hsla, Pixels, Point, SharedString, Window, point, px};
-use sokkel_gpui::{TextRole, phrase};
+use sokkel_gpui::{TextRole, locale, phrase};
 
 use crate::coverage::readable;
 use crate::geodesy::{joined_bounds, run_on, shape_bounds};
@@ -13,7 +13,7 @@ use crate::paint::{Sketch, Stroke, Tag, distance_to, fading, lengths, lines};
 use crate::tone::{ToneColors, mix_white};
 use crate::{
     DistanceUnit, Drawn, LabelRank, MapBounds, MapFrame, MapHit, MapPart, MapStop, MapTone, Position, bearing,
-    distance, format_bearing, format_distance, great_circle, rhumb_bearing, rhumb_distance, rhumb_middle,
+    distance, format_bearing, format_distance_in, great_circle, rhumb_bearing, rhumb_distance, rhumb_middle,
 };
 
 /// How a link runs: straight on the map (the rhumb line), or along the great circle, the shortest
@@ -325,7 +325,7 @@ impl LinkLayer {
             cx,
             "link.measured",
             &[
-                ("distance", format_distance(meters, self.unit).into()),
+                ("distance", format_distance_in(meters, self.unit, locale(cx)).into()),
                 ("bearing", format_bearing(heading).into()),
             ],
         );

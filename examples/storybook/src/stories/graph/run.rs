@@ -21,6 +21,13 @@ pub fn stories() -> Vec<Story> {
             })
         }),
         Story::new("Run graph", "Narrow", (420.0, 700.0), |_, cx| Run::view(running, cx)).light_only(),
+        Story::new("Run graph", "Low", (360.0, 170.0), |_, cx| {
+            still(cx, |_, _| {
+                RunGraph::new("low", running()).direction(GraphDirection::Right)
+            })
+        })
+        .light_only()
+        .phone(),
     ]
 }
 

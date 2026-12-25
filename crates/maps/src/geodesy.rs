@@ -3,6 +3,10 @@
 //! map is.
 
 use serde::{Deserialize, Serialize};
+use sokkel_gpui::numbers::number_to;
+
+/// The locale of what is written without an app's own.
+pub(crate) const ENGLISH: &str = "en-US";
 
 /// A latitude and a longitude, in degrees.
 pub type Position = (f64, f64);
@@ -236,49 +240,26 @@ pub fn arc(center: Position, meters: f64, from: f64, to: f64, steps: usize) -> V
         .collect()
 }
 
-/// A number in en-US's way, with at most `digits` figures after the point and at least `least`,
-/// its thousands grouped by commas: `1,250`, `2.5`.
-pub(crate) fn group_number(value: f64, least: usize, digits: usize) -> String {
-    let text = format!("{:.*}", digits, value.abs());
-    let (whole, fraction) = text.split_once('.').unwrap_or((&text, ""));
-    let mut fraction = fraction.to_string();
-    while fraction.len() > least && fraction.ends_with('0') {
-        fraction.pop();
-    }
-    let mut grouped = String::new();
-    for (index, c) in whole.chars().enumerate() {
-        if index > 0 && (whole.len() - index).is_multiple_of(3) {
-            grouped.push(',');
-        }
-        grouped.push(c);
-    }
-    let sign = if value < 0.0 && text.chars().any(|c| c.is_ascii_digit() && c != '0') {
-        "-"
-    } else {
-        ""
-    };
-    if fraction.is_empty() {
-        format!("{sign}{grouped}")
-    } else {
-        format!("{sign}{grouped}.{fraction}")
-    }
-}
-
 /// A distance written in a unit: three significant figures below 100, whole above (`4.27 km`,
 /// `38.1 km`, `412 km`), and whole meters for less than a kilometer.
 pub fn format_distance(meters: f64, unit: DistanceUnit) -> String {
+    format_distance_in(meters, unit, ENGLISH)
+}
+
+/// [`format_distance`] with its figures as a locale writes them: `4,27 km` in nb-NO.
+pub fn format_distance_in(meters: f64, unit: DistanceUnit, locale: &str) -> String {
     if unit == DistanceUnit::Km && meters < 1000.0 {
-        return format!("{} m", group_number(meters, 0, 0));
+        return format!("{} m", number_to(meters, 0..=0, locale));
     }
     let value = meters / unit.meters();
-    let digits = if value < 10.0 {
+    let places = if value < 10.0 {
         2
     } else if value < 100.0 {
         1
     } else {
         0
     };
-    format!("{} {}", group_number(value, digits, digits), unit.symbol())
+    format!("{} {}", number_to(value, places..=places, locale), unit.symbol())
 }
 
 /// A bearing written as whole degrees, three digits wide: `047°`.
@@ -289,10 +270,16 @@ pub fn format_bearing(value: f64) -> String {
 /// A ring's distance as it is written on the ring: in the unit with no more figures than it has
 /// (`20 km`, `2.5 NM`), and whole meters under a kilometer.
 pub fn ring_distance(meters: f64, unit: DistanceUnit) -> String {
+    ring_distance_in(meters, unit, ENGLISH)
+}
+
+/// [`ring_distance`] with its figures as a locale writes them: `2,5 NM` in nb-NO.
+pub fn ring_distance_in(meters: f64, unit: DistanceUnit, locale: &str) -> String {
     if unit == DistanceUnit::Km && meters < 1000.0 {
-        return format!("{} m", group_number(meters, 0, 0));
+        return format!("{} m", number_to(meters, 0..=0, locale));
     }
-    format!("{} {}", group_number(meters / unit.meters(), 0, 2), unit.symbol())
+    let figures = number_to(meters / unit.meters(), 0..=2, locale);
+    format!("{figures} {}", unit.symbol())
 }
 
 #[cfg(test)]
@@ -371,5 +358,9 @@ mod tests {
         assert_eq!(ring_distance(4_630.0, DistanceUnit::Nmi), "2.5 NM");
         assert_eq!(ring_distance(500.0, DistanceUnit::Km), "500 m");
         assert_eq!(ring_distance(500.0, DistanceUnit::Mi), "0.31 mi");
+        let norwegian = |meters| format_distance_in(meters, DistanceUnit::Km, "nb-NO");
+        assert_eq!(norwegian(4_270.0), "4,27 km");
+        assert_eq!(norwegian(1_234_000.0), "1\u{a0}234 km");
+        assert_eq!(ring_distance_in(4_630.0, DistanceUnit::Nmi, "nb-NO"), "2,5 NM");
     }
 }

@@ -27,7 +27,6 @@ cargo test -p scene-editor       # the web's answers, and what is typed, pressed
 | Scripts | What a script may do is bounded: 20,000 steps each time it runs, 200,000 for all the scripts of one frame, calls and values nested 200 deep, a text of 10,000 bytes, and as written 200 values in an expression and 30 brackets or blocks in each other. Past a bound it stops, with its line in the console, as for any other mistake. | The web has no bounds: a function that calls itself without end stops with the browser's RangeError, and one that doubles its calls or a text hangs the page. Here the same would end the app. None of the scene's own scripts comes near one. |
 | Reset | One question for every example, and the page is not loaded again. | A window has no page to load. |
 | Settings | The three snap fields are equally wide. | The web leaves each at the browser's own width for a field, so the unit makes one wider than the next. |
-| The handles | An arrow stands at the end of each axis alone. | three.js draws a second one at its other end. This is the library's canvas, as in its stories. |
 | The scene | It is drawn by the library's own renderer, so edges and shades differ by a hair. | gpui has no WebGL; `docs/parts/scene.md` says how it is drawn. |
 | A phone | A finger does not turn the camera. | gpui tells of none on a desktop. |
 

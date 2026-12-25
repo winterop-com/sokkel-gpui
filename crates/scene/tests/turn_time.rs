@@ -1,12 +1,12 @@
-//! What turning the camera costs a window of 1200 x 800 at two pixels a point, gpui's upload of the
-//! picture included: `cargo test -p sokkel-gpui-scene --release --test turn_time`. It measures and
-//! checks nothing. Without a test harness, as gpui wants the main thread.
+//! What turning the camera round a chosen object costs a window of 1200 x 800 at two pixels a point,
+//! gpui's upload of the picture included: `cargo test -p sokkel-gpui-scene --release --test turn_time`.
+//! It measures and checks nothing. Without a test harness, as gpui wants the main thread.
 
 use std::time::Instant;
 
-use gpui::{Context, IntoElement, Modifiers, Render, Window, point, prelude::*, px};
+use gpui::{Context, IntoElement, Modifiers, Render, SharedString, Window, point, prelude::*, px};
 use sokkel_gpui::Appearance;
-use sokkel_gpui_scene::{SceneCanvas, SceneObject, SceneShape, ShapeKind};
+use sokkel_gpui_scene::{SceneCanvas, SceneObject, SceneShape, SceneTool, ShapeKind};
 use sokkel_gpui_testkit::Stage;
 
 const TURNS: usize = 60;
@@ -17,6 +17,8 @@ impl Render for Page {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let shape = SceneShape::new(ShapeKind::Box).color("#2563eb");
         SceneCanvas::new("canvas", [SceneObject::new("crate", "Crate", shape)])
+            .selected(SharedString::from("crate"))
+            .tool(SceneTool::Move)
     }
 }
 

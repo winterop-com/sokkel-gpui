@@ -5,6 +5,8 @@
 - scene-canvas: built (`SceneCanvas`, `SceneObject`, `SceneShape`, `SceneTransform`, `SceneHandle`).
   - A finger does not turn the camera, as gpui tells of none on a desktop; the mouse, the wheel, a trackpad's pinch and
     the keys do.
+  - An axis has its arrow, or its box, at both ends, and its line to one of them, as three.js draws them. Not there: its middle that moves an object
+    freely across the view, and the planes that scale along two axes.
   - The words for a computer without a GPU have no picture of their own; they stand where `failed` has its words.
 - viewport-overlay: built (`ViewportOverlay`, `ViewportPlacement`).
 - axis-gizmo: built (`AxisGizmo`).

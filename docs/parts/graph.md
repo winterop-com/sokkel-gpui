@@ -28,6 +28,7 @@ here is counted by `make coverage`.
 - A long graph is cut into rows of a width (`wrap_width`) or of the canvas's (`wrap_to_canvas`), laid out anew only when
   the canvas has grown or shrunk by a step.
 - Pointing at a box says all its hints in one tooltip, a line each, where the web gives each word its own.
+- On a canvas too low for the column of view buttons they stand in a row, where the web cuts the column off.
 - A first fit leaves the corner with the view buttons clear of boxes, where the web draws the buttons over them.
 - Laid out by stress, a network's nodes with no link stand in a row under the rest; by forces, where the forces leave
   them. A separate part of more than 1,500 nodes is placed by forces either way.

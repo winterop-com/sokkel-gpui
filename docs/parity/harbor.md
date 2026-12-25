@@ -22,5 +22,4 @@ make snap NAME=harbor     # its pictures
 | Everywhere | No address bar: a page has an address, `tasks`, but it can only be gone to from inside. | A window has none. |
 | Everywhere | A track judged twice at one moment, as while the feed is paused, has the later affiliation. | On the web the first of the two holds and the second does nothing but write a line in the log: its rows come newest first, where its feed expects them oldest first. |
 | Maps | The countries are the library's own (`Basemap::world`), with no streets and no choice of basemap. | The web fetches its tiles; an example here never goes to the network. |
-| Maps | The map does not lean toward the horizon close in. | The library's maps are seen from straight above. |
 | Settings | A seed that is none is marked with the words `A whole number from 1 to 999,999.` under it. | The web only turns the field red; a field here is wrong for a reason it says, which a reader without colors needs too. |

@@ -10,3 +10,7 @@
 - `world.json` is Natural Earth's 1:110m Admin 0 countries, version 5.1.2
   (https://www.naturalearthdata.com, public domain), trimmed to each country's outline, code and name, as
   sokkel-ui's maps package ships it.
+- `world-50m.bin` and `world-10m.bin` are the outlines of Natural Earth's Admin 0 countries at 1:50m and
+  1:10m, version 5.1.2 (https://www.naturalearthdata.com, public domain), read from its repository
+  (https://github.com/nvkelso/natural-earth-vector) and packed by `scripts/world.py`: 0.2 MB and 1.1 MB. They
+  hold outlines only; a country's code and name are read from `world.json`.

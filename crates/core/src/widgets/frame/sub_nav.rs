@@ -7,8 +7,8 @@ use gpui::{AnyElement, App, ElementId, Pixels, Role, SharedString, Window, div, 
 
 use super::{Breakpoint, GroupLabel, ResizeEdge, held_size};
 use crate::{
-    PaintExt, Side, TextExt, TextRole, Tokens, col, focus, row, scroll_area, spoken, tokens, widgets::values::Change,
-    word,
+    PaintExt, Side, TextExt, TextRole, Tokens, col, eased, focus, row, scroll_area, spoken, tokens,
+    widgets::values::Change, word,
 };
 
 /// The window's width a column is drawn from.
@@ -169,18 +169,15 @@ impl RenderOnce for SubNav {
             return div().into_any_element();
         }
         let folding = window.use_keyed_state((self.id.clone(), "folding"), cx, |_, _| false);
-        let ease = gpui_base::motion::Transition::new(t.duration("motion-base"));
-        let share = gpui_base::motion::transition(
+        let share = eased(
             ElementId::from((self.id.clone(), "share")),
             if open { 1.0 } else { 0.0 },
-            ease.clone(),
             window,
             cx,
         );
-        let faded = gpui_base::motion::transition(
+        let faded = eased(
             ElementId::from((self.id.clone(), "faded")),
             if *folding.read(cx) { 0.4 } else { 1.0 },
-            ease,
             window,
             cx,
         );

@@ -1,0 +1,32 @@
+[package]
+name = "cameras"
+description = "The Cameras example: a camera watch with a wall of live feeds, zones that raise alerts and a review, as a native app."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sokkel-gpui.workspace = true
+sokkel-gpui-media.workspace = true
+tidevann-shared.workspace = true
+gpui.workspace = true
+image.workspace = true
+serde.workspace = true
+tiny-skia.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+sokkel-gpui-testkit.workspace = true
+tidevann-shared = { workspace = true, features = ["shots"] }
+
+[[test]]
+name = "snapshots"
+harness = false
+
+[[test]]
+name = "window"
+harness = false

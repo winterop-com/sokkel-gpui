@@ -642,6 +642,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "cameras"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "image",
+ "serde",
+ "serde_json",
+ "sokkel-gpui",
+ "sokkel-gpui-media",
+ "sokkel-gpui-testkit",
+ "tidevann-shared",
+ "tiny-skia",
+]
+
+[[package]]
 name = "casework"
 version = "0.46.0"
 dependencies = [

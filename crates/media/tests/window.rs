@@ -11,12 +11,14 @@ use gpui::{
 use image::{Frame, RgbaImage};
 use sokkel_gpui::{MenuItem, ToolbarItem};
 use sokkel_gpui_media::{
-    CameraControl, CameraMove, ClipChange, ClipTimeline, ClipTrackKind, MediaActions, MediaRating, MediaSlider,
-    TimelineClip, TimelineTrack, Transcript, TranscriptLine, UpNext, VideoChange, VideoPicture, VideoPlayer,
+    Camera as Feed, CameraControl, CameraMove, CameraState, CameraWall, ClipChange, ClipTimeline, ClipTrackKind,
+    MediaActions, MediaRating, MediaSlider, TimelineClip, TimelineTrack, Transcript, TranscriptLine, UpNext,
+    VideoChange, VideoPicture, VideoPlayer,
 };
 use sokkel_gpui_testkit::{Held, Stage, Test, run, stage};
 
 const TESTS: &[Test] = &[
+    ("a_player_in_a_tile_has_no_controls", a_player_in_a_tile_has_no_controls),
     (
         "camera_stops_when_shut_or_taken_away",
         camera_stops_when_shut_or_taken_away,
@@ -350,6 +352,33 @@ fn a_video_is_played() {
     }
     stage.press_at(middle, 2);
     assert!(asked(&mut stage).contains(&VideoChange::Fullscreen(true)));
+}
+
+/// A tile of a wall says what it shows itself.
+fn a_player_in_a_tile_has_no_controls() {
+    let (mut stage, _) = stage(Played::default(), |_, _, _| {
+        let feed = |id: &'static str| {
+            let picture = Arc::new(RenderImage::new(vec![Frame::new(RgbaImage::new(16, 9))]));
+            VideoPlayer::new(id, VideoPicture::new("frame", picture))
+                .title("Harbor quay")
+                .live()
+                .started(true)
+                .playing(true)
+        };
+        let tile = Feed::new("quay", "Harbor quay", CameraState::Live).picture(feed("tile"));
+        div()
+            .w(px(640.0))
+            .child(div().h(px(400.0)).child(CameraWall::new("wall", [tile])))
+            .child(feed("alone"))
+            .child(feed("without").controls(false))
+    });
+    let full: Vec<_> = stage
+        .names()
+        .into_iter()
+        .filter(|(name, _)| name == "Fullscreen")
+        .collect();
+    assert_eq!(full.len(), 1);
+    assert!(full[0].1.top() > px(400.0));
 }
 
 fn a_videos_controls_rest() {

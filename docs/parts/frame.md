@@ -21,6 +21,7 @@ The parts an app stands in. Built unless a line says what is missing.
 - server-menu: built; `on_recheck` is asked as the pointer or the focus comes to the face, before the tooltip shows.
 - notification-inbox: built.
 - tour: built; a step's target is a part marked with `tour_target`. One out of sight is scrolled to in every `scroll_area` around it;
+  an entry of the rail is marked by `RailEntry::tour_target`;
   a scrolling box of the app's own is named with `scrolls_in`.
 - refresh-control: built. A window of which nothing is to be seen does not refresh by itself; one that fell due runs as the window is seen again.
 - detail-pane: built. `DetailPane` takes no id: it holds nothing itself.

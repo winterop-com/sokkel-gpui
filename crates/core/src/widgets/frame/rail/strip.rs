@@ -7,7 +7,7 @@ use super::{
     rows::{Look, Rows},
 };
 use crate::{
-    PaintExt, TextExt, TextRole, Weight, col, focus_outline, ring, row, scroll_state, tokens,
+    PaintExt, TextExt, TextRole, Weight, col, focus_outline, ring, row, scroll_state, tokens, tour_target,
     widgets::frame::{drags_window, pressable, scroll_fade},
 };
 
@@ -234,6 +234,7 @@ impl Rows {
                     .children(self.corner(entry, corner, cx)),
             )
             .child(div().max_w_full().px(px(2.0)).truncate().child(entry.label.clone()))
+            .children(entry.tour.clone().map(tour_target))
             .when(focus.visible, |f| {
                 f.child(ring(focus_outline(&t), radius, px(0.0)))
                     .child(self.reveal(self.key(entry)))

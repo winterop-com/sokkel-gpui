@@ -11,7 +11,7 @@ use super::{Act, Go, Moves, Rail, RailEntry, RailGroup, RailState, Takes};
 use crate::{
     Align, ControlSize, DragData, DragPreview, GroupLabel, Icon, IconButton, Menu, MenuItem, Moved, PaintExt, Place,
     Popover, Side, TextExt, TextRole, Tokens, Tooltip, Weight, col, context_menu, dot, drop_place, focus_outline,
-    icons, phrase, popover_state, popup_surface, ring, row, scroll_state, tokens,
+    icons, phrase, popover_state, popup_surface, ring, row, scroll_state, tokens, tour_target,
     widgets::{dialog::first_stop, frame::pressable, values::Change},
     word,
 };
@@ -467,6 +467,7 @@ impl Rows {
             .children(mark)
             .child(self.words(entry, active).when(showing, |w| w.pr(px(20.0))))
             .children(self.end(entry, cx).filter(|_| !showing))
+            .children(entry.tour.clone().map(tour_target))
     }
 
     fn parent(
@@ -750,6 +751,7 @@ impl Rows {
             })
             .children(self.mark(entry, None, true, 16.0))
             .children(self.corner(entry, (4.0, 4.0), cx))
+            .children(entry.tour.clone().map(tour_target))
             .when(focus.visible, |f| {
                 f.child(ring(focus_outline(t), radius, px(0.0)))
                     .child(self.reveal(self.key(entry)))

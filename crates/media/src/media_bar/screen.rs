@@ -30,6 +30,8 @@ pub(super) struct Screen {
     pub looks: (Rc<[SharedString]>, usize),
     /// The words of what plays, and whether they show in the visualizer's place.
     pub lyrics: Option<Draw>,
+    /// What the button that shows them is called.
+    pub lyrics_name: SharedString,
     pub worded: bool,
     pub word: Rc<dyn Fn(bool, &mut Window, &mut App)>,
     /// Controls for what plays, at the end of the line under its title.
@@ -54,15 +56,9 @@ impl RenderOnce for Screen {
             let (word_it, on) = (self.word.clone(), self.worded);
             let id = (self.deck.id.clone(), "lyrics");
             let press = Rc::new(move |window: &mut Window, cx: &mut App| word_it(!on, window, cx));
-            step_button(
-                id,
-                icons::MIC_VOCAL,
-                word(cx, "mediaBar.lyrics"),
-                Scale::Bar,
-                Some(press),
-            )
-            .pressed(on)
-            .ink(t.color(if on { "primary-ink" } else { "muted-foreground" }))
+            step_button(id, icons::MIC_VOCAL, self.lyrics_name.clone(), Scale::Bar, Some(press))
+                .pressed(on)
+                .ink(t.color(if on { "primary-ink" } else { "muted-foreground" }))
         });
         let looks = self.look_picker(phone, &t, cx);
         let exit = step_button(
@@ -218,7 +214,7 @@ impl Screen {
                     .w_full()
                     .text_role(&t, role)
                     .weight(&t, weight)
-                    .child(self.deck.title.clone()),
+                    .child(self.deck.title()),
             )
             .child(
                 row()

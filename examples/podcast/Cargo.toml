@@ -1,0 +1,31 @@
+[package]
+name = "podcast"
+description = "The Podcast example: shows whose episodes a synthesizer speaks, a queue and a player, as a native app."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sokkel-gpui.workspace = true
+sokkel-gpui-media.workspace = true
+tidevann-shared.workspace = true
+gpui.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+sokkel-gpui-testkit.workspace = true
+tidevann-shared = { workspace = true, features = ["shots"] }
+# the web's numbers read back to the last bit
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[[test]]
+name = "snapshots"
+harness = false
+
+[[test]]
+name = "window"
+harness = false

@@ -25,8 +25,8 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `RelativeTime` | `RelativeTime` | English only: sokkel-design has no message for "3 min. ago" (`freshness.*` is worded otherwise). It counts from `now(cx)`, which `set_now` holds still in a test. |
 | `ThemePicker` | `ThemePicker` | `.settings(cx)` gives the rows of a settings section. |
 | `Empty` | `Empty` | |
-| `MetaLine` | `MetaLine` | One size and ink, those of a header's facts. |
-| `Columns` | `Columns` | `Columns::new` goes by the window and `Columns::fitting` by its own box, whose width it knows a frame later. `fields()` lines up the controls of a row by the tallest words over one, where the web shares the rows of a grid: a label and a description are measured together. |
+| `MetaLine` | `MetaLine` | One ink, that of a header's facts, in two sizes. |
+| `Columns` | `Columns` | `Columns::new` goes by the window and `Columns::fitting` by its own box, whose width it knows a frame later. They are as tall as each other, or with `align_start()` as what each holds. `fields()` lines up the controls of a row by the tallest words over one, where the web shares the rows of a grid: a label and a description are measured together. |
 | `ControlField` | `Field` | For a control without a field of its own, such as `Segmented`. |
 | `Sparkline` | `Sparkline` | In `sokkel-gpui-charts`; the stat panel draws its own with it. |
 | `DueText` | `DueText` | Always in the muted ink where it is not toned. |

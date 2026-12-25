@@ -2,8 +2,11 @@
 
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, Div, ElementId, Pixels, SharedString, Window, div, prelude::*, px};
-use sokkel_gpui::{IconButton, TextExt, TextRole, Tokens, Weight, icons, phrase, row, tokens, tracked, word};
+use gpui::{AnyElement, App, Div, ElementId, Pixels, Role, SharedString, Window, div, prelude::*, px};
+use sokkel_gpui::{
+    IconButton, TextExt, TextRole, Tokens, Weight, focus, focus_outline, icons, phrase, probe, ring, row, tokens,
+    tracked, word,
+};
 
 use super::MediaChange;
 use super::growth::Tier;
@@ -14,6 +17,9 @@ use crate::controls::{
 use crate::queue::RepeatMode;
 
 pub(super) type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+
+/// What a press on the words of what plays does.
+pub(super) type Go = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// Previous and next: whether there is somewhere to go, and what a press asks for.
 #[derive(Clone)]
@@ -29,6 +35,8 @@ pub(super) struct Deck {
     pub id: ElementId,
     pub title: SharedString,
     pub subtitle: Option<SharedString>,
+    /// Where the title and the subtitle lead.
+    pub links: (Option<Go>, Option<Go>),
     pub artist: Option<SharedString>,
     pub album: Option<SharedString>,
     pub year: Option<SharedString>,
@@ -74,8 +82,34 @@ impl Deck {
         Rc::new(move |window, cx| ask(change, window, cx))
     }
 
-    pub fn by(&self) -> Option<SharedString> {
-        self.artist.clone().or_else(|| self.subtitle.clone())
+    /// Words of what plays, a link where they lead somewhere.
+    fn linked(&self, piece: &'static str, words: SharedString, go: &Option<Go>) -> AnyElement {
+        match go.clone() {
+            Some(go) => Leading {
+                id: self.id(piece),
+                words,
+                go,
+            }
+            .into_any_element(),
+            None => words.into_any_element(),
+        }
+    }
+
+    pub fn title(&self) -> AnyElement {
+        self.linked("title", self.title.clone(), &self.links.0)
+    }
+
+    fn subtitle(&self) -> Option<AnyElement> {
+        let subtitle = self.subtitle.clone()?;
+        Some(self.linked("subtitle", subtitle, &self.links.1))
+    }
+
+    /// Who it is by, else its subtitle.
+    pub fn by(&self) -> Option<AnyElement> {
+        match self.artist.clone() {
+            Some(artist) => Some(artist.into_any_element()),
+            None => self.subtitle(),
+        }
     }
 
     pub fn cover(&self, side: impl Into<Pixels>, radius: Pixels, t: &Tokens) -> Div {
@@ -109,10 +143,12 @@ impl Deck {
         let quiet = t.color("muted-foreground");
         let line = |role| div().min_w_0().truncate().text_role(t, role);
         let words = div().min_w_0().when(center, |words| words.text_center());
-        let title = self.title.clone();
+        let title = self.title();
         match tier {
             Tier::Line => {
-                let by = self.by().map(|by| format!("\u{b7} {by}"));
+                let by = self
+                    .by()
+                    .map(|by| row().min_w_0().gap(px(4.0)).child("\u{b7}").child(by));
                 words.child(
                     row()
                         .min_w_0()
@@ -124,9 +160,8 @@ impl Deck {
             }
             Tier::Pair => {
                 let under = self
-                    .subtitle
-                    .clone()
-                    .or_else(|| joined([&self.artist, &self.album, &None]));
+                    .subtitle()
+                    .or_else(|| joined([&self.artist, &self.album, &None]).map(IntoElement::into_any_element));
                 words
                     .child(line(TextRole::DetailTitle).child(title))
                     .children(under.map(|under| line(TextRole::Xs).text_color(quiet).child(under)))
@@ -281,6 +316,45 @@ impl Deck {
         let press = Some(self.asks(MediaChange::Fullscreen(true)));
         let label = word(cx, "mediaBar.fullscreen");
         step_button(self.id("expand"), icons::MAXIMIZE_2, label, Scale::Bar, press).ink(t.color("muted-foreground"))
+    }
+}
+
+/// Words that are pressed, cut or wrapped as the line they stand in has it.
+#[derive(IntoElement)]
+struct Leading {
+    id: ElementId,
+    words: SharedString,
+    go: Go,
+}
+
+impl RenderOnce for Leading {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = tokens(window, cx);
+        let over = window.use_keyed_state((self.id.clone(), "over"), cx, |_, _| false);
+        let own = focus(self.id.clone(), window, cx);
+        let (go, underlined) = (self.go, *over.read(cx) || own.visible);
+        let mut outline = focus_outline(&t);
+        // the line around it cuts what is outside it
+        outline.offset = -outline.width;
+        div()
+            .id(self.id)
+            .role(Role::Link)
+            .aria_label(self.words.clone())
+            .relative()
+            .min_w_0()
+            .cursor_pointer()
+            .track_focus(&own.handle.clone().tab_stop(true))
+            .on_hover(move |now, _, cx| {
+                over.update(cx, |over, cx| {
+                    *over = *now;
+                    cx.notify();
+                })
+            })
+            .on_click(move |_, window, cx| go(window, cx))
+            .when(underlined, |words| words.underline())
+            .child(self.words.clone())
+            .when(own.visible, |words| words.child(ring(outline, px(2.0), px(0.0))))
+            .child(probe(self.words))
     }
 }
 

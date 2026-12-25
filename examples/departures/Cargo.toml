@@ -1,0 +1,28 @@
+[package]
+name = "departures"
+description = "The Departures example: each station's departure board, the lines, the traffic notices, and the board for a wall, as a native app."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sokkel-gpui.workspace = true
+tidevann-shared.workspace = true
+gpui.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+sokkel-gpui-testkit.workspace = true
+tidevann-shared = { workspace = true, features = ["shots"] }
+
+[[test]]
+name = "snapshots"
+harness = false
+
+[[test]]
+name = "window"
+harness = false

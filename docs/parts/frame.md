@@ -26,6 +26,10 @@ The parts an app stands in. Built unless a line says what is missing.
 - detail-pane: built. `DetailPane` takes no id: it holds nothing itself.
 - no-access: built. The web's `desktop` is the window's own to say ([desktop.md](../desktop.md)).
 - service-notice: built.
+- shell: built, as `Shell` with the pieces named below.
+- kiosk: built. Its figures are the `Stat`s themselves, drawn as tiles, and its actions are given one at a time. The
+  room's scale is worked out from the window, and `zoomed` draws the frame at it: see below what that reaches.
+- prompt: partly built, as `PromptDialog`: it takes no secret value ([beyond.md](beyond.md)).
 
 Beside the parts: `Shell` with its phone layout (drawer, sheet, panel strip, place tabs), `ShellPage`,
 `ShellHead`, `ShellTop`, `ShellCommands` (the commands of a page that is built before its shell), `SearchField`, `SettingRow`, `ShortcutsDialog` and the keys a window listens for (`Shortcut`, `listen`).
@@ -46,3 +50,13 @@ gpui names no live region, but its elements write their own AccessKit node, and 
 `.changes()` for a line that is always there, `.around(el)` for words that are drawn. A part gives it what the web's
 live region says; `Stage::heard` tells a test what was said. `noted(el, |node| ..)` writes what else gpui has no
 method for, such as that a list is read only.
+
+## What a wall's scale reaches
+
+gpui has no zoom, for a window or for an element, and the library's sizes are in pixels where the web's are in rem. So
+`zoomed(by, child)` scales the tokens that everything inside it reads: text and its lines, every height of the density
+and the tokens' lengths but corners, rings and scrollbars. `Tokens::px(n)` is a part's own space or icon, scaled with
+them. `Kiosk`, `DepartureBoard`, `LineBadge`, `StatusWall`, `AlertTicker`, `Stat`, `Button`, `Chip` and `Freshness` ask for
+theirs that way. In any other part the text and the heights grow and the small spaces between stay. What an app puts in
+a kiosk is a component of its own (`RenderOnce`) where it reads the tokens, so that it reads them inside the zoom. A
+popup opened from inside is scaled as its opener.

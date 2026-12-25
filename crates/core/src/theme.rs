@@ -10,13 +10,31 @@ use gpui::{
     Pixels, Window, WindowAppearance, px,
 };
 
-use crate::{Appearance, Motion, Scheme, Tokens, bar_styles};
+use crate::{Appearance, Motion, Scheme, Tokens, Within, bar_styles, innermost, within};
 
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct Key {
     appearance: Appearance,
     system_dark: bool,
     phone: bool,
+    zoom: Zoom,
+}
+
+/// How much larger a subtree is drawn, in 64ths: steps a window that is resized comes back to, so
+/// the tokens kept for each stay few.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct Zoom(u16);
+
+impl Zoom {
+    const NONE: Self = Self(64);
+
+    fn of(by: f32) -> Self {
+        Self((by.clamp(0.25, 16.0) * 64.0).round() as u16)
+    }
+
+    fn by(self) -> f32 {
+        f32::from(self.0) / 64.0
+    }
 }
 
 /// The app's appearance, as a global.
@@ -94,13 +112,33 @@ pub fn tokens(window: &Window, cx: &App) -> Rc<Tokens> {
         appearance: theme.worn.borrow().last().unwrap_or(&theme.appearance).clone(),
         system_dark: is_dark(window.appearance()),
         phone: theme.phone.unwrap_or(window.viewport_size().width < PHONE_BELOW),
+        zoom: zoom(cx).unwrap_or(Zoom::NONE),
     };
     theme
         .resolved
         .borrow_mut()
         .entry(key)
-        .or_insert_with_key(|key| Rc::new(Tokens::resolve(&key.appearance, key.system_dark, key.phone)))
+        .or_insert_with_key(|key| {
+            let plain = Tokens::resolve(&key.appearance, key.system_dark, key.phone);
+            Rc::new(match key.zoom {
+                Zoom::NONE => plain,
+                zoom => plain.zoomed(zoom.by()),
+            })
+        })
         .clone()
+}
+
+/// The zoom of the [`zoomed`] subtree being drawn, if any.
+pub(crate) fn zoom(cx: &App) -> Option<Zoom> {
+    innermost(cx)
+}
+
+/// Draws `child` with its text, its heights and its spaces `by` times as large, whatever the page
+/// around it, as a wall that is read across a room is. gpui has no zoom of its own, so a part grows
+/// by its tokens: its text and its heights always do, the spaces it writes itself where it asks for
+/// them by [`Tokens::px`]. What the child opens over the page grows with it.
+pub fn zoomed(by: f32, child: impl IntoElement) -> Within<impl Clone + 'static> {
+    within(Zoom::of(by), child)
 }
 
 /// The appearance of the [`themed`] subtree being drawn, if any.

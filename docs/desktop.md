@@ -12,7 +12,7 @@ desktop::open_window("Tidevann", cx, |window, cx| cx.new(|cx| Console::new(windo
   the field in focus), and has it quit with its last window. Without a menu macOS answers no Cmd+Q.
 - `open_window` opens a window with no title bar on macOS: the page reaches the top edge and the window's buttons stand
   over it, as in sokkel-ui's desktop apps. Elsewhere the system's title bar stays.
-- `Shell` and `SignIn` make room for the buttons by themselves, and their heads move the window; in full screen, where
+- `Shell`, `SignIn` and `Kiosk` make room for the buttons by themselves, and their heads move the window; in full screen, where
   macOS hides the buttons, they take the room back. An app that opens a window with options of its own says so with
   `hide_title_bar`.
 - `before_closing` has a window ask before it closes, by its button, by Cmd+W or as the app quits: one with changes not

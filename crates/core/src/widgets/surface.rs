@@ -164,7 +164,7 @@ pub(crate) fn bring_into_view(handle: &ScrollHandle, part: Bounds<Pixels>) -> Po
 }
 
 /// Adds `by` as far as there is anything to scroll to, and says how far that was.
-fn shift(handle: &ScrollHandle, by: Point<Pixels>) -> Point<Pixels> {
+pub(crate) fn shift(handle: &ScrollHandle, by: Point<Pixels>) -> Point<Pixels> {
     let (was, most) = (handle.offset(), handle.max_offset());
     let to = point(
         (was.x + by.x).clamp(-most.x, px(0.0)),

@@ -106,7 +106,7 @@ impl Tokens {
     pub fn typed(&self, role: TextRole) -> TextSpec {
         let mut spec = self.role(role);
         if self.phone {
-            (spec.size, spec.line_height) = (16.0, 24.0);
+            (spec.size, spec.line_height) = (16.0 * self.zoom, 24.0 * self.zoom);
         }
         spec
     }
@@ -163,7 +163,7 @@ impl Tokens {
     pub fn mono_scale(&self, size: f32) -> f32 {
         // the face's own x-height over its size
         const MONO: f32 = 0.516;
-        let key = if size < 13.5 {
+        let key = if size < 13.5 * self.zoom {
             "mono-x-height-small"
         } else {
             "mono-x-height"

@@ -2,10 +2,10 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 
 use gpui::{Context, Render, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{
-    Banner, BannerTone, Button, CommandPalette, DialogClose, Moved, Notice, NotificationInbox, PageState,
-    PaletteCommand, PaletteGroup, PaneTab, PaneTabs, Rail, RailBody, RailEntry, RailGroup, RefreshControl, Setting,
-    SettingsDialog, SettingsGroup, SettingsSection, Shell, SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col,
-    desktop, reveal, scroll_area, scroll_state, tour_target,
+    Banner, BannerTone, Button, CommandPalette, DialogClose, InputState, Kiosk, KioskScale, Moved, Notice,
+    NotificationInbox, PageState, PaletteCommand, PaletteGroup, PaneTab, PaneTabs, Rail, RailBody, RailEntry,
+    RailGroup, RefreshControl, SearchField, Setting, SettingsDialog, SettingsGroup, SettingsSection, Shell, SidePanel,
+    SubNav, SubNavFrom, Toast, Tour, TourStep, col, desktop, reveal, scroll_area, scroll_state, tour_target,
 };
 
 use crate::{
@@ -36,6 +36,10 @@ pub const TESTS: &[Test] = &[
     ("a column folded leaves the focus on its edge", folded_column),
     ("a toast swiped far enough closes", swiped_toast),
     ("notices all read leave the focus in the inbox", read_inbox),
+    ("the page keys scroll a kiosk", kiosk_keys),
+    ("the page keys scroll a kiosk's aside", kiosk_aside),
+    ("a kiosk's keys work once its button is gone", kiosk_focus),
+    ("a kiosk sized to the room grows with the window", kiosk_room),
 ];
 
 fn told_as_it_happens() {
@@ -568,4 +572,107 @@ impl Render for Second {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         Button::new("second", "Second")
     }
+}
+
+/// A wall of 1000 or 400 across: a stage, an aside of the height given, and a foot.
+fn kiosk(aside: f32) -> Kiosk {
+    let aside = col()
+        .child(Button::new("first", "First of the aside"))
+        .child(div().h(px(aside)))
+        .child(Button::new("last", "Last of the aside"));
+    Kiosk::new("wall", "Tidevann")
+        .action(Button::new("leave", "Leave"))
+        .child(Button::new("stage", "On the stage"))
+        .aside(aside)
+        .foot(Button::new("foot", "At the foot"))
+}
+
+/// A page as large as the window, without the padding the tests' pages have.
+fn bare(content: impl IntoElement) -> gpui::AnyElement {
+    div().absolute().inset_0().child(content).into_any_element()
+}
+
+fn kiosk_keys() {
+    let mut play = Play::new((400.0, 500.0), (), |_, _, _| bare(kiosk(600.0)));
+    let stage = &mut play.stage;
+    let start = stage.find("Leave").top();
+    let foot = stage.find("At the foot");
+    assert!(foot.bottom() <= px(500.0), "the foot is in sight");
+    stage.keys("pagedown");
+    let page = start - stage.find("Leave").top();
+    assert!(page > px(250.0) && page < px(500.0), "most of a page");
+    stage.keys("pageup");
+    assert_eq!(stage.find("Leave").top(), start);
+    stage.keys("end");
+    assert!(stage.find("Last of the aside").bottom() <= foot.top());
+    assert_eq!(stage.find("At the foot"), foot, "the foot stays");
+    stage.keys("home");
+    assert_eq!(stage.find("Leave").top(), start);
+}
+
+fn kiosk_aside() {
+    let mut play = Play::new((1000.0, 500.0), (), |_, _, _| bare(kiosk(900.0)));
+    let stage = &mut play.stage;
+    let (leave, first) = (stage.find("Leave"), stage.find("First of the aside"));
+    // the frame fits its room, so the keys reach what scrolls beside the stage
+    stage.keys("end");
+    assert_eq!(stage.find("Leave"), leave);
+    assert!(stage.find("Last of the aside").bottom() <= stage.find("At the foot").top());
+    stage.keys("home");
+    assert_eq!(stage.find("First of the aside"), first);
+
+    // where both scroll, the frame does, or the aside while the focus is in it
+    let mut play = Play::new((1000.0, 260.0), (), |_, _, _| bare(kiosk(900.0)));
+    let stage = &mut play.stage;
+    let start = stage.find("Leave").top();
+    let first = stage.find("First of the aside").top();
+    stage.click("First of the aside");
+    stage.keys("end");
+    assert_eq!(stage.find("Leave").top(), start);
+    assert!(stage.find("First of the aside").top() < first);
+    stage.click("Leave");
+    stage.keys("end");
+    assert!(stage.find("Leave").top() < start);
+}
+
+fn kiosk_focus() {
+    let mut play = Play::new(
+        (400.0, 500.0),
+        (true, None::<gpui::Entity<InputState>>),
+        |held, _, cx| {
+            let gone = put(cx, |held: &mut (bool, _), _: &gpui::ClickEvent| held.0 = false);
+            let kiosk = kiosk(600.0).children(held.1.as_ref().map(SearchField::new));
+            bare(if held.0 {
+                kiosk.action(Button::new("gone", "Take away").on_click(gone))
+            } else {
+                kiosk
+            })
+        },
+    );
+    let start = play.stage.find("Leave").top();
+    play.stage.click("Take away");
+    assert!(!play.held().0);
+    play.stage.keys("end");
+    assert!(play.stage.find("Leave").top() < start);
+    play.stage.keys("home");
+
+    // a field on the stage keeps its own keys
+    let field = play.stage.update(|window, cx| cx.new(|cx| InputState::new(window, cx)));
+    let focus = field.clone();
+    play.set(move |held| held.1 = Some(field));
+    play.stage
+        .update(|window, cx| focus.update(cx, |field, cx| field.focus(window, cx)));
+    play.stage.keys("end");
+    assert_eq!(play.stage.find("Leave").top(), start);
+}
+
+fn kiosk_room() {
+    let height = |size: (f32, f32), scale| {
+        let mut play = Play::new(size, scale, |scale, _, _| bare(kiosk(0.0).scale(*scale)));
+        play.stage.find("Leave").size.height
+    };
+    let page = height((1920.0, 1080.0), KioskScale::Page);
+    let room = height((1920.0, 1080.0), KioskScale::Room);
+    assert!((room - page * 1.25).abs() < px(1.0), "a quarter larger");
+    assert_eq!(height((1000.0, 700.0), KioskScale::Room), page, "never smaller");
 }

@@ -1,4 +1,4 @@
-"""Which of sokkel-design's parts are here, read from docs/parts: `uv run scripts/coverage.py [--check]`.
+"""Which of sokkel-design's parts and patterns are here, read from docs/parts: `uv run scripts/coverage.py [--check]`.
 
 A part stands in its family's page as `- <id>: built ...` or `| <id> | Built ... |`. With --check it fails on
 a part that no page names, a part named twice, and an id the contract does not have.
@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DESIGN = ROOT.parent / "sokkel-design"
 LINE = re.compile(r"^(?:- |\| ?)`?([a-z][a-z0-9-]*)`?\s*(?:[:|(,.]|$)(.*)")
 
-ids = {p.stem for p in (DESIGN / "parts").glob("*.json")}
+patterns = {p.stem for p in (DESIGN / "patterns").glob("*.json")}
+ids = {p.stem for p in (DESIGN / "parts").glob("*.json")} | patterns
 found, strange = defaultdict(list), []
 for page in sorted((ROOT / "docs/parts").glob("*.md")):
     for line in page.read_text().splitlines():
@@ -35,7 +36,8 @@ for part in ids:
     if found[part] and found[part][0][1] == "built":
         families[found[part][0][0]] += 1
 
-print(f"{len(states['built'])} of {len(ids)} parts are built")
+built = set(states["built"])
+print(f"{len(built - patterns)} of {len(ids - patterns)} parts are built, and {len(built & patterns)} of {len(patterns)} patterns")
 print("  " + ", ".join(f"{name} {n}" for name, n in sorted(families.items())))
 for state in ("partly", "missing", "unnamed"):
     if states[state]:

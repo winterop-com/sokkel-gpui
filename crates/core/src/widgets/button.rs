@@ -427,15 +427,15 @@ impl RenderOnce for Button {
         let border = px(1.0);
         let small = matches!(self.size, ControlSize::Xs | ControlSize::Sm);
         let (pad, pad_icon) = match self.size {
-            ControlSize::Xs => (px(8.0), px(6.0)),
-            ControlSize::Sm => (px(10.0), px(6.0)),
-            ControlSize::Md | ControlSize::Lg => (px(10.0), px(8.0)),
+            ControlSize::Xs => (t.px(8.0), t.px(6.0)),
+            ControlSize::Sm => (t.px(10.0), t.px(6.0)),
+            ControlSize::Md | ControlSize::Lg => (t.px(10.0), t.px(8.0)),
         };
         // an icon alone at the small size is a step larger than beside words
         let side = if self.square && self.size == ControlSize::Sm {
-            px(16.0)
+            t.px(16.0)
         } else {
-            self.size.icon()
+            self.size.icon() * t.zoom
         };
         let link = self.variant == ButtonVariant::Link;
         let name = self.name.clone().unwrap_or_else(|| self.label.clone());
@@ -478,7 +478,7 @@ impl RenderOnce for Button {
                 .pr(if self.icon_end.is_some() { pad_icon } else { pad })
             })
             .when(self.full, |b| b.w_full())
-            .gap(px(if small { 4.0 } else { 6.0 }))
+            .gap(t.px(if small { 4.0 } else { 6.0 }))
             .rounded(radius)
             .map(|b| {
                 self.joined.iter().fold(b, |b, side| match side {
@@ -524,7 +524,7 @@ impl RenderOnce for Button {
             })
         };
         let mark = self.dot.map(|(color, lit)| {
-            let mark = dot(px(6.0), color);
+            let mark = dot(t.px(6.0), color);
             if lit {
                 live((self.id.clone(), "dot"), mark).into_any_element()
             } else {

@@ -68,6 +68,13 @@ impl ControlSize {
         }
     }
 
+    pub(crate) fn words(self) -> TextRole {
+        match self {
+            Self::Xs | Self::Sm => TextRole::Badge,
+            Self::Md | Self::Lg => TextRole::Action,
+        }
+    }
+
     pub fn icon(self) -> Pixels {
         px(match self {
             Self::Xs => 12.0,
@@ -336,6 +343,12 @@ impl Button {
         self
     }
 
+    /// Its icon alone, the label being its name.
+    pub(crate) fn square(mut self, square: bool) -> Self {
+        self.square = square;
+        self
+    }
+
     /// The handle it is focused by, for a part that sends the focus to it.
     pub(crate) fn focus(mut self, focus: FocusHandle) -> Self {
         self.focus = Some(focus);
@@ -387,7 +400,11 @@ impl RenderOnce for Button {
             hover = rest;
         } else if on && self.variant == ButtonVariant::Outline {
             rest.ground = Some(t.color("muted"));
-            hover.ground = rest.ground;
+            hover = Paint {
+                ground: rest.ground,
+                ink: self.ink.or(hover.ink),
+                ..hover
+            };
         }
         if open && let Some(paint) = t.try_paint(&format!("button.{}.open.container", self.variant.key())) {
             rest = paint;
@@ -490,7 +507,7 @@ impl RenderOnce for Button {
             })
             .border(border)
             .border_color(gpui::transparent_black())
-            .text_role(&t, if small { TextRole::Badge } else { TextRole::Action })
+            .text_role(&t, self.size.words())
             .whitespace_nowrap()
             .paint(rest)
             .when(!self.disabled, |b| {
@@ -664,14 +681,15 @@ impl IconButton {
         self
     }
 
-    /// On or off as a star is: filled while on, without the ground of a button that is pressed.
+    /// On or off as a star is: filled while on, and where it has no frame, without the ground of a
+    /// button that is pressed.
     pub(crate) fn starred(mut self, on: bool, label: SharedString) -> Self {
         if on {
             self.button.icon = self.button.icon.map(Icon::filled);
         }
         self.button.label = label;
         self.button.pressed = Some(on);
-        self.button.bare = true;
+        self.button.bare = self.button.variant == ButtonVariant::Ghost;
         self
     }
 

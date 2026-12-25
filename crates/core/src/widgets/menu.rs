@@ -59,6 +59,7 @@ pub enum MenuItem {
         label: SharedString,
         icon: Option<Icon>,
         items: Vec<MenuItem>,
+        least: Pixels,
     },
 }
 
@@ -240,7 +241,16 @@ impl MenuItem {
             label: label.into(),
             icon: None,
             items: items.into_iter().collect(),
+            least: px(96.0),
         }
+    }
+
+    /// The least width of a submenu's list.
+    pub fn min_width(mut self, width: impl Into<Pixels>) -> Self {
+        if let Self::Sub { least, .. } = &mut self {
+            *least = width.into();
+        }
+        self
     }
 
     /// An icon before the words.
@@ -828,7 +838,12 @@ fn draw_row(
                 })
                 .into_any_element()
         }
-        MenuItem::Sub { label, icon, items } => {
+        MenuItem::Sub {
+            label,
+            icon,
+            items,
+            least,
+        } => {
             let row = base("subTrigger", if lit { "highlighted" } else { "rest" }, Role::MenuItem)
                 .pl(start(false))
                 .children(icon.map(|icon| icon.size(px(16.0))))
@@ -862,7 +877,7 @@ fn draw_row(
                         .child(list(
                             "submenu".into(),
                             items,
-                            (px(96.0), None),
+                            (least, None),
                             corner,
                             room,
                             &place,

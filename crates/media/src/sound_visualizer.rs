@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use gpui::{
     AnyElement, App, Background, Bounds, BoxShadow, ColorSpace, ContentMask, Corners, Hsla, LineCap, LineJoin, Path,
-    PathBuilder, PathStyle, Pixels, Role, SharedString, StrokeOptions, Window, canvas, container_query, div, fill,
-    linear_color_stop, linear_gradient, point, prelude::*, px, size,
+    PathBuilder, PathStyle, Pixels, Point, Role, SharedString, StrokeOptions, Window, canvas, container_query, div,
+    fill, linear_color_stop, linear_gradient, point, prelude::*, px, size,
 };
 use sokkel_gpui::{mix_oklab, probe, row, tokens, word};
 
@@ -646,11 +646,7 @@ impl<'a> Pen<'a> {
         let quiet = self.ramp[0].opacity(self.strength * 0.3);
         self.window
             .paint_quad(gpui::outline(hoop, quiet, gpui::BorderStyle::Solid).corner_radii(side / 2.0));
-        let cap = if self.corner > 0.0 {
-            LineCap::Round
-        } else {
-            LineCap::Butt
-        };
+        let rounded = self.corner > 0.0;
         // the bands from the top down the right side, low to high, and mirrored down the left
         for side in [1.0, -1.0] {
             for (index, level) in levels.iter().enumerate() {
@@ -670,13 +666,11 @@ impl<'a> Pen<'a> {
                         (SoundRampBy::Level, ramp) => along(ramp, *level),
                         (SoundRampBy::Height, ramp) => along(ramp, share(piece) / reach),
                     };
-                    let from = if piece == 0 { 0.0 } else { share(piece) - 0.5 };
-                    let caps = if piece == 0 || piece + 1 == pieces {
-                        cap
-                    } else {
-                        LineCap::Butt
-                    };
-                    paths.push((vec![spot(from), spot(share(piece + 1))], color, caps));
+                    // solid pieces lap, or their joints show; lapped ones that let light through do too
+                    let lap = if piece > 0 && alpha >= 1.0 { 0.5 } else { 0.0 };
+                    let from = share(piece) - lap;
+                    let rounds = (rounded && piece == 0, rounded && piece + 1 == pieces);
+                    paths.push(([spot(from), spot(share(piece + 1))], color, rounds));
                 }
                 if self.glow && *level > 0.0 {
                     let color = paths[paths.len() / 2].1;
@@ -686,8 +680,8 @@ impl<'a> Pen<'a> {
                         }
                     }
                 }
-                for (points, color, cap) in paths {
-                    if let Some(path) = self.stroke(&points, thick, cap) {
+                for (ends, color, rounds) in paths {
+                    if let Some(path) = spoke(ends.map(|end| self.at(end)), thick, rounds) {
                         self.window.paint_path(path, color.opacity(alpha));
                     }
                 }
@@ -784,6 +778,26 @@ fn curve(points: &[Spot], width: f32) -> Vec<Spot> {
     }
     line.extend([*last, (width, last.1)]);
     line
+}
+
+/// A length of a spoke as wide as `thick`, either end of it round or cut square: a stroke has one
+/// cap for both.
+fn spoke([from, to]: [Point<Pixels>; 2], thick: f32, rounds: (bool, bool)) -> Option<Path> {
+    let along = to - from;
+    let half = thick / 2.0;
+    let share = half / f32::from(along.x).hypot(along.y.into());
+    let aside = point(-along.y * share, along.x * share);
+    let mut path = PathBuilder::fill();
+    let end = |path: &mut PathBuilder, round: bool, to| match round {
+        true => path.arc_to(point(px(half), px(half)), px(0.0), false, true, to),
+        false => path.line_to(to),
+    };
+    path.move_to(from + aside);
+    end(&mut path, rounds.0, from - aside);
+    path.line_to(to - aside);
+    end(&mut path, rounds.1, to + aside);
+    path.close();
+    path.build().ok()
 }
 
 #[cfg(test)]

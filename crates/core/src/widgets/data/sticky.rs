@@ -7,11 +7,12 @@ use gpui::{
 
 /// Lays `head` at the top of the `relative()` section it is put in, and holds it at the top of the
 /// scrolled view until the section's end pushes it out. Put it after what passes under it.
-pub(in crate::widgets) fn sticky(head: impl IntoElement) -> Sticky {
+pub fn sticky(head: impl IntoElement) -> Sticky {
     Sticky(head.into_any_element())
 }
 
-pub(in crate::widgets) struct Sticky(AnyElement);
+/// What [`sticky`] gives.
+pub struct Sticky(AnyElement);
 
 impl Element for Sticky {
     type RequestLayoutState = LayoutId;

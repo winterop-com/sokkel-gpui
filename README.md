@@ -60,6 +60,7 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 - [harbor](examples/harbor): a harbor watch over simulated vessels and aircraft
 - [mail](examples/mail): a mailbox
 - [metrics](examples/metrics): live dashboards of time series, a panel editor and alerts
+- [music](examples/music): a music library and its player, silent for now
 - [network](examples/network): a machine's connections, on a map and over time
 - [notes](examples/notes): a vault of linked notes
 - [records](examples/records): survey records and their forms

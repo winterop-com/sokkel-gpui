@@ -35,7 +35,7 @@ mod video_player;
 mod video_stats_overlay;
 mod watch_layout;
 
-pub use artwork::{Artwork, ArtworkCover, ArtworkHue, ArtworkMotif, cover_for};
+pub use artwork::{Artwork, ArtworkCover, ArtworkHue, ArtworkMotif, cover_for, seed_hash};
 pub use camera_control::{CameraControl, CameraMove, CameraPreset};
 pub use camera_wall::{Camera, CameraFact, CameraState, CameraWall};
 pub use channel_row::ChannelRow;

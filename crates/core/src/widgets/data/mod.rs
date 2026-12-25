@@ -105,6 +105,7 @@ pub use sortable_grid::*;
 pub use star_button::*;
 pub use stat::*;
 pub use status_wall::*;
+pub use sticky::*;
 pub use table::*;
 pub use tag_chips::*;
 pub use task_card::*;

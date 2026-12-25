@@ -36,3 +36,8 @@ carry it to the nearest place that way which takes it, Space or Enter lets it go
 moves a pointer of its own, so whatever hears `on_drop::<DragData>` hears it too. A place of an app's own draws a
 `drop_place` in its box, which is how the arrows find it; the tree's rows, the rail's entries and the reference field do.
 Only the places in view are reached, as a tree or a table draws no others.
+
+## What stays in view
+
+`sticky(head)` holds a head, or a cover beside a long list, at the top of what scrolls until the `relative()` box it is
+put in has gone by. The agenda's days stand on it.

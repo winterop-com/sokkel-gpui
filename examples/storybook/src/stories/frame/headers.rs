@@ -1,6 +1,7 @@
 use gpui::{AnyElement, div, prelude::*, px};
 use sokkel_gpui::{
-    Button, ControlSize, Crumb, MenuItem, PageHeader, TextExt, TextRole, ToolbarItem, col, icons, row, tokens,
+    Button, ControlSize, Crumb, InlineEdit, MenuItem, PageHeader, TextExt, TextRole, ToolbarItem, col, icons, row,
+    tokens,
 };
 
 use crate::{Story, still};
@@ -89,6 +90,18 @@ pub fn stories() -> Vec<Story> {
         })
         .act("crumb", |s| s.hover("Jobs"))
         .act("focus", |s| s.keys("tab tab")),
+        Story::new("Page header", "Edited", (820.0, 160.0), |_, cx| {
+            still(cx, |_, _| {
+                let title = InlineEdit::text("name", "Name", "Harbor stations").title();
+                let about = InlineEdit::text("about", "Description", "Every station that reports a water level.");
+                PageHeader::new("edited", "Harbor stations")
+                    .title_element(title.on_save(|_, _, _| {}))
+                    .description_element(about.on_save(|_, _, _| {}))
+                    .meta("12 stations")
+                    .on_back(|_, _, _| {})
+                    .action(button("new", "New").icon(icons::PLUS))
+            })
+        }),
         Story::new("Page header", "Items", (820.0, 520.0), |_, cx| {
             still(cx, |_, _| -> AnyElement {
                 col()

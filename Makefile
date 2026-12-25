@@ -37,10 +37,13 @@ lint: ## Clippy, with warnings denied
 
 # every example that is pressed and typed in by a test
 PRESSED := $(patsubst examples/%/tests/window.rs,%,$(wildcard examples/*/tests/window.rs))
+# every example held against what the web's own code gave
+COMPARED := $(patsubst examples/%/tests/web.rs,%,$(wildcard examples/*/tests/web.rs))
 
 test: ## Unit tests, and what the parts do in a window
 	cargo test --workspace --lib
 	cargo test -p sokkel-gpui -p sokkel-gpui-charts -p sokkel-gpui-dock -p sokkel-gpui-media $(addprefix -p ,$(PRESSED)) --test window
+	cargo test $(addprefix -p ,$(COMPARED)) --test web
 	cargo test -p sokkel-gpui-maps --features http --lib --test window
 	cargo test -p sokkel-gpui-tracking --features http --lib
 

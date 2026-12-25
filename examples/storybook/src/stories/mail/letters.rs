@@ -1,6 +1,6 @@
 use gpui::{AnyView, App, Context, Entity, Render, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{
-    Badge, BadgeVariant, Button, Checkbox, DragData, IconButton, InputState, MessageLabel, MessageRow,
+    Badge, BadgeVariant, Button, ButtonVariant, Checkbox, DragData, IconButton, InputState, MessageLabel, MessageRow,
     MessageRowDensity, SearchField, SelectionBar, StarButton, Toolbar, col, icons, row, tokens,
 };
 
@@ -116,6 +116,7 @@ impl Render for Stars {
                     })),
                 )
                 .child(StarButton::new("on", true).words("Star the letter", "Unstar the letter"))
+                .child(StarButton::new("framed", true).variant(ButtonVariant::Outline))
                 .child(StarButton::new("still", false).words("Star the run", "Unstar the run")),
         )
     }

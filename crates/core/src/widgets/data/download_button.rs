@@ -12,8 +12,8 @@ use gpui::{
 use crate::numbers::percent;
 use crate::widgets::button::Click;
 use crate::{
-    Button, ButtonVariant, ControlSize, Icon, IconButton, TextExt, TextRole, Tokens, Tooltip, icons, phrase,
-    progress_ring, row, spinner, spoken, tokens, word,
+    Button, ButtonVariant, ControlSize, Icon, IconButton, TextExt, Tokens, Tooltip, icons, phrase, progress_ring, row,
+    spinner, spoken, tokens, word,
 };
 
 /// How long a first press to remove waits for the second.
@@ -87,6 +87,14 @@ impl Armed {
     }
 }
 
+/// Where the icon stands alone.
+#[derive(Clone, Copy, PartialEq)]
+enum Compact {
+    Never,
+    OnPhone,
+    Always,
+}
+
 /// The app holds the state: idle it downloads, running it fills a ring beside how far it is, and
 /// kept it says so with a check and opens the copy, or removes it by a second press.
 #[derive(IntoElement)]
@@ -98,6 +106,7 @@ pub struct DownloadButton {
     words: (Option<SharedString>, Option<SharedString>),
     kept_detail: Option<SharedString>,
     error: Option<SharedString>,
+    compact: Compact,
     download: Option<Click>,
     cancel: Option<Click>,
     pause: Option<Click>,
@@ -126,6 +135,7 @@ impl DownloadButton {
             words: (None, None),
             kept_detail: None,
             error: None,
+            compact: Compact::Never,
             download: None,
             cancel: None,
             pause: None,
@@ -176,6 +186,23 @@ impl DownloadButton {
         self
     }
 
+    /// The icon alone, its words told to a screen reader. A download on its way still says how far
+    /// it is.
+    pub fn compact(mut self) -> Self {
+        self.compact = Compact::Always;
+        self
+    }
+
+    /// [`Self::compact`] on a phone, where its row has less room.
+    pub fn compact_on_phone(mut self) -> Self {
+        self.compact = Compact::OnPhone;
+        self
+    }
+
+    fn alone(&self, t: &Tokens) -> bool {
+        self.compact == Compact::Always || self.compact == Compact::OnPhone && t.phone
+    }
+
     /// How far it is, in the frame of the button it stands in for, and what can be done meanwhile.
     fn under_way(self, progress: DownloadProgress, paused: bool, t: &Tokens, cx: &mut App) -> AnyElement {
         let said = match paused {
@@ -193,13 +220,13 @@ impl DownloadButton {
             .px(px(10.0))
             .gap(px(6.0))
             .rounded(self.size.radius(t))
-            .text_role(t, TextRole::Action)
+            .text_role(t, self.size.words())
             .tabular()
             .when(self.variant == ButtonVariant::Outline, |el| {
                 el.border_1().border_color(t.color("input")).bg(t.color("card"))
             })
             .child(mark)
-            .child(spoken("said", said));
+            .child(spoken("said", said.clone()).around(said));
         let act = |id: &'static str, icon: Icon, name: &str, act: Click| {
             IconButton::new(id, icon, word(cx, name))
                 .size(self.size)
@@ -227,9 +254,11 @@ impl DownloadButton {
     }
 
     fn kept(self, t: &Tokens, window: &mut Window, cx: &mut App) -> AnyElement {
+        let alone = self.alone(t);
         let label = self.words.1.unwrap_or_else(|| word(cx, "downloadButton.kept"));
         let button = |label| {
             Button::new(self.id.clone(), label)
+                .square(alone)
                 .ghost()
                 .size(self.size)
                 .icon(icons::CHECK)
@@ -292,9 +321,11 @@ impl RenderOnce for DownloadButton {
             DownloadState::Paused(progress) => self.under_way(progress, true, &t, cx),
             DownloadState::Kept => self.kept(&t, window, cx),
             DownloadState::Idle => {
+                let alone = self.alone(&t);
                 let label = self.words.0.unwrap_or_else(|| word(cx, "downloadButton.download"));
                 let failed = self.error.is_some();
                 Button::new(self.id, label)
+                    .square(alone)
                     .variant(self.variant)
                     .size(self.size)
                     .icon(icons::DOWNLOAD)

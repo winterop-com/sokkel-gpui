@@ -7,7 +7,7 @@ The parts an app stands in. Built unless a line says what is missing.
 - page-state: built.
 - group-label: built.
 - kicker: built.
-- page-header: built.
+- page-header: built. `title_element` and `description_element` take a part in the words' place, such as an `InlineEdit`.
 - pane-tabs: built. A tab closed while it has the focus leaves it to the tab shown.
 - side-panel: built. `PanelSection` takes no id: it holds nothing and hears nothing.
 - rail: built.
@@ -15,7 +15,7 @@ The parts an app stands in. Built unless a line says what is missing.
 - status-line: built.
 - sub-nav: built.
 - shell-panel: built.
-- command-palette: built. `PaletteSearch` puts what the app finds under the commands; a `Shell` takes it through `palette(|palette| palette.search(..))`. `title`, `empty` and the foot's `keys` are for a second palette, such as one that opens a note by its name. A command that answers later is a `Task`, which the palette drops when it lets it go.
+- command-palette: built. `PaletteSearch` puts what the app finds under the commands; a `Shell` takes it through `palette(|palette| palette.search(..))`. `PaletteSearch::results` asks and opens what the top bar's `Search` does. `title`, `empty` and the foot's `keys` are for a second palette, such as one that opens a note by its name. A command that answers later is a `Task`, which the palette drops when it lets it go.
 - toast: built. It is swiped away with the pointer, down or toward the end; gpui tells of no finger apart from it.
 - settings-dialog: built; its state is the app's, there is no route.
 - server-menu: built; `on_recheck` is asked as the pointer or the focus comes to the face, before the tooltip shows.

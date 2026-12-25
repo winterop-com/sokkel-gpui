@@ -108,7 +108,7 @@ pub fn stories() -> Vec<Story> {
                     .child(zone("off", one).disabled(true))
             })
         }),
-        Story::new("Download button", "States", (640.0, 360.0), |_, cx| {
+        Story::new("Download button", "States", (640.0, 400.0), |_, cx| {
             still(cx, |window, cx| {
                 let half = DownloadProgress::Parts { count: 3, total: 8 };
                 let button = |id: &'static str, state| {
@@ -122,6 +122,11 @@ pub fn stories() -> Vec<Story> {
                 page()
                     .child(shelf("Idle", window, cx).child(button("idle", DownloadState::Idle)))
                     .child(shelf("Running", window, cx).child(button("running", DownloadState::Running(half))))
+                    .child(
+                        shelf("Compact", window, cx)
+                            .child(button("small", DownloadState::Idle).compact())
+                            .child(button("small-kept", DownloadState::Kept).compact()),
+                    )
                     .child(shelf("Paused", window, cx).child(button("paused", DownloadState::Paused(half))))
                     .child(
                         shelf("Kept", window, cx).child(

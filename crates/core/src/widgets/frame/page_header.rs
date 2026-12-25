@@ -48,6 +48,7 @@ pub struct PageHeader {
     code: Option<SharedString>,
     count: Option<SharedString>,
     description: Option<SharedString>,
+    description_element: Option<AnyElement>,
     meta: Vec<AnyElement>,
     aside: Option<AnyElement>,
     lead: Option<(AnyElement, Pixels)>,
@@ -86,6 +87,7 @@ impl PageHeader {
             code: None,
             count: None,
             description: None,
+            description_element: None,
             meta: Vec::new(),
             aside: None,
             lead: None,
@@ -122,6 +124,12 @@ impl PageHeader {
     /// A sentence under the title: what the page holds.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(words.into());
+        self
+    }
+
+    /// A part drawn in the description's place, such as one edited where it stands.
+    pub fn description_element(mut self, description: impl IntoElement) -> Self {
+        self.description_element = Some(description.into_any_element());
         self
     }
 
@@ -306,7 +314,10 @@ impl PageHeader {
         });
 
         let quiet = |key: &str| div().text_role(&t, TextRole::Help).paint(paint("rest", key));
-        let shares = self.description.is_some() || !self.meta.is_empty();
+        let description = self
+            .description_element
+            .or_else(|| self.description.map(|words| prose(words).into_any_element()));
+        let shares = description.is_some() || !self.meta.is_empty();
         let beside = self.aside.is_some();
         let lines = col()
             .min_w_0()
@@ -318,13 +329,13 @@ impl PageHeader {
                     .filter(|_| !by_code)
                     .map(|code| quiet("code").code_role(&t, TextRole::Help).truncate().child(code)),
             )
-            .children(self.description.map(|words| {
+            .children(description.map(|description| {
                 div()
                     .mt(px(4.0))
                     .max_w(px(65.0 * 0.54 * t.role(TextRole::Body).size))
                     .text_role(&t, TextRole::Body)
                     .paint(paint("rest", "description"))
-                    .child(prose(words))
+                    .child(description)
             }))
             .when(!self.meta.is_empty(), |b| {
                 b.child(

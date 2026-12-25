@@ -1,11 +1,12 @@
 use std::{cell::Cell, rc::Rc, time::Duration};
 
-use gpui::{ClickEvent, Context, Render, SharedString, Window, div, prelude::*, px};
+use gpui::{App, ClickEvent, Context, Render, SharedString, Task, Window, div, prelude::*, px};
 use sokkel_gpui::{
     Banner, BannerTone, Button, CommandPalette, DialogClose, InputState, Kiosk, KioskScale, Moved, Notice,
-    NotificationInbox, PageState, PaletteCommand, PaletteGroup, PaneTab, PaneTabs, Rail, RailBody, RailEntry,
-    RailGroup, RefreshControl, SearchField, Setting, SettingsDialog, SettingsGroup, SettingsSection, Shell, SidePanel,
-    SubNav, SubNavFrom, Toast, Tour, TourStep, col, desktop, icons, reveal, scroll_area, scroll_state, tour_target,
+    NotificationInbox, PageState, PaletteCommand, PaletteGroup, PaletteSearch, PaneTab, PaneTabs, Rail, RailBody,
+    RailEntry, RailGroup, RefreshControl, SearchField, SearchGroup, SearchHit, SearchResult, Setting, SettingsDialog,
+    SettingsGroup, SettingsSection, Shell, SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col, desktop, icons,
+    reveal, scroll_area, scroll_state, tour_target,
 };
 
 use crate::{
@@ -18,6 +19,7 @@ pub const TESTS: &[Test] = &[
     ("a window that asks before it closes stays", window_asks_first),
     ("a screen reader is told as it happens", told_as_it_happens),
     ("Enter runs the best match", best_match),
+    ("a result the palette finds is opened as the search's is", found_result),
     ("Escape closes the settings from their search", settings_escape),
     ("Enter chooses a tab once", tab_once),
     ("a tour's target takes a press", tour_target_pressed),
@@ -118,6 +120,25 @@ fn best_match() {
     play.stage.type_text("station");
     play.stage.keys("enter");
     assert_eq!(play.held(), ["st"]);
+}
+
+fn found_result() {
+    let mut play = Play::new((800.0, 620.0), Log::new(), |_, _, cx| {
+        let open = put(cx, |held: &mut Log, hit: &SearchHit| {
+            held.push(format!("{} {}", hit.kind, hit.result.id));
+        });
+        let ask = |query: &SharedString, _: &mut App| {
+            let host = SearchResult::new("harbor-1", format!("{query} one")).detail(SharedString::from("A host"));
+            Task::ready(Ok(vec![SearchGroup::new("hosts", "Hosts", [host])]))
+        };
+        CommandPalette::new("palette", [])
+            .search(PaletteSearch::results(ask, open))
+            .into_any_element()
+    });
+    play.stage.type_text("harbor");
+    play.stage.advance(Duration::from_millis(400));
+    play.stage.keys("enter");
+    assert_eq!(play.held(), ["hosts harbor-1"]);
 }
 
 fn settings_escape() {

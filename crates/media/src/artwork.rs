@@ -73,7 +73,7 @@ pub struct ArtworkCover {
 
 /// A string as a number, the same in every build and on the web: FNV-1a over its UTF-16 units, then
 /// mixed so every bit depends on every character.
-pub(crate) fn seed_hash(seed: &str) -> u32 {
+pub fn seed_hash(seed: &str) -> u32 {
     let mut hash = seed.encode_utf16().fold(0x811c_9dc5_u32, |hash, unit| {
         (hash ^ u32::from(unit)).wrapping_mul(0x0100_0193)
     });

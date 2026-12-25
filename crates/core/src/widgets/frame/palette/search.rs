@@ -6,10 +6,34 @@ use std::time::Duration;
 use gpui::{App, Context, SharedString, Task, Window};
 
 use super::PaletteState;
-use super::commands::PaletteGroup;
+use super::commands::{PaletteCommand, PaletteGroup};
+use crate::{SearchGroup, SearchHit};
 
 type Ask = Rc<dyn Fn(&SharedString, &mut App) -> Task<gpui::Result<Vec<PaletteGroup>>>>;
 pub(super) type SeeAll = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
+
+type Open = Rc<dyn Fn(&SearchHit, &mut Window, &mut App)>;
+
+/// A search's results as the palette lists them.
+fn listed(group: SearchGroup, open: &Open) -> PaletteGroup {
+    let commands = group.results.into_iter().map(|result| {
+        let hit = SearchHit {
+            kind: group.kind.clone(),
+            result: result.clone(),
+        };
+        let open = open.clone();
+        let command = PaletteCommand::new(result.id, result.title, move |window, cx| open(&hit, window, cx));
+        PaletteCommand {
+            icon: result.icon,
+            detail: result.detail,
+            meta: result.meta,
+            artwork: result.artwork,
+            round: result.round,
+            ..command
+        }
+    });
+    PaletteGroup::new(group.title, commands.collect::<Vec<_>>())
+}
 
 /// What there is, found by the same query as what there is to do.
 #[derive(Clone)]
@@ -31,6 +55,18 @@ impl PaletteSearch {
             least: 1,
             pause: Duration::from_millis(150),
         }
+    }
+
+    /// One that asks what a [`crate::Search`] asks and opens a result the same way.
+    pub fn results(
+        ask: impl Fn(&SharedString, &mut App) -> Task<gpui::Result<Vec<SearchGroup>>> + 'static,
+        open: impl Fn(&SearchHit, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        let open: Open = Rc::new(open);
+        Self::new(move |query, cx| {
+            let (answer, open) = (ask(query, cx), open.clone());
+            cx.spawn(async move |_| Ok(answer.await?.into_iter().map(|group| listed(group, &open)).collect()))
+        })
     }
 
     /// Ends the results with a row that takes the query to the app's page of results.

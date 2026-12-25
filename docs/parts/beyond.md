@@ -81,7 +81,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `FileField` | `FileField` | Small, unless told to be a `zone`; it takes no photo. The app holds the files: `on_add` tells of those within the limits. |
 | `FileList`, `order_files` | `FileList`, `sortFiles` | A list only, without the grid of icons. A row of more than a file is a type of the app's that is `Filed`. |
 | `ImageAnnotations` | `ImageAnnotations` | |
-| `DownloadButton` | `DownloadButton` | Its full form only. |
+| `DownloadButton` | `DownloadButton` | |
 | `Callout` | `Callout` | |
 | `ChannelList` | `ChannelList` | `Shell::channels` stands it beside the rail, and with it in the drawer of a phone. |
 | `ChannelHeader` | `ChannelHeader` | |

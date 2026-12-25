@@ -36,6 +36,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `Inspector`, `InspectorSection` | `Inspector`, `InspectorSection` | `full()` stands it under its list on a phone. |
 | `DetailSheet`, `SourceSheet` | `DetailSheet`, `SourceSheet` | Drawn while open, as a `Dialog` is. The chips and the actions of the head are both `item`s of one line. |
 | `FormBar` | `FormBar` | A page has one, which the shell draws under what scrolls. |
+| `SaveBar` | `SaveBar` | A `FormBar`, so a page has one of the two; `in_panel` is the panel inset. |
 | `FoldingRail` | `FoldingRail` | |
 | `ExampleList` | `ExampleList` | No tabs. |
 | `ApiPlayground` | `ApiPlayground` | The app holds the builder in an `ApiPlaygroundState`. |

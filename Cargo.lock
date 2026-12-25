@@ -1217,6 +1217,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "dhis2"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "serde",
+ "serde_json",
+ "sokkel-gpui",
+ "sokkel-gpui-charts",
+ "sokkel-gpui-dhis2",
+ "sokkel-gpui-testkit",
+ "tidevann-shared",
+]
+
+[[package]]
 name = "digest"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

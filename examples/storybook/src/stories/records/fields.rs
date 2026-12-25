@@ -2,8 +2,8 @@
 
 use gpui::{App, Entity, Window, div, prelude::*, px};
 use sokkel_gpui::{
-    Button, Columns, Fielded, FormBar, InputState, PageHeader, Rail, RailEntry, RailGroup, Section, Shell, ShellPage,
-    Stat, TextField, TopBar, col, icons,
+    Button, Columns, Fielded, FormBar, InputState, PageHeader, Rail, RailEntry, RailGroup, SaveBar, Section, Shell,
+    ShellPage, Stat, TextField, TopBar, col, icons,
 };
 
 use crate::{Story, page, still};
@@ -106,11 +106,30 @@ fn ends() -> Story {
     .light_only()
 }
 
+fn unsaved() -> Story {
+    Story::new("Save bar", "Unsaved changes", (420.0, 234.0), |_, cx| {
+        still(cx, |_, _| {
+            let bars = [
+                SaveBar::new(1),
+                SaveBar::new(12),
+                SaveBar::new(3).busy(true),
+                SaveBar::new(0),
+            ];
+            page().p_0().children(
+                bars.into_iter()
+                    .enumerate()
+                    .map(|(at, bar)| col().id(at).w_full().child(bar.in_panel())),
+            )
+        })
+    })
+}
+
 pub fn stories() -> Vec<Story> {
     vec![
         columns(),
         long("Under a page", (900.0, 480.0)),
         long("Under a page on a phone", (390.0, 520.0)).phone().light_only(),
         ends(),
+        unsaved(),
     ]
 }

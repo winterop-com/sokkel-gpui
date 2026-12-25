@@ -7,7 +7,7 @@ use gpui::{App, Hsla, SharedString};
 use sokkel_gpui::words::fill;
 use sokkel_gpui::{Tokens, word};
 
-use crate::data::{Aggregate, Pivot, PivotSpec, Row, as_shares, format_number, format_tick, pivot};
+use crate::data::{Aggregate, Pivot, PivotSpec, Row, as_shares, format_number, format_tick, kept_pivot};
 use crate::look::{
     Across, ChartMark, ChartStep, ChartTarget, Down, RUN_STATUSES, SERIES_ORDER, status_token, token_color,
 };
@@ -918,7 +918,7 @@ impl ChartSpec {
     /// The rows as categories and series, as shares where the spec stacks them to 100%.
     pub fn pivot(&self) -> Option<Pivot> {
         let x = self.x.as_deref()?;
-        let data = pivot(&PivotSpec {
+        let by = PivotSpec {
             rows: &self.rows,
             x,
             y: &self.y,
@@ -927,7 +927,8 @@ impl ChartSpec {
             order: self.order.as_deref(),
             series_order: self.series_order.as_deref(),
             count: Some(&self.wording().count),
-        });
+        };
+        let data = kept_pivot(&self.rows, &by);
         Some(if self.stack == Some(Stack::Percent) {
             Pivot {
                 series: as_shares(&data.series),

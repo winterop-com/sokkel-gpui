@@ -2,9 +2,9 @@ use std::rc::Rc;
 
 use gpui::{AnyView, App, Context, Render, SharedString, Window, div, point, prelude::*, px};
 use sokkel_gpui::{
-    Button, Cell, CellEditor, CellSave, Chip, Column, ControlSize, Day, PageState, ReadOutcome, RowAction, RowTone,
-    Sort, SortValue, StackLabel, StackPlace, Table, TableGroup, TextExt, TextRole, Tokens, WeekStart, col, icons, row,
-    tokens,
+    Button, Cell, CellEditor, CellSave, Chip, Column, ControlSize, Day, ItemCard, PageState, ReadOutcome, RowAction,
+    RowTone, Sort, SortValue, StackLabel, StackPlace, Table, TableGroup, TableView, TextExt, TextRole, Tokens,
+    WeekStart, col, icons, row, tokens,
 };
 use sokkel_gpui_testkit::Stage;
 
@@ -619,6 +619,25 @@ pub fn stories() -> Vec<Story> {
         .act("sorted", |s| {
             s.click("Grid");
             s.click("Sort");
+        }),
+        Story::new("Table", "Cards of its own", (900.0, 480.0), |_, cx| {
+            still(cx, |_, _| {
+                let cards = table(6).actions(actions).default_view(TableView::Grid).card(
+                    px(240.0),
+                    px(200.0),
+                    |run, window, cx| {
+                        let cover = div().bg(tokens(window, cx).color_at("chart-1", 0.2));
+                        ItemCard::new(run.id.clone(), run.job)
+                            .title_lines(1)
+                            .description("By the harbor desk.")
+                            .icon(icons::ACTIVITY)
+                            .media(cover.size_full())
+                            .on_select(|_, _, _| {})
+                            .fill()
+                    },
+                );
+                div().h(px(432.0)).child(cards.bare_cards())
+            })
         }),
     ]
 }

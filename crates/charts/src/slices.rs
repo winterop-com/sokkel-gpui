@@ -3,7 +3,7 @@
 use gpui::Hsla;
 use sokkel_gpui::TextRole;
 
-use crate::data::{distinct, extent, label_of, number_of};
+use crate::data::{distinct, extent, label_of, number_of, places};
 use crate::look::{Blur, along, axis_font, grid_color, label_every, mark_corner, scale_stops, small_font};
 use crate::pen::{Anchor, Face, Painter, Pos2, Rect, Stroke, len, pos2, vec2};
 use crate::sheet::{Sheet, TipRow};
@@ -315,6 +315,7 @@ pub(crate) fn scatter_chart(s: &Sheet, spec: &ChartSpec) {
         return;
     };
     let groups = scatter_groups(spec);
+    let place = places(&groups);
     let sizes: Vec<f64> = match &spec.value {
         Some(field) => spec
             .rows
@@ -331,10 +332,7 @@ pub(crate) fn scatter_chart(s: &Sheet, spec: &ChartSpec) {
         .enumerate()
         .filter_map(|(at, row)| {
             let group = match &spec.series {
-                Some(field) => {
-                    let name = label_of(row.get(field));
-                    groups.iter().position(|g| *g == name)?
-                }
+                Some(field) => *place.get(label_of(row.get(field)).as_str())?,
                 None => 0,
             };
             // a group the legend hides is left out, the axes fitting what is left
@@ -436,10 +434,15 @@ pub(crate) fn scatter_chart(s: &Sheet, spec: &ChartSpec) {
     let emphasized = nearest
         .map(|(_, index)| groups[points[index].0].clone())
         .or_else(|| spec.hovered.clone());
+    // a group's color is looked up once, not for each of its points
+    let looks = groups.iter().enumerate().map(|(index, name)| {
+        let blur = Blur::of(name, emphasized.as_deref());
+        (spec.color_of(t, name, index), blur)
+    });
+    let looks: Vec<(Hsla, Blur)> = looks.collect();
     for (group, px, py, size, _) in &points {
         let center = pos2(at_x(*px), at_y(*py));
-        let color = spec.color_of(t, &groups[*group], *group);
-        let blur = Blur::of(&groups[*group], emphasized.as_deref());
+        let (color, blur) = &looks[*group];
         painter.circle(
             center,
             size / 2.0,

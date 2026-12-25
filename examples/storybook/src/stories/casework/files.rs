@@ -103,7 +103,12 @@ pub fn stories() -> Vec<Story> {
                 ];
                 page()
                     .items_stretch()
-                    .child(zone("held", sheets).files(held))
+                    .child(
+                        zone("held", sheets)
+                            .description("The first row names the columns.")
+                            .kinds("CSV or JSON")
+                            .files(held),
+                    )
                     .child(zone("refused", one.clone()).error(Some("Choose a file to add.")))
                     .child(zone("off", one).disabled(true))
             })

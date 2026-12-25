@@ -56,6 +56,7 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 - [control](examples/control): a control site's many feeds on one map and one status wall
 - [cut](examples/cut): a video editor with a bin, a preview and a timeline of many tracks
 - [dashboard](examples/dashboard): live dashboards to arrange
+- [dataviz](examples/dataviz): datasets imported and edited, charts built from them, boards and charts shared as links
 - [departures](examples/departures): a station's departure board, and the screen on its wall
 - [flights](examples/flights): aircraft on a map, followed and played back
 - [harbor](examples/harbor): a harbor watch over simulated vessels and aircraft

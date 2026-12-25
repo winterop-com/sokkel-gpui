@@ -631,10 +631,12 @@ impl<R: 'static> View<R> {
                 .flex_1()
                 .min_w_0()
                 .h(card.height)
-                .border_1()
                 .corner(t, "surface")
-                .paint(paint)
-                .when_some(hover.filter(|_| over && state == "rest"), |el, hover| el.bg(hover))
+                .when(!card.bare, |el| {
+                    el.border_1()
+                        .paint(paint)
+                        .when_some(hover.filter(|_| over && state == "rest"), |el, hover| el.bg(hover))
+                })
                 .child(inside)
                 .when(self.table.selectable, |el| {
                     el.child(

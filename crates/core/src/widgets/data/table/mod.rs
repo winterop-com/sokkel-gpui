@@ -157,6 +157,7 @@ struct GridCard<R> {
     least: Pixels,
     height: Pixels,
     draw: Draw<R>,
+    bare: bool,
 }
 
 /// A listing of rows of `R`. It takes its rows' height, and scrolls in less.
@@ -704,7 +705,17 @@ impl<R: 'static> Table<R> {
             least: least.into(),
             height: height.into(),
             draw: Rc::new(move |row, window, cx| draw(row, window, cx).into_any_element()),
+            bare: false,
         });
+        self
+    }
+
+    /// The grid's cards draw their own frame, as an [`ItemCard`](crate::ItemCard) that fills its box
+    /// does.
+    pub fn bare_cards(mut self) -> Self {
+        if let Some(card) = &mut self.card {
+            card.bare = true;
+        }
         self
     }
 

@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, ElementId, Entity, Pixels, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, ElementId, Entity, Pixels, Role, SharedString, Window, div, prelude::*, px};
 
 use super::SplitPane;
 use crate::{
@@ -86,6 +86,9 @@ pub struct WindowedPane {
     aside: Option<AnyElement>,
     keep: bool,
     own_button: bool,
+    fullscreen: bool,
+    close: Option<SharedString>,
+    away: Option<SharedString>,
     open: Option<bool>,
     change: Option<Change<bool>>,
 }
@@ -104,6 +107,9 @@ impl WindowedPane {
             aside: None,
             keep: false,
             own_button: false,
+            fullscreen: false,
+            close: None,
+            away: None,
             open: None,
             change: None,
         }
@@ -126,6 +132,25 @@ impl WindowedPane {
     /// The content draws a [`WindowedPaneButton`] itself, where the pane has one in its corner.
     pub fn own_button(mut self) -> Self {
         self.own_button = true;
+        self
+    }
+
+    /// The app's own window takes the whole screen while the pane's is open, and gives it back as it
+    /// closes, unless it had it before.
+    pub fn fullscreen(mut self) -> Self {
+        self.fullscreen = true;
+        self
+    }
+
+    /// What the button that closes the window says.
+    pub fn close_label(mut self, words: impl Into<SharedString>) -> Self {
+        self.close = Some(words.into());
+        self
+    }
+
+    /// Said in the pane's place while its content stands in the window.
+    pub fn away_words(mut self, words: impl Into<SharedString>) -> Self {
+        self.away = Some(words.into());
         self
     }
 
@@ -185,7 +210,7 @@ impl RenderOnce for WindowedPane {
                     .border_color(t.color("border"))
                     .text_role(&t, TextRole::Body)
                     .text_color(t.color("muted-foreground"))
-                    .child(word(cx, "windowedPane.away")),
+                    .child(self.away.unwrap_or_else(|| word(cx, "windowedPane.away"))),
             )
         } else {
             let around = Around {
@@ -212,11 +237,33 @@ impl RenderOnce for WindowedPane {
         let shown = open.then(|| {
             let state = window.use_keyed_state((self.id.clone(), "window"), cx, DialogState::new);
             let (id, title, content, aside, close) = (self.id, self.title, self.content, self.aside, set(false));
+            let label = self.close.unwrap_or_else(|| word(cx, "windowedPane.close"));
+            if self.fullscreen {
+                window.use_keyed_state((id.clone(), "screen"), cx, Screen::take);
+            }
             over_window(Layer::Dialog, move |room, window, cx| {
-                shown(id, title, content, aside, close, &state, room, window, cx)
+                shown(id, title, content, aside, (label, close), &state, room, window, cx)
             })
         });
         pane.children(shown)
+    }
+}
+
+/// The whole screen, held from when a pane's window opens until it is drawn no more.
+struct Screen;
+
+impl Screen {
+    fn take(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        if !window.is_fullscreen() {
+            window.defer(cx, |window, _| window.toggle_fullscreen());
+            cx.on_release_in(window, |_, window, _| {
+                if window.is_fullscreen() {
+                    window.toggle_fullscreen();
+                }
+            })
+            .detach();
+        }
+        Self
     }
 }
 
@@ -226,7 +273,7 @@ fn shown(
     title: SharedString,
     content: Content,
     aside: Option<AnyElement>,
-    close: Act,
+    (label, close): (SharedString, Act),
     state: &Entity<DialogState>,
     room: gpui::Size<Pixels>,
     window: &mut Window,
@@ -255,7 +302,7 @@ fn shown(
                 .child(title.clone()),
         )
         .child(
-            IconButton::new("close", icons::X, word(cx, "windowedPane.close"))
+            IconButton::new("close", icons::X, label)
                 .size(ControlSize::Sm)
                 .on_click(move |_, window, cx| shut(window, cx)),
         );

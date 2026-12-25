@@ -36,6 +36,7 @@ pub struct ItemCard {
     link: bool,
     selected: Option<bool>,
     title_lines: usize,
+    fill: bool,
 }
 
 impl ItemCard {
@@ -63,6 +64,7 @@ impl ItemCard {
             link: false,
             selected: None,
             title_lines: 2,
+            fill: false,
         }
     }
 
@@ -87,6 +89,12 @@ impl ItemCard {
     /// Artwork or a preview, edge to edge at the top.
     pub fn media(mut self, media: impl IntoElement) -> Self {
         self.media = Some(media.into_any_element());
+        self
+    }
+
+    /// As tall as the box it stands in, as in a table's grid; its media gives up height first.
+    pub fn fill(mut self) -> Self {
+        self.fill = true;
         self
     }
 
@@ -277,6 +285,7 @@ impl RenderOnce for ItemCard {
         let card = col()
             .relative()
             .w_full()
+            .when(self.fill, |el| el.h_full().overflow_hidden())
             .min_w_0()
             .border_1()
             .rounded(radius)
@@ -296,6 +305,7 @@ impl RenderOnce for ItemCard {
                 col()
                     .flex_1()
                     .min_h(px(0.0))
+                    .when(self.fill, |el| el.flex_basis(gpui::auto()).flex_shrink_0())
                     .gap(px(8.0))
                     .p(px(16.0))
                     .child(

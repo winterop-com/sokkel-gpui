@@ -4,7 +4,9 @@
 //! A chart of rows ([`crate::Chart`]) reads its rows through it, and an app can shape its own
 //! figures with it before it draws them.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::rc::{Rc, Weak};
 
 use sokkel_gpui::numbers::to_fixed;
 
@@ -225,7 +227,8 @@ pub fn distinct(rows: &[Row], field: &str, order: Option<&[String]>) -> Vec<Stri
     }
     let Some(order) = order else { return found };
     let mut out: Vec<String> = order.iter().filter(|name| seen.contains(*name)).cloned().collect();
-    out.extend(found.into_iter().filter(|name| !order.contains(name)));
+    let placed: HashSet<&String> = order.iter().collect();
+    out.extend(found.into_iter().filter(|name| !placed.contains(name)));
     out
 }
 
@@ -349,6 +352,76 @@ pub fn pivot(spec: &PivotSpec) -> Pivot {
         series: series.collect(),
         categories,
     }
+}
+
+/// From how many rows on a pivot is kept: fewer are read again sooner than they are looked up.
+const KEPT_FROM: usize = 1_000;
+/// How many pivots are kept at once: a full board, each chart with its legend.
+const KEPT_AT_MOST: usize = 48;
+
+/// A pivot that was kept, with all it was read by.
+struct Kept {
+    rows: Weak<[Row]>,
+    x: String,
+    y: Vec<String>,
+    series: Option<String>,
+    aggregate: Vec<Aggregate>,
+    order: Option<Vec<String>>,
+    series_order: Option<Vec<String>>,
+    count: Option<String>,
+    data: Pivot,
+}
+
+impl Kept {
+    fn answers(&self, rows: &Rc<[Row]>, spec: &PivotSpec) -> bool {
+        std::ptr::eq(self.rows.as_ptr(), Rc::as_ptr(rows))
+            && self.x == spec.x
+            && self.y == spec.y
+            && self.series.as_deref() == spec.series
+            && self.aggregate == spec.aggregate
+            && self.order.as_deref() == spec.order
+            && self.series_order.as_deref() == spec.series_order
+            && self.count.as_deref() == spec.count
+    }
+}
+
+thread_local! {
+    static KEPT: RefCell<Vec<Kept>> = const { RefCell::new(Vec::new()) };
+}
+
+/// [`pivot`] over shared rows (`spec.rows` are `rows`), for a chart that is drawn every frame:
+/// what many rows gave is kept while they live, and read again only by other fields.
+pub(crate) fn kept_pivot(rows: &Rc<[Row]>, spec: &PivotSpec) -> Pivot {
+    if rows.len() < KEPT_FROM {
+        return pivot(spec);
+    }
+    KEPT.with_borrow_mut(|kept| {
+        // the rows are held weakly, so an address is never taken for another's
+        kept.retain(|one| one.rows.strong_count() > 0);
+        if let Some(at) = kept.iter().position(|one| one.answers(rows, spec)) {
+            // the last asked for stands last, and the first goes when there is no more room
+            let one = kept.remove(at);
+            let data = one.data.clone();
+            kept.push(one);
+            return data;
+        }
+        let data = pivot(spec);
+        if kept.len() == KEPT_AT_MOST {
+            kept.remove(0);
+        }
+        kept.push(Kept {
+            rows: Rc::downgrade(rows),
+            x: spec.x.to_owned(),
+            y: spec.y.to_vec(),
+            series: spec.series.map(str::to_owned),
+            aggregate: spec.aggregate.to_vec(),
+            order: spec.order.map(<[String]>::to_vec),
+            series_order: spec.series_order.map(<[String]>::to_vec),
+            count: spec.count.map(str::to_owned),
+            data: data.clone(),
+        });
+        data
+    })
 }
 
 /// Each category's figures as shares of that category's total, in percent; a negative figure is a
@@ -621,6 +694,35 @@ mod tests {
             distinct(&rows, "job", Some(&["sync-inventory".to_owned()])),
             ["sync-inventory", "nightly-export"]
         );
+    }
+
+    #[test]
+    fn keeps_what_many_rows_gave_until_they_are_read_otherwise() {
+        let many = |by: f64| -> Rc<[Row]> {
+            let row = |at: usize| Row::of([("job", Cell::from(["a", "b"][at % 2])), ("runs", Cell::Number(by))]);
+            (0..KEPT_FROM).map(row).collect()
+        };
+        let y = ["runs".to_owned()];
+        let read = |rows: &Rc<[Row]>, how: Aggregate| {
+            let spec = PivotSpec {
+                y: &y,
+                aggregate: &[how],
+                ..PivotSpec::new(rows, "job")
+            };
+            let data = kept_pivot(rows, &spec);
+            assert_eq!(named(&data), named(&pivot(&spec)));
+            data.series[0].values[0]
+        };
+        let half = KEPT_FROM as f64 / 2.0;
+        let rows = many(2.0);
+        assert_eq!(read(&rows, Aggregate::Sum), Some(half * 2.0));
+        assert_eq!(read(&rows, Aggregate::Sum), Some(half * 2.0));
+        assert_eq!(read(&rows, Aggregate::Avg), Some(2.0));
+        assert_eq!(KEPT.with_borrow(Vec::len), 2);
+        // rows that are gone take what they gave with them
+        drop(rows);
+        assert_eq!(read(&many(3.0), Aggregate::Sum), Some(half * 3.0));
+        assert_eq!(KEPT.with_borrow(Vec::len), 1);
     }
 
     #[test]

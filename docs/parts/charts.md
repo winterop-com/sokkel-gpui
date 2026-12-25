@@ -13,5 +13,5 @@ A crate of its own, `crates/charts` (`sokkel-gpui-charts`), charts and dashboard
 - dashboard-panel: built.
 - dashboard-grid: built.
 - dashboard-row: built.
-- dashboard-arrange: built (`DashboardArrange`, `DashboardEdit`, `DashboardEditActions`; `DashboardEdit<I>` holds any layout, an app's own list of widgets with their options as well as `DashboardItem`s; `PanelTools` puts the grip, sizes and remove in a head the app draws itself).
+- dashboard-arrange: built (`DashboardArrange`, `DashboardEdit`, `DashboardEditActions`; `DashboardEdit<I>` holds any layout, an app's own list of widgets with their options as well as `DashboardItem`s; `palette_label` and `end_words` say what is offered and where it lands; `PanelTools` puts the grip, sizes and remove in a head the app draws itself).
 - variables-bar: built.

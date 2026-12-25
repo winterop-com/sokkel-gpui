@@ -47,7 +47,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `EditPreview` | `EditPreview` | `.edit_label` for an editor that is no text |
 | `DocumentTabs` | `DocumentTabs` | |
 | `PaneHeader` | `PaneHeader` | |
-| `WindowedPane`, `WindowedPaneButton` | `WindowedPane`, `WindowedPaneButton` | The content is made for the place it is drawn in, so two editors over one `SharedDocument` stand in the pane and in its window. No full screen, no button that sticks and no inset frame. |
+| `WindowedPane`, `WindowedPaneButton` | `WindowedPane`, `WindowedPaneButton` | The content is made for the place it is drawn in, so two editors over one `SharedDocument` stand in the pane and in its window. `fullscreen` gives its window the whole screen, and `close_label` and `away_words` say what opening it is for. No button that sticks and no inset frame. |
 | `BarList` | `BarList` | Its bars are `BarItem`s. |
 | `MiniMonth` | `MiniMonth` | |
 | `WeekGrid`, `WorkingHours` | `WeekGrid` | Its events are moments and its days those of `.zone(..)`, the app's without one; a change comes back as a `CalendarChange` with the event's id. The second zone is given as a `Zone`, its hours those at noon of the first day. |
@@ -78,7 +78,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `ImageLightbox` | `ImageLightbox` | |
 | `AddressInput` | `AddressInput` | |
 | `InlineField` | `InlineField` | The app gives the control's focus handle, which a press on the label goes to. |
-| `FileField` | `FileField` | Small, unless told to be a `zone`; it takes no photo. The app holds the files: `on_add` tells of those within the limits. |
+| `FileField` | `FileField` | Small, unless told to be a `zone`, which takes a `description` and its types as they are said (`kinds`); with room for one file, one brought takes the place of the one held. It takes no photo. The app holds the files: `on_add` tells of those within the limits. |
 | `FileList`, `order_files` | `FileList`, `sortFiles` | A list only, without the grid of icons. A row of more than a file is a type of the app's that is `Filed`. |
 | `ImageAnnotations` | `ImageAnnotations` | |
 | `LoadingBar` | `LoadingBar` | |

@@ -6,7 +6,7 @@ use sokkel_gpui::{Catalog, col};
 use sokkel_gpui_charts::data::{Cell, Row};
 use sokkel_gpui_charts::{
     Chart, ChartBand, ChartExport, ChartFormat, ChartGrid, ChartKind, ChartMark, ChartPanel, ChartSpec, ChartStep,
-    ChartTarget, Ohlc, StatPanel,
+    ChartTarget, DashboardArrange, DashboardItem, DashboardWidget, Ohlc, PanelSpan, StatPanel,
 };
 use sokkel_gpui_testkit::{Test, run, stage};
 
@@ -17,6 +17,10 @@ const TESTS: &[Test] = &[
     ("a sunburst opens by key", a_sunburst_opens_by_key),
     ("a panel hands its picture over", a_panel_hands_its_picture_over),
     ("small multiples draw hard data", small_multiples_draw_hard_data),
+    (
+        "an arranged board says what it takes",
+        an_arranged_board_says_what_it_takes,
+    ),
 ];
 
 fn main() {
@@ -246,4 +250,25 @@ fn a_sunburst_opens_by_key() {
     let whole = shown(&mut stage);
     stage.keys("right enter escape");
     assert!(shown(&mut stage) != whole, "the group is the middle");
+}
+
+fn an_arranged_board_says_what_it_takes() {
+    let (mut stage, view) = stage(None, |words: &Option<&'static str>, _, _| {
+        let items = [DashboardItem::new("runs", PanelSpan::Half)];
+        let board = DashboardArrange::new("board", &items, |item| item.id.clone(), |_, _, _| "Runs today")
+            .palette([DashboardWidget::new("chart", "Chart")], |_, _, _, _| {})
+            .on_change(|_, _, _| {});
+        match words {
+            Some(words) => board.end_words(*words),
+            None => board,
+        }
+    });
+    let plain = stage.image().into_raw();
+    stage.update(|_, cx| {
+        view.update(cx, |view, cx| {
+            view.state = Some("Drop a chart here");
+            cx.notify();
+        })
+    });
+    assert!(stage.image().into_raw() != plain);
 }

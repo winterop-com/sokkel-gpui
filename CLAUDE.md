@@ -50,10 +50,34 @@ The parts others build on stand in `crates/core/src/widgets/`; the rest stand in
   Tidevann company (jobs nightly-export and sync-inventory; ada, grace, linus, margaret; projects harbor,
   juniper, larkspur), never a real app or person.
 
+## What was learned the hard way
+
+- `window.with_id` scopes kept state only during the call: the outermost element needs its own `.id(..)` too.
+- What a row of a column drawn row by row holds is forgotten out of sight: keep its state above it. A long
+  column whose last row changes often goes in `LazyColumn`.
+- A chart over many rows is handed the same `Rc<[Row]>` each frame and reads them through `kept.rs`, never by a
+  pivot or a distinct over `spec.rows` in a frame.
+- Text from a link or a file has limits: its size, its unpacked size, its columns and its cells.
+- Recursion over text a person writes is bounded and tested on a 1 MB stack, on a background thread 512 KB.
+- A part's spaces go through `t.px`, so it can stand on a wall or in something zoomed.
+- `.truncate()` is inherited: an element in a cut line is cut too. A custom `Element` must not implement
+  `IntoElement`, which gpui does for all.
+- Rows drawn behind a text of several lines use `window.pixel_snap`. A weight or a slant inside an editor goes
+  through a text decoration and `assets::EDITOR`.
+- `CodeEditorState::set_text` emits no change event. An overlay shown while files are dragged needs `drag_over`.
+- A shortcut that steps says `.repeats()`. A dock panel that scrolls by itself takes `DockPanel::fill()`.
+- An example opens a second window through `tidevann_shared::open_beside`.
+
 ## Checks
 
 - `make check`: format, clippy, unit tests, every picture.
 - What a part does in a window and no picture shows is tested in `crates/core/tests/window`.
+- A window test finds a title as "<title> dialog", "<title> panel" or "<title> section", and a composer by its
+  placeholder. `Stage::tap(name)` is a finger's tap, `Stage::hold_key` a key held. A story's window is not in
+  front: a field hears no blur before `stage.activate()`.
+- A picture test that presses a map by its pixels moves when the fit or a corner card changes.
+- `scripts/world.py` makes the finer coasts and `bun scripts/web.ts <app> --from <checkout>` the web's
+  answers an example is held against (`tests/web/data.json`): never edit what they write by hand.
 - `make snap ONLY=button`: only the pictures whose name holds "button". A difference leaves `.new.png` and
   `.diff.png` beside the saved one. Look at them, then `make snap ONLY=button UPDATE=1`.
 - `uv run scripts/sheet.py out.png table --egui data_table` lays pictures side by side, ours and sokkel-egui's.

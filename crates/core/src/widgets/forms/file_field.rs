@@ -369,8 +369,7 @@ impl RenderOnce for FileField {
 fn drops(el: Stateful<Div>, take: Option<Add>, room: Pixels, t: &Tokens) -> Stateful<Div> {
     let Some(take) = take else { return el };
     let (over, primary) = (t.color_at("primary", 0.05), t.color("primary"));
-    el.group("file-field")
-        .drag_over::<ExternalPaths>(move |el, _, _, _| el.bg(over))
+    el.drag_over::<ExternalPaths>(move |el, _, _, _| el.bg(over))
         .can_drop(|dragged, _, _| dragged.is::<ExternalPaths>())
         .on_drop(move |paths: &ExternalPaths, window, cx| {
             let files = paths.paths().iter().map(|path| BroughtFile::read(path)).collect();
@@ -385,7 +384,7 @@ fn drops(el: Stateful<Div>, take: Option<Add>, room: Pixels, t: &Tokens) -> Stat
                 .border_dashed()
                 .border_color(primary)
                 .invisible()
-                .group_drag_over::<ExternalPaths>("file-field", |el| el.visible()),
+                .drag_over::<ExternalPaths>(|el, _, _, _| el.visible()),
         )
 }
 

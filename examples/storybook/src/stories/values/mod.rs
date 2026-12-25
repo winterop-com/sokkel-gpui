@@ -7,6 +7,7 @@ mod checks;
 mod codes;
 mod colors;
 mod numbers;
+mod secrets;
 mod segmented;
 mod sums;
 mod swatches;
@@ -54,6 +55,7 @@ pub fn stories() -> Vec<Story> {
         swatches::stories(),
         colors::stories(),
         codes::stories(),
+        secrets::stories(),
         tags::stories(),
     ]
     .concat()

@@ -12,7 +12,7 @@
 - money-field: built.
 - money-choice-field: built.
 - phone-number: built. The dotted underline is drawn by the part, since gpui has none.
-- secret-field: built; how long ago the secret was set is part of the sentence, without a tooltip of the exact moment.
+- secret-field: built; the exact moment it was set is the tooltip of the whole sentence, as the time in it is not an element of its own.
 - one-time-code-field: built. The arrows, Home and End take the caret from place to place and the character there is typed
   over; Shift with an arrow chooses no run of them. A whole code pasted over a whole one is a new code, where the web puts
   it in at the caret and keeps what stood before.

@@ -26,7 +26,7 @@ pub enum ServerState {
 }
 
 impl ServerState {
-    fn look(&self, cx: &App) -> StatusLook {
+    pub(super) fn look(&self, cx: &App) -> StatusLook {
         match self {
             Self::Up => StatusLook::new(word(cx, "serverMenu.up"), StatusColor::Succeeded),
             Self::Down => StatusLook::new(word(cx, "serverMenu.down"), StatusColor::Failed),
@@ -35,7 +35,7 @@ impl ServerState {
         }
     }
 
-    fn well(look: &StatusLook) -> bool {
+    pub(super) fn well(look: &StatusLook) -> bool {
         matches!(look.color, StatusColor::Good | StatusColor::Succeeded)
     }
 

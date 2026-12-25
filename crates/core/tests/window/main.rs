@@ -10,6 +10,7 @@ mod base;
 mod calendar;
 mod chat;
 mod data;
+mod filling;
 mod forms;
 mod frame;
 mod notes;
@@ -24,6 +25,7 @@ fn main() {
             calendar::TESTS,
             chat::TESTS,
             data::TESTS,
+            filling::TESTS,
             forms::TESTS,
             frame::TESTS,
             notes::TESTS,

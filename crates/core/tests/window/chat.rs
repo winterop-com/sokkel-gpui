@@ -21,6 +21,7 @@ pub const TESTS: &[Test] = &[
         "a message nested deep is drawn in a small stack",
         a_message_nested_deep_is_drawn,
     ),
+    ("the link back from a note is named by the app", note_back_named),
     ("code editor: two edit one document", two_edit_one_document),
     ("code editor: a line is gone to", a_line_is_gone_to),
     (
@@ -526,4 +527,13 @@ fn a_title_is_changed_in_place() {
     stage.type_text("Harbor tides");
     stage.keys("enter");
     assert_eq!(title(&mut stage), "Harbor tides", "Enter keeps it");
+}
+
+fn note_back_named() {
+    let (mut stage, _) = stage((), |_, _, _| {
+        MarkdownView::new("page", "The pier[^a] is new.\n\n[^a]: Since May.")
+            .back_name(|number| format!("Tilbake til {number}").into())
+    });
+    stage.settle();
+    assert!(stage.has("Tilbake til 1"), "{:?}", stage.names());
 }

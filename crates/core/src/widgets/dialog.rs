@@ -56,7 +56,7 @@ pub struct DialogConfirm {
     label: SharedString,
     busy_label: Option<SharedString>,
     reason: Option<SharedString>,
-    busy: bool,
+    pub(crate) busy: bool,
     destructive: bool,
     act: Click,
 }

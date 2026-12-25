@@ -47,6 +47,28 @@ fn columns() -> Story {
     })
 }
 
+fn rows_level() -> Story {
+    Story::new(
+        "Columns",
+        "Labels and descriptions level",
+        (560.0, 200.0),
+        |window, cx| {
+            let states = ["Harbor", "14", "3"].map(|text| line(text, window, cx));
+            still(cx, move |_, _| {
+                let field = |n: usize, label: &'static str| TextField::new(&states[n], label);
+                Columns::new(3)
+                    .from(px(0.0))
+                    .fields()
+                    .gap(px(16.0))
+                    .child(field(0, "Place of the count this month and the next"))
+                    .child(field(1, "Boxes").description("Whole ones only."))
+                    .child(field(2, "Shelves").hint("optional").note("Set by the server"))
+            })
+        },
+    )
+    .light_only()
+}
+
 fn long(name: &'static str, size: (f32, f32)) -> Story {
     Story::new("Form bar", name, size, |window, cx| {
         let states = ["Harbor", "ada", "14", "3", "0", "2"].map(|text| line(text, window, cx));
@@ -127,6 +149,7 @@ fn unsaved() -> Story {
 pub fn stories() -> Vec<Story> {
     vec![
         columns(),
+        rows_level(),
         long("Under a page", (900.0, 480.0)),
         long("Under a page on a phone", (390.0, 520.0)).phone().light_only(),
         ends(),

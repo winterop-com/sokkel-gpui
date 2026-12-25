@@ -8,6 +8,7 @@ mod cards;
 mod chips;
 mod facts;
 mod filters;
+mod outputs;
 mod readings;
 mod tables;
 mod timelines;
@@ -22,6 +23,7 @@ pub fn stories() -> Vec<Story> {
         chips::stories(),
         facts::stories(),
         filters::stories(),
+        outputs::stories(),
         readings::stories(),
         tables::stories(),
         timelines::stories(),

@@ -117,54 +117,78 @@ impl RenderOnce for Columns {
     }
 }
 
+/// How tall a field's label and its description were when last drawn.
+type Head = [Pixels; 2];
+
 /// Where a field stands among those lined up with it.
 #[derive(Clone)]
 struct FieldSlot {
-    /// How tall each field's words over its control were when last drawn.
-    heads: Entity<Vec<Pixels>>,
+    heads: Entity<Vec<Head>>,
     at: usize,
     columns: usize,
 }
 
 impl FieldSlot {
-    fn tallest(&self, cx: &App) -> Pixels {
+    /// The tallest label and the tallest description of its row.
+    fn tallest(&self, cx: &App) -> Head {
         let row = self.at / self.columns * self.columns;
         let heads = self.heads.read(cx).iter().skip(row).take(self.columns);
-        heads.copied().max().unwrap_or_default()
+        heads.fold(Head::default(), |most, head| {
+            [most[0].max(head[0]), most[1].max(head[1])]
+        })
     }
 
-    fn tell(self, height: Pixels, window: &mut Window, cx: &mut App) {
-        let was = self.heads.read(cx).get(self.at).copied().unwrap_or_default();
+    fn tell(self, part: usize, height: Pixels, window: &mut Window, cx: &mut App) {
+        let was = self.heads.read(cx).get(self.at).copied().unwrap_or_default()[part];
         if (was - height).abs() <= px(0.5) {
             return;
         }
         window.defer(cx, move |_, cx| {
             self.heads.update(cx, |heads, cx| {
-                heads.resize(heads.len().max(self.at + 1), px(0.0));
-                heads[self.at] = height;
+                heads.resize(heads.len().max(self.at + 1), Head::default());
+                heads[self.at][part] = height;
                 cx.notify();
             })
         });
     }
+
+    /// `words` as tall as the tallest beside it, and measured; a row none of them has takes no room.
+    fn row(&self, part: usize, words: Option<Div>, level: Pixels) -> Option<AnyElement> {
+        let slot = self.clone();
+        let ruler = gpui::canvas(
+            move |bounds, window, cx| slot.tell(part, bounds.size.height, window, cx),
+            |_, _, _, _| {},
+        );
+        let ruler = ruler.absolute().inset_0();
+        match words {
+            Some(words) => Some(div().min_h(level).child(div().relative().child(words).child(ruler))),
+            None if level > px(0.0) => Some(div().h(level).child(div().relative().h(px(0.0)).child(ruler))),
+            None => None,
+        }
+        .map(IntoElement::into_any_element)
+    }
 }
 
-/// A field's words over its control as tall as the tallest beside it, and the control, where it
-/// stands in lined up [`Columns`]; the two as they are elsewhere.
-pub(crate) fn lined_up(head: Div, control: Div, cx: &App) -> (AnyElement, AnyElement) {
+/// A field's label and its description, each as tall as the tallest beside it, and the control,
+/// where it stands in lined up [`Columns`]; as they are elsewhere.
+pub(crate) fn lined_up(
+    label: Option<Div>,
+    description: Option<Div>,
+    control: Div,
+    cx: &App,
+) -> (Vec<AnyElement>, AnyElement) {
     let Some(slot) = innermost::<Option<FieldSlot>>(cx).flatten() else {
-        return (head.into_any_element(), control.into_any_element());
+        let words = [label, description].into_iter().flatten();
+        return (
+            words.map(IntoElement::into_any_element).collect(),
+            control.into_any_element(),
+        );
     };
-    let level = slot.tallest(cx);
-    let ruler = gpui::canvas(
-        move |bounds, window, cx| slot.tell(bounds.size.height, window, cx),
-        |_, _, _, _| {},
-    );
-    let head = div()
-        .min_h(level)
-        .child(head.relative().child(ruler.absolute().inset_0()));
+    let [first, second] = slot.tallest(cx);
+    let head = [slot.row(0, label, first), slot.row(1, description, second)];
     // a field inside the control is none of the row's
     let control = within(None::<FieldSlot>, control);
-    (head.into_any_element(), control.into_any_element())
+    (head.into_iter().flatten().collect(), control.into_any_element())
 }
 
 #[cfg(test)]

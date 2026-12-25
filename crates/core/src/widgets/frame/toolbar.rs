@@ -7,8 +7,8 @@ use gpui::{AnyElement, App, ElementId, Pixels, Role, SharedString, Window, div, 
 
 use super::own_width;
 use crate::{
-    Align, Button, ButtonVariant, ControlSize, Icon, IconButton, Menu, MenuItem, Side, TextExt, TextRole, Tokens,
-    icons, row, text_width, tokens, widgets::dialog::Act, word,
+    Align, Button, ButtonVariant, ControlSize, Icon, IconButton, Menu, MenuItem, SplitButton, TextExt, TextRole,
+    Tokens, icons, row, text_width, tokens, widgets::dialog::Act, word,
 };
 
 type Drawn = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
@@ -137,11 +137,9 @@ impl ToolbarItem {
         )
     }
 
-    fn button(self, variant: ButtonVariant, icons: bool, more: SharedString, t: &Tokens) -> AnyElement {
+    fn button(self, variant: ButtonVariant, icons: bool, more: SharedString) -> AnyElement {
         let act = self.act.clone();
         let words = self.words();
-        let split = !self.ways.is_empty();
-        let shut = self.disabled || self.reason.is_some();
         let face = Button::new(self.id.clone(), words)
             .named(self.label.clone())
             .variant(variant)
@@ -150,33 +148,17 @@ impl ToolbarItem {
             .disabled(self.disabled)
             .reason(self.reason.clone())
             .map(|b| if self.destructive { b.destructive_hover() } else { b })
-            .map(|b| if split { b.joined(Side::Right) } else { b })
             .when_some(self.pressed, Button::pressed)
             .on_click(move |_, window, cx| act(window, cx));
-        if !split {
+        if self.ways.is_empty() {
             return face.into_any_element();
         }
-        // the seam between the two halves, in the face's own ink
-        let seam = if variant == ButtonVariant::Default {
-            t.color_at("primary-foreground", 0.3)
-        } else {
-            t.color("border")
-        };
-        let chevron = Menu::new((ElementId::from(self.id.clone()), "ways"), self.ways)
-            .align(Align::End)
-            .trigger(move |menu, _, cx| {
-                IconButton::new("ways", icons::CHEVRON_DOWN, more)
-                    .variant(variant)
-                    .joined(Side::Left)
-                    .menu(menu.is_open(cx))
-                    .disabled(shut)
-                    .on_click(menu.toggles())
-            });
-        row()
-            .flex_none()
-            .child(face)
-            .child(div().w(px(1.0)).h_full().bg(seam))
-            .child(chevron)
+        SplitButton::around(self.id.clone().into(), face, self.ways)
+            .variant(variant)
+            .size(ControlSize::Sm)
+            .more_label(more)
+            .disabled(self.disabled)
+            .reason(self.reason)
             .into_any_element()
     }
 
@@ -478,7 +460,7 @@ impl Toolbar {
             .into_iter()
             .map(|placed| match placed.own {
                 Some(draw) => draw(window, cx),
-                None => placed.item.button(variant, icons, ways.clone(), &t),
+                None => placed.item.button(variant, icons, ways.clone()),
             })
             .collect();
         row()
@@ -496,7 +478,7 @@ impl Toolbar {
             .children(more)
             .children(
                 self.primary
-                    .map(|item| item.button(ButtonVariant::Default, icons, ways.clone(), &t)),
+                    .map(|item| item.button(ButtonVariant::Default, icons, ways.clone())),
             )
     }
 }

@@ -135,6 +135,7 @@ struct Answers {
     link: Option<Told<SharedString, bool>>,
     resolve: Option<Resolve>,
     schemes: Option<Rc<[String]>>,
+    back: Option<Rc<dyn Fn(usize) -> SharedString>>,
 }
 
 #[derive(IntoElement)]
@@ -415,6 +416,13 @@ impl MarkdownView {
     /// The address a link or an image goes to, for one the text writes relative.
     pub fn resolve_url(mut self, resolve: impl Fn(&str, MarkdownUrlUse) -> String + 'static) -> Self {
         self.answers.resolve = Some(Rc::new(resolve));
+        self
+    }
+
+    /// What the link back from a footnote is named, told the note's number, for an app in another
+    /// language: "Back to reference 1" without it, as there is no message for it.
+    pub fn back_name(mut self, name: impl Fn(usize) -> SharedString + 'static) -> Self {
+        self.answers.back = Some(Rc::new(name));
         self
     }
 
@@ -1897,7 +1905,10 @@ impl Draw {
                 }
             }
             RunLink::FootnoteBack(number) => {
-                made.name = format!("Back to reference {number}").into();
+                made.name = match &answers.back {
+                    Some(name) => name(number),
+                    None => format!("Back to reference {number}").into(),
+                };
                 made.press = Some(self.goes(Goal::Reference(number)));
             }
             RunLink::Image { .. } => return,

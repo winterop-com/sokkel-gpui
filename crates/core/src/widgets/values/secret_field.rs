@@ -10,11 +10,11 @@ use super::{
     entry::{Change, FrameButton},
     line::{input_or_text, line, write},
 };
-use crate::widgets::relative_time::tick;
 use crate::{
-    Button, ControlSize, Field, Fielded, PaintExt, TextExt, TextRole, clock, focus, icons, now, phrase, probe,
-    relative_time, row_focus, style_input, tokens, tracked, word,
+    Button, ControlSize, Field, Fielded, PaintExt, TextExt, TextRole, Tooltip, clock, focus, icons, locale, now,
+    phrase, probe, relative_time, row_focus, style_input, tokens, tracked, word, zone,
 };
+use crate::{dates::moment, widgets::relative_time::tick};
 
 #[derive(IntoElement)]
 pub struct SecretField {
@@ -267,6 +267,15 @@ impl RenderOnce for SecretField {
                 }
                 None => word(cx, "secretField.set"),
             };
+            let note = div().w_full().truncate().child(when);
+            let note = match self.set_at {
+                Some(at) => {
+                    let exact = moment(at, true, locale(cx), &zone(cx));
+                    let note = Tooltip::new(exact).on((id.clone(), "set"), false, note, window, cx);
+                    note.into_any_element()
+                }
+                None => note.into_any_element(),
+            };
             base.child(
                 div()
                     .flex_none()
@@ -284,10 +293,9 @@ impl RenderOnce for SecretField {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .truncate()
                     .text_role(&t, TextRole::Help)
                     .paint(paint("rest.setNote"))
-                    .child(when),
+                    .child(note),
             )
             .when(editable, |c| {
                 let name = if field.label.is_empty() {

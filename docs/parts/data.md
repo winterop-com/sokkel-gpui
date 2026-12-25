@@ -10,7 +10,7 @@
 - stat: built.
 - progress-cell: built.
 - description-list: built. Values and terms wrap; a value cut to one line is the app's own element.
-- filter-chip: built. An option leads with an icon or a dot, or is drawn whole by the app (`SelectOption::row`).
+- filter-chip: built. An option leads with an icon or a dot, or is drawn whole by the app (`SelectOption::row`). `editor_name` is the web's `editorLabel`.
 - filter-bar: built. `Filter` can be kept, its operator by its key.
 - item-card: built (`fill` for a box of a fixed height, as in a table's grid, whose `bare_cards` leaves the frame to the card).
 - task-card: built.

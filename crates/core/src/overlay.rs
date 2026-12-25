@@ -1169,6 +1169,12 @@ impl Tooltip {
         self
     }
 
+    /// How far it stands from the trigger, 6 without it.
+    pub fn gap(mut self, gap: impl Into<Pixels>) -> Self {
+        self.place = self.place.gap(gap);
+        self
+    }
+
     /// Beside a narrow column's icon, toward the page.
     pub fn beside(mut self) -> Self {
         self.place = Place::new(Side::Right, Align::Center).gap(px(8.0));

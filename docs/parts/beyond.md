@@ -12,7 +12,7 @@ What sokkel-ui's packages hold that sokkel-design has no part for.
 
 Built from sokkel-ui's own code because an app needed them. `make coverage` does not count them: one that gets a
 spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `records/`, `status/`, `mail/`,
-`casework/`, `calendar/` and `chat/` under `examples/storybook/src/stories/`.
+`casework/`, `calendar/`, `chat/`, and for the last ones `base/`, `forms/`, `frame/`, `values/` and `data/`, under `examples/storybook/src/stories/`.
 
 | Part | sokkel-ui | What differs |
 |:--|:--|:--|
@@ -26,7 +26,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `ThemePicker` | `ThemePicker` | `.settings(cx)` gives the rows of a settings section. |
 | `Empty` | `Empty` | |
 | `MetaLine` | `MetaLine` | In two sizes and two inks: a header's facts, `sm()` and `strong()`. |
-| `Columns` | `Columns` | `Columns::new` goes by the window and `Columns::fitting` by its own box, whose width it knows a frame later. They are as tall as each other, or with `align_start()` as what each holds. `fields()` lines up the controls of a row by the tallest words over one, where the web shares the rows of a grid: a label and a description are measured together. |
+| `Columns` | `Columns` | `Columns::new` goes by the window and `Columns::fitting` by its own box, whose width it knows a frame later. They are as tall as each other, or with `align_start()` as what each holds. `fields()` is the web's row of fields with `inRow`: the labels share a row and the descriptions theirs, known a frame later, as gpui has no subgrid. |
 | `ControlField` | `Field` | For a control without a field of its own, such as `Segmented`. |
 | `Sparkline` | `Sparkline` | In `sokkel-gpui-charts`; the stat panel draws its own with it. |
 | `DueText` | `DueText` | Always in the muted ink where it is not toned. |
@@ -106,3 +106,17 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `ProgressBar` | The primitive `progress` | |
 | `LazyColumn` | None | Rows of any height by their keys, inside a scrolled box: those in view are drawn, and the heights of the rest are kept. For a conversation whose last answer streams. What a row held itself, such as a fold opened, is forgotten once it is out of view. |
 | `DiffView` | `DiffView` | Its lines are copied without their signs, and without the lines a fold hides. Past four million pairs of lines the changed middle is shown as one block taken out and one put in, and a line is cut at 2,000 characters. `diff_lines`, `fold_diff` and `diff_counts` give the lines without a part. |
+| `AppBar` | `AppBar` | It takes a `TopBar` as it is, for a page without a shell, and its children lie over the bar, as a `LoadingBar` along its edge. In a window without a title bar it drags the window and leaves room for the system's buttons. |
+| `SplitButton` | `SplitButton` | The ways are the `MenuItem`s of a `Menu`; the web's choices (`value`) are `MenuItem::radio`s, which have no line of detail. A shut one says its reason on both halves. A toolbar's split item is one. |
+| `SchemeToggle` | `SchemeToggle` | It turns the look every part reads; `on_change` is for keeping it. |
+| `StatusServer` | `StatusServer` | Its states are the server menu's, `ServerState`. |
+| `TypedConfirmDialog` | `TypedConfirmDialog` | Drawn while open, as a `Dialog` is. The app says `busy` itself where the web awaits a promise, and the dialog holds meanwhile, as any busy `Dialog` does. |
+| `SecretReveal` | `SecretReveal` | |
+| `AnsiText`, `parse_ansi`, `strip_ansi`, `AnsiStyle` | `AnsiText`, `parseAnsi`, `stripAnsi` | In a line it is an element of its own, so it stands beside other words and does not wrap as one of them. |
+| `CodeField`, `normalize_code`, `code_problem` | `CodeField`, `normalizeCode`, `codeProblem` | |
+| `CronField`, `Cron` | `CronField`, `parseCron`, `nextRuns`, `describeCron` | The zone is a `Zone`, `zone(cx)` without one; its name is said, or `zone_label`. `runs(None)` counts them here, `runs_pending` is the web's `runs="pending"`. |
+| `StepIndicator`, `Step` | `StepIndicator` | `vertical()` is the web's `orientation`. |
+| `WizardDialog` | `WizardDialog` | Its children are the step shown, drawn by the app from `on_current_change`. `after` is a step that comes when it has finished, with actions of its own. |
+| `PeopleFilter`, `FilterPerson` | `PeopleFilter` | One not chosen is washed in the page's ground, where the web fades it: gpui fades each layer by itself, and the letters would show under a picture. |
+| `DropZone`, `DroppedFiles` | `DropZone` | The limits are the file field's `FileLimits`; what is refused comes with its reason beside what is taken. Nothing is blurred under it. |
+| `UploadTray`, `Upload`, `UploadState` | `UploadTray` | The app places it, in a corner of its page. |

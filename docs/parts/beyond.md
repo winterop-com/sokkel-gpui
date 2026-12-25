@@ -102,3 +102,4 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `Sheet` | The primitive `sheet` | From the left or the right, as wide as the primitive's `sm`. |
 | `ProgressBar` | The primitive `progress` | |
 | `LazyColumn` | None | Rows of any height by their keys, inside a scrolled box: those in view are drawn, and the heights of the rest are kept. For a conversation whose last answer streams. What a row held itself, such as a fold opened, is forgotten once it is out of view. |
+| `DiffView` | `DiffView` | Its lines cannot be selected. Past four million pairs of lines the changed middle is shown as one block taken out and one put in, and a line is cut at 2,000 characters. `diff_lines`, `fold_diff` and `diff_counts` give the lines without a part. |

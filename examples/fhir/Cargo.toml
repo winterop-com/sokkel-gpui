@@ -1,0 +1,36 @@
+[package]
+name = "fhir"
+description = "The FHIR workbench example: resources as JSON, FHIRPath, CQL libraries and search, as a native app."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sokkel-gpui.workspace = true
+sokkel-gpui-charts.workspace = true
+sokkel-gpui-fhir.workspace = true
+tidevann-shared.workspace = true
+gpui.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# names and texts matched without their accents, as `normalize('NFD')` takes them off
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+sokkel-gpui-testkit.workspace = true
+tidevann-shared = { workspace = true, features = ["shots"] }
+# the web's numbers read back to the last bit
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[[test]]
+name = "snapshots"
+harness = false
+
+[[test]]
+name = "window"
+harness = false

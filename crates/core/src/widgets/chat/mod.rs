@@ -17,6 +17,7 @@ mod composer;
 mod composer_files;
 mod conversation;
 mod conversation_history;
+mod diff_view;
 mod edit_preview;
 mod emoji_picker;
 mod formula;
@@ -51,6 +52,7 @@ pub use composer::{Composer, ComposerContext, ComposerLayout, Dictation, Dictati
 pub use composer_files::ComposerAttachment;
 pub use conversation::{Conversation, ConversationStart, ThreadView};
 pub use conversation_history::{ConversationEntry, ConversationHistory};
+pub use diff_view::{DiffKind, DiffLine, DiffRow, DiffView, diff_counts, diff_lines, fold_diff};
 pub use edit_preview::{EditPreview, EditPreviewView};
 pub use emoji_picker::{EmojiMemory, EmojiPicker, EmojiPickerPopover, PickedEmoji};
 pub use markdown::{

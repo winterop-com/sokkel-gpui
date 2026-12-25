@@ -18,9 +18,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, HighlightStyle, Hsla, KeyDownEvent,
-    MouseButton, MouseDownEvent, Pixels, Point, Role, ScrollStrategy, SharedString, Subscription, Task, UnderlineStyle,
-    UniformListScrollHandle, Window, div, prelude::*, px,
+    AnyElement, App, Bounds, ContentMask, Context, Entity, EventEmitter, FocusHandle, Focusable, HighlightStyle, Hsla,
+    KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Role, ScrollStrategy, SharedString, Subscription, Task,
+    UnderlineStyle, UniformListScrollHandle, Window, div, prelude::*, px,
 };
 use gpui_base::input::{
     Editor, EditorState, Enter, Escape, GutterColumn, IndentInline, InputAccessibility, InputEditorStyle, InputEvent,
@@ -196,6 +196,7 @@ struct Config {
     bracket_colors: bool,
     indent_guides: bool,
     max_height: Option<Pixels>,
+    fill: bool,
     invalid: bool,
     phrases: Rc<HashMap<SharedString, SharedString>>,
 }
@@ -227,6 +228,7 @@ impl Default for Config {
             bracket_colors: false,
             indent_guides: false,
             max_height: None,
+            fill: false,
             invalid: false,
             phrases: Rc::default(),
         }
@@ -1521,6 +1523,12 @@ impl CodeEditor {
         self
     }
 
+    /// A field as tall as the room it is given, scrolling its text, however much of it there is.
+    pub fn fill(mut self) -> Self {
+        self.config.fill = true;
+        self
+    }
+
     /// The app's words, offered while typing.
     pub fn completions(mut self, words: impl Into<Rc<[CodeCompletion]>>) -> Self {
         self.config.completions = words.into();
@@ -1590,6 +1598,7 @@ impl RenderOnce for CodeEditor {
 
         let line = config.variant == CodeVariant::Line;
         let pane = config.variant == CodeVariant::Pane;
+        let fills = pane || (config.fill && !line);
         let text = spec(config.size, &t);
         let control = t.target(t.density("control"));
         let pad = if line {
@@ -1710,20 +1719,24 @@ impl RenderOnce for CodeEditor {
                         fold_ink,
                         window.mouse_position(),
                     );
-                    marks
-                        .into_iter()
-                        .map(|(center, side, mut mark)| {
-                            let origin = center - gpui::point(side / 2.0, side / 2.0);
-                            mark.prepaint_as_root(origin, gpui::size(side, side).into(), window, cx);
-                            mark
-                        })
-                        .collect::<Vec<_>>()
+                    window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                        marks
+                            .into_iter()
+                            .map(|(center, side, mut mark)| {
+                                let origin = center - gpui::point(side / 2.0, side / 2.0);
+                                mark.prepaint_as_root(origin, gpui::size(side, side).into(), window, cx);
+                                mark
+                            })
+                            .collect::<Vec<_>>()
+                    })
                 }
             },
-            |_, marks, window, cx| {
-                for mut mark in marks {
-                    mark.paint(window, cx);
-                }
+            |bounds, marks, window, cx| {
+                window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                    for mut mark in marks {
+                        mark.paint(window, cx);
+                    }
+                });
             },
         )
         .absolute()
@@ -1747,8 +1760,8 @@ impl RenderOnce for CodeEditor {
             .relative()
             .flex()
             .flex_col()
-            .when(pane, |el| el.flex_1().min_h_0())
-            .when(!pane, |el| {
+            .when(fills, |el| el.flex_1().min_h_0())
+            .when(!fills, |el| {
                 let height = tall + pad * 2.0;
                 let least = if line { control - px(2.0) } else { px(94.0) };
                 let most = config.max_height.unwrap_or(px(f32::MAX));
@@ -1766,7 +1779,7 @@ impl RenderOnce for CodeEditor {
             .relative()
             .w_full()
             .min_w_0()
-            .when(pane, |el| el.h_full().min_h_0())
+            .when(fills, |el| el.h_full().min_h_0())
             .paint(paint)
             .when(!pane, |el| el.border_1().rounded(radius))
             .when(pane, |el| el.bg(t.color("background")))

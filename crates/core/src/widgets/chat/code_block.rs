@@ -5,8 +5,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    App, ClickEvent, ClipboardItem, ElementId, Entity, FocusHandle, Hsla, Role, SharedString, Window, div, prelude::*,
-    px,
+    App, ClickEvent, ClipboardItem, Div, ElementId, Entity, FocusHandle, Hsla, Role, SharedString, Window, div,
+    prelude::*, px,
 };
 
 use super::code::{CodeLanguage, CodeTag, CodeToken};
@@ -233,6 +233,32 @@ impl RenderOnce for CopyButton {
     }
 }
 
+/// The frame code stands in, its content relative to it.
+pub(super) fn code_frame(t: &Tokens, focused: bool, critical: bool) -> Div {
+    col()
+        .relative()
+        .w_full()
+        .min_w_0()
+        .corner(t, "surface")
+        .border_1()
+        .border_color(if focused {
+            t.color("ring")
+        } else if critical {
+            t.color_at("critical", if t.dark { 0.4 } else { 0.3 })
+        } else {
+            t.color("input")
+        })
+        .when(t.dark && !critical, |el| el.bg(t.color_at("input", 0.3)))
+        .child(
+            // the editor's ground washes the frame's own
+            div()
+                .absolute()
+                .inset_0()
+                .rounded((t.radius("surface") - px(1.0)).max(px(0.0)))
+                .bg(t.color("editor-ground")),
+        )
+}
+
 /// Code in a frame of its own: scrolled sideways where its lines are long, with a copy over its
 /// corner under the pointer.
 #[derive(IntoElement)]
@@ -380,29 +406,8 @@ impl RenderOnce for CodeBlock {
         };
         let group: SharedString = format!("code-{id}").into();
         let corner = px(if self.small { 6.0 } else { 8.0 });
-        col()
+        code_frame(&t, focus.visible, self.critical)
             .group(group.clone())
-            .relative()
-            .w_full()
-            .min_w_0()
-            .corner(&t, "surface")
-            .border_1()
-            .border_color(if focus.visible {
-                t.color("ring")
-            } else if self.critical {
-                t.color_at("critical", if t.dark { 0.4 } else { 0.3 })
-            } else {
-                t.color("input")
-            })
-            .when(t.dark && !self.critical, |el| el.bg(t.color_at("input", 0.3)))
-            .child(
-                // the editor's ground washes the frame's own
-                div()
-                    .absolute()
-                    .inset_0()
-                    .rounded((t.radius("surface") - px(1.0)).max(px(0.0)))
-                    .bg(t.color("editor-ground")),
-            )
             .when_some(self.title, |el, title| {
                 el.child(
                     row()

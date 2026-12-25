@@ -1469,6 +1469,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "fhir"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "regex",
+ "serde",
+ "serde_json",
+ "sokkel-gpui",
+ "sokkel-gpui-charts",
+ "sokkel-gpui-fhir",
+ "sokkel-gpui-testkit",
+ "tidevann-shared",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"

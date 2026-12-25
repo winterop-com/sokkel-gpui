@@ -58,6 +58,7 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 - [dashboard](examples/dashboard): live dashboards to arrange
 - [dataviz](examples/dataviz): datasets imported and edited, charts built from them, boards and charts shared as links
 - [departures](examples/departures): a station's departure board, and the screen on its wall
+- [fhir](examples/fhir): a FHIR server's resources, FHIRPath, CQL libraries and search
 - [flights](examples/flights): aircraft on a map, followed and played back
 - [harbor](examples/harbor): a harbor watch over simulated vessels and aircraft
 - [mail](examples/mail): a mailbox

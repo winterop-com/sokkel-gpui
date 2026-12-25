@@ -7,7 +7,7 @@ The parts an app stands in. Built unless a line says what is missing.
 - page-state: built.
 - group-label: built.
 - kicker: built.
-- page-header: built. `title_element` and `description_element` take a part in the words' place, such as an `InlineEdit`.
+- page-header: built. `title_element` and `description_element` take a part in the words' place, such as an `InlineEdit`; `back_label` says where the way back leads.
 - pane-tabs: built. A tab closed while it has the focus leaves it to the tab shown.
 - side-panel: built. `PanelSection` takes no id: it holds nothing and hears nothing.
 - rail: built.

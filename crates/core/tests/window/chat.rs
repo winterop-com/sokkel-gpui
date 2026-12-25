@@ -27,6 +27,7 @@ pub const TESTS: &[Test] = &[
         "conversation history: a title is changed in place",
         a_title_is_changed_in_place,
     ),
+    ("code editor: a field fills its room", a_field_fills_its_room),
 ];
 
 const MAC: bool = cfg!(target_os = "macos");
@@ -116,6 +117,28 @@ fn a_line_is_gone_to() {
     stage.keys(LINE);
     stage.keys("escape");
     assert!(!stage.has("Gå til linje"));
+}
+
+fn a_field_fills_its_room() {
+    let (mut stage, view) = stage(None::<Entity<CodeEditorState>>, |state, _, _| {
+        let fields = state.iter().map(|state| CodeEditor::new(state, "Notes").fill());
+        div().h(px(200.0)).children(fields)
+    });
+    stage.update(|window, cx| {
+        let text = "a line\n".repeat(60);
+        let state = cx.new(|cx| CodeEditorState::new(text, window, cx));
+        view.update(cx, |view, cx| {
+            view.state = Some(state);
+            cx.notify();
+        });
+    });
+    stage.settle();
+    let names = stage.names();
+    let (_, field) = names
+        .iter()
+        .find(|(name, _)| name == "Notes")
+        .expect("the field is drawn");
+    assert_eq!(field.size.height, px(198.0), "the room between its edges");
 }
 
 fn a_message_nested_deep_is_drawn() {

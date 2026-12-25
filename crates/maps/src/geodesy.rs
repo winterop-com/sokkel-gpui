@@ -2,6 +2,8 @@
 //! sphere of the earth's mean radius, and the rhumb line, which a straight stroke on a Mercator
 //! map is.
 
+use serde::{Deserialize, Serialize};
+
 /// A latitude and a longitude, in degrees.
 pub type Position = (f64, f64);
 
@@ -79,7 +81,8 @@ pub(crate) fn unbroken(ring: &mut [Position], near: Option<f64>) {
 pub const EARTH_RADIUS: f64 = 6_371_008.8;
 
 /// A unit distances are written in: kilometers, statute miles or nautical miles.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum DistanceUnit {
     #[default]
     Km,

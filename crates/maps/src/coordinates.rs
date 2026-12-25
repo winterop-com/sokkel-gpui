@@ -3,7 +3,7 @@
 
 use gpui::{App, SharedString};
 use sokkel_gpui::{
-    numbers::{locale_number, to_fixed},
+    numbers::{fixed_number, locale_number},
     word,
 };
 
@@ -82,8 +82,8 @@ pub fn format_coordinates((lat, lon): Position, format: CoordinateFormat, hemisp
         CoordinateFormat::Dms => format!("{} {lat_letter}, {} {lon_letter}", dms(lat), dms(lon)),
         CoordinateFormat::Decimal => format!(
             "{}° {lat_letter}, {}° {lon_letter}",
-            to_fixed(lat.abs(), 4),
-            to_fixed(lon.abs(), 4)
+            fixed_number(lat.abs(), 4),
+            fixed_number(lon.abs(), 4)
         ),
     }
 }
@@ -233,6 +233,11 @@ mod tests {
         assert_eq!(
             format_coordinates((-33.9, -18.4), CoordinateFormat::Decimal, &words),
             "33.9000° S, 18.4000° W"
+        );
+        assert_eq!(
+            format_coordinates((62.357_15, 0.0), CoordinateFormat::Decimal, &words),
+            "62.3572° N, 0.0000° E",
+            "a half goes up, as Intl writes it"
         );
     }
 

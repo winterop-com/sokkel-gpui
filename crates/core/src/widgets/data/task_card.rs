@@ -5,6 +5,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{AnyElement, App, Div, ElementId, Role, SharedString, Window, div, prelude::*, px, relative};
+use serde::{Deserialize, Serialize};
 
 use super::{Chip, DescriptionList, Fact, FactLayout};
 use crate::parts::home_focus;
@@ -15,7 +16,8 @@ use crate::{
     Tokens, Weight, clock, col, icons, row, tokens, word,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum TaskState {
     Pending,
     Executing,

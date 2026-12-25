@@ -876,6 +876,8 @@ struct TableState {
     over: Option<SharedString>,
     menu: Option<SharedString>,
     reveal: Option<SharedString>,
+    /// The row scrolled to in the frame before, whose neighbors may not be as tall as was guessed.
+    sought: Option<SharedString>,
     revealed: Option<SharedString>,
     /// The column the keyboard is on where cells are edited.
     cell: Option<SharedString>,
@@ -1007,6 +1009,7 @@ impl TableState {
             over: None,
             menu: None,
             reveal: None,
+            sought: None,
             revealed: None,
             cell: None,
             editing: None,
@@ -1618,7 +1621,7 @@ impl<R: 'static> RenderOnce for Table<R> {
             .min_h_0()
             .when(table.fill, |el| el.flex_1())
             .max_h_full()
-            .min_w(px(240.0))
+            .min_w_0()
             .w_full()
             .overflow_hidden()
             .text_role(&t, TextRole::Body)

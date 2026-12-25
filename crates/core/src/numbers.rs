@@ -150,6 +150,19 @@ pub fn locale_number(value: f64) -> String {
     }
 }
 
+/// A number with `digits` places after the point as `Intl.NumberFormat('en-US')` writes it: grouped
+/// by commas and rounded from its shortest decimal, so 62.35715 to four places is `62.3572`, where
+/// [`to_fixed`] rounds the exact value just under it to `62.3571`.
+pub fn fixed_number(value: f64, digits: usize) -> String {
+    if !value.is_finite() {
+        return locale_number(value);
+    }
+    let (whole, fraction) = shifted(value, 0, digits);
+    let sign = if value.is_sign_negative() { "-" } else { "" };
+    let point = if digits == 0 { "" } else { "." };
+    format!("{sign}{}{point}{fraction}", grouped(&whole))
+}
+
 /// A number as the app's locale writes it (`toLocaleString`): `1,234.5`, `1 234,5` in nb-NO.
 pub fn number(value: f64, cx: &App) -> String {
     number_in(value, locale(cx))
@@ -250,5 +263,13 @@ mod tests {
         assert_eq!(percent_in(0.42, "nb-NO"), "42\u{a0}%");
         assert_eq!(to_fixed(1.25, 1), "1.3");
         assert_eq!(to_fixed(0.35, 1), "0.3");
+        assert_eq!(
+            fixed_number(0.35, 1),
+            "0.4",
+            "from what is written, not from what is held"
+        );
+        assert_eq!(fixed_number(62.357_15, 4), "62.3572");
+        assert_eq!(fixed_number(-9_999.999_96, 4), "-10,000.0000");
+        assert_eq!(fixed_number(1_250.5, 0), "1,251");
     }
 }

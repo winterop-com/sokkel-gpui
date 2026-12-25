@@ -220,6 +220,22 @@ pub fn stories() -> Vec<Story> {
             s.type_text("larkspur");
             s.click("Go");
         }),
+        Story::new("Map tools", "go to by its own words", ROOM, |_, cx| {
+            on_map(cx, MapState::at((60.6, 6.0), 5.0), |map, _, _| {
+                let harbors = |name: &str| (name.trim() == "juniper").then_some(JUNIPER);
+                let go = MapGoTo::new()
+                    .parse(harbors)
+                    .placeholder("A harbor")
+                    .invalid("Write the name of a harbor.");
+                plain(map).with(go)
+            })
+        })
+        .act("open", |s| s.click("Go to coordinates"))
+        .act("invalid", |s| {
+            s.click("Go to coordinates");
+            s.type_text("larkspur");
+            s.click("Go");
+        }),
         Story::new("Map tools", "search", ROOM, |_, cx| {
             on_map(cx, MapState::at((60.6, 6.0), 5.0), |map, _, _| {
                 plain(map).with(search()).with(MapGoTo::new())

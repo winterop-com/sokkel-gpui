@@ -1,0 +1,31 @@
+[package]
+name = "harbor"
+description = "The Harbor watch example: vessels and aircraft round three harbors, as a native app."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sokkel-gpui.workspace = true
+sokkel-gpui-maps.workspace = true
+sokkel-gpui-media.workspace = true
+sokkel-gpui-tracking = { path = "../../crates/tracking" }
+tidevann-shared.workspace = true
+gpui.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+sokkel-gpui-testkit.workspace = true
+tidevann-shared = { workspace = true, features = ["shots"] }
+
+[[test]]
+name = "snapshots"
+harness = false
+
+[[test]]
+name = "window"
+harness = false

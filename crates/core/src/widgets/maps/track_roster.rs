@@ -370,7 +370,7 @@ impl RenderOnce for TrackRoster {
         // the last three stand only in the sort menu
         let columns = [
             Column::drawn("name", word(cx, "trackRoster.name"), card)
-                .share(px(192.0), 1.0)
+                .share(px(0.0), 1.0)
                 .sort(|track: &RosterTrack| SharedString::from(track.name.to_lowercase())),
             Column::new("affiliation", word(cx, "trackRoster.affiliation"), |_| "")
                 .sort(|track: &RosterTrack| track.affiliation as usize)

@@ -63,6 +63,7 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 - [music](examples/music): a music library and its player, silent for now
 - [network](examples/network): a machine's connections, on a map and over time
 - [notes](examples/notes): a vault of linked notes
+- [podcast](examples/podcast): podcasts and their player, silent for now
 - [records](examples/records): survey records and their forms
 - [runs](examples/runs): a console for jobs
 - [status](examples/status): a live board of services, and the page the public sees

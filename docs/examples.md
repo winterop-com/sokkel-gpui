@@ -10,6 +10,7 @@ An example is a package under `examples/`, ported from sokkel-ui's folder of the
 | `src/lib.rs`, `src/app.rs` | The view of the window, which implements `Demo`. |
 | `tests/snapshots.rs` | The list of its pictures, given to `take`. A test without cargo's harness. |
 | `tests/window.rs` | Where it is worth it: what a person does in the app, pressed and typed, given to the testkit's `run`. `examples/notes` has one. |
+| `tests/web.rs` | Where the app has data or rules of its own: they are held against what the web's modules gave, kept in `tests/web/`. |
 | `docs/parity/<name>.md` | What differs from the web's, and why. |
 
 The workspace, `make app NAME=<name>` and `make snap` find it by its folder; `make snap NAME=<name>` builds and takes

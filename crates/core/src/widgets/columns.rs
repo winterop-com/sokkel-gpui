@@ -1,4 +1,4 @@
-//! Columns (sokkel-ui `Columns`): sections side by side, as wide and as tall as each other.
+//! Columns (sokkel-ui `Columns`): sections side by side, as wide as each other and as tall.
 
 use gpui::{AnyElement, App, Div, ElementId, Entity, Pixels, Window, div, prelude::*, px};
 
@@ -13,6 +13,7 @@ pub struct Columns {
     fitting: Option<(ElementId, Pixels)>,
     gap: Option<Pixels>,
     fields: bool,
+    start: bool,
     children: Vec<AnyElement>,
 }
 
@@ -24,6 +25,7 @@ impl Columns {
             fitting: None,
             gap: None,
             fields: false,
+            start: false,
             children: Vec::new(),
         }
     }
@@ -46,6 +48,12 @@ impl Columns {
     /// The room between two, a section's gap without it.
     pub fn gap(mut self, gap: impl Into<Pixels>) -> Self {
         self.gap = Some(gap.into());
+        self
+    }
+
+    /// Each as tall as what it holds, not as the tallest beside it.
+    pub fn align_start(mut self) -> Self {
+        self.start = true;
         self
     }
 
@@ -103,6 +111,7 @@ impl RenderOnce for Columns {
             .w_full()
             .min_w_0()
             .gap(gap)
+            .when(self.start, |columns| columns.items_start())
             .children(children)
             .children(ruler)
     }

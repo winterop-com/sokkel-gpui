@@ -136,6 +136,8 @@ fn kinds(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     let chapters = [0.0, 412.0, 1180.0, 2260.0];
     let podcast = MediaBar::new("podcast", "Two harbors, one tide table")
         .subtitle("Episode 12 \u{b7} Grace and Linus")
+        .on_title(|_, _| {})
+        .on_subtitle(|_, _| {})
         .artwork(Artwork::new("podcast"))
         .playing(true)
         .position(1475.0, 3120.0)

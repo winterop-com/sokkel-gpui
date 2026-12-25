@@ -12,7 +12,7 @@ use std::rc::Rc;
 use gpui::{App, ElementId, Role, SharedString, Window, canvas, container_query, div, prelude::*, px};
 use sokkel_gpui::{Layer, ResizeEdge, Side, in_the_dark, over_window, tokens, word};
 
-use self::deck::{Deck, Draw, Steps, place};
+use self::deck::{Deck, Draw, Go, Steps, place};
 use self::growth::LINE;
 use self::layouts::{Bar, drawn_height};
 use self::screen::Screen;
@@ -59,6 +59,7 @@ pub struct MediaBar {
     id: ElementId,
     title: SharedString,
     subtitle: Option<SharedString>,
+    links: (Option<Go>, Option<Go>),
     artist: Option<SharedString>,
     album: Option<SharedString>,
     year: Option<SharedString>,
@@ -93,6 +94,7 @@ pub struct MediaBar {
     expandable: bool,
     fullscreen: Option<bool>,
     lyrics: Option<Draw>,
+    lyrics_name: Option<SharedString>,
     lyrics_shown: Option<bool>,
     actions: Option<Draw>,
     change: Option<Heard>,
@@ -113,6 +115,7 @@ impl MediaBar {
             id: id.into(),
             title: title.into(),
             subtitle: None,
+            links: (None, None),
             artist: None,
             album: None,
             year: None,
@@ -147,6 +150,7 @@ impl MediaBar {
             expandable: true,
             fullscreen: None,
             lyrics: None,
+            lyrics_name: None,
             lyrics_shown: None,
             actions: None,
             change: None,
@@ -156,6 +160,18 @@ impl MediaBar {
     /// The line under the title where there is room for one; the artist and the album without it.
     pub fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
         self.subtitle = Some(subtitle.into());
+        self
+    }
+
+    /// The title is a link, such as to the page of what plays.
+    pub fn on_title(mut self, go: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.links.0 = Some(Rc::new(go));
+        self
+    }
+
+    /// The subtitle is a link, such as to the show an episode is of.
+    pub fn on_subtitle(mut self, go: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.links.1 = Some(Rc::new(go));
         self
     }
 
@@ -361,6 +377,12 @@ impl MediaBar {
         self
     }
 
+    /// What the button that shows them is called, such as Transcript.
+    pub fn lyrics_name(mut self, name: impl Into<SharedString>) -> Self {
+        self.lyrics_name = Some(name.into());
+        self
+    }
+
     /// Whether the lyrics show, held by the app.
     pub fn lyrics_shown(mut self, shown: bool) -> Self {
         self.lyrics_shown = Some(shown);
@@ -469,6 +491,7 @@ impl RenderOnce for MediaBar {
                 ring: self.ring,
                 looks: self.looks,
                 lyrics: self.lyrics,
+                lyrics_name: self.lyrics_name.unwrap_or_else(|| word(cx, "mediaBar.lyrics")),
                 worded: sung,
                 word: Rc::new(move |on, window, cx| word_it(MediaChange::Lyrics(on), window, cx)),
                 actions: self.actions,
@@ -549,6 +572,7 @@ impl MediaBar {
             id: (self.id.clone(), "bar").into(),
             title: self.title.clone(),
             subtitle: self.subtitle.clone(),
+            links: self.links.clone(),
             artist: self.artist.clone(),
             album: self.album.clone(),
             year: self.year.clone(),

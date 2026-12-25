@@ -1,7 +1,7 @@
 use gpui::{AnyView, App, Context, Render, SharedString, Window, prelude::*, px};
 use sokkel_gpui::{
     Cell, Chip, Column, Columns, ControlField, Fielded as _, MetaLine, Section, Segment, Segmented, Sort, Table,
-    TableLayout,
+    TableLayout, col,
 };
 
 use crate::{Story, page, shelf, still};
@@ -14,10 +14,12 @@ fn parts(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         .item("19s")
         .item_if(None::<&str>)
         .item("by schedule");
-    let words = MetaLine::new()
-        .item("Daily at 02:00 UTC")
-        .item("Owned by ada")
-        .item("5 runs");
+    let words = || {
+        MetaLine::new()
+            .item("Daily at 02:00 UTC")
+            .item("Owned by ada")
+            .item("5 runs")
+    };
     let project = |id: &'static str| {
         Segmented::new(
             id,
@@ -29,6 +31,7 @@ fn parts(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     };
     let columns = Columns::new(2)
         .from(px(400.0))
+        .align_start()
         .child(
             Section::new("one", "nightly-export")
                 .mono()
@@ -39,7 +42,7 @@ fn parts(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         ));
     page()
         .child(shelf("Meta line", window, cx).child(facts))
-        .child(shelf("Words", window, cx).child(words))
+        .child(shelf("Words", window, cx).child(col().gap(px(8.0)).child(words()).child(words().sm())))
         .child(columns)
 }
 

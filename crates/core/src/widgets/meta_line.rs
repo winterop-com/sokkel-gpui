@@ -8,6 +8,7 @@ use crate::{TextExt as _, TextRole, row, tokens};
 #[derive(IntoElement, Default)]
 pub struct MetaLine {
     items: Vec<AnyElement>,
+    large: bool,
 }
 
 impl MetaLine {
@@ -18,6 +19,12 @@ impl MetaLine {
     /// The next fact: words, or an element such as a [`crate::Chip`].
     pub fn item(mut self, item: impl IntoElement) -> Self {
         self.items.push(item.into_any_element());
+        self
+    }
+
+    /// At the size of the page's text, as under its title.
+    pub fn sm(mut self) -> Self {
+        self.large = true;
         self
     }
 
@@ -38,7 +45,7 @@ impl RenderOnce for MetaLine {
             .flex_wrap()
             .min_w_0()
             .gap(px(4.0))
-            .text_role(&t, TextRole::Help)
+            .text_role(&t, if self.large { TextRole::Sm } else { TextRole::Help })
             .text_color(t.color("muted-foreground"))
             // the dot goes with the fact before it, so no line begins with one
             .children(self.items.into_iter().enumerate().map(|(at, item)| {

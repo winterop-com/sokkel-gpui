@@ -12,8 +12,8 @@ use image::{Frame, RgbaImage};
 use sokkel_gpui::{MenuItem, ToolbarItem};
 use sokkel_gpui_media::{
     Camera as Feed, CameraControl, CameraMove, CameraState, CameraWall, ClipChange, ClipTimeline, ClipTrackKind,
-    MediaActions, MediaRating, MediaSlider, TimelineClip, TimelineTrack, Transcript, TranscriptLine, UpNext,
-    VideoChange, VideoPicture, VideoPlayer,
+    MediaActions, MediaBar, MediaChange, MediaRating, MediaSlider, TimelineClip, TimelineTrack, Transcript,
+    TranscriptLine, UpNext, VideoChange, VideoPicture, VideoPlayer,
 };
 use sokkel_gpui_testkit::{Held, Stage, Test, run, stage};
 
@@ -39,6 +39,7 @@ const TESTS: &[Test] = &[
     ("a_rating_pressed_again_is_taken_back", a_rating_is_taken_back),
     ("actions_fold_into_more_and_back", actions_fold_into_more),
     ("a_transcript_line_seeks_to_its_start", a_transcript_line_seeks),
+    ("a_players_words_lead_to_what_plays", a_players_words_lead_on),
     ("a_video_is_played_by_presses_and_keys", a_video_is_played),
     ("a_videos_controls_rest_while_it_plays", a_videos_controls_rest),
 ];
@@ -293,6 +294,38 @@ fn a_transcript_line_seeks() {
     });
     stage.click("Play from 0:06: The tide is out.");
     assert_eq!(stage.update(|_, cx| view.read(cx).state), Some(6.5));
+}
+
+fn a_players_words_lead_on() {
+    let (mut stage, view) = stage((false, Vec::<&str>::new()), |state, _, cx| {
+        let go = |to: &'static str| {
+            let view = cx.weak_entity();
+            move |_: &mut gpui::Window, cx: &mut gpui::App| {
+                view.update(cx, |held, _| held.state.1.push(to)).unwrap();
+            }
+        };
+        let lines = [TranscriptLine::new(0.0, "Low water is at seven.")];
+        let bar = MediaBar::new("player", "Two harbors")
+            .on_title(go("episode"))
+            .subtitle("Low Tide Hours")
+            .on_subtitle(go("show"))
+            .lyrics(move |_, _| Transcript::new("lines", lines.clone()).on_seek(|_, _, _| {}))
+            .lyrics_name("Transcript")
+            .fullscreen(state.0)
+            .on_change(cx.listener(|held, change: &MediaChange, _, cx| {
+                if let MediaChange::Fullscreen(open) = change {
+                    held.state.0 = *open;
+                    cx.notify();
+                }
+            }));
+        div().size_full().child(bar)
+    });
+    stage.click("Two harbors");
+    stage.click("Low Tide Hours");
+    assert_eq!(stage.update(|_, cx| view.read(cx).state.1.clone()), ["episode", "show"]);
+    stand(&mut stage, &view, |state| state.0 = true);
+    stage.click("Transcript");
+    assert!(stage.has("Play from 0:00: Low water is at seven."));
 }
 
 /// A player that does as it is asked, and what it was asked.

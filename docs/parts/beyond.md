@@ -81,6 +81,8 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `FileField` | `FileField` | Small, unless told to be a `zone`; it takes no photo. The app holds the files: `on_add` tells of those within the limits. |
 | `FileList`, `order_files` | `FileList`, `sortFiles` | A list only, without the grid of icons. A row of more than a file is a type of the app's that is `Filed`. |
 | `ImageAnnotations` | `ImageAnnotations` | |
+| `LoadingBar` | `LoadingBar` | |
+| `Waveform` | the primitive `waveform` | In `sokkel-gpui-media`. It is a picture only, without a bar's press, and `active` does nothing on the web either. |
 | `DownloadButton` | `DownloadButton` | |
 | `Callout` | `Callout` | |
 | `ChannelList` | `ChannelList` | `Shell::channels` stands it beside the rail, and with it in the drawer of a phone. |

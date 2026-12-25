@@ -41,6 +41,21 @@ impl Hand {
         let units: f64 = glyphs(face, text).map(|(_, wide)| wide).sum();
         units * size / f64::from(face.units_per_em())
     }
+
+    /// `text` in lines no wider than `width`, a longer word on one of its own.
+    pub fn wrap(self, text: &str, size: f64, width: f64) -> Vec<String> {
+        let mut lines: Vec<String> = Vec::new();
+        for word in text.split(' ') {
+            match lines.last_mut() {
+                Some(line) if self.width(&format!("{line} {word}"), size) <= width => {
+                    line.push(' ');
+                    line.push_str(word);
+                }
+                _ => lines.push(word.to_owned()),
+            }
+        }
+        lines
+    }
 }
 
 fn glyphs<'a>(face: &'a Face<'static>, text: &'a str) -> impl Iterator<Item = (GlyphId, f64)> + 'a {
@@ -186,6 +201,14 @@ impl Canvas {
             w: width.into(),
             h: height.into(),
         }
+    }
+
+    /// Goes on over a picture painted before.
+    pub fn over(image: RgbaImage) -> Self {
+        let (width, height) = image.dimensions();
+        let mut canvas = Self::new(width, height);
+        canvas.map.data_mut().copy_from_slice(&image);
+        canvas
     }
 
     pub fn rect(&mut self, x: f64, y: f64, w: f64, h: f64, fill: impl Into<Fill>) {
@@ -343,5 +366,23 @@ mod tests {
     fn text_is_as_wide_as_its_letters() {
         assert_eq!(Hand::Mono.width("0:40", 10.0), 4.0 * Hand::Mono.width("0", 10.0));
         assert!(Hand::Sans.width("Tidevann", 20.0) > Hand::Sans.width("Tide", 20.0));
+        let room = Hand::Sans.width("High water", 20.0);
+        assert_eq!(
+            Hand::Sans.wrap("High water at 06:40", 20.0, room),
+            ["High water", "at 06:40"]
+        );
+        assert_eq!(Hand::Sans.wrap("Breakwater", 20.0, 1.0), ["Breakwater"]);
+    }
+
+    #[test]
+    fn a_picture_is_painted_on() {
+        let mut first = Canvas::new(4, 2);
+        first.rect(0.0, 0.0, 2.0, 2.0, color(1.0, 0.0, 0.0, 1.0));
+        let mut then = Canvas::over(first.image());
+        then.rect(3.0, 0.0, 1.0, 2.0, white(1.0));
+        let image = then.image();
+        assert_eq!(image.get_pixel(0, 0).0, [255, 0, 0, 255]);
+        assert_eq!(image.get_pixel(2, 1).0, [0, 0, 0, 255]);
+        assert_eq!(image.get_pixel(3, 1).0, [255; 4]);
     }
 }

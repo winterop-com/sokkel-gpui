@@ -119,7 +119,7 @@ fn title(c: &mut Canvas, spec: &SceneSpec, alpha: f64) {
     let (w, h) = (c.w, c.h);
     c.rect(0.0, h * 0.34, w, h * 0.32, color(0.0, 0.0, 0.0, 0.45 * alpha));
     let size = (h * 0.06).round();
-    let mut lines = wrap(&spec.title, size, w * 0.84);
+    let mut lines = Hand::Sans.wrap(&spec.title, size, w * 0.84);
     lines.truncate(2);
     for (nth, line) in lines.iter().enumerate() {
         let at = (w * 0.08, h * 0.45 + nth as f64 * h * 0.08);
@@ -133,21 +133,6 @@ fn title(c: &mut Canvas, spec: &SceneSpec, alpha: f64) {
         (h * 0.035).round(),
         white(0.8 * alpha),
     );
-}
-
-/// `text` in lines no wider than `width`, a longer word on one of its own.
-fn wrap(text: &str, size: f64, width: f64) -> Vec<String> {
-    let mut lines: Vec<String> = Vec::new();
-    for word in text.split(' ') {
-        match lines.last_mut() {
-            Some(line) if Hand::Sans.width(&format!("{line} {word}"), size) <= width => {
-                line.push(' ');
-                line.push_str(word);
-            }
-            _ => lines.push(word.to_owned()),
-        }
-    }
-    lines
 }
 
 fn sky(c: &mut Canvas, top: Color, foot: Color, until: f64) {
@@ -623,10 +608,10 @@ mod tests {
 
     #[test]
     fn a_title_wraps_at_its_words() {
-        let lines = wrap("The tide goes out and the boats lie down", 20.0, 150.0);
+        let lines = Hand::Sans.wrap("The tide goes out and the boats lie down", 20.0, 150.0);
         assert!(lines.len() > 1);
         assert_eq!(lines.join(" "), "The tide goes out and the boats lie down");
         assert!(lines.iter().all(|line| Hand::Sans.width(line, 20.0) <= 150.0));
-        assert_eq!(wrap("Nightly-export-of-everything", 20.0, 10.0).len(), 1);
+        assert_eq!(Hand::Sans.wrap("Nightly-export-of-everything", 20.0, 10.0).len(), 1);
     }
 }

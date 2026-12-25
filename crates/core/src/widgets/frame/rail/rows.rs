@@ -736,7 +736,8 @@ impl Rows {
             .flex_none()
             .items_center()
             .justify_center()
-            .mx_auto()
+            // in its place from the first frame, however wide the rail still is
+            .ml(px(2.0))
             .w(px(36.0))
             .h(t.density("row"))
             .rounded(radius)

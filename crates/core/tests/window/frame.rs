@@ -2,11 +2,11 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 
 use gpui::{App, ClickEvent, Context, Render, SharedString, Task, Window, div, prelude::*, px};
 use sokkel_gpui::{
-    Banner, BannerTone, Button, CommandPalette, DialogClose, InputState, Kiosk, KioskScale, Moved, Notice,
-    NotificationInbox, PageState, PaletteCommand, PaletteGroup, PaletteSearch, PaneTab, PaneTabs, Rail, RailBody,
-    RailEntry, RailGroup, RefreshControl, SearchField, SearchGroup, SearchHit, SearchResult, Setting, SettingsDialog,
-    SettingsGroup, SettingsSection, Shell, Shortcut, SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col,
-    desktop, icons, listen, reveal, scroll_area, scroll_state, tour_target,
+    Appearance, Banner, BannerTone, Button, CommandPalette, DialogClose, InputState, Kiosk, KioskScale, Motion, Moved,
+    Notice, NotificationInbox, PageState, PaletteCommand, PaletteGroup, PaletteSearch, PaneTab, PaneTabs, Rail,
+    RailBody, RailEntry, RailGroup, RefreshControl, SearchField, SearchGroup, SearchHit, SearchResult, Setting,
+    SettingsDialog, SettingsGroup, SettingsSection, Shell, Shortcut, SidePanel, SubNav, SubNavFrom, Toast, Tour,
+    TourStep, col, desktop, icons, listen, reveal, scroll_area, scroll_state, set_appearance, tour_target,
 };
 
 use crate::{
@@ -45,6 +45,7 @@ pub const TESTS: &[Test] = &[
     ("a kiosk sized to the room grows with the window", kiosk_room),
     ("a key bound alone, beside a button's own", bound_keys),
     ("a key held down", a_held_key),
+    ("the rail folds with what it holds in place", rail_folds),
 ];
 
 fn told_as_it_happens() {
@@ -780,4 +781,56 @@ fn a_held_key() {
         play.stage
             .update(|window, cx| window.focused(cx).is_some_and(|own| own.tab_stop))
     );
+}
+
+/// Folding and unfolding, in a browser's frame and under a window's buttons, each entry's icon and
+/// the mark stay where they are in every frame, and so does the control beside the buttons.
+fn rail_folds() {
+    for bare in [false, true] {
+        let mut play = Play::new((900.0, 400.0), (false, bare), |held: &(bool, bool), _, cx| {
+            let fold = put(cx, |held: &mut (bool, bool), to: &bool| held.0 = *to);
+            let places = RailGroup::new("watch", [RailEntry::new("map", "Map").icon(icons::MAP_PIN)]).title("Watch");
+            let rail = Rail::new("rail", "Tidevann", [places])
+                .mark("T")
+                .on_home(|_, _, _| {})
+                .collapsed(held.0)
+                .on_collapsed_change(fold);
+            desktop::buttons(held.1, Shell::new("shell").rail(rail)).into_any_element()
+        });
+        let motion = Appearance {
+            motion: Motion::On,
+            ..Appearance::default()
+        };
+        play.stage.update(|_, cx| set_appearance(motion, cx));
+        let entry = play.stage.find("Map").origin;
+        let square = |play: &mut Play<(bool, bool)>, name: &str| {
+            let names = play.stage.names();
+            let found = names.iter().find(|(n, at)| n == name && at.size.width == px(32.0));
+            found.unwrap_or_else(|| panic!("no control named {name}")).1
+        };
+        let control = square(&mut play, "Collapse the navigation");
+        play.stage.press_at(control.center(), 1);
+        for _ in 0..12 {
+            assert_eq!(play.stage.find("Map").origin, entry);
+            play.stage.advance(Duration::from_millis(20));
+        }
+        assert_eq!(play.stage.find("Map").size.width, px(36.0));
+        let back = square(&mut play, "Expand the navigation");
+        if bare {
+            assert_eq!(back, control);
+        }
+        play.stage.press_at(back.center(), 1);
+        for _ in 0..12 {
+            assert_eq!(play.stage.find("Map").origin, entry);
+            play.stage.advance(Duration::from_millis(20));
+        }
+        if bare {
+            // the first stop, and the same one after each press
+            play.stage.update(|window, cx| window.blur(cx));
+            play.stage.keys("tab enter");
+            assert!(play.held().0);
+            play.stage.keys("enter");
+            assert!(!play.held().0);
+        }
+    }
 }

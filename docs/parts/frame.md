@@ -45,7 +45,8 @@ leave the shortcut to one, as on the web. A shortcut is done once however long i
 gpui leaves the focus on a thing that is drawn no more, and the keys then reach nothing. Inside a `Shell` such a focus
 goes to the start of the page; a part whose own things go away (tabs, tags, rows) calls `parts::keep_focus`.
 
-In a window without a title bar ([desktop.md](../desktop.md)) the rail's head and the top bar make room for the window's buttons, move the window, and zoom it on a double click.
+In a window without a title bar ([desktop.md](../desktop.md)) the rail's head and the top bar make room for the window's buttons, move the window, and zoom it on a double click. The control that folds the rail stands
+right after those buttons in both states, drawn by the shell, and the mark leads home in both.
 
 ## Saying things as they happen
 

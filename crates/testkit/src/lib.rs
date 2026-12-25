@@ -107,20 +107,27 @@ impl Stage {
         self.settle();
     }
 
-    /// Runs what is waiting and draws until nothing changes.
+    /// Runs what is waiting and draws until nothing changes, in the first window where this one closes.
     pub fn settle(&mut self) {
-        for _ in 0..3 {
+        let mut drawn = 0;
+        loop {
             self.cx.run_until_parked();
             let windows = self.cx.update(|cx| cx.windows());
-            if !windows.contains(&self.window) {
-                self.window = windows[0];
+            let Some(first) = windows.first() else { break };
+            let closed = !windows.contains(&self.window);
+            if closed {
+                self.window = *first;
+            }
+            // closed by the last drawing, what it named is gone and the first window's is not known yet
+            if drawn >= 3 && !closed {
+                break;
             }
             self.cx.update(|cx| cx.set_global(Probe::default()));
             self.cx
                 .update_window(self.window, |_, window, cx| window.draw(cx).clear(cx))
                 .expect("the window is open");
+            drawn += 1;
         }
-        self.cx.run_until_parked();
     }
 
     /// Lets time pass, as a tooltip's delay needs.

@@ -784,7 +784,7 @@ fn a_held_key() {
 }
 
 /// Folding and unfolding, in a browser's frame and under a window's buttons, each entry's icon and
-/// the mark stay where they are in every frame, and so does the control beside the buttons.
+/// the mark stay where they are in every frame. Under the buttons the mark is what folds it.
 fn rail_folds() {
     for bare in [false, true] {
         let mut play = Play::new((900.0, 400.0), (false, bare), |held: &(bool, bool), _, cx| {
@@ -818,6 +818,7 @@ fn rail_folds() {
         let back = square(&mut play, "Expand the navigation");
         if bare {
             assert_eq!(back, control);
+            assert_eq!(control.center().x, play.stage.find("Map").center().x);
         }
         play.stage.press_at(back.center(), 1);
         for _ in 0..12 {

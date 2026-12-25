@@ -14,8 +14,8 @@ use gpui::{
 
 use super::{GroupLabel, ResizeEdge, drags_window, held_size, pressable};
 use crate::{
-    DragData, Icon, MenuItem, Moved, PaintExt, Side, TextExt, TextRole, Tokens, col, focus_outline, icons, ring, row,
-    scroll_area, tokens, tracked,
+    DragData, Icon, MenuItem, Moved, PaintExt, Side, TextExt, TextRole, Tokens, Tooltip, col, focus_outline, icons,
+    ring, row, scroll_area, tokens, tracked,
     widgets::{button::Click, dialog::Act, values::Change},
     word,
 };
@@ -344,8 +344,6 @@ pub struct Rail {
     pub(super) docked: bool,
     /// The window's own buttons stand over the head.
     pub(super) lights: bool,
-    /// The shell draws the control that folds it, beside the window's buttons.
-    pub(super) fixed: bool,
 }
 
 impl Rail {
@@ -385,7 +383,6 @@ impl Rail {
             drawer: None,
             docked: false,
             lights: false,
-            fixed: false,
         }
     }
 
@@ -604,7 +601,24 @@ impl Rail {
             window,
             cx,
         );
-        ICONS + (self.held(window, cx).0 - ICONS) * share
+        let folded = self.folded();
+        folded + (self.held(window, cx).0 - folded) * share
+    }
+
+    /// It folds under the window's buttons: its mark is what folds it there, and what it holds stands
+    /// centered under them in both states.
+    fn under_buttons(&self) -> bool {
+        let folds = self.collapse.is_some() || self.narrowed;
+        self.lights && folds && self.strip.is_none() && self.drawer.is_none()
+    }
+
+    /// How wide it is folded: its icons, or the window's buttons over them.
+    fn folded(&self) -> Pixels {
+        if self.under_buttons() {
+            ICONS + UNDER * 2.0
+        } else {
+            ICONS
+        }
     }
 
     /// Its size unfolded, and what sets it.
@@ -636,8 +650,9 @@ impl Rail {
         let narrow = self.narrow(&state, cx);
         let t = tokens(window, cx);
         let paint = t.paint("rail.base.docked.footCell");
-        let narrow = narrow && width <= ICONS;
-        let inside = if narrow { ICONS } else { self.held(window, cx).0 } - px(1.0);
+        let narrow = narrow && width <= self.folded();
+        let start = if self.under_buttons() { UNDER } else { px(0.0) };
+        let inside = if narrow { ICONS } else { self.held(window, cx).0 - start } - px(1.0);
         let foot = (self.foot.take()?)(if narrow { RailFoot::Icon } else { RailFoot::Full }, window, cx);
         Some(
             div()
@@ -652,7 +667,7 @@ impl Rail {
                 .paint(paint)
                 .border_color(t.color("border-strong"))
                 .text_role(&t, TextRole::Body)
-                .child(div().flex().flex_none().items_stretch().w(inside).child(foot))
+                .child(div().flex().flex_none().items_stretch().ml(start).w(inside).child(foot))
                 .into_any_element(),
         )
     }
@@ -660,6 +675,9 @@ impl Rail {
 
 /// A collapsed rail's width: its icons' column and its edge.
 pub(super) const ICONS: Pixels = px(57.0);
+
+/// How far in it holds things under the window's buttons, so its icons stand centered under them.
+const UNDER: Pixels = px(12.0);
 
 impl RenderOnce for Rail {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -689,9 +707,10 @@ impl Rail {
         if self.strip.is_some() {
             return self.draw_strip(rows, width, window, cx).into_any_element();
         }
-        let narrow = self.narrow(&state, cx) && width <= ICONS;
+        let narrow = self.narrow(&state, cx) && width <= self.folded();
+        let start = if self.under_buttons() { UNDER } else { px(0.0) };
         // its edge moves over what it holds, which stands still at the width it settles at
-        let inside = if narrow { ICONS } else { size } - px(if self.drawer.is_none() { 1.0 } else { 0.0 });
+        let inside = if narrow { self.folded() } else { size } - px(if self.drawer.is_none() { 1.0 } else { 0.0 });
         let folding = !narrow && width != size;
         // the body, or the places' icons or rows, or the places over the body
         let body = self.body.take().filter(|_| !narrow);
@@ -707,7 +726,16 @@ impl Rail {
                 .h(t.length("spacing-shell-foot"))
                 .border_t_1()
                 .border_color(t.color("border-strong"))
-                .child(foot)
+                .child(
+                    div()
+                        .flex()
+                        .flex_1()
+                        .min_w_0()
+                        .items_stretch()
+                        .mx(if narrow { start } else { px(0.0) })
+                        .ml(start)
+                        .child(foot),
+                )
         });
         let collapsible = self.collapse.is_some() || self.narrowed;
         let changes = self.resizable && (self.size.is_none() || self.sized.is_some());
@@ -762,7 +790,7 @@ impl Rail {
             .when(self.drawer.is_none(), |r| r.border_r_1())
             .paint(frame)
             .when(
-                self.lights && self.drawer.is_none() && width < beside_buttons(&t),
+                self.lights && self.drawer.is_none() && width < t.length("spacing-traffic-lights"),
                 |r| r.border_color(transparent_black()).child(edge_under_buttons(&t)),
             )
             .text_role(&t, TextRole::Body)
@@ -772,48 +800,18 @@ impl Rail {
                         .h_full()
                         .w(inside)
                         .child(head)
-                        .children(places)
+                        .children(places.map(|places| {
+                            // as wide folded as without the buttons, so centered under them
+                            let places = div().flex().flex_col().min_h_0().ml(start).child(places);
+                            let places = places.when(narrow, |p| p.mr(start));
+                            if above { places.flex_none() } else { places.flex_1() }
+                        }))
                         .children(body)
                         .children(foot),
                 ),
             )
             .children(edge)
             .into_any_element()
-    }
-
-    /// The control that folds it, for the shell to draw beside the window's buttons, where it stays
-    /// as the rail folds. The mark is then the link home in both states.
-    pub(super) fn take_control(&mut self, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
-        let folds = (self.collapse.is_some() || self.narrowed) && self.strip.is_none() && !self.by_mark;
-        if !self.lights || !folds {
-            return None;
-        }
-        self.fixed = true;
-        let t = tokens(window, cx);
-        let state = self.state(window, cx);
-        let narrow = self.narrow(&state, cx);
-        let act = self.collapse_to(&state, !narrow);
-        let (icon, name) = if narrow {
-            (icons::PANEL_LEFT_OPEN, "rail.expand")
-        } else {
-            (icons::PANEL_LEFT_CLOSE, "rail.collapse")
-        };
-        let radius = t.length("radius-md");
-        let (face, focus) = pressable((self.id.clone(), "fold"), word(cx, name), window, cx);
-        Some(
-            face.flex()
-                .items_center()
-                .justify_center()
-                .occlude()
-                .size(px(32.0))
-                .rounded(radius)
-                .paint(t.paint("rail.base.rest.collapse"))
-                .hover(|b| b.paint(t.paint("rail.base.hover.collapse")))
-                .child(icon.size(px(16.0)))
-                .when(focus.visible, |b| b.child(ring(focus_outline(&t), radius, px(0.0))))
-                .on_click(move |_, window, cx| act(window, cx))
-                .into_any_element(),
-        )
     }
 
     fn collapse_to(&self, state: &Entity<RailState>, narrow: bool) -> Act {
@@ -849,7 +847,8 @@ impl Rail {
     ) -> AnyElement {
         let paint = |state: &str, piece: &str| t.paint(&format!("rail.base.{state}.{piece}"));
         let collapsible = self.collapse.is_some() || self.narrowed;
-        let by_mark = self.by_mark && self.drawer.is_none() && collapsible && self.mark.is_some();
+        let under = self.under_buttons();
+        let by_mark = under || (self.by_mark && self.drawer.is_none() && collapsible && self.mark.is_some());
         let tile = |mark: Option<AnyElement>| {
             row()
                 .flex_none()
@@ -863,14 +862,16 @@ impl Rail {
         let radius = t.length("radius-md");
         let toggle = |mark: Option<AnyElement>, open: bool, act: Act, window: &mut Window, cx: &mut App| {
             let name = word(cx, if open { "rail.expand" } else { "rail.collapse" });
-            let (face, focus) = pressable("mark", name, window, cx);
+            let (face, focus) = pressable("mark", name.clone(), window, cx);
             let icon = if open {
                 icons::PANEL_LEFT_OPEN
             } else {
                 icons::PANEL_LEFT_CLOSE
             };
             let bare = mark.is_none();
-            face.group("mark")
+            let visible = focus.visible;
+            let face = face
+                .group("mark")
                 .flex_none()
                 .rounded(radius)
                 .child(
@@ -890,7 +891,8 @@ impl Rail {
                         .child(icon.size(px(16.0))),
                 )
                 .when(focus.visible, |f| f.child(ring(focus_outline(t), radius, px(0.0))))
-                .on_click(move |_, window, cx| act(window, cx))
+                .on_click(move |_, window, cx| act(window, cx));
+            Tooltip::new(name).beside().on("mark", visible, face, window, cx)
         };
         let head = row()
             .flex_none()
@@ -898,33 +900,36 @@ impl Rail {
             .px(px(12.0))
             .gap(px(8.0));
         let lit = self.lights;
+        let start = if under { UNDER } else { px(0.0) };
         let head = if lit { drags_window(head, window, cx) } else { head };
-        if narrow && !self.fixed {
+        if narrow {
             let expand = toggle(self.mark.take(), true, self.collapse_to(state, false), window, cx);
             return if lit {
                 col()
                     .child(head)
-                    .child(row().flex_none().px(px(12.0)).py(px(4.0)).child(expand))
+                    .child(row().flex_none().h(px(40.0)).px(px(12.0) + start).child(expand))
                     .into_any_element()
             } else {
                 head.child(expand).into_any_element()
             };
         }
-        let title = (!narrow).then(|| self.title(t));
+        // while it still folds, a press turns it back
+        let going = self.narrow(state, cx);
+        let title = self.title(t);
         let mark = self.mark.take();
         let (toggles, mark) = if by_mark { (mark, None) } else { (None, mark) };
-        let toggles = toggles.map(|mark| toggle(Some(mark), false, self.collapse_to(state, true), window, cx));
+        let toggles = by_mark.then(|| toggle(toggles, going, self.collapse_to(state, !going), window, cx));
         let face = row()
             .min_w_0()
             .gap(px(8.0))
             .children(mark.map(|mark| tile(Some(mark))))
-            .children(title);
+            .child(title);
         let brand = match self.home.clone() {
             Some(home) => {
                 let (link, focus) = pressable("home", self.name.clone(), window, cx);
                 link.role(Role::Link)
                     .min_w_0()
-                    .when(!narrow, |l| l.pr(px(6.0)))
+                    .pr(px(6.0))
                     .rounded(radius)
                     .child(face)
                     .on_click(move |event, window, cx| home(event, window, cx))
@@ -935,7 +940,7 @@ impl Rail {
         };
         let end = match self.drawer.clone() {
             Some(close) => Some((icons::X, "shell.close", close)),
-            None => (collapsible && !by_mark && !self.fixed)
+            None => (collapsible && !by_mark)
                 .then(|| (icons::PANEL_LEFT_CLOSE, "rail.collapse", self.collapse_to(state, true))),
         };
         let end = end.map(|(icon, name, act)| {
@@ -958,7 +963,14 @@ impl Rail {
         if lit {
             col()
                 .child(head.children(end))
-                .child(row().flex_none().h(px(40.0)).px(px(12.0)).child(brand))
+                .child(
+                    row()
+                        .flex_none()
+                        .h(px(40.0))
+                        .pl(px(12.0) + start)
+                        .pr(px(12.0))
+                        .child(brand),
+                )
                 .into_any_element()
         } else {
             head.child(brand).children(end).into_any_element()
@@ -1009,11 +1021,6 @@ impl Rail {
             )
             .into_any_element()
     }
-}
-
-/// Where the window's buttons and the control beside them end, and the top bar may start.
-pub(super) fn beside_buttons(t: &Tokens) -> Pixels {
-    t.length("spacing-traffic-lights") + px(32.0 + 8.0)
 }
 
 /// A rail's edge from its head down: the window's buttons are wider than a narrow rail and stand

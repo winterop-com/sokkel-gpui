@@ -692,7 +692,6 @@ impl Shell {
         // the room the window's buttons take past a rail narrower than they are
         let mut beside = t.length("spacing-traffic-lights");
         let mut list_cell = None;
-        let mut fold = None;
         let rail_cell = if hidden {
             // what it keeps is there when it stands again
             if let Some(rail) = &rail {
@@ -704,20 +703,6 @@ impl Shell {
                 rail.narrowed = mode == RailMode::Collapsed || crowded;
                 rail.docked = self.foot.is_some();
                 rail.lights = self.lights;
-                fold = rail.take_control(window, cx).map(|control| {
-                    // beside the window's buttons, over the rail's head and then the top bar's start
-                    let at = beside;
-                    beside = super::rail::beside_buttons(t);
-                    // drawn over both, and reached first, as the start of the window it is
-                    div()
-                        .absolute()
-                        .tab_group()
-                        .tab_index(-1)
-                        .tab_stop(false)
-                        .left(at)
-                        .top((t.length("spacing-shell-top") - px(32.0)) / 2.0)
-                        .child(control)
-                });
                 let width = rail.width(window, cx);
                 beside -= width;
                 list_cell = channels.take().map(|mut list| {
@@ -954,7 +939,6 @@ impl Shell {
             .children(strip)
             .children(place_tabs)
             .children(corner)
-            .children(fold)
             .children(drawer)
             .children(sheet)
             .children(dialog)

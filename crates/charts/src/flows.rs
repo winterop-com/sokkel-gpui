@@ -2,13 +2,15 @@
 //! `calendar` and `parallel` kinds draw them with ECharts, each read from the rows of a
 //! [`ChartSpec`] and drawn with the painter in the chart tokens.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 
 use gpui::{Hsla, transparent_black};
 use sokkel_gpui::{Day, Tokens};
 
 use crate::axis::Scale;
-use crate::data::{PivotSpec, Row, distinct, label_of, number_of, pivot};
+use crate::data::{Aggregate, PivotSpec, Row, distinct, label_of, number_of, pivot};
+use crate::kept::{Shelf, kept};
 use crate::look::{along, axis_font, mix_oklab, small_font, token_color};
 use crate::pen::{Anchor, Pos2, Rect, Stroke, pos2, vec2};
 use crate::round::{angle_of, draw_band, polar};
@@ -28,7 +30,7 @@ fn weight_of(row: &Row, y: Option<&str>) -> f64 {
 /// A nesting or flowing kind's top labels in the legend's order: `order` first, then as the rows
 /// give them, as the web's `topOf`.
 pub(crate) fn top_of(spec: &ChartSpec, field: &str) -> Vec<String> {
-    distinct(&spec.rows, field, spec.order.as_deref())
+    spec.distinct(field, spec.order.as_deref())
         .into_iter()
         .filter(|name| !name.is_empty())
         .collect()
@@ -672,6 +674,19 @@ pub fn by_day(spec: &ChartSpec) -> Vec<(String, f64)> {
     let Some(x) = spec.x.as_deref() else {
         return Vec::new();
     };
+    let (y, how) = (spec.y.first(), &spec.aggregate);
+    let same = |by: &DaysBy| by.0 == x && by.1.as_ref() == y && by.2 == *how;
+    let read = || ((x.to_owned(), y.cloned(), how.clone()), days_of(spec, x));
+    kept(&DAYS, &spec.rows, same, read).as_ref().clone()
+}
+
+type DaysBy = (String, Option<String>, Vec<Aggregate>);
+
+thread_local! {
+    static DAYS: Shelf<DaysBy, Vec<(String, f64)>> = const { RefCell::new(Vec::new()) };
+}
+
+fn days_of(spec: &ChartSpec, x: &str) -> Vec<(String, f64)> {
     let dated: Vec<Row> = spec
         .rows
         .iter()
@@ -875,9 +890,9 @@ pub(crate) fn parallel_chart(s: &Sheet, spec: &ChartSpec) {
                 return Vec::new();
             }
             match &spec.order {
-                Some(order) => distinct(&spec.rows, field, Some(order)),
+                Some(order) => spec.distinct(field, Some(order)),
                 None => {
-                    let mut all = distinct(&spec.rows, field, None);
+                    let mut all = spec.distinct(field, None);
                     all.sort();
                     all
                 }
@@ -897,7 +912,7 @@ pub(crate) fn parallel_chart(s: &Sheet, spec: &ChartSpec) {
         })
         .collect();
     let groups: Vec<String> = match &spec.series {
-        Some(field) => distinct(&spec.rows, field, spec.series_order.as_deref()),
+        Some(field) => spec.distinct(field, spec.series_order.as_deref()),
         None => vec![spec.wording().all.clone()],
     };
     let room = Rect::from_min_max(

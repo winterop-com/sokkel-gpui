@@ -14,6 +14,7 @@ use gpui::{
 use gpui_base::{TextSelectionHandle, TextSelectionRegistration, TextSelectionRun};
 
 use super::formula::Formula;
+use super::page_text;
 use crate::{Icon, Outline, TextSpec, Tokens, Tooltip, focus, focus_outline, one_line, probe, ring, tokens};
 
 /// A space no line breaks at, which holds the room beside a chip's words.
@@ -77,7 +78,7 @@ pub(crate) struct RichLink {
     /// Underlined in this ink while the pointer is on it.
     pub hover_line: Option<Hsla>,
     /// Told where the words stand, for a link elsewhere to come back to.
-    pub placed: Option<Rc<dyn Fn(Bounds<Pixels>)>>,
+    pub placed: Option<Rc<dyn Fn(Bounds<Pixels>, &mut Window, &mut App)>>,
 }
 
 /// What is drawn over room held among the words, in a size of its own.
@@ -361,7 +362,7 @@ impl RichText {
                 if k == 0
                     && let Some(placed) = &link.placed
                 {
-                    placed(bounds);
+                    placed(bounds, window, cx);
                 }
                 let mut hit = div()
                     .id((self.id.clone(), format!("link-{n}-{k}")))
@@ -654,6 +655,7 @@ impl Element for RichText {
                     let copied = picked.clone();
                     handle.copy_with(move |_| copied.borrow().clone(), cx);
                     let refresh = handle.refresh_window_on_change(window, cx);
+                    page_text::remember_press(&handle, cx);
                     Selected {
                         handle,
                         picked,
@@ -667,6 +669,7 @@ impl Element for RichText {
             .with_rendered_element(&handle, window, cx)
             .in_paint_order();
         handle.register(registration, window, cx);
+        page_text::drawn(&handle, cx);
         let run = TextSelectionRun::new(self.text.clone(), layout.clone(), bounds);
         let selection = t
             .paint("code-editor.base.rest.selection")

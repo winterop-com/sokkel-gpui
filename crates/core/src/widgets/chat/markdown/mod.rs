@@ -4,21 +4,25 @@
 mod entities;
 mod html;
 mod inline;
+mod outline;
+mod page;
 mod parse;
 mod table;
 mod tree;
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, Bounds, ClickEvent, Div, ElementId, Hsla, Pixels, Role, ScrollHandle, SharedString, TextAlign,
-    Window, canvas, div, img, point, prelude::*, px,
+    AnyElement, App, Bounds, ClickEvent, Div, ElementId, Entity, Hsla, Pixels, Role, ScrollHandle, SharedString,
+    TextAlign, Window, canvas, div, img, point, prelude::*, px,
 };
 
 use self::inline::{Reading, Run, RunLink};
+use self::outline::{Goal, Outline, Piece, note_path, sentences};
+use self::page::Page;
 use self::parse::{Block, Callout, CalloutHead, ColumnAlign, Lines, ListItem, Source, UniqueIds};
 use self::table::Table;
 use super::code::CodeLanguage;
@@ -29,7 +33,7 @@ use crate::links::open_link;
 use crate::mentions::MentionPerson;
 use crate::{
     Icon, PaintExt, TextExt, TextRole, TextSpec, Tokens, Weight, col, focus, focus_outline, icons, probe, ring, row,
-    scroll_state, scrollbar_across, tokens, word,
+    scrollbar_across, tokens, word,
 };
 
 pub use self::parse::{frontmatter_properties, heading_id, markdown_section, split_frontmatter};
@@ -163,6 +167,8 @@ pub struct MarkdownView {
     link_marks: bool,
     ending: Option<(SharedString, Option<SharedString>)>,
     ink: &'static str,
+    /// What it keeps, where that is held by the page it is drawn in.
+    page: Option<Entity<Page>>,
 }
 
 impl MarkdownView {
@@ -196,6 +202,7 @@ impl MarkdownView {
             link_marks: false,
             ending: None,
             ink: "foreground",
+            page: None,
         }
     }
 
@@ -338,8 +345,10 @@ impl MarkdownView {
         self
     }
 
-    /// The scroll position of the area the view stands in: what `line`, `reveal` and a footnote's
-    /// links move.
+    /// The scroll position of the area the view stands in: what `line`, `reveal`, a link to a heading
+    /// and a footnote's links move. An area with the library's scrollbar tells it by itself to a long
+    /// text, which draws only what is in sight and keeps that in its place while the heights above
+    /// it settle; one of the app's own has to be given for that too.
     pub fn scrolls(mut self, handle: &ScrollHandle) -> Self {
         self.scroll = Some(handle.clone());
         self
@@ -423,6 +432,15 @@ struct Kept {
     read: Rc<Read>,
 }
 
+impl Kept {
+    fn same_tree(&self, other: &Option<Rc<serde_json::Value>>) -> bool {
+        match (&self.tree, other) {
+            (Some(one), Some(other)) => Rc::ptr_eq(one, other) || one == other,
+            (one, other) => one.is_none() && other.is_none(),
+        }
+    }
+}
+
 /// A text's blocks and what its sentences share.
 #[derive(Default)]
 struct Read {
@@ -435,6 +453,7 @@ struct Read {
     notes: HashMap<String, Vec<Block>>,
     /// The sentences drawn so far as they are read, before the app is asked about their links.
     runs: RefCell<HashMap<String, Rc<Vec<Run>>>>,
+    outline: Outline,
 }
 
 impl Read {
@@ -461,125 +480,114 @@ impl Read {
     }
 }
 
-/// Where the text was last opened, and what of it is folded.
-#[derive(Default)]
-struct Place {
-    line: Option<(usize, SharedString)>,
-    marked: usize,
-    revealed: Option<SharedString>,
-    /// By a callout's title and how many before it have the same.
-    folds: HashMap<(String, usize), bool>,
-}
-
-/// Where the headings, notes and their references stand, by name.
-type Spots = Rc<RefCell<HashMap<String, Bounds<Pixels>>>>;
-
 /// How long the block a `line` opens stays marked.
 const REACHED: Duration = Duration::from_secs(2);
 
 impl RenderOnce for MarkdownView {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);
-        let kept = window.use_keyed_state((self.id.clone(), "read"), cx, |_, _| Kept::default());
-        let place = window.use_keyed_state((self.id.clone(), "place"), cx, |_, _| Place::default());
-        let spots: Spots = window
-            .use_keyed_state((self.id.clone(), "spots"), cx, |_, _| Spots::default())
-            .read(cx)
-            .clone();
+        let page = self.page.clone();
+        let page =
+            page.unwrap_or_else(|| window.use_keyed_state((self.id.clone(), "page"), cx, |_, _| Page::default()));
+        let mut draw = self.begin(page, t.clone(), cx);
+        if let Some((role, ink)) = draw.md.inline {
+            let ink = t.color(ink);
+            return draw
+                .sentence(&flat(&draw.read.clone().blocks), t.role(role), ink, cx)
+                .role(Role::Label)
+                .into_any_element();
+        }
+        if draw.is_long() {
+            return draw.in_view(window, cx).into_any_element();
+        }
+        let measure = draw.md.measure.then(|| draw.measure(window)).flatten();
+        let mut out = col().min_w_0().w_full();
+        if draw.read.outline.rows.first() == Some(&Piece::Yaml) {
+            out = out.children(draw.row(0, measure, window, cx));
+        }
+        for at in 0..draw.read.blocks.len() {
+            out = out.children(draw.outermost(at, None, measure, window, cx));
+        }
+        for at in 0..draw.read.outline.notes.len() {
+            out = out.child(draw.note(at, window, cx));
+        }
+        out.into_any_element()
+    }
+}
+
+impl MarkdownView {
+    /// Reads the text where it changed, and what the app asks of it in this frame.
+    fn begin(self, page: Entity<Page>, t: Rc<Tokens>, cx: &mut App) -> Draw {
         let ways = self.ways();
-        let same_tree = |kept: &Kept| match (&kept.tree, &self.tree) {
-            (Some(one), Some(other)) => Rc::ptr_eq(one, other) || one == other,
-            (one, other) => one.is_none() && other.is_none(),
-        };
-        let (read, other_text) = kept.update(cx, |kept, _| {
+        let (read, seek, fresh_line) = page.update(cx, |page, cx| {
             // a text still being written goes on from what it was
-            let other = !self.text.starts_with(kept.text.as_ref()) || !same_tree(kept);
+            let kept = &page.kept;
+            let other = !self.text.starts_with(kept.text.as_ref()) || !kept.same_tree(&self.tree);
             if kept.ways.as_ref() != Some(&ways) || kept.text != self.text || other {
-                kept.text = self.text.clone();
-                kept.tree = self.tree.clone();
-                kept.read = Rc::new(self.read(ways.clone()));
-                kept.ways = Some(ways);
+                page.read(self.read(ways.clone()));
+                page.kept.text = self.text.clone();
+                page.kept.tree = self.tree.clone();
+                page.kept.ways = Some(ways);
             }
-            (kept.read.clone(), other)
+            if other {
+                page.folds.clear();
+            }
+            let read = page.kept.read.clone();
+            let opened = self.line.map(|line| (line, self.text.clone()));
+            let target = self
+                .line
+                .and_then(|line| parse::block_at(&read.blocks, &read.spans, line));
+            let fresh_line = target.is_some() && page.line != opened;
+            if let Some(target) = target.clone().filter(|_| fresh_line) {
+                page.line = opened;
+                page.go(Goal::Line(target));
+                page.marked += 1;
+                cx.spawn(async move |page, cx| {
+                    cx.background_executor().timer(REACHED).await;
+                    let _ = page.update(cx, |page, cx| {
+                        page.marked -= 1;
+                        cx.notify();
+                    });
+                })
+                .detach();
+            }
+            if page.revealed != self.reveal {
+                let found = self.reveal.as_ref().map(|name| read.outline.named(name));
+                if found.as_ref().is_none_or(Option::is_some) {
+                    page.revealed = self.reveal.clone();
+                }
+                if let Some(goal) = found.flatten() {
+                    page.go(goal);
+                }
+            }
+            (read, (page.seek(), target), fresh_line)
         });
-        if other_text && !place.read(cx).folds.is_empty() {
-            place.update(cx, |place, _| place.folds.clear());
-        }
-        let (blocks, spans) = (&read.blocks, &read.spans);
-
-        let target = self.line.and_then(|line| parse::block_at(blocks, spans, line));
-        let opened = self.line.map(|line| (line, self.text.clone()));
-        let fresh_line = target.is_some() && place.read(cx).line != opened;
-        if fresh_line {
-            place.update(cx, |place, _| {
-                place.line = opened;
-                place.marked += 1;
-            });
-            let place = place.clone();
-            cx.spawn(async move |cx| {
-                cx.background_executor().timer(REACHED).await;
-                place.update(cx, |place, cx| {
-                    place.marked -= 1;
-                    cx.notify();
-                });
-            })
-            .detach();
-        }
-        if self.reveal.is_none() && place.read(cx).revealed.is_some() {
-            place.update(cx, |place, _| place.revealed = None);
-        }
-        let fresh_heading = self.reveal.is_some() && place.read(cx).revealed != self.reveal;
-
         let body = t.role(TextRole::Body);
-        let mut draw = Draw {
+        let (goal, target) = seek;
+        Draw {
             relaxed: (body.size * 1.625).round(),
             body,
-            marked: place.read(cx).marked > 0,
-            folds: place.read(cx).folds.clone(),
-            place,
-            spots,
+            marked: page.read(cx).marked > 0,
+            folds: page.read(cx).folds.clone(),
+            page,
+            goal,
+            row: 0,
             count: 0,
-            callouts: HashMap::new(),
-            ids: UniqueIds::default(),
+            only: None,
             path: Vec::new(),
             target,
             fresh_line,
-            fresh_heading,
-            found: false,
-            read: read.clone(),
-            cited: Vec::new(),
-            backs: VecDeque::new(),
+            read,
+            back: None,
             referred: HashSet::new(),
             cell: false,
             pending: Vec::new(),
             caret: false,
             arriving: false,
             ending: None,
-            t: t.clone(),
+            t,
             md: self,
-        };
-        if let Some((role, ink)) = draw.md.inline {
-            let ink = t.color(ink);
-            return draw
-                .sentence(&flat(blocks), t.role(role), ink, cx)
-                .role(Role::Label)
-                .into_any_element();
         }
-        let shown = read.yaml.as_ref();
-        let shown = shown.filter(|_| draw.md.frontmatter == MarkdownFrontmatter::Show);
-        let mut out = col().min_w_0().w_full();
-        if let Some(yaml) = shown {
-            let gap = if blocks.is_empty() { 0.0 } else { 12.0 };
-            out = out.child(div().pb(px(gap)).child(draw.code("yaml", yaml, true)));
-        }
-        let ink = t.color(draw.md.ink);
-        out = out.children(draw.blocks(blocks, ink, PARAGRAPH, true, window, cx));
-        let out = out.children(draw.footnotes(ink, window, cx)).into_any_element();
-        if draw.found {
-            let reveal = draw.md.reveal.clone();
-            draw.place.update(cx, |place, _| place.revealed = reveal);
-        }
-        out
     }
 }
 
@@ -629,6 +637,8 @@ impl MarkdownView {
             });
         }
         read.ways = ways;
+        let yaml = self.frontmatter == MarkdownFrontmatter::Show && read.yaml.is_some();
+        read.outline = Outline::of(&read, yaml);
         read
     }
 }
@@ -659,6 +669,8 @@ const SET_OFF: Room = (12.0, 12.0);
 const RULE: Room = (16.0, 16.0);
 /// Where a note's link back goes in its last paragraph, a character no text writes.
 const BACK: char = '\u{e000}';
+/// The room between a list's items, and between the notes.
+const ITEMS: f32 = 2.0;
 /// A list's items stand this far in, their markers in the room before.
 const INDENT: f32 = 20.0;
 
@@ -680,26 +692,25 @@ struct Draw {
     t: Rc<Tokens>,
     body: TextSpec,
     relaxed: f32,
-    place: gpui::Entity<Place>,
-    spots: Spots,
+    page: Entity<Page>,
+    /// The place to bring into view.
+    goal: Option<Goal>,
     marked: bool,
-    folds: HashMap<(String, usize), bool>,
-    /// Sentences and code blocks so far, for their ids.
+    folds: HashMap<Vec<usize>, bool>,
+    /// The row being drawn, and the sentences and code blocks in it so far, for their ids: they are
+    /// the same whichever other rows are drawn.
+    row: usize,
     count: usize,
-    /// The callouts so far, by title.
-    callouts: HashMap<String, usize>,
-    ids: UniqueIds,
+    /// The one item of the list drawn next that is drawn.
+    only: Option<usize>,
     /// The indexes down to the block being drawn, and those of the one `line` opens.
     path: Vec<usize>,
     target: Option<Vec<usize>>,
     fresh_line: bool,
-    fresh_heading: bool,
-    /// The heading `reveal` names was drawn.
-    found: bool,
     read: Rc<Read>,
-    /// The footnotes referred to, in order, and those whose link back is due.
-    cited: Vec<String>,
-    backs: VecDeque<usize>,
+    /// The footnote whose link back is due.
+    back: Option<usize>,
+    /// The footnotes whose first reference was drawn.
     referred: HashSet<usize>,
     /// Inside a table's cell.
     cell: bool,
@@ -716,7 +727,18 @@ struct Draw {
 impl Draw {
     fn id(&mut self, kind: &'static str) -> ElementId {
         self.count += 1;
-        (ElementId::from((self.md.id.clone(), kind)), self.count.to_string()).into()
+        let place = format!("{}-{}", self.row, self.count);
+        (ElementId::from((self.md.id.clone(), kind)), place).into()
+    }
+
+    /// An id for a thing there is one of in the block being drawn.
+    fn path_id(&self, kind: &'static str) -> ElementId {
+        let path: Vec<String> = self.path.iter().map(usize::to_string).collect();
+        (ElementId::from((self.md.id.clone(), kind)), path.join("-")).into()
+    }
+
+    fn begin(&mut self, row: usize) {
+        (self.row, self.count) = (row, 0);
     }
 
     fn level(&self, level: u8) -> u8 {
@@ -770,88 +792,212 @@ impl Draw {
             .map(|(_, part)| part.clone())
     }
 
+    /// Whether a block is drawn where it stands.
+    fn is_drawn(&self, block: &Block) -> bool {
+        match block {
+            Block::Footnote(..) => false,
+            Block::Part(id) => self.part(id).is_some(),
+            _ => true,
+        }
+    }
+
     /// Blocks one under another, the larger of their rooms between two of them.
     fn blocks(
         &mut self,
         read: &[Block],
         ink: Hsla,
         paragraph: Room,
-        outermost: bool,
         window: &mut Window,
         cx: &mut App,
     ) -> Vec<AnyElement> {
-        let measure = (outermost && self.md.measure).then(|| self.measure(window)).flatten();
         let last = read.iter().rposition(|b| !matches!(b, Block::Footnote(..)));
         let mut out = Vec::new();
         let mut below: Option<f32> = None;
+        let caret = self.caret;
         for (index, block) in read.iter().enumerate() {
-            if matches!(block, Block::Footnote(..)) || matches!(block, Block::Part(id) if self.part(id).is_none()) {
+            if !self.is_drawn(block) {
                 continue;
             }
             let (above, after) = self.room(block, paragraph);
             let gap = below.map_or(0.0, |below| below.max(above));
             self.path.push(index);
-            let here = self.target.as_ref() == Some(&self.path);
-            let caret = self.caret;
-            let coming = if outermost {
-                self.md.streaming && self.md.caret
-            } else {
-                caret
-            };
-            self.caret = Some(index) == last && coming;
-            if outermost {
-                self.arriving = self.md.streaming && Some(index) == last;
-            }
-            let ends = outermost && Some(index) == last && matches!(block, Block::Paragraph(_));
-            self.ending = self.md.ending.clone().filter(|_| ends).map(|(words, tooltip)| {
-                let size = self.t.role(TextRole::Xs).size;
-                let width = small_line(&words, size, ink, &self.t, window).width.into();
-                Ending {
-                    words,
-                    tooltip,
-                    size,
-                    width,
-                }
-            });
-            let mut drawn = self.block(block, ink, window, cx);
-            // what its block had no place for stands under it
-            let under = outermost && Some(index) == last && !ends;
-            self.ending = None;
-            self.caret = caret;
-            if here {
-                let words = self.read.plain(&flat(std::slice::from_ref(block)));
-                drawn = self.reached(drawn, words, window, cx);
-            }
+            self.caret = Some(index) == last && caret;
+            let drawn = self.block(block, ink, window, cx);
+            let drawn = self.targeted(block, drawn, window, cx);
             self.path.pop();
-            out.push(self.slot(block, drawn, gap, measure));
+            out.push(div().min_w_0().pt(px(gap)).child(drawn).into_any_element());
             below = Some(after);
-            if let Some((words, _)) = self.md.ending.clone().filter(|_| under) {
-                let words = div()
-                    .pl(px(Ending::GAP))
-                    .text_role(&self.t, TextRole::Xs)
-                    .text_color(self.t.color("muted-foreground"))
-                    .child(words);
-                out.push(words.into_any_element());
-            }
-            for id in std::mem::take(&mut self.pending) {
-                if let Some(part) = self.part(&id) {
-                    let gap = below.unwrap_or(0.0).max(SET_OFF.0);
-                    out.push(div().pt(px(gap)).child(part(window, cx)).into_any_element());
-                    below = Some(SET_OFF.1);
-                }
-            }
+            self.parts_under(&mut below, &mut out, window, cx);
         }
+        self.caret = caret;
         out
     }
 
+    /// The parts named in the sentences just drawn.
+    fn parts_under(&mut self, below: &mut Option<f32>, out: &mut Vec<AnyElement>, window: &mut Window, cx: &mut App) {
+        for id in std::mem::take(&mut self.pending) {
+            if let Some(part) = self.part(&id) {
+                let gap = below.unwrap_or(0.0).max(SET_OFF.0);
+                out.push(div().pt(px(gap)).child(part(window, cx)).into_any_element());
+                *below = Some(SET_OFF.1);
+            }
+        }
+    }
+
+    /// The room above one of the text's own blocks.
+    fn gap(&self, index: usize) -> f32 {
+        let blocks = &self.read.blocks;
+        let before = blocks[..index].iter().rev().find(|block| self.is_drawn(block));
+        before.map_or(0.0, |before| {
+            let mut below = self.room(before, PARAGRAPH).1;
+            let named = |text: &str| parse::take_parts(text).1.iter().any(|id| self.part(id).is_some());
+            if !self.md.parts.is_empty() && sentences(before).into_iter().any(named) {
+                below = SET_OFF.1;
+            }
+            below.max(self.room(&blocks[index], PARAGRAPH).0)
+        })
+    }
+
+    /// The room above an item of one of the text's own lists.
+    fn item_gap(&self, index: usize, item: usize) -> f32 {
+        if item == 0 { self.gap(index) } else { ITEMS }
+    }
+
+    /// One of the text's own blocks with what stands under it, or `item` alone of a list.
+    fn outermost(
+        &mut self,
+        index: usize,
+        item: Option<usize>,
+        measure: Option<f32>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<AnyElement> {
+        let read = self.read.clone();
+        let block = &read.blocks[index];
+        if !self.is_drawn(block) {
+            return Vec::new();
+        }
+        self.path = vec![index];
+        let row = read.outline.row(&self.path);
+        self.begin(row.unwrap_or(0));
+        let ends = match (block, item) {
+            (Block::List(_, items), Some(item)) => item + 1 == items.len(),
+            _ => true,
+        };
+        let last = read.blocks.iter().rposition(|b| !matches!(b, Block::Footnote(..)));
+        let last = Some(index) == last && ends;
+        self.caret = self.md.streaming && self.md.caret && last;
+        self.arriving = self.md.streaming && last;
+        let ink = self.t.color(self.md.ink);
+        let ending = self.md.ending.clone().filter(|_| last);
+        let (inside, under) = match block {
+            Block::Paragraph(_) => (ending, None),
+            _ => (None, ending),
+        };
+        self.ending = inside.map(|(words, tooltip)| {
+            let size = self.t.role(TextRole::Xs).size;
+            let width = small_line(&words, size, ink, &self.t, window).width.into();
+            Ending {
+                words,
+                tooltip,
+                size,
+                width,
+            }
+        });
+        self.only = item;
+        let mut drawn = self.block(block, ink, window, cx);
+        self.ending = None;
+        if item.is_none_or(|item| item == 0) {
+            drawn = self.targeted(block, drawn, window, cx);
+        }
+        let gap = self.item_gap(index, item.unwrap_or(0));
+        let told = self.told(row.filter(|_| !read.outline.is_split(index)), 0.0);
+        let mut out = vec![self.slot(block, drawn, gap, measure, told)];
+        // what its block had no place for stands under it
+        if let Some((words, _)) = under {
+            let words = div()
+                .pl(px(Ending::GAP))
+                .text_role(&self.t, TextRole::Xs)
+                .text_color(self.t.color("muted-foreground"))
+                .child(words);
+            out.push(words.into_any_element());
+        }
+        let mut below = Some(self.room(block, PARAGRAPH).1);
+        self.parts_under(&mut below, &mut out, window, cx);
+        self.path.clear();
+        out
+    }
+
+    /// What stands in a row of a long text.
+    fn row(&mut self, row: usize, measure: Option<f32>, window: &mut Window, cx: &mut App) -> Vec<AnyElement> {
+        let read = self.read.clone();
+        match read.outline.rows[row] {
+            Piece::Yaml => {
+                self.begin(row);
+                let gap = if read.blocks.is_empty() { 0.0 } else { SET_OFF.1 };
+                let yaml = self.code("yaml", read.yaml.as_deref().unwrap_or_default(), true, cx);
+                vec![div().pb(px(gap)).child(yaml).into_any_element()]
+            }
+            Piece::Block(index) => self.outermost(index, None, measure, window, cx),
+            Piece::Item(index, item) => self.outermost(index, Some(item), measure, window, cx),
+            Piece::Note(note) => vec![self.note(note, window, cx)],
+        }
+    }
+
+    /// The block `line` opens in its mark.
+    fn targeted(&mut self, block: &Block, drawn: AnyElement, window: &mut Window, cx: &mut App) -> AnyElement {
+        if self.target.as_ref() != Some(&self.path) {
+            return drawn;
+        }
+        let words = self.read.plain(&flat(std::slice::from_ref(block)));
+        self.reached(drawn, words, window, cx)
+    }
+
+    /// Brings `goal` into view where it is what is sought: laid over its box.
+    fn spot(&self, goal: &Goal) -> Option<impl IntoElement + use<>> {
+        if self.goal.as_ref() != Some(goal) {
+            return None;
+        }
+        let arrive = self.arrive(matches!(goal, Goal::Line(_)));
+        Some(canvas(arrive, |_, _, _, _| {}).absolute().inset_0())
+    }
+
+    /// Scrolls to a box in this frame, and looks again in the next whether it stands there.
+    fn arrive(&self, middle: bool) -> impl Fn(Bounds<Pixels>, &mut Window, &mut App) + use<> {
+        let (page, scroll) = (self.page.clone(), self.md.scroll.clone());
+        move |bounds, window, cx| {
+            let moved = scroll.as_ref().is_some_and(|scroll| {
+                let room = match middle {
+                    true => ((scroll.bounds().size.height - bounds.size.height) / 2.0).max(px(0.0)),
+                    false => px(16.0),
+                };
+                scroll_to(scroll, bounds, room)
+            });
+            let page = page.clone();
+            window.defer(cx, move |_, cx| {
+                page.update(cx, |page, cx| match moved {
+                    true => cx.notify(),
+                    false => page.arrived(),
+                })
+            });
+        }
+    }
+
     /// A block in its place in the column, `gap` under the one before.
-    fn slot(&self, block: &Block, drawn: AnyElement, gap: f32, measure: Option<f32>) -> AnyElement {
+    fn slot(
+        &self,
+        block: &Block,
+        drawn: AnyElement,
+        gap: f32,
+        measure: Option<f32>,
+        told: Option<impl IntoElement>,
+    ) -> AnyElement {
         let prose = !matches!(
             block,
             Block::Code(..) | Block::Table(..) | Block::Math(..) | Block::Part(_)
         );
         let center = self.md.center;
-        let mut slot = div().min_w_0().pt(px(gap)).child(drawn);
+        let mut slot = div().relative().min_w_0().pt(px(gap)).children(told).child(drawn);
         if let Some(measure) = measure.filter(|_| prose || center) {
             slot = slot.w_full().max_w(px(measure)).when(center, |el| el.mx_auto());
         }
@@ -881,7 +1027,6 @@ impl Draw {
         if self.fresh_line {
             window.focus(&focus.handle, cx);
         }
-        let scroll = self.md.scroll.clone().filter(|_| self.fresh_line);
         div()
             .id((self.md.id.clone(), "reached"))
             .relative()
@@ -890,12 +1035,7 @@ impl Draw {
             .aria_label(words)
             .rounded(t.radius("sm"))
             .when(self.marked, |el| el.bg(t.color_at("warning", 0.10)))
-            .child(spot(move |bounds, window, cx| {
-                if let Some(scroll) = &scroll {
-                    let room = (scroll.bounds().size.height - bounds.size.height) / 2.0;
-                    scroll_to(scroll, bounds, room.max(px(0.0)), window, cx);
-                }
-            }))
+            .children(self.spot(&Goal::Line(self.path.clone())))
             .child(block)
             .into_any_element()
     }
@@ -912,17 +1052,19 @@ impl Draw {
             Block::Paragraph(text) => self.paragraph(text, body, ink, window, cx),
             Block::List(start, items) => self.list(*start, items, ink, window, cx),
             Block::Quote(None, inner) => {
-                let held = self.blocks(inner, self.t.color("muted-foreground"), PARAGRAPH, false, window, cx);
+                let held = self.blocks(inner, self.t.color("muted-foreground"), PARAGRAPH, window, cx);
                 quote(held, &self.t)
             }
             Block::Quote(Some(head), inner) => self.callout(head, inner, window, cx),
             Block::Embed(note, heading) => self.embed(note, heading.as_deref(), ink, cx),
-            Block::Code(language, code) => self.code(language, code, true).into_any_element(),
+            Block::Code(language, code) => self.code(language, code, true, cx).into_any_element(),
             Block::Math(formula, written) if self.md.math => {
                 let closed = written.len() > 2 && (written.ends_with("$$") || written.ends_with("\\]"));
                 self.formula(formula, self.arriving && !closed, ink, cx)
             }
-            Block::Math(formula, written) if written.is_empty() => self.code("math", formula, true).into_any_element(),
+            Block::Math(formula, written) if written.is_empty() => {
+                self.code("math", formula, true, cx).into_any_element()
+            }
             Block::Math(_, written) => self.sentence(written, body, ink, cx).into_any_element(),
             Block::Rule => rule(&self.t),
             Block::Table(aligns, head, rows) => self.table(aligns, head, rows, ink, window, cx),
@@ -938,31 +1080,16 @@ impl Draw {
         let level = self.level(level);
         let spec = self.heading(level).0;
         let heading = self.sentence(text, spec, ink, cx).heading(level);
-        let words = self.read.plain(text);
-        let id = self.ids.take(heading_id(&words));
-        let named = |r: &SharedString| heading_id(r) == id || *r == words;
-        let wanted = self.fresh_heading && self.md.reveal.as_ref().is_some_and(named);
-        self.found |= wanted;
-        let scroll = self.md.scroll.clone().filter(|_| wanted);
-        let spots = self.spots.clone();
+        let id = self.read.outline.heading(&self.path).unwrap_or_default().to_owned();
         div()
             .relative()
-            .child(spot(move |bounds, window, cx| {
-                spots.borrow_mut().insert(format!("heading-{id}"), bounds);
-                if let Some(scroll) = &scroll {
-                    scroll_to(scroll, bounds, px(16.0), window, cx);
-                }
-            }))
+            .children(self.spot(&Goal::Heading(id)))
             .child(heading)
             .into_any_element()
     }
 
     fn paragraph(&mut self, text: &str, body: TextSpec, ink: Hsla, window: &mut Window, cx: &mut App) -> AnyElement {
-        let runs = self.runs(text);
-        let picture = |r: &Run| matches!(&r.link, Some(RunLink::Image { address, .. }) if !address.is_empty());
-        let pictures =
-            self.md.images && runs.iter().any(picture) && runs.iter().all(|r| picture(r) || r.text.trim().is_empty());
-        if pictures {
+        if let Some(runs) = self.pictures(text) {
             return row()
                 .flex_wrap()
                 .items_end()
@@ -971,6 +1098,17 @@ impl Draw {
                 .into_any_element();
         }
         self.sentence(text, body, ink, cx).into_any_element()
+    }
+
+    /// The runs of a paragraph that is images alone, which are drawn.
+    fn pictures(&self, text: &str) -> Option<Vec<Run>> {
+        if !self.md.images {
+            return None;
+        }
+        let runs = self.runs(text);
+        let picture = |r: &Run| matches!(&r.link, Some(RunLink::Image { address, .. }) if !address.is_empty());
+        let alone = runs.iter().any(picture) && runs.iter().all(|r| picture(r) || r.text.trim().is_empty());
+        alone.then_some(runs)
     }
 
     /// An image that stands alone, at the size its text gives, a press where it is a link's words.
@@ -1011,7 +1149,7 @@ impl Draw {
     /// What a press on an address does: what the app says, else in this text or by the opener.
     fn follow(&self, url: String) -> Press {
         let own = self.md.answers.link.clone();
-        let goes = url.strip_prefix('#').map(|id| self.goes(format!("heading-{id}")));
+        let goes = url.strip_prefix('#').map(|id| self.goes(Goal::Heading(id.to_owned())));
         let url = SharedString::from(url);
         Rc::new(move |event, window, cx| {
             if own.as_ref().is_some_and(|own| own(&url, window, cx)) {
@@ -1024,15 +1162,23 @@ impl Draw {
         })
     }
 
-    /// A press that brings a named spot of the text into view.
-    fn goes(&self, to: String) -> Press {
-        let (scroll, spots) = (self.md.scroll.clone(), self.spots.clone());
-        Rc::new(move |_, window, cx| {
-            let spot = spots.borrow().get(&to).copied();
-            if let (Some(scroll), Some(spot)) = (&scroll, spot) {
-                scroll_to(scroll, spot, px(16.0), window, cx);
+    /// A press that brings a place in the text into view.
+    fn goes(&self, goal: Goal) -> Press {
+        let page = self.page.clone();
+        let there = self.md.scroll.is_some() && self.read.outline.row_of(&goal).is_some();
+        Rc::new(move |_, _, cx| {
+            if there {
+                page.update(cx, |page, cx| {
+                    page.go(goal.clone());
+                    cx.notify();
+                });
             }
         })
+    }
+
+    /// Where the thing with this id in the row being drawn is scrolled to.
+    fn scroll(&self, id: &ElementId, cx: &mut App) -> ScrollHandle {
+        self.page.update(cx, |page, _| page.scroll(self.row, id))
     }
 
     /// A formula on lines of its own, moved sideways where it is wider than the pane; its source in
@@ -1056,8 +1202,10 @@ impl Draw {
             |_, _, _| (),
             move |bounds, _, window, _| formula.paint(bounds.origin + point(px(0.0), px(over)), ink, window),
         );
+        let scroll = self.scroll(&id, cx);
         div()
             .id(id)
+            .track_scroll(&scroll)
             .role(Role::Math)
             .aria_label(source.to_owned())
             .flex()
@@ -1067,8 +1215,11 @@ impl Draw {
             .into_any_element()
     }
 
-    fn code(&mut self, language: &str, code: &str, copy: bool) -> CodeBlock {
-        CodeBlock::new(self.id("code"), code.to_owned())
+    fn code(&mut self, language: &str, code: &str, copy: bool, cx: &mut App) -> CodeBlock {
+        let id = self.id("code");
+        let scroll = self.scroll(&id, cx);
+        CodeBlock::new(id, code.to_owned())
+            .scrolls(scroll)
             .language(CodeLanguage::named(language).unwrap_or_default())
             .lines(self.relaxed)
             .copy(copy)
@@ -1120,8 +1271,9 @@ impl Draw {
         self.cell = false;
         self.caret = caret;
         let id = self.id("table");
-        let scroll = scroll_state(id.clone(), window, cx);
+        let scroll = self.scroll(&id, cx);
         let center = self.md.center;
+        let table = Table::new((id.clone(), "cells"), cells, with_head, window);
         div()
             .relative()
             .min_w_0()
@@ -1130,12 +1282,13 @@ impl Draw {
                     .id((id.clone(), "scroll"))
                     .overflow_x_scroll()
                     .track_scroll(&scroll)
-                    .child(div().when(center, |el| el.flex().justify_center()).child(Table::new(
-                        (id.clone(), "cells"),
-                        cells,
-                        with_head,
-                        window,
-                    ))),
+                    .child(
+                        // as wide as the table at its least, which is how far the area scrolls
+                        div()
+                            .min_w(px(table.least()))
+                            .when(center, |el| el.flex().justify_center())
+                            .child(table),
+                    ),
             )
             .child(scrollbar_across((id, "bar"), &scroll, &t))
             .into_any_element()
@@ -1150,15 +1303,28 @@ impl Draw {
         cx: &mut App,
     ) -> AnyElement {
         let caret = self.caret;
-        let mut held = Vec::with_capacity(items.len());
-        for (index, item) in items.iter().enumerate() {
+        let from = self.only.take();
+        let drawn = from.map_or(0..items.len(), |item| item..item + 1);
+        let from = drawn.start;
+        let mut held = Vec::with_capacity(drawn.len());
+        for index in drawn.clone() {
             self.path.push(index);
+            // an item of the text's own list has a row of its own
+            if let Some(row) = self
+                .read
+                .outline
+                .row(&self.path)
+                .filter(|row| self.path.len() == 2 && *row != self.row)
+            {
+                self.begin(row);
+            }
             self.caret = caret && index + 1 == items.len();
-            held.push(self.blocks(&item.blocks, ink, PARAGRAPH, false, window, cx));
+            held.push(self.blocks(&items[index].blocks, ink, PARAGRAPH, window, cx));
             self.path.pop();
         }
         self.caret = caret;
-        self.list_of(start, items, held, ink)
+        let start = start.map(|start| start.saturating_add(from as u32));
+        self.list_of(start, &items[drawn], held, ink)
     }
 
     fn list_of(&self, start: Option<u32>, items: &[ListItem], held: Vec<Vec<AnyElement>>, ink: Hsla) -> AnyElement {
@@ -1178,48 +1344,49 @@ impl Draw {
                     .child(format!("{}.", first as usize + index)),
                 (None, None) => line.left(px(4.0)).child(crate::dot(px(5.0), ink)),
             };
+            let told = match self.path[..] {
+                [list] if self.read.outline.is_split(list) => {
+                    self.told(self.read.outline.row(&[list, index]), self.item_gap(list, index))
+                }
+                _ => None,
+            };
             col()
                 .relative()
                 .min_w_0()
                 .pl(px(INDENT))
                 .min_h(px(relaxed))
+                .children(told)
                 .child(mark)
                 .children(held)
         };
         col()
             .min_w_0()
-            .gap(px(2.0))
+            .gap(px(ITEMS))
             .children(items.iter().zip(held).enumerate().map(item))
             .into_any_element()
     }
 
     fn callout(&mut self, head: &CalloutHead, inner: &[Block], window: &mut Window, cx: &mut App) -> AnyElement {
         let (frame, title, open) = self.callout_head(head, window, cx);
-        let held = (open && !inner.is_empty())
-            .then(|| self.blocks(inner, self.t.color("foreground"), (4.0, 4.0), false, window, cx));
+        let held =
+            (open && !inner.is_empty()).then(|| self.blocks(inner, self.t.color("foreground"), (4.0, 4.0), window, cx));
         callout(frame, title, held)
+    }
+
+    /// Whether the callout being drawn is open; none where it does not fold.
+    fn is_open(&self, head: &CalloutHead) -> Option<bool> {
+        head.fold
+            .map(|start| self.folds.get(&self.path).copied().unwrap_or(start))
     }
 
     /// A callout's frame with its icon, its title, and whether it is open.
     fn callout_head(&mut self, head: &CalloutHead, window: &mut Window, cx: &mut App) -> (Div, AnyElement, bool) {
         let t = self.t.clone();
-        let (icon, kind): (Icon, &str) = match head.kind {
-            Callout::Note => (icons::INFO, "note"),
-            Callout::Tip => (icons::LIGHTBULB, "tip"),
-            Callout::Important => (icons::MESSAGE_SQUARE_WARNING, "important"),
-            Callout::Warning => (icons::TRIANGLE_ALERT, "warning"),
-            Callout::Caution => (icons::CIRCLE_ALERT, "caution"),
-        };
+        let (icon, kind) = callout_kind(head);
         let paint = t.paint(&format!("markdown-view.{kind}.rest.container"));
         let title_ink = paint.ink.unwrap_or(t.color("foreground"));
-        let title = head
-            .title
-            .clone()
-            .unwrap_or_else(|| word(cx, &format!("markdown.{kind}")).to_string());
-        let before = self.callouts.entry(title.clone()).or_default();
-        *before += 1;
-        let fold = (title.clone(), *before);
-        let open = head.fold.map(|start| self.folds.get(&fold).copied().unwrap_or(start));
+        let title = callout_title(head, cx);
+        let open = self.is_open(head);
         let spec = TextSpec {
             weight: t.weight(Weight::Medium),
             line_height: self.relaxed,
@@ -1232,9 +1399,9 @@ impl Draw {
         let title: AnyElement = match open {
             None => words.into_any_element(),
             Some(open) => {
-                let id = ElementId::from((self.md.id.clone(), format!("fold-{}-{}", fold.1, fold.0)));
+                let id = self.path_id("fold");
                 let focus = focus(id.clone(), window, cx);
-                let place = self.place.clone();
+                let (page, path) = (self.page.clone(), self.path.clone());
                 row()
                     .id(id)
                     .relative()
@@ -1246,8 +1413,8 @@ impl Draw {
                     .aria_label(name.clone())
                     .aria_expanded(open)
                     .on_click(move |_, _, cx| {
-                        place.update(cx, |place, cx| {
-                            place.folds.insert(fold.clone(), !open);
+                        page.update(cx, |page, cx| {
+                            page.folds.insert(path.clone(), !open);
                             cx.notify();
                         })
                     })
@@ -1282,45 +1449,58 @@ impl Draw {
         (frame, title, open != Some(false))
     }
 
-    /// `![[Note]]` on a line of its own: the note's text one level deep behind a rule, or, when the
-    /// app has none, its link in a frame.
+    /// The note `![[Note]]` draws in place, one level deep, and what it keeps; or, when the app has
+    /// none, the link it is.
+    fn embedded(
+        &self,
+        id: &ElementId,
+        note: &str,
+        heading: Option<&str>,
+        cx: &mut App,
+    ) -> Result<(MarkdownView, Entity<Page>), String> {
+        let embed = self.md.answers.embed.as_ref();
+        let Some(text) = embed.and_then(|embed| embed(&MarkdownNote::new(note, heading))) else {
+            return Err(match heading {
+                Some(heading) => format!("[[{note}#{heading}]]"),
+                None => format!("[[{note}]]"),
+            });
+        };
+        let mut inner = MarkdownView::new(id.clone(), text)
+            .scale(self.md.scale)
+            .inline_code(self.md.inline_code)
+            .images(self.md.images)
+            .math(self.md.math)
+            .heading_offset(self.md.heading_offset)
+            .mentions(self.md.people.clone(), self.md.me.clone())
+            .part_marker(self.md.part_marker.clone())
+            .highlight(self.md.highlight.clone())
+            .live(self.md.live);
+        inner.allow_html = self.md.allow_html;
+        inner.parts = self.md.parts.clone();
+        inner.scroll = self.md.scroll.clone();
+        inner.answers = Answers {
+            embed: None,
+            ..self.md.answers.clone()
+        };
+        let page = self.page.update(cx, |page, cx| page.embed(id, cx));
+        Ok((inner, page))
+    }
+
+    /// `![[Note]]` on a line of its own: the note's text behind a rule, or its link in a frame.
     fn embed(&mut self, note: &str, heading: Option<&str>, ink: Hsla, cx: &mut App) -> AnyElement {
         let t = self.t.clone();
-        let text = self
-            .md
-            .answers
-            .embed
-            .as_ref()
-            .and_then(|embed| embed(&MarkdownNote::new(note, heading)));
-        if let Some(text) = text {
-            let mut inner = MarkdownView::new(self.id("embed"), text)
-                .scale(self.md.scale)
-                .inline_code(self.md.inline_code)
-                .images(self.md.images)
-                .math(self.md.math)
-                .heading_offset(self.md.heading_offset)
-                .mentions(self.md.people.clone(), self.md.me.clone())
-                .part_marker(self.md.part_marker.clone())
-                .highlight(self.md.highlight.clone())
-                .live(self.md.live);
-            inner.allow_html = self.md.allow_html;
-            inner.parts = self.md.parts.clone();
-            inner.scroll = self.md.scroll.clone();
-            inner.answers = Answers {
-                embed: None,
-                ..self.md.answers.clone()
-            };
-            return div()
-                .min_w_0()
-                .pl(px(12.0))
-                .border_l_2()
-                .border_color(t.color("border-strong"))
-                .child(inner)
-                .into_any_element();
-        }
-        let link = match heading {
-            Some(heading) => format!("[[{note}#{heading}]]"),
-            None => format!("[[{note}]]"),
+        let link = match self.embedded(&self.path_id("embed"), note, heading, cx) {
+            Ok((mut inner, page)) => {
+                inner.page = Some(page);
+                return div()
+                    .min_w_0()
+                    .pl(px(12.0))
+                    .border_l_2()
+                    .border_color(t.color("border-strong"))
+                    .child(inner)
+                    .into_any_element();
+            }
+            Err(link) => link,
         };
         let body = TextSpec {
             line_height: self.relaxed,
@@ -1339,35 +1519,28 @@ impl Draw {
             .into_any_element()
     }
 
-    /// The notes referred to, in the order their references came, each ending in its link back.
-    fn footnotes(&mut self, ink: Hsla, window: &mut Window, cx: &mut App) -> Vec<AnyElement> {
-        let mut out = Vec::new();
-        // a note may refer to a further one, drawn after it
-        while out.len() < self.cited.len() {
-            let number = out.len() + 1;
-            let blocks = self
-                .read
-                .notes
-                .get(&self.cited[number - 1])
-                .cloned()
-                .unwrap_or_default();
-            self.backs.push_back(number);
-            let spots = self.spots.clone();
-            let item = ListItem { task: None, blocks };
-            let note = self.list(Some(number as u32), std::slice::from_ref(&item), ink, window, cx);
-            out.push(
-                div()
-                    .relative()
-                    .min_w_0()
-                    .pt(px(if number == 1 { PARAGRAPH.0 } else { 2.0 }))
-                    .child(spot(move |bounds, _, _| {
-                        spots.borrow_mut().insert(format!("note-{number}"), bounds);
-                    }))
-                    .child(note)
-                    .into_any_element(),
-            );
-        }
-        out
+    /// One of the notes referred to, in the order their references came, ending in its link back.
+    fn note(&mut self, note: usize, window: &mut Window, cx: &mut App) -> AnyElement {
+        let read = self.read.clone();
+        let number = note + 1;
+        self.path = vec![note_path(note)];
+        let row = read.outline.row(&self.path);
+        self.begin(row.unwrap_or(0));
+        self.back = Some(number);
+        self.caret = false;
+        let blocks = read.notes.get(&read.outline.notes[note]).cloned().unwrap_or_default();
+        let item = ListItem { task: None, blocks };
+        let ink = self.t.color(self.md.ink);
+        let drawn = self.list(Some(number as u32), std::slice::from_ref(&item), ink, window, cx);
+        self.path.clear();
+        div()
+            .relative()
+            .min_w_0()
+            .pt(px(if number == 1 { PARAGRAPH.0 } else { ITEMS }))
+            .children(self.told(row, 0.0))
+            .children(self.spot(&Goal::Note(number)))
+            .child(drawn)
+            .into_any_element()
     }
 
     /// The runs of a sentence, its links resolved and held to what the app allows.
@@ -1456,13 +1629,8 @@ impl Draw {
                     run.link = to.map(|to| *to);
                 }
                 Some(RunLink::Footnote(label)) => {
-                    let key = label.to_lowercase();
-                    if self.read.notes.contains_key(&key) {
-                        let at = self.cited.iter().position(|c| *c == key).unwrap_or_else(|| {
-                            self.cited.push(key);
-                            self.cited.len() - 1
-                        });
-                        run.text = (at + 1).to_string();
+                    if let Some(number) = self.read.outline.number(&label) {
+                        run.text = number.to_string();
                     } else {
                         run.text = format!("[^{label}]");
                         run.link = None;
@@ -1472,7 +1640,7 @@ impl Draw {
             }
             if run.link.is_none()
                 && let Some((before, after)) = run.text.split_once(BACK)
-                && let Some(number) = self.backs.pop_front()
+                && let Some(number) = self.back.take()
             {
                 let (before, after) = (before.to_owned(), after.to_owned());
                 out.push(Run {
@@ -1702,17 +1870,15 @@ impl Draw {
             }
             RunLink::Footnote(_) => {
                 let number = words.parse::<usize>().unwrap_or(0);
-                made.press = Some(self.goes(format!("note-{number}")));
-                if self.referred.insert(number) {
-                    let spots = self.spots.clone();
-                    made.placed = Some(Rc::new(move |bounds| {
-                        spots.borrow_mut().insert(format!("ref-{number}"), bounds);
-                    }));
+                made.press = Some(self.goes(Goal::Note(number)));
+                let first = self.read.outline.refers_first(&self.path, number) && self.referred.insert(number);
+                if first && self.goal == Some(Goal::Reference(number)) {
+                    made.placed = Some(Rc::new(self.arrive(false)));
                 }
             }
             RunLink::FootnoteBack(number) => {
                 made.name = format!("Back to reference {number}").into();
-                made.press = Some(self.goes(format!("ref-{number}")));
+                made.press = Some(self.goes(Goal::Reference(number)));
             }
             RunLink::Image { .. } => return,
         }
@@ -1762,16 +1928,28 @@ fn task_box(done: bool, t: &Tokens) -> impl IntoElement {
         .opacity(0.7)
 }
 
-/// Told where the box it is laid over stands.
-fn spot(told: impl Fn(Bounds<Pixels>, &mut Window, &mut App) + 'static) -> impl IntoElement {
-    gpui::canvas(told, |_, _, _, _| {}).absolute().inset_0()
+fn callout_kind(head: &CalloutHead) -> (Icon, &'static str) {
+    match head.kind {
+        Callout::Note => (icons::INFO, "note"),
+        Callout::Tip => (icons::LIGHTBULB, "tip"),
+        Callout::Important => (icons::MESSAGE_SQUARE_WARNING, "important"),
+        Callout::Warning => (icons::TRIANGLE_ALERT, "warning"),
+        Callout::Caution => (icons::CIRCLE_ALERT, "caution"),
+    }
 }
 
-/// Scrolls so that a box stands `room` under the area's top, as far as the area goes.
-fn scroll_to(scroll: &ScrollHandle, to: Bounds<Pixels>, room: Pixels, window: &mut Window, cx: &mut App) {
-    let mut offset = scroll.offset();
-    offset.y -= to.top() - scroll.bounds().top() - room;
-    offset.y = offset.y.clamp(-scroll.max_offset().y, px(0.0));
-    scroll.set_offset(offset);
-    window.defer(cx, |window, _| window.refresh());
+fn callout_title(head: &CalloutHead, cx: &App) -> String {
+    let kind = callout_kind(head).1;
+    let own = head.title.clone();
+    own.unwrap_or_else(|| word(cx, &format!("markdown.{kind}")).to_string())
+}
+
+/// Scrolls so that a box stands `room` under the area's top, as far as the area goes, and says
+/// whether that moved it.
+fn scroll_to(scroll: &ScrollHandle, to: Bounds<Pixels>, room: Pixels) -> bool {
+    let from = scroll.offset();
+    let y = from.y - (to.top() - scroll.bounds().top() - room);
+    let y = y.clamp(-scroll.max_offset().y, px(0.0));
+    scroll.set_offset(point(from.x, y));
+    (y - from.y).abs() > px(0.5)
 }

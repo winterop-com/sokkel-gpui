@@ -7,7 +7,8 @@ use gpui::{App, Hsla, SharedString};
 use sokkel_gpui::words::fill;
 use sokkel_gpui::{Tokens, word};
 
-use crate::data::{Aggregate, Pivot, PivotSpec, Row, as_shares, format_number, format_tick, kept_pivot};
+use crate::data::{Aggregate, Pivot, PivotSpec, Row, as_shares, format_number, format_tick, ordered};
+use crate::kept::{kept_pivot, labels};
 use crate::look::{
     Across, ChartMark, ChartStep, ChartTarget, Down, RUN_STATUSES, SERIES_ORDER, status_token, token_color,
 };
@@ -913,6 +914,11 @@ impl ChartSpec {
                 })
             })
             .collect()
+    }
+
+    /// The distinct labels of a field of the rows, those of `order` first.
+    pub(crate) fn distinct(&self, field: &str, order: Option<&[String]>) -> Vec<String> {
+        ordered(labels(&self.rows, field).names.clone(), order)
     }
 
     /// The rows as categories and series, as shares where the spec stacks them to 100%.

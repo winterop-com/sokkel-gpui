@@ -34,6 +34,7 @@ pub struct PaletteFoot {
     mark: Option<Icon>,
     name: Option<SharedString>,
     keys: Option<SharedString>,
+    words: Option<SharedString>,
 }
 
 impl PaletteFoot {
@@ -54,6 +55,13 @@ impl PaletteFoot {
     /// The keys that open this palette, as a [`crate::Shortcut`] is written, in place of `mod-k`.
     pub fn keys(mut self, keys: impl Into<SharedString>) -> Self {
         self.keys = Some(keys.into());
+        self
+    }
+
+    /// What stands beside those keys in place of "Command palette", for a palette that is another
+    /// thing: "Files", "Runs".
+    pub fn words(mut self, words: impl Into<SharedString>) -> Self {
+        self.words = Some(words.into());
         self
     }
 }
@@ -584,7 +592,7 @@ impl CommandPalette {
                                     row()
                                         .flex_none()
                                         .gap(px(6.0))
-                                        .child(word(cx, "commandPalette.palette"))
+                                        .child(foot.words.unwrap_or_else(|| word(cx, "commandPalette.palette")))
                                         .child(cap(foot.keys.as_deref().unwrap_or("mod-k"), cx)),
                                 )
                             })

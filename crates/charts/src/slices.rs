@@ -3,9 +3,10 @@
 use gpui::Hsla;
 use sokkel_gpui::TextRole;
 
-use crate::data::{distinct, extent, label_of, number_of, places};
+use crate::data::extent;
 use crate::look::{Blur, along, axis_font, grid_color, label_every, mark_corner, scale_stops, small_font};
 use crate::pen::{Anchor, Face, Painter, Pos2, Rect, Stroke, len, pos2, vec2};
+use crate::points::{Field, Points};
 use crate::sheet::{Sheet, TipRow};
 use crate::spec::ChartSpec;
 use crate::ticks::{steps_for, value_ticks, value_ticks_in};
@@ -300,7 +301,7 @@ pub(crate) fn heatmap_chart(s: &Sheet, spec: &ChartSpec) {
 /// A scatter's groups: the labels of `series`, or one for all.
 pub(crate) fn scatter_groups(spec: &ChartSpec) -> Vec<String> {
     match &spec.series {
-        Some(field) => distinct(&spec.rows, field, spec.series_order.as_deref()),
+        Some(field) => spec.distinct(field, spec.series_order.as_deref()),
         None => vec![spec.wording().all.clone()],
     }
 }
@@ -315,42 +316,10 @@ pub(crate) fn scatter_chart(s: &Sheet, spec: &ChartSpec) {
         return;
     };
     let groups = scatter_groups(spec);
-    let place = places(&groups);
-    let sizes: Vec<f64> = match &spec.value {
-        Some(field) => spec
-            .rows
-            .iter()
-            .map(|row| number_of(row.get(field)).unwrap_or(0.0))
-            .collect(),
-        None => Vec::new(),
+    let Some(read) = Points::of(spec, &groups) else {
+        return;
     };
-    let biggest = extent(&sizes).map_or(1.0, |s| s.1).max(1.0);
-    // each point: its group, x, y and diameter
-    let points: Vec<(usize, f64, f64, f32, usize)> = spec
-        .rows
-        .iter()
-        .enumerate()
-        .filter_map(|(at, row)| {
-            let group = match &spec.series {
-                Some(field) => *place.get(label_of(row.get(field)).as_str())?,
-                None => 0,
-            };
-            // a group the legend hides is left out, the axes fitting what is left
-            if !spec.shown(&groups[group]) {
-                return None;
-            }
-            let (px, py) = (number_of(row.get(x))?, number_of(row.get(y))?);
-            let size = match &spec.value {
-                Some(_) => 6.0 + 18.0 * (sizes[at].max(0.0) / biggest).sqrt() as f32,
-                None => 7.0,
-            };
-            Some((group, px, py, size, at))
-        })
-        .collect();
-    let xs: Vec<f64> = points.iter().map(|p| p.1).collect();
-    let ys: Vec<f64> = points.iter().map(|p| p.2).collect();
-    let (x0, x1) = extent(&xs).unwrap_or((0.0, 1.0));
-    let (y0, y1) = extent(&ys).unwrap_or((0.0, 1.0));
+    let ((x0, x1), (y0, y1)) = (read.x, read.y);
     let (xa, xb, xs_step) = value_ticks(x0, x1, spec.fit);
     let (ya, yb, ys_step) = value_ticks_in(y0, y1, spec.fit, steps_for(rect.height()), spec.value_step());
     let font = axis_font(t);
@@ -418,21 +387,19 @@ pub(crate) fn scatter_chart(s: &Sheet, spec: &ChartSpec) {
         );
     }
     let card = t.color("card");
-    let pointer = s.pointer;
-    let mut nearest: Option<(f32, usize)> = None;
-    for (index, (_, px, py, size, _)) in points.iter().enumerate() {
-        let center = pos2(at_x(*px), at_y(*py));
-        s.stop(center);
-        if let Some(p) = pointer {
-            let d = p.distance(center);
-            if d <= size / 2.0 + 3.0 && nearest.is_none_or(|(best, _)| d < best) {
-                nearest = Some((d, index));
-            }
-        }
-    }
+    let placed = read.placed(Field {
+        plot,
+        x: (xa, xb),
+        y: (ya, yb),
+        scale: painter.scale,
+    });
+    let points = &read.points;
+    let center = |at: usize| placed.center(plot, at);
+    s.stops.borrow_mut().extend((0..points.len()).map(center));
+    let nearest = s.pointer.and_then(|pointer| read.nearest(&placed, plot, pointer));
     // the group of the point under the pointer is emphasized, else the legend's hovered one
     let emphasized = nearest
-        .map(|(_, index)| groups[points[index].0].clone())
+        .map(|index| groups[points[index].group].clone())
         .or_else(|| spec.hovered.clone());
     // a group's color is looked up once, not for each of its points
     let looks = groups.iter().enumerate().map(|(index, name)| {
@@ -440,28 +407,29 @@ pub(crate) fn scatter_chart(s: &Sheet, spec: &ChartSpec) {
         (spec.color_of(t, name, index), blur)
     });
     let looks: Vec<(Hsla, Blur)> = looks.collect();
-    for (group, px, py, size, _) in &points {
-        let center = pos2(at_x(*px), at_y(*py));
-        let (color, blur) = &looks[*group];
+    for &at in &placed.drawn {
+        let point = &points[at];
+        let (color, blur) = &looks[point.group];
         painter.circle(
-            center,
-            size / 2.0,
+            center(at),
+            point.size / 2.0,
             color.opacity(0.7 * blur.mark),
             Stroke::new(1.0, card.opacity(blur.mark)),
         );
     }
-    if let Some((_, index)) = nearest {
-        let (group, px, py, size, at) = points[index];
-        let color = spec.color_of(t, &groups[group], group);
-        painter.circle_stroke(pos2(at_x(px), at_y(py)), size / 2.0 + 1.0, Stroke::new(1.5, color));
+    if let Some(index) = nearest {
+        let point = points[index];
+        let name = &groups[point.group];
+        let color = spec.color_of(t, name, point.group);
+        painter.circle_stroke(center(index), point.size / 2.0 + 1.0, Stroke::new(1.5, color));
         let bare = |v: f64| spec.written_bare(v);
         let mut rows = vec![
-            TipRow::new(None, spec.named(x), bare(px)),
-            TipRow::new(None, spec.named(y), spec.written(Some(py))),
+            TipRow::new(None, spec.named(x), bare(point.x)),
+            TipRow::new(None, spec.named(y), spec.written(Some(point.y))),
         ];
         if let Some(field) = &spec.value {
-            rows.push(TipRow::new(None, spec.named(field), bare(sizes[at])));
+            rows.push(TipRow::new(None, spec.named(field), bare(point.value)));
         }
-        s.tip(&groups[group], rows);
+        s.tip(name, rows);
     }
 }

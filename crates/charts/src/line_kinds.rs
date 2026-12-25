@@ -5,8 +5,9 @@ use gpui::{Hsla, transparent_black};
 use sokkel_gpui::Tokens;
 
 use crate::axis::{self, Layout, Plot, Scale, fill_between, smooth};
-use crate::data::{PivotSpec, Series, aggregate_at, distinct, extent, label_of, number_of, pivot, places, quantile};
+use crate::data::{PivotSpec, Series, aggregate_at, extent, label_of, number_of, places, quantile};
 use crate::flows::day_of;
+use crate::kept::kept_pivot;
 use crate::legend::LegendItem;
 use crate::look::{
     Blur, SERIES_ORDER, axis_font, draw_across, draw_down, grid_color, lone_point, mark_corner, mark_room, mix_oklab,
@@ -102,7 +103,7 @@ pub(crate) fn spread(spec: &ChartSpec) -> (Vec<String>, Vec<RangeSeries>) {
     let Some(x) = spec.x.as_deref() else {
         return (Vec::new(), Vec::new());
     };
-    let categories = distinct(&spec.rows, x, spec.order.as_deref());
+    let categories = spec.distinct(x, spec.order.as_deref());
     if spec.y.len() == 3 {
         let of = |index: usize| {
             let how = if spec.aggregate.is_empty() {
@@ -110,16 +111,19 @@ pub(crate) fn spread(spec: &ChartSpec) -> (Vec<String>, Vec<RangeSeries>) {
             } else {
                 aggregate_at(&spec.aggregate, index)
             };
-            pivot(&PivotSpec {
-                rows: &spec.rows,
-                x,
-                y: std::slice::from_ref(&spec.y[index]),
-                series: spec.series.as_deref(),
-                aggregate: &[how],
-                order: Some(&categories),
-                series_order: spec.series_order.as_deref(),
-                count: None,
-            })
+            kept_pivot(
+                &spec.rows,
+                &PivotSpec {
+                    rows: &spec.rows,
+                    x,
+                    y: std::slice::from_ref(&spec.y[index]),
+                    series: spec.series.as_deref(),
+                    aggregate: &[how],
+                    order: Some(&categories),
+                    series_order: spec.series_order.as_deref(),
+                    count: None,
+                },
+            )
             .series
         };
         let (low, middle, high) = (of(0), of(1), of(2));
@@ -144,7 +148,8 @@ pub(crate) fn spread(spec: &ChartSpec) -> (Vec<String>, Vec<RangeSeries>) {
     };
     let groups: Vec<Option<String>> = match &spec.series {
         None => vec![None],
-        Some(series) => distinct(&spec.rows, series, spec.series_order.as_deref())
+        Some(series) => spec
+            .distinct(series, spec.series_order.as_deref())
             .into_iter()
             .map(Some)
             .collect(),
@@ -353,26 +358,29 @@ pub(crate) fn fan_shape(spec: &ChartSpec) -> (Vec<String>, Vec<Fan>) {
     let (Some(x), Some(median)) = (spec.x.as_deref(), spec.y.first()) else {
         return (Vec::new(), Vec::new());
     };
-    let categories = distinct(&spec.rows, x, spec.order.as_deref());
+    let categories = spec.distinct(x, spec.order.as_deref());
     let names: Vec<String> = match &spec.series {
         None => vec![median.clone()],
-        Some(series) => distinct(&spec.rows, series, spec.series_order.as_deref()),
+        Some(series) => spec.distinct(series, spec.series_order.as_deref()),
     };
     let nothing = || vec![None; categories.len()];
     let read = |field: Option<&String>| -> Vec<Figures> {
         let Some(field) = field else {
             return names.iter().map(|_| nothing()).collect();
         };
-        let data = pivot(&PivotSpec {
-            rows: &spec.rows,
-            x,
-            y: std::slice::from_ref(field),
-            series: spec.series.as_deref(),
-            aggregate: &spec.aggregate,
-            order: spec.order.as_deref(),
-            series_order: spec.series_order.as_deref(),
-            count: None,
-        });
+        let data = kept_pivot(
+            &spec.rows,
+            &PivotSpec {
+                rows: &spec.rows,
+                x,
+                y: std::slice::from_ref(field),
+                series: spec.series.as_deref(),
+                aggregate: &spec.aggregate,
+                order: spec.order.as_deref(),
+                series_order: spec.series_order.as_deref(),
+                count: None,
+            },
+        );
         (0..names.len())
             .map(|index| data.series.get(index).map_or_else(nothing, |s| s.values.clone()))
             .collect()
@@ -715,16 +723,19 @@ pub(crate) fn fan(s: &Sheet, spec: &ChartSpec) {
 /// The rows as a stream's categories and series, as the web's `stream` pivots them.
 fn stream_data(spec: &ChartSpec) -> Option<crate::data::Pivot> {
     let x = spec.x.as_deref()?;
-    Some(pivot(&PivotSpec {
-        rows: &spec.rows,
-        x,
-        y: &spec.y,
-        series: spec.series.as_deref(),
-        aggregate: &spec.aggregate,
-        order: spec.order.as_deref(),
-        series_order: spec.series_order.as_deref(),
-        count: Some(&spec.wording().count),
-    }))
+    Some(kept_pivot(
+        &spec.rows,
+        &PivotSpec {
+            rows: &spec.rows,
+            x,
+            y: &spec.y,
+            series: spec.series.as_deref(),
+            aggregate: &spec.aggregate,
+            order: spec.order.as_deref(),
+            series_order: spec.series_order.as_deref(),
+            count: Some(&spec.wording().count),
+        },
+    ))
 }
 
 /// A stream, as the web's `stream` kind (ECharts' theme river): each series a band flowing along
@@ -877,16 +888,19 @@ fn layer_of(spec: &ChartSpec, name: &str, index: usize) -> (LayerMark, AxisSide)
 /// series per `y` field.
 fn dual_data(spec: &ChartSpec) -> Option<crate::data::Pivot> {
     let x = spec.x.as_deref()?;
-    Some(pivot(&PivotSpec {
-        rows: &spec.rows,
-        x,
-        y: &spec.y,
-        series: spec.series.as_deref(),
-        aggregate: &spec.aggregate,
-        order: spec.order.as_deref(),
-        series_order: spec.series_order.as_deref(),
-        count: Some(&spec.wording().count),
-    }))
+    Some(kept_pivot(
+        &spec.rows,
+        &PivotSpec {
+            rows: &spec.rows,
+            x,
+            y: &spec.y,
+            series: spec.series.as_deref(),
+            aggregate: &spec.aggregate,
+            order: spec.order.as_deref(),
+            series_order: spec.series_order.as_deref(),
+            count: Some(&spec.wording().count),
+        },
+    ))
 }
 
 /// One value axis of a two-axis chart as it writes its figures.

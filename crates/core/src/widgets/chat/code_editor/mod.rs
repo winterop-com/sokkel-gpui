@@ -18,9 +18,9 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, Bounds, ContentMask, Context, Entity, EventEmitter, FocusHandle, Focusable, HighlightStyle, Hsla,
-    KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Role, ScrollStrategy, SharedString, Subscription, Task,
-    UnderlineStyle, UniformListScrollHandle, Window, div, prelude::*, px,
+    AnyElement, App, Bounds, ContentMask, Context, Entity, EventEmitter, FocusHandle, Focusable, FontStyle, FontWeight,
+    HighlightStyle, Hsla, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Role, ScrollStrategy, SharedString,
+    Subscription, Task, UnderlineStyle, UniformListScrollHandle, Window, div, prelude::*, px,
 };
 use gpui_base::input::{
     Editor, EditorState, Enter, Escape, GutterColumn, IndentInline, InputAccessibility, InputEditorStyle, InputEvent,
@@ -36,11 +36,11 @@ pub use shared::{SharedDocument, SharedDocumentChange};
 use super::code::check::{self, Rules};
 use super::code::document::{self, ReadDocument};
 use super::code::edit::{self, Offsets};
-use super::code::{CodeLanguage, MarkTone, YamlVersion, complete};
+use super::code::{CodeLanguage, CodeTag, MarkTone, YamlVersion, complete};
 use crate::wiki_links::wiki_links_in;
 use crate::{
-    Align, MarkdownNote, PaintExt, Place, Side, TextRole, TextSpec, Tokens, attach, col, icons, phrase, probe, ring,
-    row, tokens, word,
+    Align, MarkdownNote, PaintExt, Place, Side, TextRole, TextSpec, Tokens, Weight, attach, col, icons, phrase, probe,
+    ring, row, tokens, word,
 };
 use find::Find;
 use line::GoTo;
@@ -324,6 +324,9 @@ struct Drawn {
     brackets: (RangeDecorationCollection, Option<Brackets>),
     matches: (RangeDecorationCollection, Option<Matches>),
     underlines: (TextDecorationCollection, Option<Underlines>),
+    /// The words in a weight or a slant of their own, by the text's version and the weight. Said
+    /// here and not by the inks, as this is what the editor wraps its lines by.
+    faces: (TextDecorationCollection, Option<(usize, f32)>),
     washes: (LineDecorationCollection, Rc<Washes>),
     ground: Option<Hsla>,
 }
@@ -400,6 +403,7 @@ impl CodeEditorState {
             brackets: (editor.create_range_decorations_collection(Vec::new(), cx), None),
             matches: (editor.create_range_decorations_collection(Vec::new(), cx), None),
             underlines: (editor.create_decorations_collection(Vec::new(), cx), None),
+            faces: (editor.create_decorations_collection(Vec::new(), cx), None),
             washes: (
                 editor.create_line_decorations_collection(Rc::new(Washes::default()), cx),
                 Rc::default(),
@@ -1365,6 +1369,25 @@ impl CodeEditorState {
             (drawn, underlines)
         });
 
+        let faces = (reading.version, t.weight(Weight::Semibold));
+        let faces = (self.drawn.faces.1 != Some(faces)).then(|| {
+            let drawn = reading.tokens.iter().filter_map(|token| {
+                let style = match token.kind {
+                    CodeTag::Heading | CodeTag::Strong => HighlightStyle {
+                        font_weight: Some(FontWeight(faces.1)),
+                        ..Default::default()
+                    },
+                    CodeTag::Emphasis => HighlightStyle {
+                        font_style: Some(FontStyle::Italic),
+                        ..Default::default()
+                    },
+                    _ => return None,
+                };
+                Some(TextDecoration::new(token.from..token.to, style))
+            });
+            (drawn.collect::<Vec<_>>(), faces)
+        });
+
         let grounds = MarkTone::ALL.map(|tone| base(&format!("{}.lineMark", tone.key())).ground);
         let lines = self.checked.lines.iter();
         let washes = Washes {
@@ -1387,6 +1410,10 @@ impl CodeEditorState {
         if let Some((decorations, from)) = underlines {
             drawn.underlines.0.set(decorations, cx);
             drawn.underlines.1 = Some(from);
+        }
+        if let Some((decorations, from)) = faces {
+            drawn.faces.0.set(decorations, cx);
+            drawn.faces.1 = Some(from);
         }
         if *drawn.washes.1 != washes {
             drawn.washes.1 = Rc::new(washes);
@@ -1767,7 +1794,7 @@ impl RenderOnce for CodeEditor {
                 let most = config.max_height.unwrap_or(px(f32::MAX));
                 el.flex_none().h(height.max(least).min(most.max(least)))
             })
-            .font_family(t.mono(400.0))
+            .font_family(crate::assets::EDITOR)
             .text_size(px(text.size))
             .line_height(px(text.line_height))
             .child(Editor::new(&editor).with_line_number_renderer(numbers))

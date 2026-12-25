@@ -23,6 +23,7 @@ mod emoji_picker;
 mod formula;
 mod markdown;
 mod message_composer;
+mod page_text;
 mod reaction_bar;
 mod reasoning;
 pub(crate) mod rich_text;

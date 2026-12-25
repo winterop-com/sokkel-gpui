@@ -101,7 +101,6 @@ const BRACKETS: [&str; 3] = ["code-bracket-1", "code-bracket-2", "code-bracket-3
 fn name(tag: CodeTag) -> &'static str {
     match tag {
         CodeTag::Comment => "comment",
-        CodeTag::Emphasis => "emphasis",
         CodeTag::Strikethrough => "struck",
         tag => tag.ink().unwrap_or(""),
     }
@@ -167,16 +166,12 @@ impl Inks {
         ];
         let keys = tags.into_iter().filter_map(CodeTag::ink).chain(BRACKETS);
         let mut styles: HashMap<_, _> = keys.map(|key| (key, HighlightStyle::color(t.color(key)))).collect();
-        let italic = HighlightStyle {
-            font_style: Some(FontStyle::Italic),
-            ..Default::default()
-        };
-        styles.insert("emphasis", italic);
         styles.insert(
             "comment",
             HighlightStyle {
                 color: Some(t.color("code-comment")),
-                ..italic
+                font_style: Some(FontStyle::Italic),
+                ..Default::default()
             },
         );
         styles.insert(

@@ -6,10 +6,8 @@ use gpui::{Hsla, transparent_black};
 use sokkel_gpui::Tokens;
 
 use crate::axis::{self, Layout, Scale, nice_ceil, nice_step};
-use crate::data::{
-    PivotSpec, Series, as_shares, distinct, extent, format_at_most, format_number, label_of, number_of, pivot, places,
-    quantile,
-};
+use crate::data::{PivotSpec, Series, as_shares, extent, format_at_most, format_number, places, quantile};
+use crate::kept::{kept_pivot, labels, numbers};
 use crate::legend::LegendItem;
 use crate::look::{Blur, ChartStep, SERIES_ORDER, axis_font, mark_corner, mix_oklab, token_color};
 use crate::pen::{Corner, Face, Rect, Stroke, pos2};
@@ -156,14 +154,9 @@ pub(crate) fn binned(spec: &ChartSpec, count_word: &str) -> (Vec<String>, Vec<(S
     let Some(x) = spec.x.as_deref() else {
         return (Vec::new(), Vec::new());
     };
-    let numbers = |pick: &dyn Fn(&crate::data::Row) -> bool| -> Vec<f64> {
-        spec.rows
-            .iter()
-            .filter(|row| pick(row))
-            .filter_map(|row| number_of(row.get(x)))
-            .collect()
-    };
-    let bins = bins_for(&numbers(&|_| true), spec.bins);
+    let figures = numbers(&spec.rows, x);
+    let every: Vec<f64> = figures.iter().copied().filter(|value| !value.is_nan()).collect();
+    let bins = bins_for(&every, spec.bins);
     let decimals = edge_decimals(bins.width);
     let write = |value: f64| match &spec.format {
         Some(format) => format(value),
@@ -176,14 +169,13 @@ pub(crate) fn binned(spec: &ChartSpec, count_word: &str) -> (Vec<String>, Vec<(S
         })
         .collect();
     let groups: Vec<(String, Vec<f64>)> = match &spec.series {
-        None => vec![(count_word.to_owned(), bin_counts(&numbers(&|_| true), bins))],
-        Some(field) => distinct(&spec.rows, field, spec.series_order.as_deref())
-            .into_iter()
-            .map(|name| {
-                let values = bin_counts(&numbers(&|row| label_of(row.get(field)) == name), bins);
-                (name, values)
-            })
-            .collect(),
+        None => vec![(count_word.to_owned(), bin_counts(&every, bins))],
+        Some(field) => {
+            let names = spec.distinct(field, spec.series_order.as_deref());
+            let counts = by_label(spec, field, &names, &figures);
+            let counts = counts.iter().map(|values| bin_counts(values, bins)).collect::<Vec<_>>();
+            names.into_iter().zip(counts).collect()
+        }
     };
     if spec.stack == Some(Stack::Percent) {
         let series: Vec<Series> = groups
@@ -332,17 +324,25 @@ pub(crate) fn histogram(s: &Sheet, spec: &ChartSpec) {
     }
 }
 
+/// The figures of the rows with each of these labels in `field`.
+fn by_label(spec: &ChartSpec, field: &str, names: &[String], figures: &[f64]) -> Vec<Vec<f64>> {
+    let read = labels(&spec.rows, field);
+    let at = places(names);
+    let at: Vec<Option<usize>> = read.names.iter().map(|name| at.get(name.as_str()).copied()).collect();
+    let mut out = vec![Vec::new(); names.len()];
+    for (label, value) in read.of.iter().zip(figures) {
+        if let Some(at) = at[*label as usize].filter(|_| !value.is_nan()) {
+            out[at].push(*value);
+        }
+    }
+    out
+}
+
 /// The spreads of `y` in each category of `x`, as the web's `boxplot` builder reads them.
 fn spreads(spec: &ChartSpec) -> Option<(Vec<String>, Vec<Option<Spread>>)> {
     let (x, y) = (spec.x.as_deref()?, spec.y.first()?);
-    let categories = distinct(&spec.rows, x, spec.order.as_deref());
-    let mut buckets: Vec<Vec<f64>> = vec![Vec::new(); categories.len()];
-    let at = places(&categories);
-    for row in spec.rows.iter() {
-        if let (Some(value), Some(at)) = (number_of(row.get(y)), at.get(label_of(row.get(x)).as_str())) {
-            buckets[*at].push(value);
-        }
-    }
+    let categories = spec.distinct(x, spec.order.as_deref());
+    let buckets = by_label(spec, x, &categories, &numbers(&spec.rows, y));
     Some((categories, buckets.iter().map(|b| spread_of(b)).collect()))
 }
 
@@ -452,16 +452,19 @@ pub(crate) fn stretches(spec: &ChartSpec) -> (Vec<String>, Vec<(f64, f64, f64)>,
     let Some(x) = spec.x.as_deref() else {
         return (Vec::new(), Vec::new(), 0.0);
     };
-    let data = pivot(&PivotSpec {
-        rows: &spec.rows,
-        x,
-        y: &spec.y,
-        series: None,
-        aggregate: &spec.aggregate,
-        order: spec.order.as_deref(),
-        series_order: None,
-        count: Some(&spec.wording().count),
-    });
+    let data = kept_pivot(
+        &spec.rows,
+        &PivotSpec {
+            rows: &spec.rows,
+            x,
+            y: &spec.y,
+            series: None,
+            aggregate: &spec.aggregate,
+            order: spec.order.as_deref(),
+            series_order: None,
+            count: Some(&spec.wording().count),
+        },
+    );
     let mut total = 0.0;
     let steps = data
         .series
@@ -652,16 +655,19 @@ pub(crate) fn funnel_stages(spec: &ChartSpec) -> Vec<(String, f64, f64)> {
     let Some(x) = spec.x.as_deref() else {
         return Vec::new();
     };
-    let data = pivot(&PivotSpec {
-        rows: &spec.rows,
-        x,
-        y: &spec.y,
-        series: None,
-        aggregate: &spec.aggregate,
-        order: spec.order.as_deref(),
-        series_order: None,
-        count: Some(&spec.wording().count),
-    });
+    let data = kept_pivot(
+        &spec.rows,
+        &PivotSpec {
+            rows: &spec.rows,
+            x,
+            y: &spec.y,
+            series: None,
+            aggregate: &spec.aggregate,
+            order: spec.order.as_deref(),
+            series_order: None,
+            count: Some(&spec.wording().count),
+        },
+    );
     let values: Vec<f64> = data
         .series
         .first()
@@ -834,16 +840,19 @@ fn bullet_figures(spec: &ChartSpec) -> Option<Bullet> {
     let (x, field) = (spec.x.as_deref()?, spec.y.first()?);
     let mut fields = vec![field.clone()];
     fields.extend(spec.value.clone());
-    let data = pivot(&PivotSpec {
-        rows: &spec.rows,
-        x,
-        y: &fields,
-        series: None,
-        aggregate: &spec.aggregate,
-        order: spec.order.as_deref(),
-        series_order: None,
-        count: None,
-    });
+    let data = kept_pivot(
+        &spec.rows,
+        &PivotSpec {
+            rows: &spec.rows,
+            x,
+            y: &fields,
+            series: None,
+            aggregate: &spec.aggregate,
+            order: spec.order.as_deref(),
+            series_order: None,
+            count: None,
+        },
+    );
     let values = data.series.first().map(|s| s.values.clone()).unwrap_or_default();
     let targets = if spec.value.is_some() {
         data.series.get(1).map(|s| s.values.clone()).unwrap_or_default()

@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, ElementId, Pixels, ScrollHandle, SharedString, Window, point, prelude::*, px};
+use gpui::{AnyElement, App, ElementId, Pixels, ScrollHandle, SharedString, Window, prelude::*, px};
 
 use super::{RowHeights, rows_in_view};
 use crate::innermost;
@@ -48,7 +48,8 @@ impl RenderOnce for LazyColumn {
         };
         let scroll = innermost::<ScrollHandle>(cx);
         let (draw, keys, id) = (self.draw, self.keys.clone(), self.id);
-        let (all, starts) = (Rc::new(self.keys), heights.clone());
+        let (all, sure) = (Rc::new(self.keys), known.clone());
+        let known_key = all.clone();
         rows_in_view(heights, move |shown, _, window, cx| {
             window.with_id(id, |window| {
                 shown
@@ -59,22 +60,14 @@ impl RenderOnce for LazyColumn {
                     .collect()
             })
         })
+        .steady(move |nth, _, cx| sure.read(cx).contains_key(&known_key[nth]), scroll)
         .measured(move |nth, height, window, cx| {
-            let grown = height - starts.height(nth);
-            let above = scroll.clone().filter(|scroll| {
-                let top = scroll.bounds().top() - scroll.offset().y;
-                // a first guess set right over the reader's eyes must not move what they read
-                starts.start(nth) < top - scroll.bounds().top() && !known.read(cx).contains_key(&all[nth])
-            });
             let (known, key) = (known.clone(), all[nth].clone());
             window.defer(cx, move |_, cx| {
                 known.update(cx, |known, cx| {
                     known.insert(key, height);
                     cx.notify();
                 });
-                if let Some(scroll) = above {
-                    scroll.set_offset(scroll.offset() - point(px(0.0), grown));
-                }
             });
         })
     }

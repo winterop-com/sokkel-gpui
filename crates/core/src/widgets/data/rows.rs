@@ -69,6 +69,13 @@ impl RowHeights {
 
 type Measured = Box<dyn Fn(usize, Pixels, &mut Window, &mut App)>;
 type Draw = Box<dyn FnOnce(Range<usize>, Pixels, &mut Window, &mut App) -> Vec<AnyElement>>;
+type DrawOne = Box<dyn FnMut(usize, &mut Window, &mut App) -> AnyElement>;
+type DrawUnseen = Box<dyn FnMut(Range<usize>, &mut Window, &mut App) -> AnyElement>;
+
+struct Steady {
+    sure: Box<dyn Fn(usize, Pixels, &App) -> bool>,
+    scroll: Option<ScrollHandle>,
+}
 
 /// A column as wide as its room and as tall as `heights` says, which asks `draw` for the rows in
 /// view alone, given the width they have.
@@ -81,6 +88,9 @@ pub fn rows_in_view(
         draw: Some(Box::new(draw)),
         reveal: None,
         measured: None,
+        steady: None,
+        kept: None,
+        unseen: None,
     }
 }
 
@@ -89,6 +99,9 @@ pub struct RowsInView {
     draw: Option<Draw>,
     reveal: Option<(usize, ScrollHandle)>,
     measured: Option<Measured>,
+    steady: Option<Steady>,
+    kept: Option<(Vec<usize>, DrawOne)>,
+    unseen: Option<DrawUnseen>,
 }
 
 impl RowsInView {
@@ -99,10 +112,57 @@ impl RowsInView {
         self
     }
 
+    /// For heights that are guesses until their row was drawn, beside [`Self::measured`]: `sure`
+    /// says whether a row's was drawn at the width given. What stands in view stays where it is
+    /// while those above it settle, `scroll` going along; `told` hears of every row not sure yet.
+    pub fn steady(
+        mut self,
+        sure: impl Fn(usize, Pixels, &App) -> bool + 'static,
+        scroll: Option<ScrollHandle>,
+    ) -> Self {
+        let sure = Box::new(sure);
+        self.steady = Some(Steady { sure, scroll });
+        self
+    }
+
+    /// These rows are drawn wherever they stand, such as the one that has the focus.
+    pub fn keeping(
+        mut self,
+        mut rows: Vec<usize>,
+        draw: impl FnMut(usize, &mut Window, &mut App) -> AnyElement + 'static,
+    ) -> Self {
+        rows.sort_unstable();
+        rows.dedup();
+        rows.retain(|row| *row < self.heights.count());
+        self.kept = Some((rows, Box::new(draw)));
+        self
+    }
+
+    /// An element for each stretch of rows left out, which takes no room and is drawn in their
+    /// place among the others.
+    pub fn unseen(mut self, draw: impl FnMut(Range<usize>, &mut Window, &mut App) -> AnyElement + 'static) -> Self {
+        self.unseen = Some(Box::new(draw));
+        self
+    }
+
     /// Scrolls until `row` is in view.
     pub fn reveal(mut self, row: Option<usize>, scroll: &ScrollHandle) -> Self {
         self.reveal = row.map(|row| (row, scroll.clone()));
         self
+    }
+
+    fn stand_in(
+        &mut self,
+        rows: Range<usize>,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<AnyElement> {
+        let draw = self.unseen.as_mut().filter(|_| !rows.is_empty())?;
+        let mut element = draw(rows, window, cx);
+        element.layout_as_root(size(px(0.0), px(0.0)).map(AvailableSpace::Definite), window, cx);
+        element.prepaint_at(bounds.origin, window, cx);
+        Some(element)
     }
 }
 
@@ -156,36 +216,82 @@ impl Element for RowsInView {
                 cx.notify(window.current_view());
             }
         }
-        let shown = self.heights.within(
-            view.top() - bounds.top() - BEYOND,
-            view.bottom() - bounds.top() + BEYOND,
-        );
-        let first = shown.start;
+        let (from, to) = (view.top() - bounds.top(), view.bottom() - bounds.top());
+        let shown = self.heights.within(from - BEYOND, to + BEYOND);
         let Some(draw) = self.draw.take() else {
             return Vec::new();
         };
-        let mut rows = draw(shown, bounds.size.width, window, cx);
-        let mut top = self.heights.start(first);
-        for (nth, row) in rows.iter_mut().enumerate() {
-            let at = first + nth;
-            let said = self.heights.height(at);
-            let mut room = size(bounds.size.width, said).map(AvailableSpace::Definite);
-            if self.measured.is_some() {
-                room.height = AvailableSpace::MinContent;
-            }
-            let drawn = row.layout_as_root(room, window, cx).height;
-            row.prepaint_at(bounds.origin + point(px(0.0), top), window, cx);
-            top += match &self.measured {
-                Some(told) => {
-                    if (drawn - said).abs() > px(0.5) {
-                        told(at, drawn, window, cx);
-                    }
-                    drawn
-                }
-                None => said,
-            };
+        let width = bounds.size.width;
+        let mut rows: Vec<(usize, AnyElement)> = shown.clone().zip(draw(shown.clone(), width, window, cx)).collect();
+        if let Some((kept, draw)) = &mut self.kept {
+            kept.retain(|row| !shown.contains(row));
+            rows.extend(kept.iter().map(|row| (*row, draw(*row, window, cx))));
+            rows.sort_by_key(|(row, _)| *row);
         }
-        rows
+
+        let sure = |row, cx: &App| self.steady.as_ref().is_none_or(|steady| (steady.sure)(row, width, cx));
+        // how tall each row is, and how much taller than it was said to be
+        let sizes: Vec<(Pixels, Pixels)> = rows
+            .iter_mut()
+            .map(|(row, element)| {
+                let said = self.heights.height(*row);
+                let mut room = size(width, said).map(AvailableSpace::Definite);
+                if self.measured.is_some() {
+                    room.height = AvailableSpace::MinContent;
+                }
+                let drawn = element.layout_as_root(room, window, cx).height;
+                let Some(told) = &self.measured else {
+                    return (said, px(0.0));
+                };
+                if (drawn - said).abs() <= px(0.5) && sure(*row, cx) {
+                    return (drawn, px(0.0));
+                }
+                told(*row, drawn, window, cx);
+                (drawn, drawn - said)
+            })
+            .collect();
+
+        // the row that stays where it is: the first the reader sees at the height it had
+        let mut seen = shown.clone().filter(|row| self.heights.start(row + 1) > from);
+        let still = match &self.steady {
+            Some(_) => seen.clone().find(|row| sure(*row, cx)).or_else(|| seen.next()),
+            None => None,
+        };
+        let still = still.unwrap_or(shown.start);
+        let mut top = self.heights.start(shown.start);
+        let mut above = px(0.0);
+        for ((row, _), (_, grown)) in rows.iter().zip(&sizes).filter(|((row, _), _)| *row < still) {
+            above += *grown;
+            if shown.contains(row) {
+                top -= *grown;
+            }
+        }
+        if above != px(0.0)
+            && let Some(scroll) = self.steady.as_ref().and_then(|steady| steady.scroll.clone())
+        {
+            // with the heights told, which move all below by as much
+            window.defer(cx, move |_, _| {
+                scroll.set_offset(scroll.offset() - point(px(0.0), above));
+            });
+        }
+
+        let mut out = Vec::with_capacity(rows.len());
+        let mut next = 0;
+        let end = self.heights.count();
+        for ((row, mut element), (drawn, _)) in rows.into_iter().zip(sizes) {
+            out.extend(self.stand_in(next..row, bounds, window, cx));
+            next = row + 1;
+            let at = if shown.contains(&row) {
+                top += drawn;
+                top - drawn
+            } else {
+                self.heights.start(row)
+            };
+            element.prepaint_at(bounds.origin + point(px(0.0), at), window, cx);
+            out.push(element);
+        }
+        out.extend(self.stand_in(next..end, bounds, window, cx));
+        out
     }
 
     fn paint(

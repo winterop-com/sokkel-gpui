@@ -5,8 +5,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    App, ClickEvent, ClipboardItem, Div, ElementId, Entity, FocusHandle, Hsla, Role, SharedString, Window, div,
-    prelude::*, px,
+    App, ClickEvent, ClipboardItem, Div, ElementId, Entity, FocusHandle, Hsla, Role, ScrollHandle, SharedString,
+    Window, div, prelude::*, px,
 };
 
 use super::code::{CodeLanguage, CodeTag, CodeToken};
@@ -275,6 +275,7 @@ pub struct CodeBlock {
     start_line: Option<usize>,
     max_height: Option<f32>,
     line_height: Option<f32>,
+    scroll: Option<ScrollHandle>,
 }
 
 impl CodeBlock {
@@ -292,6 +293,7 @@ impl CodeBlock {
             start_line: None,
             max_height: None,
             line_height: None,
+            scroll: None,
         }
     }
 
@@ -344,6 +346,12 @@ impl CodeBlock {
         self
     }
 
+    /// Where it is scrolled to, for one whose own state is not kept.
+    pub(super) fn scrolls(mut self, handle: ScrollHandle) -> Self {
+        self.scroll = Some(handle);
+        self
+    }
+
     pub(crate) fn lines(mut self, height: f32) -> Self {
         self.line_height = Some(height);
         self
@@ -361,7 +369,7 @@ impl RenderOnce for CodeBlock {
         let pad = px(if self.small { 10.0 } else { 12.0 });
         let on_copy = focus((id.clone(), "copy-focus"), window, cx);
         let focus = focus((id.clone(), "code"), window, cx);
-        let scroll = scroll_state(id.clone(), window, cx);
+        let scroll = self.scroll.unwrap_or_else(|| scroll_state(id.clone(), window, cx));
         let done = *copied(&ElementId::from((id.clone(), "copy")), window, cx).read(cx) > 0;
 
         let read = tokens_of(&id, &self.code, self.language, window, cx);

@@ -1,7 +1,7 @@
 use gpui::{App, Window, div, prelude::*, px};
 use sokkel_gpui::{
-    AccountMenu, Button, Empty, Icon, MenuItem, Rail, RailEntry, RailFoot, RailGroup, RelativeTime, TextExt, TextRole,
-    Timeline, TimelineEvent, col, icons, row, tokens,
+    AccountMenu, Button, Empty, Icon, LoadingBar, LoadingBarTone, MenuItem, Rail, RailEntry, RailFoot, RailGroup,
+    RelativeTime, TextExt, TextRole, Timeline, TimelineEvent, col, icons, row, tokens,
 };
 use sokkel_gpui_charts::Sparkline;
 
@@ -153,6 +153,26 @@ fn nothing(_: &mut Window, _: &mut App) -> impl IntoElement + use<> {
     row().size_full().items_stretch().child(missing).child(fresh)
 }
 
+fn waits(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let t = tokens(window, cx);
+    let bar = |id: &'static str, tone| LoadingBar::new(id).tone(tone);
+    let line = |known: &'static str, sliding: &'static str, tone| {
+        row()
+            .w_full()
+            .gap(px(24.0))
+            .child(div().flex_1().child(bar(known, tone).value(0.4).label("Export")))
+            .child(div().flex_1().child(bar(sliding, tone)))
+    };
+    page()
+        .child(line("primary", "primary-slides", LoadingBarTone::Primary))
+        .child(line("muted", "muted-slides", LoadingBarTone::Muted))
+        .child(div().w_full().text_color(t.color("destructive")).child(line(
+            "current",
+            "current-slides",
+            LoadingBarTone::Current,
+        )))
+}
+
 pub fn stories() -> Vec<Story> {
     vec![
         Story::new("Empty", "Pages", (900.0, 320.0), |_, cx| still(cx, nothing)),
@@ -163,6 +183,7 @@ pub fn stories() -> Vec<Story> {
             })
             .act("focus", |s| s.keys("tab tab")),
         Story::new("Timeline", "History", (516.0, 400.0), |_, cx| still(cx, history)),
+        Story::new("Loading bar", "Tones", (520.0, 130.0), |_, cx| still(cx, waits)),
         Story::new("Sparkline", "Looks", (660.0, 280.0), |_, cx| still(cx, sparks)),
         Story::new("Account menu", "Rooms", (820.0, 420.0), |_, cx| still(cx, accounts))
             .act("open", |s| s.click("Account"))

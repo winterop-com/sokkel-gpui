@@ -1,0 +1,108 @@
+//! Loading bar (sokkel-ui `LoadingBar`): a thin line for a wait, filled as far as it has come where
+//! that is known and sliding where it is not.
+
+use std::time::Duration;
+
+use gpui::{
+    Animation, AnimationExt as _, App, ElementId, Hsla, Role, SharedString, Window, div, prelude::*, px, relative,
+};
+
+use crate::{eased, tokens, word};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LoadingBarTone {
+    #[default]
+    Primary,
+    Muted,
+    /// The ink of the words around it, for a line inside a row of its own tone.
+    Current,
+}
+
+/// As wide as the box it is put in.
+#[derive(IntoElement)]
+pub struct LoadingBar {
+    id: ElementId,
+    share: Option<f32>,
+    label: Option<SharedString>,
+    tone: LoadingBarTone,
+}
+
+impl LoadingBar {
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        Self {
+            id: id.into(),
+            share: None,
+            label: None,
+            tone: LoadingBarTone::Primary,
+        }
+    }
+
+    /// How far it has come, from 0 to 1.
+    pub fn value(mut self, share: f32) -> Self {
+        self.share = Some(if share.is_finite() { share.clamp(0.0, 1.0) } else { 0.0 });
+        self
+    }
+
+    /// What is waited for, for a screen reader.
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    pub fn tone(mut self, tone: LoadingBarTone) -> Self {
+        self.tone = tone;
+        self
+    }
+}
+
+/// How wide what slides is, and where it starts and ends, in parts of the bar.
+const SLIDING: f32 = 0.4;
+const FROM: f32 = -0.1 * SLIDING;
+const TO: f32 = 2.6 * SLIDING;
+
+impl RenderOnce for LoadingBar {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = tokens(window, cx);
+        let (track, ink): (Hsla, Hsla) = match self.tone {
+            LoadingBarTone::Primary => (t.color_at("primary", 0.15), t.color("primary")),
+            LoadingBarTone::Muted => (t.color("muted"), t.color("muted-foreground")),
+            LoadingBarTone::Current => {
+                let ink = window.text_style().color;
+                (ink.opacity(0.15), ink)
+            }
+        };
+        let label = self.label.unwrap_or_else(|| word(cx, "loading.label"));
+        let fill = div().absolute().top_0().bottom_0().rounded_full().bg(ink);
+        let bar = div()
+            .id(self.id.clone())
+            .role(Role::ProgressIndicator)
+            .aria_label(label)
+            .relative()
+            .flex_none()
+            .w_full()
+            .h(px(2.0))
+            .overflow_hidden()
+            .bg(track);
+        match self.share {
+            Some(share) => {
+                let shown = eased((self.id, "share"), share, window, cx);
+                let percent = f64::from((share * 100.0).round());
+                bar.aria_min_numeric_value(0.0)
+                    .aria_max_numeric_value(100.0)
+                    .aria_numeric_value(percent)
+                    .child(fill.left_0().w(relative(shown)))
+            }
+            None => {
+                let sliding = Animation::new(Duration::from_millis(1400))
+                    .repeat_synced()
+                    .with_easing(gpui::ease_in_out);
+                bar.child(
+                    fill.w(relative(SLIDING))
+                        .with_animation((self.id, "slide"), sliding, |fill, share| {
+                            fill.left(relative(FROM + (TO - FROM) * share))
+                        }),
+                )
+            }
+        }
+    }
+}

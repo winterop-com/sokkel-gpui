@@ -34,6 +34,7 @@ mod video_follow;
 mod video_player;
 mod video_stats_overlay;
 mod watch_layout;
+mod waveform;
 
 pub use artwork::{Artwork, ArtworkCover, ArtworkHue, ArtworkMotif, cover_for, seed_hash};
 pub use camera_control::{CameraControl, CameraMove, CameraPreset};
@@ -69,6 +70,7 @@ pub use video_follow::{VideoFollow, follow_region};
 pub use video_player::{VideoChange, VideoPlayer, VideoQuality, VideoTrouble};
 pub use video_stats_overlay::{VideoStats, VideoStatsOverlay, VideoStatsTone, format_bitrate, format_resolution};
 pub use watch_layout::WatchLayout;
+pub use waveform::Waveform;
 // what a deck needs too stands in the core
 pub use sokkel_gpui::seconds::{format_length, format_remaining};
 pub use sokkel_gpui::{

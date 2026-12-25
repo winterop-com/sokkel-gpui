@@ -1,0 +1,32 @@
+[package]
+name = "cut"
+description = "The Cut example: a video editor with a media bin, a preview, an inspector and a timeline of many tracks, as a native app."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sokkel-gpui.workspace = true
+sokkel-gpui-dock.workspace = true
+sokkel-gpui-media.workspace = true
+tidevann-shared.workspace = true
+gpui.workspace = true
+image = { workspace = true, features = ["jpeg"] }
+serde = { workspace = true, features = ["rc"] }
+
+[dev-dependencies]
+serde_json.workspace = true
+sokkel-gpui-testkit.workspace = true
+tidevann-shared = { workspace = true, features = ["shots"] }
+
+[[test]]
+name = "snapshots"
+harness = false
+
+[[test]]
+name = "window"
+harness = false

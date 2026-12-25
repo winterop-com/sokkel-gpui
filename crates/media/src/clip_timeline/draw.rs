@@ -166,6 +166,7 @@ impl Scene {
             .aria_max_numeric_value(self.total())
             .aria_numeric_value(self.model.playhead)
             .aria_value(self.timecode(self.model.playhead))
+            .key_context("Slider")
             .track_focus(&own.handle.clone().tab_stop(true))
             .absolute()
             .bottom_0()

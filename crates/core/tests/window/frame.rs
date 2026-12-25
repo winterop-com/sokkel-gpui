@@ -5,8 +5,8 @@ use sokkel_gpui::{
     Banner, BannerTone, Button, CommandPalette, DialogClose, InputState, Kiosk, KioskScale, Moved, Notice,
     NotificationInbox, PageState, PaletteCommand, PaletteGroup, PaletteSearch, PaneTab, PaneTabs, Rail, RailBody,
     RailEntry, RailGroup, RefreshControl, SearchField, SearchGroup, SearchHit, SearchResult, Setting, SettingsDialog,
-    SettingsGroup, SettingsSection, Shell, SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col, desktop, icons,
-    reveal, scroll_area, scroll_state, tour_target,
+    SettingsGroup, SettingsSection, Shell, Shortcut, SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col,
+    desktop, icons, listen, reveal, scroll_area, scroll_state, tour_target,
 };
 
 use crate::{
@@ -43,6 +43,7 @@ pub const TESTS: &[Test] = &[
     ("the page keys scroll a kiosk's aside", kiosk_aside),
     ("a kiosk's keys work once its button is gone", kiosk_focus),
     ("a kiosk sized to the room grows with the window", kiosk_room),
+    ("a key bound alone, beside a button's own", bound_keys),
 ];
 
 fn told_as_it_happens() {
@@ -723,4 +724,28 @@ fn kiosk_room() {
     let room = height((1920.0, 1080.0), KioskScale::Room);
     assert!((room - page * 1.25).abs() < px(1.0), "a quarter larger");
     assert_eq!(height((1000.0, 700.0), KioskScale::Room), page, "never smaller");
+}
+
+fn bound_keys() {
+    let mut play = Play::new((400.0, 300.0), Log::new(), |_, window, cx| {
+        let bind = |keys: &'static str| {
+            let said = say::<()>(cx, keys);
+            Shortcut::new(keys, move |window, cx| said(&(), window, cx))
+        };
+        let keys = ["space", "escape", "g d"].map(bind).to_vec();
+        listen("keys", keys, window, cx);
+        Button::new("save", "Save")
+            .on_click(say(cx, "saved"))
+            .into_any_element()
+    });
+    play.stage.keys("space escape");
+    assert_eq!(play.held(), ["space", "escape"]);
+    // Escape ends a sequence and does no more
+    play.stage.keys("g escape d");
+    assert_eq!(play.held(), ["space", "escape"]);
+    // the button with the focus takes its own press
+    play.stage.keys("tab space");
+    assert_eq!(play.held(), ["space", "escape", "saved"]);
+    play.stage.keys("escape");
+    assert_eq!(play.held().len(), 4);
 }

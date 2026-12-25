@@ -3,7 +3,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ClickEvent, Div, ElementId, MouseButton, Pixels, Role, SharedString, Window, div, prelude::*, px, relative,
+    AnyElement, App, ClickEvent, Div, ElementId, MouseButton, Pixels, Role, SharedString, Window, div, prelude::*, px,
+    relative,
 };
 use sokkel_gpui::{
     Align, ControlSize, DragData, DragGrip, DragPreview, IconButton, Menu, MenuItem, Outline, PaintExt, TextExt,
@@ -16,13 +17,18 @@ use crate::tiles::{More, Tiling, tiles};
 
 type Press = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
+enum Cover {
+    Artwork(Artwork),
+    Element(AnyElement),
+}
+
 /// A press on the card opens it; a button that plays it stands over the cover on hover.
 #[derive(IntoElement)]
 pub struct MediaCard {
     id: ElementId,
     title: SharedString,
-    subtitle: Option<SharedString>,
-    cover: Artwork,
+    subtitle: Option<AnyElement>,
+    cover: Cover,
     wide: bool,
     beside: bool,
     lines: Option<usize>,
@@ -41,7 +47,7 @@ impl MediaCard {
         let title = title.into();
         Self {
             id: id.into(),
-            cover: Artwork::new(&title),
+            cover: Cover::Artwork(Artwork::new(&title)),
             title,
             subtitle: None,
             wide: false,
@@ -59,12 +65,25 @@ impl MediaCard {
 
     /// Who made it, and when, or which episode it is.
     pub fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
-        self.subtitle = Some(subtitle.into());
+        self.subtitle = Some(subtitle.into().into_any_element());
+        self
+    }
+
+    /// A line of the app's own under the title, such as a [`sokkel_gpui::MetaLine`].
+    pub fn subtitle_element(mut self, subtitle: impl IntoElement) -> Self {
+        self.subtitle = Some(subtitle.into_any_element());
         self
     }
 
     pub fn cover(mut self, cover: Artwork) -> Self {
-        self.cover = cover;
+        self.cover = Cover::Artwork(cover);
+        self
+    }
+
+    /// Something of the app's own in the cover's place, which it fills, such as a sound's
+    /// [`crate::Waveform`].
+    pub fn cover_element(mut self, cover: impl IntoElement) -> Self {
+        self.cover = Cover::Element(cover.into_any_element());
         self
     }
 
@@ -258,7 +277,11 @@ impl RenderOnce for MediaCard {
             width: px(1.0),
             offset: px(0.0),
         };
-        let artwork = if self.wide { self.cover.wide() } else { self.cover };
+        let cover = match self.cover {
+            Cover::Artwork(artwork) if self.wide => artwork.wide().rounded(radius).into_any_element(),
+            Cover::Artwork(artwork) => artwork.rounded(radius).into_any_element(),
+            Cover::Element(element) => element,
+        };
         let frame = div()
             .relative()
             .flex_none()
@@ -268,7 +291,7 @@ impl RenderOnce for MediaCard {
             .bg(t.color("muted"))
             .when(hovered && self.open.is_some(), |frame| frame.elevation(&t, "pop"))
             // absolute, for a height that comes from the frame's shape is none to fill
-            .child(div().absolute().inset_0().child(artwork.rounded(radius)))
+            .child(div().absolute().inset_0().child(cover))
             .child(ring(edge, radius, px(0.0)))
             .children(bar)
             .children(badge)
@@ -287,7 +310,7 @@ impl RenderOnce for MediaCard {
                 }
             })
             .child(self.title.clone());
-        let subtitle = self.subtitle.clone().map(|words| {
+        let subtitle = self.subtitle.map(|words| {
             div()
                 .text_role(&t, TextRole::Xs)
                 .line_height(px(20.0))
@@ -443,18 +466,19 @@ impl RenderOnce for MediaGrid {
         };
         let line = px(spec.line_height);
         let words = px(10.0 + 20.0) + line;
-        // a wide card's title may take two lines, and its row is then a line taller
+        // a wide card's title may take two lines, unless the card says one, and its row is then a line taller
         let titles: Vec<_> = self
             .cards
             .iter()
-            .map(|card| (card.title.clone(), card.beside_title(&t)))
+            .map(|card| (card.title.clone(), card.beside_title(&t), card.lines.unwrap_or(2)))
             .collect();
         let faces = t.clone();
         let more: More = Rc::new(move |nth, width, window| {
-            let (title, taken) = &titles[nth];
-            match text_lines(title, spec, width - *taken, &faces, window) {
-                1 => px(0.0),
-                _ => line,
+            let (title, taken, most) = &titles[nth];
+            if *most == 1 || text_lines(title, spec, width - *taken, &faces, window) == 1 {
+                px(0.0)
+            } else {
+                line
             }
         });
         let tiling = Tiling {

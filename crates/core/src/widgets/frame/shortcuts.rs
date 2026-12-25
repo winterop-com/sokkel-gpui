@@ -1,5 +1,6 @@
 //! Keys an app binds for a whole window, heard once nothing that has the focus has taken them:
-//! quiet in a field and under a dialog unless a binding says otherwise.
+//! quiet in a field and under a dialog unless a binding says otherwise. Space and Enter are left to
+//! the button that has the focus.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -56,6 +57,7 @@ impl Press {
     /// Its keys, each as this platform's keyboard writes it.
     fn labels(&self, mac: bool) -> Vec<SharedString> {
         let key = match self.key.as_str() {
+            "escape" => "Esc".to_owned(),
             "enter" if mac => "\u{23ce}".to_owned(),
             "backspace" if mac => "\u{232b}".to_owned(),
             "up" => "\u{2191}".to_owned(),
@@ -197,8 +199,12 @@ pub fn listen(id: impl Into<ElementId>, shortcuts: Vec<Shortcut>, window: &mut W
                 if window.window_handle() != own || event.action.is_some() {
                     return;
                 }
-                let typing = event.context_stack.iter().any(|context| context.contains("Input"));
+                let within = |name: &str| event.context_stack.iter().any(|context| context.contains(name));
                 let stroke = event.keystroke.clone();
+                let presses = matches!(stroke.key.as_str(), "space" | "enter") && !stroke.modifiers.modified();
+                // a slider has no press of its own
+                let pressed = presses && !within("Slider") && window.focused(cx).is_some_and(|own| own.tab_stop);
+                let typing = within("Input") || pressed;
                 let weak = weak.clone();
                 window.defer(cx, move |window, cx| {
                     let Some(act) = weak
@@ -225,7 +231,8 @@ pub fn listen(id: impl Into<ElementId>, shortcuts: Vec<Shortcut>, window: &mut W
 impl Listener {
     fn hear(&mut self, stroke: Keystroke, typing: bool, window: &Window, cx: &mut gpui::Context<Self>) -> Option<Act> {
         let mac = cx.platform_info().is_mac();
-        if stroke.key == "escape" {
+        // it ends a sequence, and is a key of its own where none is waited for
+        if stroke.key == "escape" && !self.heard.is_empty() {
             self.heard.clear();
             return None;
         }
@@ -423,6 +430,7 @@ mod tests {
         assert_eq!(Press::parse("mod-shift-p").labels(false), ["Ctrl", "Shift", "P"]);
         assert_eq!(Press::parse("?").labels(true), ["?"]);
         assert_eq!(Press::parse("enter").labels(false), ["Enter"]);
+        assert_eq!(Press::parse("shift-escape").labels(false), ["Shift", "Esc"]);
         // written wrong, it is shown as written
         assert_eq!(Press::parse("mod-").labels(false), ["Ctrl", ""]);
         assert_eq!(Press::parse("\u{e5}s").labels(false), ["\u{c5}s"]);

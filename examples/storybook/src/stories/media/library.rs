@@ -1,12 +1,14 @@
+use std::rc::Rc;
+
 use gpui::{App, Context, Render, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{
-    DragData, IconButton, MenuItem, Moved, PaintExt, TextExt, TextRole, col, icons, row, scroll_area, scroll_state,
-    tokens,
+    DragData, IconButton, MenuItem, MetaLine, Moved, PaintExt, TextExt, TextRole, col, icons, row, scroll_area,
+    scroll_state, tokens,
 };
 use sokkel_gpui_media::{
     Artwork, ArtworkCover, ArtworkHue, ArtworkMotif, CAPTION_SIZES, CaptionBackground, CaptionChoice, CaptionColor,
     CaptionEdge, CaptionStyle, CaptionTrack, Captions, CaptionsMenu, MediaCard, MediaGrid, Queue, QueueOptions, Track,
-    TrackList, TrackProgress, VideoPicture,
+    TrackList, TrackProgress, VideoPicture, Waveform,
 };
 
 use super::street;
@@ -137,6 +139,46 @@ fn videos(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
                     .beside()
                     .badge("22:40"),
             ),
+        )
+}
+
+/// A sound as loud as `at` says, swelling and falling.
+fn swell(at: usize) -> f32 {
+    let x = at as f32 / 48.0;
+    ((x * 9.0).sin().abs() * 0.7 + (x * 31.0).sin().abs() * 0.3) * (1.0 - (x - 0.5).abs())
+}
+
+fn sounds(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let t = tokens(window, cx);
+    let levels: Rc<[f32]> = (0..48).map(swell).collect();
+    let ink = t.color("primary");
+    let card = |id: &'static str, title: &'static str, place: &'static str, badge: &'static str| {
+        let wave = Waveform::new(levels.clone()).bars(2.0, 1.0).no_fade();
+        let cover = div().size_full().px(px(8.0)).text_color(ink).child(wave);
+        let facts = MetaLine::new().item(place).item("48 kHz");
+        MediaCard::new(id, title)
+            .wide()
+            .title_lines(1)
+            .cover_element(cover)
+            .subtitle_element(facts)
+            .badge(badge)
+            .on_open(|_, _, _| {})
+    };
+    let alone = |wave: Waveform| div().h(px(64.0)).flex_1().min_w_0().child(wave);
+    let cards = [
+        card("wind", "Wind over the ridge", "Juniper ridge", "0:24"),
+        card("water", "Water on the pier", "Harbor", "0:31"),
+        card("rails", "Rails, far off", "Larkspur", "0:12"),
+    ];
+    col()
+        .w_full()
+        .gap(px(24.0))
+        .child(MediaGrid::new("sounds", cards).wide().min(px(160.0)))
+        .child(
+            row()
+                .gap(px(24.0))
+                .child(alone(Waveform::new(levels.clone())))
+                .child(alone(Waveform::new(levels.clone()).bars(3.0, 3.0).no_fade().flat())),
         )
 }
 
@@ -395,6 +437,7 @@ pub fn stories() -> Vec<Story> {
         Story::new("Media card", "videos", (700.0, 350.0), |_, cx| still(cx, videos)).act("menu", |s| {
             s.click("More actions: Harbor gate, the week the storm took the outer pier")
         }),
+        Story::new("Waveform", "of a sound", (640.0, 310.0), |_, cx| still(cx, sounds)),
         Story::new("Track list", "looks", (760.0, 620.0), |_, cx| still(cx, lists))
             .act("hover", |s| s.hover("Play Juniper")),
         Story::new("Track list", "dragged out", (520.0, 190.0), |_, cx| {

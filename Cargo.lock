@@ -1129,6 +1129,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "cut"
+version = "0.46.0"
+dependencies = [
+ "gpui",
+ "image",
+ "serde",
+ "serde_json",
+ "sokkel-gpui",
+ "sokkel-gpui-dock",
+ "sokkel-gpui-media",
+ "sokkel-gpui-testkit",
+ "tidevann-shared",
+]
+
+[[package]]
 name = "dashboard"
 version = "0.46.0"
 dependencies = [

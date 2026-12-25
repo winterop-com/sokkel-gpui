@@ -430,19 +430,25 @@ fn a_videos_controls_rest() {
 
 fn a_row_of_videos_fits() {
     // four in two columns, the first of them under this title
-    let second_row = |first: &'static str| {
+    let second_row = |first: &'static str, lines: usize| {
         let (mut stage, _) = stage((), move |_, _, _| {
-            let cards =
-                [first, "Two", "Three", "Four"].map(|title| MediaCard::new(title, title).wide().on_open(|_, _, _| {}));
+            let cards = [first, "Two", "Three", "Four"].map(|title| {
+                MediaCard::new(title, title)
+                    .wide()
+                    .title_lines(lines)
+                    .on_open(|_, _, _| {})
+            });
             div().w(px(520.0)).child(MediaGrid::new("videos", cards).wide())
         });
         stage.find("Three").top()
     };
     // a picture of 250 by 140.625, its words and the space under them
-    let short = second_row("One");
+    let short = second_row("One", 2);
     assert!((short - px(140.625 + 10.0 + 40.0 + 24.0)).abs() < px(1.0));
-    let long = second_row("Harbor gate, the week the storm took the outer pier");
-    assert!((long - short - px(20.0)).abs() < px(1.0));
+    let title = "Harbor gate, the week the storm took the outer pier";
+    assert!((second_row(title, 2) - short - px(20.0)).abs() < px(1.0));
+    // held to one line, it is cut short instead
+    assert!((second_row(title, 1) - short).abs() < px(1.0));
 }
 
 fn a_cards_menu_stays() {

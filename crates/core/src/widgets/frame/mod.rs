@@ -126,13 +126,14 @@ impl Breakpoint {
     }
 }
 
-/// Makes `bar` what a window without a title bar is dragged by, and zoomed with a double click.
-/// What stands in it and is pressed must `occlude()`.
-pub(crate) fn drags_window(bar: Div, window: &mut Window, cx: &mut App) -> Div {
+/// Makes `bar` what a window without a title bar is dragged by, and zoomed with a double click; a
+/// [`Panel`](crate::desktop::Panel) is dragged only. What stands in it and is pressed must
+/// `occlude()`. Of two in one window each stands in an element with an id of its own.
+pub fn drags_window(bar: Div, window: &mut Window, cx: &mut App) -> Div {
     let taken = window.use_keyed_state("drags-window", cx, |_, _| false);
     let (moves, ends) = (taken.clone(), taken.clone());
     bar.on_mouse_down(MouseButton::Left, move |event, window, cx| {
-        if event.click_count == 2 {
+        if event.click_count == 2 && !crate::desktop::is_panel(window, cx) {
             window.titlebar_double_click();
         }
         taken.update(cx, |taken, _| *taken = event.click_count == 1);

@@ -33,7 +33,9 @@ const BARS: [f32; 4] = [0.4, 0.5, 0.33, 0.6];
 /// How wide a cell is on one line.
 pub(super) fn cell_width(cell: Cell, t: &Tokens, window: &mut Window, cx: &mut App) -> Pixels {
     match cell.inside {
-        Inside::Text(text) if !cell.mono && !cell.strong => text_width(&text, TextRole::Body, t, window).ceil(),
+        Inside::Text(text) if !cell.mono && !cell.strong && cell.lead.is_none() => {
+            text_width(&text, TextRole::Body, t, window).ceil()
+        }
         _ => {
             let drawn = row().text_role(t, TextRole::Body).child(draw_cell(cell, false, t));
             natural_width(drawn.into_any_element(), window, cx).ceil()
@@ -48,6 +50,20 @@ pub(super) fn draw_cell(cell: Cell, wraps: bool, t: &Tokens) -> Div {
         .min_w_0()
         .when_some(ink, |el, ink| el.text_color(ink))
         .when(cell.strong, |el| el.weight(t, Weight::Medium));
+    if let (Some(icon), Inside::Text(_)) = (cell.lead, &cell.inside) {
+        let line = px(t.role(TextRole::Body).line_height);
+        let icon = row()
+            .flex_none()
+            .h(line)
+            .child(icon.size(px(16.0)).ink(t.color("muted-foreground")));
+        let words = Cell { lead: None, ..cell };
+        return el
+            .flex()
+            .items_start()
+            .gap(px(8.0))
+            .child(icon)
+            .child(draw_cell(words, wraps, t));
+    }
     match cell.inside {
         Inside::Missing => el.text_color(t.color("muted-foreground")).child("\u{2013}"),
         Inside::Text(text) => el

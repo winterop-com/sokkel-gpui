@@ -62,7 +62,8 @@ pub use edit_preview::{EditPreview, EditPreviewView};
 pub use emoji_picker::{EmojiMemory, EmojiPicker, EmojiPickerPopover, PickedEmoji};
 pub use markdown::{
     MarkdownFrontmatter, MarkdownHeading, MarkdownInlineCode, MarkdownNote, MarkdownScale, MarkdownUrlUse,
-    MarkdownView, frontmatter_properties, heading_id, markdown_headings, markdown_section, split_frontmatter,
+    MarkdownView, frontmatter_properties, heading_id, markdown_embeds, markdown_headings, markdown_section,
+    split_frontmatter,
 };
 pub use message_composer::{
     FenceLanguage, MessageComposer, MessageComposerAction, MessageComposerMode, MessageDraft, MessageSchedule,
@@ -71,6 +72,7 @@ pub use message_composer::{
 pub use reaction_bar::{QUICK_REACTIONS, ReactionBar, ReactionChips, ReactionPopover};
 pub use tool_calls::{ToolCall, ToolCalls, ToolStatus};
 pub use usage_line::UsageLine;
+pub(crate) use writing::touch_typing;
 pub use writing::{ComposerMentions, ComposerState};
 
 use gpui::{App, FocusHandle, KeyDownEvent, Window};

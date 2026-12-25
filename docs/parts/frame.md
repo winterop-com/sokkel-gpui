@@ -4,7 +4,7 @@ The parts an app stands in. Built unless a line says what is missing.
 
 - problem: built.
 - banner: built.
-- page-state: built.
+- page-state: built. `PageState::line` is the quiet line of an empty section.
 - group-label: built.
 - kicker: built.
 - page-header: built. `title_element` and `description_element` take a part in the words' place, such as an `InlineEdit`; `back_label` says where the way back leads.

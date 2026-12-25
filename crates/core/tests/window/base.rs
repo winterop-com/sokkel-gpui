@@ -1,11 +1,13 @@
 //! The clock, the tokens and the parts the others stand on.
 
-use gpui::{SharedString, div, prelude::*, px};
+use gpui::{Entity, SharedString, div, prelude::*, px};
 use sokkel_gpui::{
     Button, ColorField, ConfirmDialog, Day, Dialog, DialogConfirm, InputState, Menu, MenuItem, Popover, Select,
-    SelectField, SelectOption, TextField, TextareaState, Tooltip, Typed as _, Zone, col, focus, probe, set_today,
-    set_zone, text_width, today, tokens, tracked, zone,
+    SelectField, SelectOption, SubmitKey, TextField, TextareaState, Tooltip, Typed as _, Zone, col, focus,
+    markdown_embeds, probe, set_today, set_zone, text_width, today, tokens, tracked, zone,
 };
+
+use sokkel_gpui_testkit::Stage;
 
 use crate::{Held, Test, stage};
 
@@ -15,6 +17,9 @@ pub const TESTS: &[Test] = &[
         "a color field shows a value that is no color",
         a_color_field_shows_a_value_that_is_no_color,
     ),
+    ("Enter sends a text area's text", enter_sends_an_area),
+    ("Cmd or Ctrl and Enter send a text area's text", mod_enter_sends_an_area),
+    ("a markdown text's embeds are gathered", embeds_are_gathered),
     ("a menu's submenu opens by key", a_submenu_opens_by_key),
     ("up opens a menu on its last row", up_opens_a_menu_on_its_last_row),
     (
@@ -324,6 +329,82 @@ fn a_tap_shows_a_tooltip() {
     stage.tap("Shut");
     stage.advance(std::time::Duration::from_secs(5));
     assert!(!stage.has("the tip"), "and so does the time");
+}
+
+/// A text area that keeps what it sent, and whether it is busy.
+fn sending(key: SubmitKey) -> (Stage, Entity<Held<(bool, Vec<SharedString>)>>) {
+    use sokkel_gpui::Fielded as _;
+    let (mut stage, view) = stage((false, Vec::new()), move |(busy, _), window, cx| {
+        let area = window.use_keyed_state("area", cx, TextareaState::new);
+        let emptied = area.clone();
+        let view = cx.entity();
+        TextField::area(&area, "Note")
+            .busy(*busy)
+            .on_submit(key, move |text, window, cx| {
+                let text = text.clone();
+                view.update(cx, |view, _| view.state.1.push(text));
+                emptied.update(cx, |area, cx| area.set_value("", window, cx));
+            })
+    });
+    stage.activate();
+    stage.click("Note");
+    (stage, view)
+}
+
+fn sent(stage: &mut Stage, view: &Entity<Held<(bool, Vec<SharedString>)>>) -> Vec<SharedString> {
+    stage.update(|_, cx| view.read(cx).state.1.clone())
+}
+
+fn enter_sends_an_area() {
+    let (mut stage, view) = sending(SubmitKey::Enter);
+    stage.type_text("Two");
+    stage.keys("shift-enter");
+    stage.type_text("lines");
+    assert!(sent(&mut stage, &view).is_empty());
+    stage.keys("enter");
+    assert_eq!(sent(&mut stage, &view), ["Two\nlines"]);
+    stage.type_text("One");
+    stage.keys(if cfg!(target_os = "macos") {
+        "cmd-enter"
+    } else {
+        "ctrl-enter"
+    });
+    assert_eq!(
+        sent(&mut stage, &view),
+        ["Two\nlines", "One"],
+        "and the first left nothing"
+    );
+    stage.update(|_, cx| {
+        view.update(cx, |view, cx| {
+            view.state.0 = true;
+            cx.notify();
+        })
+    });
+    stage.settle();
+    stage.keys("enter");
+    assert_eq!(sent(&mut stage, &view).len(), 2, "a busy field sends nothing");
+}
+
+fn mod_enter_sends_an_area() {
+    let (mut stage, view) = sending(SubmitKey::ModEnter);
+    stage.type_text("Two");
+    stage.keys("enter");
+    stage.type_text("lines");
+    assert!(sent(&mut stage, &view).is_empty());
+    stage.keys(if cfg!(target_os = "macos") {
+        "cmd-enter"
+    } else {
+        "ctrl-enter"
+    });
+    assert_eq!(sent(&mut stage, &view), ["Two\nlines"]);
+}
+
+fn embeds_are_gathered() {
+    let text = "---\ntitle: \"![[not this]]\"\n---\n![[Quay 1]]\n\nSee ![[a link]] here.\n\n```\n![[code]]\n```\n\n\
+                > ![[Rota#Week 32|the week]]\n\n- ![[Quay 1]]\n\n![[plan.png]]\n";
+    let found = markdown_embeds(text);
+    let found: Vec<_> = found.iter().map(|one| (&*one.note, one.heading.as_deref())).collect();
+    assert_eq!(found, [("Quay 1", None), ("Rota", Some("Week 32"))]);
 }
 
 fn a_shut_text_field_is_no_tab_stop() {

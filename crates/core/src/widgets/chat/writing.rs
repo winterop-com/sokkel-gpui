@@ -377,7 +377,7 @@ struct TouchScreen;
 
 impl Global for TouchScreen {}
 
-fn touch_typing(window: &Window, cx: &mut App) -> bool {
+pub(crate) fn touch_typing(window: &Window, cx: &mut App) -> bool {
     if window.last_input_was_touch() {
         cx.set_global(TouchScreen);
     }

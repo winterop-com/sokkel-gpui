@@ -7,7 +7,7 @@ use std::rc::Rc;
 use gpui::{AnyElement, App, Hsla, Pixels, SharedString, Window, prelude::*, px};
 
 use crate::dates::ISO_DATE;
-use crate::{Day, WeekStart};
+use crate::{Day, Icon, WeekStart};
 
 /// What one cell holds.
 pub struct Cell {
@@ -15,6 +15,7 @@ pub struct Cell {
     pub(super) ink: Option<&'static str>,
     pub(super) mono: bool,
     pub(super) strong: bool,
+    pub(super) lead: Option<Icon>,
 }
 
 pub(super) enum Inside {
@@ -31,6 +32,7 @@ impl Cell {
             ink: None,
             mono: false,
             strong: false,
+            lead: None,
         }
     }
 
@@ -67,6 +69,13 @@ impl Cell {
 
     pub fn strong(mut self) -> Self {
         self.strong = true;
+        self
+    }
+
+    /// A quiet icon before its text, such as what kind of thing a title names; the text is cut
+    /// where the column has no room.
+    pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
+        self.lead = icon.into();
         self
     }
 }

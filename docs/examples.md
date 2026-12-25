@@ -28,6 +28,8 @@ its pictures alone.
   line say that they are being saved, or why one was refused.
 - `demo_commands`, `account_menu`, `appearance_section`, `demo_section`, `settings_dialog`, `reset_question` and
   `saving_line` draw what is the same in every app.
+- `open_beside(cx, build)` opens another window of an app that runs. What both are to show stands in an entity that
+  `build` hands over: the windows of one app share it, so nothing is sent from one to the other.
 - `clips` makes the videos of the video apps: `clips::frame(&spec, seconds, size, card)` paints a scene of Tidevann's world
   at any second, and `clips::synthesize(&spec)` the sound under it, the same every time. Each new frame of a clip replaces
   the one before, which the app drops by `cx.drop_image`.

@@ -1,0 +1,36 @@
+[package]
+name = "control"
+description = "The Control site example: many feeds on one map and one status wall, as a native app."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sokkel-gpui.workspace = true
+sokkel-gpui-charts.workspace = true
+sokkel-gpui-dhis2.workspace = true
+sokkel-gpui-maps.workspace = true
+sokkel-gpui-media.workspace = true
+sokkel-gpui-tracking = { path = "../../crates/tracking", features = ["http"] }
+tidevann-shared = { workspace = true, features = ["http"] }
+futures-channel = "0.3"
+gpui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+sokkel-gpui-testkit.workspace = true
+tidevann-shared = { workspace = true, features = ["http", "shots"] }
+
+[[test]]
+name = "snapshots"
+harness = false
+
+[[test]]
+name = "window"
+harness = false

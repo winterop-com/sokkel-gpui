@@ -32,7 +32,7 @@ ones the map tells have an east past 180.
 | zone-layer | Built (`ZoneLayer`). |
 | link-layer | Built (`LinkLayer`). |
 | coverage-layer | Built (`CoverageLayer`). gpui has no conic gradient: the sweep's trail is a run of thin sectors. |
-| track-layer | Built (`TrackLayer`). |
+| track-layer | Built (`TrackLayer`). A band's color is a token's name or one of the app's own; the name is read as the map stands, so on a dark map in a light page it is the dark theme's. |
 | track-glyph | Built (`TrackGlyph`, `TrackKind`). |
 | track-card | Built (`TrackCard`). |
 | track-roster | Built (`TrackRoster`, `track_filter_fields`). An order the app holds is not there: `sort` is the one it starts in. |

@@ -84,15 +84,7 @@ impl FeedRequest {
         let answer = futures_lite::future::or(asked, late).await;
         let latency = Some(from.elapsed());
         match answer {
-            Ok((status, remaining, body)) => CheckResponse {
-                at,
-                status: Some(status),
-                json: serde_json::from_str(&body).ok(),
-                body: Some(body),
-                latency,
-                error: None,
-                remaining,
-            },
+            Ok(answer) => CheckResponse { at, latency, ..answer },
             Err(error) => CheckResponse {
                 at,
                 latency,
@@ -102,22 +94,36 @@ impl FeedRequest {
         }
     }
 
-    async fn asked(&self, client: Arc<dyn HttpClient>) -> Result<(u16, Option<u32>, String)> {
+    async fn asked(&self, client: Arc<dyn HttpClient>) -> Result<CheckResponse> {
         let method = if self.head { Method::HEAD } else { Method::GET };
         let mut request = Request::builder().method(method).uri(self.address.as_ref());
         for (name, value) in &self.headers {
             request = request.header(name.as_ref(), value.as_ref());
         }
         let mut response = client.send(request.body(AsyncBody::empty())?).await?;
-        let status = response.status().as_u16();
-        // one service may keep several limits, the nearest first
-        let left = response.headers().get("X-RateLimit-Remaining");
-        let left = left.and_then(|left| left.to_str().ok()?.split(',').next()?.trim().parse().ok());
         let mut bytes = Vec::new();
         response.body_mut().take(MOST + 1).read_to_end(&mut bytes).await?;
         ensure!(bytes.len() as u64 <= MOST, "The answer is too large.");
-        Ok((status, left, String::from_utf8_lossy(&bytes).into_owned()))
+        let body = String::from_utf8_lossy(&bytes).into_owned();
+        let header = |name| response.headers().get(name)?.to_str().ok();
+        // one service may keep several limits, the nearest first
+        let left = header("X-RateLimit-Remaining").and_then(|left| left.split(',').next()?.trim().parse().ok());
+        Ok(CheckResponse {
+            status: Some(response.status().as_u16()),
+            json: serde_json::from_str(&body).ok(),
+            body: Some(body),
+            remaining: left,
+            expires: header("Expires").and_then(moment),
+            modified: header("Last-Modified").map(|at| at.to_owned().into()),
+            ..CheckResponse::default()
+        })
     }
+}
+
+/// A moment as a header writes one: `Wed, 18 Nov 2026 09:02:00 GMT`.
+fn moment(text: &str) -> Option<i64> {
+    let at = jiff::fmt::rfc2822::DateTimeParser::new().parse_timestamp(text);
+    Some(at.ok()?.as_millisecond())
 }
 
 /// A client's error without the address in it, which may hold a key and is on its way to a view or a log.
@@ -168,6 +174,10 @@ mod tests {
                     "/limited" => Ok(Response::builder()
                         .header("x-ratelimit-remaining", "412, 9000")
                         .body("{}".to_owned().into())?),
+                    "/held" => Ok(Response::builder()
+                        .header("expires", "Wed, 18 Nov 2026 09:02:00 GMT")
+                        .header("last-modified", "Wed, 18 Nov 2026 08:40:11 GMT")
+                        .body("{}".to_owned().into())?),
                     _ => Ok(Response::builder().body(r#"{"now": 1}"#.to_owned().into())?),
                 }
             })
@@ -195,6 +205,11 @@ mod tests {
         assert_eq!(answer.remaining, None);
         let (answer, _) = ask(FeedRequest::new("https://feed.example/limited"));
         assert_eq!(answer.remaining, Some(412));
+        let (answer, _) = ask(FeedRequest::new("https://feed.example/held"));
+        assert_eq!(
+            (answer.expires, answer.modified.as_deref()),
+            (Some(1_794_992_520_000), Some("Wed, 18 Nov 2026 08:40:11 GMT"))
+        );
         let (answer, _) = ask(FeedRequest::new("https://feed.example/down"));
         assert_eq!((answer.status, answer.body.as_deref()), (Some(503), Some("busy")));
     }

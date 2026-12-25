@@ -1,7 +1,7 @@
 use gpui::{App, Context, Render, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{
-    AsideWidth, ChipBar, ListInset, ListRow, ListRows, PersonRow, Section, Split, StatusColor, col, dot, icons, row,
-    tokens,
+    AsideWidth, CheckItem, CheckList, CheckVerdict, ChipBar, ListInset, ListRow, ListRows, PersonRow, Section, Split,
+    StatusColor, col, dot, icons, row, tokens,
 };
 
 use crate::{Story, page, still};
@@ -55,6 +55,32 @@ fn rows(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
                 ),
             ),
     )
+}
+
+fn checks(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    use CheckVerdict::{Fail, Ok, Warn};
+    let t = tokens(window, cx);
+    let checks = [
+        CheckItem::new("Database", Ok).detail("4 ms, 12 of 100 connections"),
+        CheckItem::new("Services", Ok).detail("3 of 3 answer"),
+        CheckItem::new("api", Ok).group("Services").detail("38 ms"),
+        CheckItem::new("worker", Warn)
+            .group("Services")
+            .detail("41 jobs wait, the oldest for 6 min")
+            .hint("Start one more worker, or wait for the nightly export to end."),
+        CheckItem::new("Storage", Ok),
+        CheckItem::new("tide-1", Ok).group("Storage").detail("61% full"),
+        CheckItem::new("tide-2", Ok).group("Storage").detail("58% full"),
+        CheckItem::new("Mail", Fail)
+            .detail("No answer in 15 s")
+            .hint("Check the address in Settings."),
+    ];
+    div()
+        .w(px(360.0))
+        .rounded(t.radius("lg"))
+        .border_1()
+        .border_color(t.color("border"))
+        .child(CheckList::new("health", checks).label("Health"))
 }
 
 fn people(_: &mut Window, _: &mut App) -> impl IntoElement + use<> {
@@ -134,6 +160,8 @@ pub fn stories() -> Vec<Story> {
     vec![
         Story::new("ListRow", "", (760.0, 190.0), |_, cx| still(cx, rows))
             .act("keys", |stage| stage.keys("tab tab tab")),
+        Story::new("CheckList", "", (408.0, 500.0), |_, cx| still(cx, checks))
+            .act("opened", |stage| stage.keys("tab tab enter")),
         Story::new("PersonRow", "", (328.0, 200.0), |_, cx| still(cx, people)),
         Story::new("ChipBar", "", (868.0, 140.0), |_, cx| {
             cx.new(|_| Topics { chosen: "all".into() }).into()

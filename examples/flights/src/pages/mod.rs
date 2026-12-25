@@ -6,7 +6,7 @@ pub mod map;
 pub mod panel;
 
 use gpui::px;
-use sokkel_gpui::{Tokens, TrackAffiliation};
+use sokkel_gpui::TrackAffiliation;
 use sokkel_gpui_maps::{LegendEntry, LegendShape, MapCorner, MapLegend, Track, TrackLayer};
 use sokkel_gpui_tracking::AltitudeBand;
 
@@ -17,10 +17,10 @@ use crate::prefs::{ColorBy, Prefs};
 type SideName = (TrackAffiliation, &'static str);
 
 /// The aircraft, painted by altitude or by side.
-fn layer(tracks: Vec<Track>, prefs: &Prefs, t: &Tokens) -> TrackLayer {
+fn layer(tracks: Vec<Track>, prefs: &Prefs) -> TrackLayer {
     let layer = TrackLayer::new(tracks).trails(prefs.trail > 0).labels(prefs.labels);
     match prefs.color_by {
-        ColorBy::Altitude => layer.bands(AltitudeBand::ALL.map(|band| (band_key(band), t.color(band_color(band))))),
+        ColorBy::Altitude => layer.bands(AltitudeBand::ALL.map(|band| (band_key(band), band_color(band)))),
         ColorBy::Affiliation => layer,
     }
 }

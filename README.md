@@ -53,6 +53,7 @@ and a window of [`desktop`](docs/desktop.md), which gives it menus, keys and a p
 - [cameras](examples/cameras): a watch over live cameras
 - [casework](examples/casework): an analyst's workbench for public information
 - [chat](examples/chat): a team's channels, threads and calls
+- [control](examples/control): a control site's many feeds on one map and one status wall
 - [dashboard](examples/dashboard): live dashboards to arrange
 - [departures](examples/departures): a station's departure board, and the screen on its wall
 - [flights](examples/flights): aircraft on a map, followed and played back

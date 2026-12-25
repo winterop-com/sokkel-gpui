@@ -244,9 +244,9 @@ impl Render for Flights {
         let page = self.page();
         self.open(page, window, cx);
         let drawn: AnyElement = match page {
-            Some(Page::Map) => pages::map::draw(self, &hand, window, cx).into_any_element(),
+            Some(Page::Map) => pages::map::draw(self, &hand, cx).into_any_element(),
             Some(Page::Flights) => pages::flights::draw(self, &hand, cx).into_any_element(),
-            Some(Page::History) => pages::history::draw(self, &hand, window, cx).into_any_element(),
+            Some(Page::History) => pages::history::draw(self, &hand, cx).into_any_element(),
             None => {
                 let address = format!("#/{}", self.frame.path.join("/"));
                 let home = hand.press(|app, _, _| app.go(""));

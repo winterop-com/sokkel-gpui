@@ -275,6 +275,10 @@ pub struct CheckResponse {
     pub error: Option<SharedString>,
     /// How many more requests the server takes for now, where its `X-RateLimit-Remaining` says.
     pub remaining: Option<u32>,
+    /// Until when the answer holds, where its `Expires` says: it is not asked for again before then.
+    pub expires: Option<i64>,
+    /// Its `Last-Modified` as the server wrote it, to send back as `If-Modified-Since`.
+    pub modified: Option<SharedString>,
 }
 
 /// How a server stands, from the best to the worst; what is not known yet stands between.

@@ -6,7 +6,7 @@ What sokkel-ui's packages hold that sokkel-design has no part for.
 |:--|:--|
 | dhis2 | Built (`sokkel-gpui-dhis2`: the languages `dhis2-expression` and `dhis2-rule` with the names a server knows, and the health checks as data). As in sokkel-ui, the crate colors an expression only: the words offered, the findings and what a word means come from the app, through the editor's `complete`, `marks` and `describe`; nothing formats an expression. What judges an answer by its check is in `sokkel-gpui-tracking`, whose `Check` the app makes from this data, as add-ons do not know each other. |
 | fhir | Built (`sokkel-gpui-fhir`: the languages `fhirpath` and `cql`). As in sokkel-ui, the crate colors only; words offered and findings come from the app, and nothing formats a program. |
-| tracking | Built (`sokkel-gpui-tracking`), read and simulated as sokkel-ui does, its simulations giving the same feeds for the same seed. A position is (latitude, longitude), as the map takes it. Readers leave the affiliation to the app, which sets it on the tracks; `AisDecoder::classify` does it as they come. `SourceEngine` is an entity the app polls. One entity serves every window, so there is no snapshot to hand from one to another. `FeedRequest`, behind the `http` feature, asks with the client the app gives gpui, under this crate's name or the app's and with nothing of the person, and reads how many requests the server says are left; `Feed`s name each public feed's address, owner, license and shortest interval. Not there: a live AIS stream, which is a socket of the app's own that feeds `AisDecoder` its lines. |
+| tracking | Built (`sokkel-gpui-tracking`), read and simulated as sokkel-ui does, its simulations giving the same feeds for the same seed. A position is (latitude, longitude), as the map takes it. Readers leave the affiliation to the app, which sets it on the tracks; `AisDecoder::classify` does it as they come. `SourceEngine` is an entity the app polls. One entity serves every window, so there is no snapshot to hand from one to another. `FeedRequest`, behind the `http` feature, asks with the client the app gives gpui, under this crate's name or the app's and with nothing of the person, and reads how many requests the server says are left, when the answer expires and when it was last changed; `SourceEngine::set_checks` changes what a source is asked while it runs; `Feed`s name each public feed's address, owner, license and shortest interval. Not there: a live AIS stream, which is a socket of the app's own that feeds `AisDecoder` its lines. |
 
 ## Parts
 
@@ -39,7 +39,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `FoldingRail` | `FoldingRail` | |
 | `ExampleList` | `ExampleList` | No tabs. |
 | `ApiPlayground` | `ApiPlayground` | The app holds the builder in an `ApiPlaygroundState`. |
-| `ActivityList` | `ActivityList` | Its items are `ActivityItem`s of plain words. No `fit` to a panel's height (it scrolls), and no bell or popover for a top bar (`ActivityButton`, `ActivityMenu`). |
+| `ActivityList` | `ActivityList` | Its items are `ActivityItem`s of plain words. No `fit` to a panel's height (it scrolls). `read_all_label` names its button for all of them otherwise. No bell or popover for a top bar (`ActivityButton`, `ActivityMenu`). |
 | `appearance_commands` | `appearanceCommands` | The look's commands for the palette. |
 | `Search` | `Search` | `ask` answers with a task, which a later question drops. |
 | `SearchResults` | `SearchResults` | The app holds the words in an `InputState` and says how the answer stands with `answer`. `count_facets` and `filter_groups` do the narrowing for both. |
@@ -64,6 +64,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `wiki_links_in`, `tags_in`, `mentions_of` | `wikiLinksIn`, `tagsIn`, `mentionsOf` | Positions are bytes, as elsewhere in Rust. |
 | `Split` | `Split` | |
 | `ListRow`, `ListRows` | `ListRow`, `ListRows` | |
+| `CheckList`, `CheckItem`, `CheckVerdict`, `check_tree`, `worst_verdict` | `CheckList`, `Check`, `CheckStatus`, `checkTree`, `worstStatus` | Named so as not to be taken for `sokkel-gpui-tracking`'s `Check` and `CheckStatus`. The chevron does not turn, it changes. |
 | `PersonRow` | `PersonRow` | |
 | `ChipBar` | `ChipBar` | Its arrows page at once, where the web scrolls smoothly. |
 | `UptimeBar`, `format_uptime`, `overall_uptime` | `UptimeBar`, `formatUptime`, `overallUptime` | |

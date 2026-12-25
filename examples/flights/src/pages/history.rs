@@ -4,8 +4,8 @@
 
 use std::time::Duration;
 
-use gpui::{App, AppContext as _, Context, Entity, Window, div, prelude::*, px};
-use sokkel_gpui::{PageHeader, ShellPage, TrackAffiliation, now, tokens, zone};
+use gpui::{App, AppContext as _, Context, Entity, div, prelude::*, px};
+use sokkel_gpui::{PageHeader, ShellPage, TrackAffiliation, now, zone};
 use sokkel_gpui_maps::{Basemap, MapCoordinates, MapState, MapView};
 use sokkel_gpui_media::PlaybackTimeline;
 
@@ -93,7 +93,7 @@ pub fn open(app: &mut Flights, cx: &mut Context<Flights>) {
     history.catch_up(trail);
 }
 
-pub fn draw(app: &Flights, hand: &Hand, window: &mut Window, cx: &App) -> ShellPage {
+pub fn draw(app: &Flights, hand: &Hand, cx: &App) -> ShellPage {
     let page = ShellPage::new().fill();
     let Some(history) = &app.history else { return page };
     let prefs = &app.prefs;
@@ -122,7 +122,7 @@ pub fn draw(app: &Flights, hand: &Hand, window: &mut Window, cx: &App) -> ShellP
         .basemap(Basemap::world())
         .turns(false)
         .file("flight-history")
-        .with(layer(tracks, prefs, &tokens(window, cx)).transition(glide))
+        .with(layer(tracks, prefs).transition(glide))
         .with(MapCoordinates::new().format(prefs.coordinates.into()))
         .with(key);
     let timeline = PlaybackTimeline::new("timeline", history.now - HOUR, history.now)

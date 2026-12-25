@@ -26,8 +26,7 @@ fn icon(mailbox: Mailbox) -> Icon {
     }
 }
 
-/// An entry that does something to the conversations let go on it: the whole selection where the one
-/// dragged is in it.
+/// An entry that does something to the conversations let go on it.
 fn takes(
     entry: RailEntry,
     hand: &Hand,
@@ -36,11 +35,7 @@ fn takes(
     entry.on_drop(
         |drag| drag.kind == CONVERSATION,
         hand.hear(move |app, drag: &DragData, window, cx| {
-            let selected = app.selected(cx);
-            let ids = match selected.iter().any(|id| *id == drag.id) {
-                true => selected,
-                false => vec![drag.id.to_string()],
-            };
+            let ids: Vec<String> = drag.ids.iter().map(ToString::to_string).collect();
             act(app, &ids, window, cx);
         }),
     )

@@ -7,10 +7,10 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, AvailableSpace, Bounds, Context, Element, ElementId, Entity, FocusHandle, Global, GlobalElementId,
-    Hitbox, HitboxBehavior, Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId, LongPressEvent,
-    MouseDownEvent, MouseExitEvent, MouseMoveEvent, PathBuilder, Pixels, Point, SharedString, Size, Subscription, Task,
-    WeakEntity, Window, div, point, prelude::*, px, size,
+    AnyElement, App, AvailableSpace, Bounds, Context, DispatchPhase, Element, ElementId, Entity, FocusHandle, Global,
+    GlobalElementId, Hitbox, HitboxBehavior, Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId,
+    LongPressEvent, MouseDownEvent, MouseExitEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, Pixels, Point,
+    SharedString, Size, Subscription, Task, WeakEntity, Window, div, point, prelude::*, px, size,
 };
 
 use crate::parts::keep_focus;
@@ -200,6 +200,7 @@ pub fn attach(trigger: impl IntoElement) -> Attach {
         arrow: None,
         hover: None,
         long_press: None,
+        tap: None,
         bounds: None,
         level: Rc::default(),
     }
@@ -213,6 +214,7 @@ pub struct Attach {
     arrow: Option<Hsla>,
     hover: Option<Rc<dyn Fn(&bool, &mut Window, &mut App)>>,
     long_press: Option<Rc<dyn Fn(&mut Window, &mut App)>>,
+    tap: Option<Rc<dyn Fn(&bool, &mut Window, &mut App)>>,
     bounds: Option<Rc<Cell<Bounds<Pixels>>>>,
     /// Set as the popup is built: how far down it lies level with its trigger's middle.
     level: Rc<Cell<Option<Pixels>>>,
@@ -250,6 +252,12 @@ impl Attach {
     /// Told when a finger rests on the trigger, which no hover tells of.
     fn on_long_press(mut self, press: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.long_press = Some(Rc::new(press));
+        self
+    }
+
+    /// Told of every tap of a finger: whether it was on the trigger.
+    fn on_tap(mut self, tap: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
+        self.tap = Some(Rc::new(tap));
         self
     }
 
@@ -354,6 +362,14 @@ impl Element for Attach {
             window.on_mouse_event(move |event: &LongPressEvent, phase, window, cx| {
                 if phase.bubble() && bounds.contains(&event.position) {
                     press(window, cx);
+                }
+            });
+        }
+        if let Some(tap) = self.tap.take() {
+            // before the trigger, which keeps the press to itself
+            window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+                if phase == DispatchPhase::Capture && window.last_input_was_touch() {
+                    tap(&bounds.contains(&event.position), window, cx);
                 }
             });
         }
@@ -1011,6 +1027,8 @@ const TIP_HELD: Duration = Duration::from_secs(4);
 struct TipState {
     over: bool,
     shown: bool,
+    /// Shown by a finger, whose lift is not a pointer that leaves.
+    held: bool,
     waiting: Option<Task<()>>,
     /// Escape hid it: it stays away until the pointer or the focus comes anew.
     hushed: bool,
@@ -1019,7 +1037,7 @@ struct TipState {
 
 impl TipState {
     fn hover(&mut self, over: bool, delay: Duration, cx: &mut Context<Self>) {
-        if self.over == over {
+        if self.over == over || self.held {
             return;
         }
         self.over = over;
@@ -1053,12 +1071,27 @@ impl TipState {
         }));
     }
 
-    fn long_press(&mut self, cx: &mut Context<Self>) {
+    /// A tap on the trigger shows it for a while, the next one hides it wherever it is.
+    fn tapped(&mut self, on: bool, cx: &mut Context<Self>) {
+        if on && !self.held {
+            self.hold(cx);
+        } else if self.held {
+            self.held = false;
+            self.shown = false;
+            self.waiting = None;
+            cx.notify();
+        }
+    }
+
+    /// Shows it for as long as a finger's stands.
+    fn hold(&mut self, cx: &mut Context<Self>) {
+        self.held = true;
         self.shown = true;
         self.hushed = false;
         self.waiting = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(TIP_HELD).await;
             this.update(cx, |this, cx| {
+                this.held = false;
                 this.shown = false;
                 cx.notify();
             })
@@ -1097,6 +1130,7 @@ pub struct Tooltip {
     keys: Option<SharedString>,
     place: Place,
     delay: Duration,
+    tap: bool,
     open: bool,
 }
 
@@ -1108,6 +1142,7 @@ impl Tooltip {
             keys: None,
             place: Place::new(Side::Top, Align::Center).gap(px(6.0)),
             delay: TIP_DELAY,
+            tap: false,
             open: false,
         }
     }
@@ -1145,6 +1180,13 @@ impl Tooltip {
         self
     }
 
+    /// A finger's tap on the trigger shows it too, for a trigger a tap does nothing else with, such
+    /// as a shut button saying why. It stays for four seconds or until the next tap.
+    pub fn tap(mut self) -> Self {
+        self.tap = true;
+        self
+    }
+
     /// Shown whatever the pointer does.
     pub fn open(mut self, open: bool) -> Self {
         self.open = open;
@@ -1170,14 +1212,19 @@ impl Tooltip {
             state.listen(shown, cx);
             shown
         }) || self.open;
-        let held = state.clone();
+        let (held, tapped) = (state.clone(), state.clone());
         let ground = tokens(window, cx).color("foreground");
         let place = self.place;
         let delay = self.delay;
         let attached = attach(trigger).place(place).on_hover(move |over, _, cx| {
             state.update(cx, |state, cx| state.hover(*over, delay, cx));
         });
-        let attached = attached.on_long_press(move |_, cx| held.update(cx, |state, cx| state.long_press(cx)));
+        let attached = attached.on_long_press(move |_, cx| held.update(cx, |state, cx| state.hold(cx)));
+        let attached = if self.tap {
+            attached.on_tap(move |on, _, cx| tapped.update(cx, |state, cx| state.tapped(*on, cx)))
+        } else {
+            attached
+        };
         if !shown {
             return attached;
         }

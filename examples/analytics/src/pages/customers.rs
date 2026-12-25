@@ -156,7 +156,7 @@ fn columns(money: Money) -> [Column<Customer>; 9] {
         Column::new("paid", "Paid in range", move |row: &Customer| {
             Cell::text(money.whole(row.paid as f64)).muted()
         })
-        .width(px(136.0))
+        .width(px(120.0))
         .end()
         .sort(|row| row.paid as f64),
         Column::new("country", "Country", |row: &Customer| row.country)
@@ -166,10 +166,10 @@ fn columns(money: Money) -> [Column<Customer>; 9] {
             let avatar = PersonAvatar::new(one.owner).size(AvatarSize::Xxs);
             Cell::element(row().items_center().gap(px(4.0)).child(avatar).child(one.owner))
         })
-        .width(px(152.0))
+        .width(px(136.0))
         .sort(|row| row.owner),
         Column::new("signedUp", "Signed up", |row: &Customer| short_day(row.signed_up))
-            .width(px(116.0))
+            .width(px(104.0))
             .sort(|row| row.created as f64),
     ]
 }

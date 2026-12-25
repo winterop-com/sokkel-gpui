@@ -40,7 +40,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `FoldingRail` | `FoldingRail` | |
 | `ExampleList` | `ExampleList` | No tabs. |
 | `ApiPlayground` | `ApiPlayground` | The app holds the builder in an `ApiPlaygroundState`. |
-| `ActivityList` | `ActivityList` | Its items are `ActivityItem`s of plain words. No `fit` to a panel's height (it scrolls). `read_all_label` names its button for all of them otherwise. No bell or popover for a top bar (`ActivityButton`, `ActivityMenu`). |
+| `ActivityList`, `ActivityButton`, `ActivityMenu` | the same | Its items are `ActivityItem`s of plain words, acted on by a button (`action`) or a link (`link`). `read_all_label` names its button for all of them otherwise. `ActivityMenu` takes the list itself. |
 | `appearance_commands` | `appearanceCommands` | The look's commands for the palette. |
 | `Search` | `Search` | `ask` answers with a task, which a later question drops. |
 | `SearchResults` | `SearchResults` | The app holds the words in an `InputState` and says how the answer stands with `answer`. `count_facets` and `filter_groups` do the narrowing for both. |
@@ -65,13 +65,13 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `wiki_links_in`, `tags_in`, `mentions_of` | `wikiLinksIn`, `tagsIn`, `mentionsOf` | Positions are bytes, as elsewhere in Rust. |
 | `Split` | `Split` | |
 | `ListRow`, `ListRows` | `ListRow`, `ListRows` | |
-| `CheckList`, `CheckItem`, `CheckVerdict`, `check_tree`, `worst_verdict` | `CheckList`, `Check`, `CheckStatus`, `checkTree`, `worstStatus` | Named so as not to be taken for `sokkel-gpui-tracking`'s `Check` and `CheckStatus`. The chevron does not turn, it changes. |
+| `CheckList`, `CheckItem`, `CheckVerdict`, `check_tree`, `worst_verdict` | `CheckList`, `Check`, `CheckStatus`, `checkTree`, `worstStatus` | Named so as not to be taken for `sokkel-gpui-tracking`'s `Check` and `CheckStatus`. |
 | `PersonRow` | `PersonRow` | |
 | `ChipBar` | `ChipBar` | Its arrows page at once, where the web scrolls smoothly. |
 | `UptimeBar`, `format_uptime`, `overall_uptime` | `UptimeBar`, `formatUptime`, `overallUptime` | |
-| `DateTimeField` | `DateTimeField` | No seconds. Its value is the wall clock's words, `2026-11-18T09:00`; `instant` takes and gives a moment in a zone. |
+| `DateTimeField` | `DateTimeField` | Its value is the wall clock's words, `2026-11-18T09:00`, with `:30` after them once it takes `seconds`; the list of times is without them; `instant` takes and gives a moment in a zone. |
 | `KpiRow` | `KpiRow` | In `sokkel-gpui-charts`. On a phone it always stands in rows; the web can have it scroll sideways instead. |
-| `MessageRow` | `MessageRow` | A `DragData` carries one id, so the app takes the whole selection when the row let go is in it. |
+| `MessageRow` | `MessageRow` | `DragData::ids` carries a whole selection. |
 | `StarButton` | `StarButton` | |
 | `SelectionBar` | `SelectionBar` | |
 | `AttachmentList` | `AttachmentList` | A sound's player comes from the app, as `sokkel-gpui-media`'s stands above the core. |
@@ -91,7 +91,7 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `Conversation`, `ConversationStart`, `ThreadView` | `Conversation`, `ConversationStart`, `ThreadView` | A `ThreadView` scrolls with the side panel it stands in. |
 | `ChatMessage`, `ChatDay`, `ChatNewDivider`, `ChatTyping` | `ChatMessage`, `ChatDay`, `ChatNewDivider`, `ChatTyping` | The text is a `MarkdownView`. A file is a picture or a card: no player for a sound or a video, and a file does not drag out. |
 | `ProfileRow` | `ProfileRow` | |
-| `PromptDialog` | `PromptDialog` | Drawn while open. The app says `busy` and `failed` itself where the web awaits a promise, and there is no `secret` value. |
+| `PromptDialog` | `PromptDialog` | Drawn while open. The app says `busy` and `failed` itself where the web awaits a promise. |
 | `Tabs` | the primitive `tabs` | Its line look only, laid across. The app draws what the shown tab holds. |
 | `CommentThread`, `ThreadComment`, `CommentComposer` | `CommentThread`, `CommentComposer` | The app gives the comments as a tree and hears each change by the comment's id. |
 | `ShowMore` | `ShowMore` | Its text is plain words. |

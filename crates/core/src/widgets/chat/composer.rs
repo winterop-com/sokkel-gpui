@@ -14,8 +14,8 @@ use super::writing::{
 use crate::within::{Round, within};
 use crate::{
     BroughtFile, ButtonVariant, Chip, ChipSize, ChipTone, ControlSize, Dialog, DialogWidth, Icon, IconButton, Outline,
-    PaintExt, TextExt, TextRole, Tokens, Weight, col, dot, eased, icons, live, own_width, ring, row, spinner, spoken,
-    tokens, word,
+    PaintExt, TextExt, TextRole, Tokens, Weight, col, dot, eased, icons, live, own_width, probe, ring, row, spinner,
+    spoken, tokens, word,
 };
 
 /// How a composer lays out.
@@ -514,7 +514,11 @@ impl Composer {
             .text_spec(&t, t.typed(TextRole::Body))
             .when(inline, |el| el.line_height(px(24.0)).px(px(6.0)).py(px(4.0)))
             .when(!inline, |el| el.min_h(px(48.0)).px(px(12.0)).pt(px(12.0)).pb(px(4.0)))
-            .child(writing(div().relative(), &state, send, &t, window, cx).children(list));
+            .child(
+                writing(div().relative(), &state, send, &t, window, cx)
+                    .child(probe(placeholder))
+                    .children(list),
+            );
 
         let note = self.note.map(|note| {
             div()

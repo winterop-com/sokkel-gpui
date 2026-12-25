@@ -14,7 +14,7 @@ pub use held::{Held, Test, run, stage};
 use gpui::{
     AnyView, AnyWindowHandle, App, AssetSource, Bounds, ExternalPaths, FileDropEvent, HeadlessAppContext, KeyUpEvent,
     Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput,
-    PlatformTextSystem, Point, ScrollDelta, ScrollEvent, Window, point, px, size,
+    PlatformTextSystem, Point, ScrollDelta, ScrollEvent, TouchEvent, TouchPhase, Window, point, px, size,
 };
 use gpui_base::ScrollbarMotion;
 pub use image::RgbaImage;
@@ -239,6 +239,19 @@ impl Stage {
     pub fn click_with(&mut self, name: &str, held: Modifiers) {
         let at = self.find(name).center();
         self.press(at, MouseButton::Left, held, 1);
+    }
+
+    /// A finger's tap, as a touch screen sends it.
+    #[track_caller]
+    pub fn tap(&mut self, name: &str) {
+        let position = self.find(name).center();
+        for phase in [TouchPhase::Started, TouchPhase::Ended] {
+            self.send(PlatformInput::Touch(TouchEvent {
+                phase,
+                position,
+                ..Default::default()
+            }));
+        }
     }
 
     /// A press with the right button.

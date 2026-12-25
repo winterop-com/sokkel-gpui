@@ -272,5 +272,16 @@ pub fn stories() -> Vec<Story> {
         })
         .light_only()
         .act("refused", |s| s.type_text("two words")),
+        Story::new("Prompt dialog", "Secret", (640.0, 400.0), |_, cx| {
+            still(cx, |_, _| {
+                PromptDialog::new("prompt", "Sign in to harbor", "Token")
+                    .description("The worker asks for it once.")
+                    .help("From the harbor's own settings.")
+                    .secret()
+                    .submit_label("Sign in")
+            })
+        })
+        .light_only()
+        .act("typed", |s| s.type_text("larkspur")),
     ]
 }

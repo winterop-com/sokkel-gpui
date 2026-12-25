@@ -169,7 +169,10 @@ fn explained(
     cx: &mut App,
 ) -> AnyElement {
     match reason {
-        Some(reason) => Tooltip::new(reason).on(id, focused, el, window, cx).into_any_element(),
+        Some(reason) => Tooltip::new(reason)
+            .tap()
+            .on(id, focused, el, window, cx)
+            .into_any_element(),
         None => el.into_any_element(),
     }
 }

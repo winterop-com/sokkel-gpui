@@ -1,7 +1,8 @@
 use gpui::{AnyView, App, Context, Render, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{
-    Button, DialogClose, LinkedText, NoAccess, Setting, SettingRow, SettingsDialog, SettingsGroup, SettingsSection,
-    Side, Switch, TextExt, TextLinkVariant, TextRole, Tour, TourStep, col, desktop, icons, row, tokens, tour_target,
+    Button, DialogClose, LinkedText, NoAccess, NumberField, Setting, SettingRow, SettingsDialog, SettingsGroup,
+    SettingsSection, Side, Switch, TextExt, TextLinkVariant, TextRole, Tour, TourStep, Typed, col, desktop, icons, row,
+    tokens, tour_target,
 };
 
 use crate::{Story, page, still};
@@ -189,6 +190,15 @@ fn narrow_row(_: &mut Window, _: &mut App) -> impl IntoElement + use<> {
     )
 }
 
+/// A field that nothing gives a width is as wide as twenty letters.
+fn number_row(_: &mut Window, _: &mut App) -> impl IntoElement + use<> {
+    col().w_full().p(px(16.0)).child(
+        SettingRow::new("keep", "Keep runs")
+            .description(SharedString::from("How long a finished run stays in the list."))
+            .control(NumberField::new("days", "Days").bare().value(30.0)),
+    )
+}
+
 /// A note that is a sentence with links: whose data a setting shows, and under which license.
 fn linked_note(_: &mut Window, _: &mut App) -> impl IntoElement + use<> {
     let note = LinkedText::new("attribution")
@@ -218,6 +228,10 @@ pub fn stories() -> Vec<Story> {
             .act("section", |s| s.click("General")),
         Story::new("settings dialog", "narrow row", (400.0, 160.0), |_, cx| {
             still(cx, narrow_row)
+        })
+        .light_only(),
+        Story::new("settings dialog", "number row", (800.0, 120.0), |_, cx| {
+            still(cx, number_row)
         })
         .light_only(),
         Story::new("settings dialog", "linked note", (400.0, 220.0), |_, cx| {

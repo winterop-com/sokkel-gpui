@@ -11,6 +11,8 @@ pub struct DragData {
     /// What sort of thing it is, `job` or `file`, by which a place says whether it takes it.
     pub kind: SharedString,
     pub id: SharedString,
+    /// Every thing carried: the one alone, or the whole selection it was picked up from.
+    pub ids: Vec<SharedString>,
     /// Its name, which the copy under the pointer shows.
     pub label: SharedString,
     pub icon: Option<Icon>,
@@ -23,14 +25,22 @@ pub struct DragData {
 
 impl DragData {
     pub fn new(kind: impl Into<SharedString>, id: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
+        let id = id.into();
         Self {
             kind: kind.into(),
-            id: id.into(),
+            ids: vec![id.clone()],
+            id,
             label: label.into(),
             icon: None,
             what: None,
             from: None,
         }
+    }
+
+    /// Carries several of its kind, as a selection does; `id` stays the one that was picked up.
+    pub fn ids(mut self, ids: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
+        self.ids = ids.into_iter().map(Into::into).collect();
+        self
     }
 
     pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {

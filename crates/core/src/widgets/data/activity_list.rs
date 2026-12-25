@@ -1,13 +1,19 @@
-//! Activity list (sokkel-ui `ActivityList`): what happened while the person was away, newest first.
+//! Activity list (sokkel-ui `ActivityList`): what happened while the person was away, newest first,
+//! and the bell that opens it from a top bar.
 
 use std::rc::Rc;
 
-use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, AvailableSpace, Bounds, ClickEvent, ElementId, GlobalElementId, InspectorElementId, LayoutId,
+    Pixels, Role, SharedString, Style, Window, div, point, prelude::*, px, relative, size,
+};
 
+use super::departure_board::rows_that_fit;
 use crate::widgets::button::Click;
 use crate::widgets::values::Change;
 use crate::{
-    Button, ControlSize, Icon, TextExt, TextRole, Tokens, Weight, col, phrase, row, scroll_area, tokens, word,
+    Align, Button, ControlSize, Icon, IconButton, Place, Popover, Side, TextExt, TextRole, Tokens, Weight, col, icons,
+    phrase, popup_surface, row, scroll_area, tokens, word,
 };
 
 /// How a thing that happened reads, by the ink of its icon.
@@ -43,7 +49,15 @@ pub struct ActivityItem {
     icon: Option<Icon>,
     tone: ActivityTone,
     unread: bool,
-    action: Option<(SharedString, Click)>,
+    action: Option<Act>,
+}
+
+/// The one way to act on an item: a button, or a link to the item's own page.
+#[derive(Clone)]
+struct Act {
+    label: SharedString,
+    click: Option<Click>,
+    href: Option<SharedString>,
 }
 
 impl ActivityItem {
@@ -89,9 +103,23 @@ impl ActivityItem {
     pub fn action(
         mut self,
         label: impl Into<SharedString>,
-        act: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+        act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        self.action = Some((label.into(), Rc::new(act)));
+        self.action = Some(Act {
+            label: label.into(),
+            click: Some(Rc::new(act)),
+            href: None,
+        });
+        self
+    }
+
+    /// Acted on by a link to where it leads, in place of a button.
+    pub fn link(mut self, label: impl Into<SharedString>, href: impl Into<SharedString>) -> Self {
+        self.action = Some(Act {
+            label: label.into(),
+            click: None,
+            href: Some(href.into()),
+        });
         self
     }
 }
@@ -103,6 +131,8 @@ pub struct ActivityList {
     id: ElementId,
     items: Vec<ActivityItem>,
     head: bool,
+    fit: bool,
+    more: usize,
     title: Option<SharedString>,
     empty: Option<SharedString>,
     read: Option<Change<SharedString>>,
@@ -116,6 +146,8 @@ impl ActivityList {
             id: id.into(),
             items: items.into_iter().collect(),
             head: true,
+            fit: false,
+            more: 0,
             title: None,
             empty: None,
             read: None,
@@ -129,6 +161,23 @@ impl ActivityList {
     pub fn no_head(mut self) -> Self {
         self.head = false;
         self
+    }
+
+    /// Fills the height it is given and draws only the items that fit it, the last line saying how
+    /// many more there are, for a wall that never scrolls.
+    pub fn fit(mut self) -> Self {
+        self.fit = true;
+        self
+    }
+
+    /// Items the app leaves out beyond those given, counted in the last line.
+    pub fn more(mut self, more: usize) -> Self {
+        self.more = more;
+        self
+    }
+
+    fn unread(&self) -> usize {
+        self.items.iter().filter(|item| item.unread).count()
     }
 
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
@@ -172,13 +221,16 @@ fn line(item: ActivityItem, read: Option<Change<SharedString>>, t: &Tokens, cx: 
         .text_spec(t, spec)
         .when(item.unread, |el| el.weight(t, Weight::Medium))
         .child(item.text);
-    let action = item.action.map(|(label, act)| {
+    let action = item.action.map(|act| {
         let id = item.id.clone();
-        Button::new("action", label)
+        Button::new("action", act.label)
             .outline()
             .size(ControlSize::Xs)
+            .href(act.href)
             .on_click(move |event, window, cx| {
-                act(event, window, cx);
+                if let Some(click) = &act.click {
+                    click(event, window, cx);
+                }
                 if let Some(read) = &read {
                     read(&id, window, cx);
                 }
@@ -219,7 +271,7 @@ impl RenderOnce for ActivityList {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);
         let quiet = t.color("muted-foreground");
-        let unread = self.items.iter().filter(|item| item.unread).count();
+        let unread = self.unread();
         let head = self.head.then(|| {
             let title = self.title.unwrap_or_else(|| word(cx, "activity.title"));
             let count = (unread > 0).then(|| {
@@ -249,6 +301,7 @@ impl RenderOnce for ActivityList {
                 .children(all)
         });
         let list = col().id(self.id.clone()).w_full().min_w_0().min_h_0().children(head);
+        let list = if self.fit { list.h_full() } else { list };
         if self.items.is_empty() {
             let words = self.empty.unwrap_or_else(|| word(cx, "activity.empty"));
             return list.child(
@@ -265,28 +318,275 @@ impl RenderOnce for ActivityList {
         let mut group = None;
         let mut lines = Vec::new();
         for item in self.items {
-            if item.group.is_some() && item.group != group {
-                let heading = item.group.clone().unwrap_or_default();
-                lines.push(
-                    div()
-                        .flex_none()
-                        .px(px(8.0))
-                        .pt(px(10.0))
-                        .pb(px(4.0))
-                        .text_role(&t, TextRole::Xs)
-                        .weight(&t, Weight::Medium)
-                        .text_color(t.color("faint"))
-                        .child(heading)
-                        .into_any_element(),
-                );
-            }
+            let heading = item.group.clone().filter(|_| item.group != group).map(|heading| {
+                div()
+                    .px(px(8.0))
+                    .pt(px(10.0))
+                    .pb(px(4.0))
+                    .text_role(&t, TextRole::Xs)
+                    .weight(&t, Weight::Medium)
+                    .text_color(t.color("faint"))
+                    .child(heading)
+            });
             group = item.group.clone();
-            lines.push(line(item, self.read.clone(), &t, cx).into_any_element());
+            // an item goes with the heading over it
+            let one = col().flex_none().w_full().children(heading);
+            lines.push(one.child(line(item, self.read.clone(), &t, cx)).into_any_element());
         }
+        let faces = t.clone();
+        let more = move |count: usize, cx: &App| {
+            div()
+                .flex_none()
+                .px(px(8.0))
+                .py(px(6.0))
+                .text_role(&faces, TextRole::Xs)
+                .text_color(quiet)
+                .child(phrase(cx, "activity.more", &[("count", count.into())]))
+                .into_any_element()
+        };
         let said = phrase(cx, "activity.bell", &[("unread", unread.into())]);
+        if self.fit {
+            let rows = Fitted {
+                rows: lines,
+                more: self.more,
+                line: Box::new(more),
+                shown: Vec::new(),
+            };
+            let area = div().id("rows").role(Role::List).aria_label(said);
+            return list.child(area.flex_1().min_h_0().p(px(4.0)).child(rows));
+        }
+        let left_out = (self.more > 0).then(|| more(self.more, cx));
         let rows = scroll_area((self.id, "rows"), window, cx, |area| {
-            area.role(Role::List).aria_label(said).p(px(4.0)).children(lines)
+            area.role(Role::List)
+                .aria_label(said)
+                .p(px(4.0))
+                .children(lines)
+                .children(left_out)
         });
         list.child(rows.flex_1())
+    }
+}
+
+type MoreLine = Box<dyn Fn(usize, &App) -> AnyElement>;
+
+/// As many of the rows as fit the height it is given, and under them the line that counts the rest.
+struct Fitted {
+    rows: Vec<AnyElement>,
+    /// How many are left out already.
+    more: usize,
+    line: MoreLine,
+    shown: Vec<AnyElement>,
+}
+
+impl Element for Fitted {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let style = Style {
+            size: size(relative(1.0).into(), relative(1.0).into()),
+            ..Default::default()
+        };
+        (window.request_layout(style, [], cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let space = size(AvailableSpace::Definite(bounds.size.width), AvailableSpace::MinContent);
+        let tall =
+            |row: &mut AnyElement, window: &mut Window, cx: &mut App| row.layout_as_root(space, window, cx).height;
+        let mut rows = std::mem::take(&mut self.rows);
+        let mut heights = Vec::with_capacity(rows.len());
+        for row in &mut rows {
+            heights.push(f32::from(tall(row, window, cx)));
+        }
+        let mut last = (self.line)(rows.len() + self.more, cx);
+        let last = tall(&mut last, window, cx);
+        let shown = rows_that_fit(&heights, bounds.size.height.into(), last.into(), self.more);
+        let hidden = rows.len() - shown + self.more;
+        rows.truncate(shown);
+        if hidden > 0 {
+            let mut line = (self.line)(hidden, cx);
+            tall(&mut line, window, cx);
+            rows.push(line);
+            heights.insert(shown, last.into());
+        }
+        let mut top = bounds.top();
+        for (row, height) in rows.iter_mut().zip(heights) {
+            row.prepaint_at(point(bounds.left(), top), window, cx);
+            top += px(height);
+        }
+        self.shown = rows;
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        for row in &mut self.shown {
+            row.paint(window, cx);
+        }
+    }
+}
+
+/// The bell for a top bar, with how many are unread on it.
+#[derive(IntoElement)]
+pub struct ActivityButton {
+    id: ElementId,
+    unread: usize,
+    menu: Option<bool>,
+    click: Option<Click>,
+}
+
+impl ActivityButton {
+    pub fn new(id: impl Into<ElementId>, unread: usize) -> Self {
+        Self {
+            id: id.into(),
+            unread,
+            menu: None,
+            click: None,
+        }
+    }
+
+    /// It opens something of the app's own, open now or not.
+    pub fn menu(mut self, open: bool) -> Self {
+        self.menu = Some(open);
+        self
+    }
+
+    pub fn on_click(mut self, click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.click = Some(Rc::new(click));
+        self
+    }
+}
+
+impl RenderOnce for ActivityButton {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = tokens(window, cx);
+        let name = phrase(cx, "activity.bell", &[("unread", self.unread.into())]);
+        let mut bell = IconButton::new(self.id, icons::BELL, name);
+        if let Some(open) = self.menu {
+            bell = bell.menu(open);
+        }
+        if let Some(click) = self.click {
+            bell = bell.on_click(move |event, window, cx| click(event, window, cx));
+        }
+        let count = (self.unread > 0).then(|| {
+            row()
+                .absolute()
+                .top(px(-4.0))
+                .right(px(-4.0))
+                .justify_center()
+                .h(px(20.0))
+                .min_w(px(20.0))
+                .px(px(4.0))
+                .rounded(t.length("radius-mini"))
+                .bg(t.color("critical"))
+                .text_color(t.color("critical-foreground"))
+                .text_role(&t, TextRole::Xs)
+                .weight(&t, Weight::Semibold)
+                .tabular()
+                .child(match self.unread {
+                    100.. => "99+".to_owned(),
+                    count => count.to_string(),
+                })
+        });
+        div().relative().flex_none().child(bell).children(count)
+    }
+}
+
+/// The bell with the list it opens, for a top bar.
+#[derive(IntoElement)]
+pub struct ActivityMenu {
+    id: ElementId,
+    list: ActivityList,
+    open: Option<bool>,
+    default_open: bool,
+    change: Option<Change<bool>>,
+}
+
+impl ActivityMenu {
+    pub fn new(id: impl Into<ElementId>, list: ActivityList) -> Self {
+        Self {
+            id: id.into(),
+            list,
+            open: None,
+            default_open: false,
+            change: None,
+        }
+    }
+
+    /// Open or shut as the app says; it is kept here without this.
+    pub fn open(mut self, open: impl Into<Option<bool>>) -> Self {
+        self.open = open.into();
+        self
+    }
+
+    pub fn default_open(mut self, open: bool) -> Self {
+        self.default_open = open;
+        self
+    }
+
+    pub fn on_open_change(mut self, change: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
+        self.change = Some(Rc::new(change));
+        self
+    }
+}
+
+impl RenderOnce for ActivityMenu {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        let list = self.list;
+        let unread = list.unread();
+        Popover::new(self.id)
+            .place(Place::new(Side::Bottom, Align::End).gap(px(8.0)))
+            .default_open(self.default_open)
+            .when_some(self.open, |p, open| p.open(open))
+            .when_some(self.change, |p, change| {
+                p.on_open_change(move |open, window, cx| change(open, window, cx))
+            })
+            .trigger(move |handle, _, cx| {
+                ActivityButton::new("bell", unread)
+                    .menu(handle.is_open(cx))
+                    .on_click(handle.toggles())
+            })
+            .content(move |_, room, window, cx| {
+                let t = tokens(window, cx);
+                let title = list.title.clone().unwrap_or_else(|| word(cx, "activity.title"));
+                popup_surface(&t)
+                    .id("activity")
+                    .role(Role::Dialog)
+                    .aria_label(title)
+                    .w(px(384.0).min(room.window.width - px(32.0)))
+                    .max_h(px(512.0).min(room.window.height - px(96.0)))
+                    .overflow_hidden()
+                    .child(list)
+            })
     }
 }

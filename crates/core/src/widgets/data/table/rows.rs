@@ -189,7 +189,7 @@ impl<R: 'static> View<R> {
             });
         }
         let wide = layout.total > layout.room;
-        let drops = self.reorders() && !matches!(layout.mode, Mode::Grid(_));
+        let drops = self.reorders && !matches!(layout.mode, Mode::Grid(_));
         col()
             .size_full()
             .children((layout.head > px(0.0)).then(|| self.draw_heads(&layout, t, window, cx)))
@@ -532,9 +532,10 @@ impl<R: 'static> View<R> {
         let resizes = self.table.resizable && column.resizable;
         let edge = resizes.then(|| {
             let (view, id) = (self.clone(), column.id.clone());
+            let grip = if place == 0 && self.grips { GRIP } else { px(0.0) };
             let least = match column.width {
-                ColumnWidth::Fixed(width) => width,
-                ColumnWidth::Share { least, .. } => least,
+                ColumnWidth::Fixed(width) => width + grip,
+                ColumnWidth::Share { least, .. } => least + grip,
                 ColumnWidth::Content { .. } => self.heads[place],
             };
             ResizeEdge::new(
@@ -560,6 +561,8 @@ impl<R: 'static> View<R> {
             self.aligned(place, width)
                 .id(("head", self.shown[place]))
                 .role(Role::ColumnHeader)
+                // over the row's words, not over its grip
+                .when(place == 0 && self.grips, |el| el.child(div().flex_none().w(GRIP)))
                 .child(content)
                 .children(edge),
         )
@@ -947,21 +950,8 @@ impl<R: 'static> View<R> {
         })
     }
 
-    /// Rows move only while they stand as given, in one list.
-    pub(super) fn reorders(&self) -> bool {
-        let table = &self.table;
-        let one = table.group.is_none() && table.parent.is_none();
-        table.on_move.is_some() && self.sort.is_none() && one && !self.searching
-    }
-
-    /// Whether a row is dragged by a grip: to be put in order, or out to another part.
-    fn grips(&self) -> bool {
-        let out = self.table.drag_kind.is_some() && self.table.group.is_none() && self.table.parent.is_none();
-        self.reorders() || out
-    }
-
     pub(super) fn draw_grip(&self, entry: &Entry, t: &Tokens, cx: &App) -> Option<Stateful<Div>> {
-        self.grips().then(|| {
+        self.grips.then(|| {
             let name = self.row_name(entry);
             let words = phrase(cx, "dataTable.moveRow", &[("row", name.clone().into())]);
             let kind = self.table.drag_kind.clone().unwrap_or("row".into());
@@ -1020,7 +1010,7 @@ impl<R: 'static> View<R> {
     }
 
     pub(super) fn move_row(&self, from: usize, to: usize, window: &mut Window, cx: &mut App) {
-        let Some(moved) = self.table.on_move.clone().filter(|_| from != to && self.reorders()) else {
+        let Some(moved) = self.table.on_move.clone().filter(|_| from != to && self.reorders) else {
             return;
         };
         let entry = &self.flat[from];

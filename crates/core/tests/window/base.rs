@@ -41,6 +41,7 @@ pub const TESTS: &[Test] = &[
         a_title_with_a_line_break_is_one_line,
     ),
     ("escape hides a tooltip", escape_hides_a_tooltip),
+    ("a tap shows a tooltip", a_tap_shows_a_tooltip),
     ("a shut text field is no tab stop", a_shut_text_field_is_no_tab_stop),
     ("a select opens as the app says", a_select_opens_as_the_app_says),
     (
@@ -299,6 +300,30 @@ fn escape_hides_a_tooltip() {
     stage.keys("escape");
     assert!(!stage.has("the tip"));
     stage.keys("shift-tab tab");
+}
+
+fn a_tap_shows_a_tooltip() {
+    let (mut stage, _) = stage((), |_, window, cx| {
+        let tip = Tooltip::new("Why")
+            .tap()
+            .drawn(|_, _| gpui::div().child(probe("the tip")));
+        let shut = gpui::div().w(px(80.0)).h(px(24.0)).child(probe("Shut"));
+        col()
+            .gap(px(80.0))
+            .pt(px(80.0))
+            .child(tip.on("shut", false, shut, window, cx))
+            .child(Button::new("after", "After"))
+    });
+    stage.tap("Shut");
+    assert!(stage.has("the tip"));
+    stage.tap("Shut");
+    assert!(!stage.has("the tip"), "the next tap hides it");
+    stage.tap("Shut");
+    stage.tap("After");
+    assert!(!stage.has("the tip"), "wherever it is");
+    stage.tap("Shut");
+    stage.advance(std::time::Duration::from_secs(5));
+    assert!(!stage.has("the tip"), "and so does the time");
 }
 
 fn a_shut_text_field_is_no_tab_stop() {

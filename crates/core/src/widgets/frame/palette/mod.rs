@@ -575,27 +575,32 @@ impl CommandPalette {
                 .when_some(look.rule, |f, rule| f.border_color(rule))
                 .children(foot.mark.map(|mark| mark.size(px(16.0))))
                 .children(foot.name.map(|name| div().min_w_0().truncate().child(name)))
-                .child(div().flex_1())
                 .map(|f| {
                     if t.phone {
-                        f.child(
-                            Button::new("close", word(cx, "commandPalette.close"))
-                                .ghost()
-                                .size(ControlSize::Sm)
-                                .disabled(holds)
-                                .on_click(move |_, window, cx| shut(window, cx)),
-                        )
+                        let close = Button::new("close", word(cx, "commandPalette.close"))
+                            .ghost()
+                            .size(ControlSize::Sm)
+                            .disabled(holds)
+                            .on_click(move |_, window, cx| shut(window, cx));
+                        f.child(div().flex_none().ml_auto().child(close))
                     } else {
-                        f.child(row().flex_none().gap(px(6.0)).child(verb).child(cap("enter", cx)))
-                            .when(!narrow_window, |f| {
-                                f.child(
-                                    row()
-                                        .flex_none()
-                                        .gap(px(6.0))
-                                        .child(foot.words.unwrap_or_else(|| word(cx, "commandPalette.palette")))
-                                        .child(cap(foot.keys.as_deref().unwrap_or("mod-k"), cx)),
-                                )
-                            })
+                        f.child(
+                            row()
+                                .flex_none()
+                                .ml_auto()
+                                .gap(px(6.0))
+                                .child(verb)
+                                .child(cap("enter", cx)),
+                        )
+                        .when(!narrow_window, |f| {
+                            f.child(
+                                row()
+                                    .flex_none()
+                                    .gap(px(6.0))
+                                    .child(foot.words.unwrap_or_else(|| word(cx, "commandPalette.palette")))
+                                    .child(cap(foot.keys.as_deref().unwrap_or("mod-k"), cx)),
+                            )
+                        })
                     }
                 })
         });

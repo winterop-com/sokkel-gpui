@@ -7,8 +7,8 @@ use gpui::{AnyElement, App, Context, ElementId, Entity, Pixels, Role, SharedStri
 
 use super::SplitPane;
 use crate::{
-    ControlSize, IconButton, Layer, PaintExt, TextExt, TextRole, col, icons, innermost, over_window, row, scroll_area,
-    tokens,
+    ControlSize, IconButton, Layer, PaintExt, TextExt, TextRole, col, icons, innermost, over_window, probe, row,
+    scroll_area, tokens,
     widgets::dialog::{Act, DialogState, backdrop, on_top},
     widgets::values::Change,
     within, word,
@@ -295,6 +295,7 @@ fn shown(
                 .id("title")
                 .role(Role::Heading)
                 .aria_level(2)
+                .aria_label(title.clone())
                 .flex_1()
                 .min_w_0()
                 .truncate()
@@ -331,6 +332,7 @@ fn shown(
     };
     let paint = |state: &str, piece: &str| t.paint(&format!("dialog.base.{state}.{piece}"));
     let radius = t.radius("surface");
+    let name = format!("{title} dialog");
     let sheet = col()
         .id("box")
         .role(Role::Dialog)
@@ -345,6 +347,7 @@ fn shown(
         .rounded(radius)
         .overflow_hidden()
         .elevation(&t, "dialog")
+        .child(probe(name))
         .child(head)
         .child(div().flex().flex_1().min_h_0().w_full().child(body))
         .when(!on_top(state, window, cx), |sheet| {

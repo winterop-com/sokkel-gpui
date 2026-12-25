@@ -166,17 +166,20 @@ impl RenderOnce for CheckList {
             let state = window.use_keyed_state((own.clone(), "open"), cx, move |_, _| verdict != CheckVerdict::Ok);
             let open = *state.read(cx);
             let keyboard = focus(own.clone(), window, cx);
-            let chevron = if open {
-                icons::CHEVRON_DOWN
-            } else {
-                icons::CHEVRON_RIGHT
-            };
+            let turned = gpui_base::motion::transition(
+                ElementId::from((own.clone(), "turn")),
+                if open { 90.0 } else { 0.0 },
+                gpui_base::motion::Transition::new(t.duration("motion-fast")),
+                window,
+                cx,
+            );
+            let chevron = icons::CHEVRON_RIGHT.size(px(16.0)).turn(turned);
             let hover = t.color("hover");
             let face = line(check, verdict, &t).relative().py(px(8.0)).child(
                 div()
                     .flex_none()
                     .mt(px(2.0))
-                    .child(chevron.size(px(16.0)).ink(t.color("muted-foreground"))),
+                    .child(chevron.ink(t.color("muted-foreground"))),
             );
             let turn = std::rc::Rc::new(move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
                 state.update(cx, |open, cx| {

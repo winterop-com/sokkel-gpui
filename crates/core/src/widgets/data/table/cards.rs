@@ -227,6 +227,14 @@ impl<R: 'static> View<R> {
         draw_cell(cell, wraps, t)
     }
 
+    /// A title or a fact, in a box as wide as its line: a part in it, such as a chip, keeps its own
+    /// width.
+    fn draw_words(&self, entry: &Entry, at: usize, wraps: bool, t: &Tokens, window: &mut Window, cx: &mut App) -> Div {
+        let cell = (self.column(at).cell)(self.data(entry), window, cx);
+        let part = matches!(cell.inside, Inside::Element(_)) && !wraps;
+        draw_cell(cell, wraps, t).when(part, |el| el.flex().items_center())
+    }
+
     /// Whether the title is drawn as it is, at its own height.
     fn titled_freely(&self) -> bool {
         self.title().is_some_and(|at| self.column(at).free_title)
@@ -283,9 +291,7 @@ impl<R: 'static> View<R> {
     /// The card's first line: what leads it, its title, and the values and controls at its end.
     fn draw_title(self: &Rc<Self>, entry: &Entry, lit: bool, t: &Tokens, window: &mut Window, cx: &mut App) -> Div {
         let free = self.titled_freely();
-        let title = self
-            .title()
-            .map(|at| self.draw_stacked_cell(entry, at, free, t, window, cx));
+        let title = self.title().map(|at| self.draw_words(entry, at, free, t, window, cx));
         row()
             .min_h(px(24.0))
             .gap(px(8.0))
@@ -365,9 +371,7 @@ impl<R: 'static> View<R> {
         cx: &mut App,
     ) -> AnyElement {
         if !self.takes_edit(entry, at) {
-            return self
-                .draw_stacked_cell(entry, at, wraps, t, window, cx)
-                .into_any_element();
+            return self.draw_words(entry, at, wraps, t, window, cx).into_any_element();
         }
         let (view, each) = (self.clone(), *entry);
         let (value, refused) = self.draw_value(entry, at, t, window, cx);
@@ -503,42 +507,49 @@ impl<R: 'static> View<R> {
         let mut facts: Vec<Div> = Vec::new();
         for at in self.stacked(StackPlace::Secondary) {
             let column = self.column(at);
-            let (value, unit) = if self.table.compact && self.takes_edit(entry, at) {
-                (self.draw_compact_value(entry, at, false, t, window, cx), None)
+            let value = if self.table.compact && self.takes_edit(entry, at) {
+                self.draw_compact_value(entry, at, false, t, window, cx)
             } else if let Some(says) = &column.stack_says {
                 let Some(words) = says(self.data(entry)) else {
                     continue;
                 };
-                (div().min_w_0().truncate().child(words).into_any_element(), None)
+                div().min_w_0().truncate().child(words).into_any_element()
             } else {
-                let cell = (column.cell)(self.data(entry), window, cx);
-                if matches!(cell.inside, Inside::Missing) {
-                    continue;
-                }
+                let mut cell = (column.cell)(self.data(entry), window, cx);
                 let unit = match &column.stack_label {
                     StackLabel::Word(word) => Some(word.clone()),
                     StackLabel::After => Some(column.name()),
                     _ => None,
                 };
-                (draw_cell(cell, false, t).into_any_element(), unit)
+                match (&mut cell.inside, unit) {
+                    (Inside::Missing, _) => continue,
+                    (_, None) => draw_cell(cell, false, t).into_any_element(),
+                    // one text, so that it is cut as one
+                    (Inside::Text(text), Some(unit)) if !cell.mono => {
+                        *text = format!("{text} {unit}").into();
+                        draw_cell(cell, false, t).into_any_element()
+                    }
+                    (_, Some(unit)) => row()
+                        .min_w_0()
+                        .gap(px(4.0))
+                        .child(draw_cell(cell, false, t))
+                        .child(div().flex_none().child(unit))
+                        .into_any_element(),
+                }
             };
-            let fact = row()
-                .min_w_0()
-                .gap(px(4.0))
-                .child(value)
-                .children(unit.map(|unit| div().flex_none().child(unit)));
-            if !facts.is_empty() {
-                facts.push(div().flex_none().text_color(t.color("faint")).child("\u{b7}"));
-            }
-            facts.push(fact);
+            let dot = (!facts.is_empty()).then(|| div().flex_none().text_color(t.color("faint")).child("\u{b7}"));
+            // where the line is short the last one gives way, and only once it is gone the one before
+            let gives = 1000_f32.powi(facts.len().min(8) as i32);
+            facts.push(
+                row()
+                    .min_w_0()
+                    .truncate()
+                    .flex_shrink(gives)
+                    .gap(px(6.0))
+                    .children(dot)
+                    .child(value),
+            );
         }
-        // the last one gives way where the line is short
-        let last = facts.len().saturating_sub(1);
-        let facts: Vec<Div> = facts
-            .into_iter()
-            .enumerate()
-            .map(|(at, fact)| if at == last { fact.truncate() } else { fact.flex_none() })
-            .collect();
         (!facts.is_empty()).then(|| quiet_row(t).children(facts))
     }
 

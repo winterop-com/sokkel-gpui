@@ -438,6 +438,7 @@ pub(crate) fn explain(
         .aria_description(reason.clone())
         .track_focus(&focus.handle.tab_stop(true));
     Tooltip::new(reason)
+        .tap()
         .on((id.clone(), "why"), focus.visible, part, window, cx)
         .into_any_element()
 }

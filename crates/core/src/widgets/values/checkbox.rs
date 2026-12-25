@@ -168,6 +168,7 @@ impl RenderOnce for Checkbox {
         });
         match self.reason.filter(|_| !in_row) {
             Some(reason) => Tooltip::new(reason)
+                .tap()
                 .on((self.id, "why"), own.visible, square, window, cx)
                 .into_any_element(),
             None => square.into_any_element(),
@@ -339,6 +340,7 @@ impl RenderOnce for CheckboxField {
             .child(probe(label));
         match reason {
             Some(reason) => Tooltip::new(reason)
+                .tap()
                 .on((id, "why"), visible, row, window, cx)
                 .into_any_element(),
             None => row.into_any_element(),

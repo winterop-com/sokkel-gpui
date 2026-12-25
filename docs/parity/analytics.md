@@ -25,7 +25,6 @@ make snap NAME=analytics     # its pictures
 | Overview, map | The countries' outlines are the map, with no streets under them when it is brought near. | The web loads its streets from a server, and falls back to the outlines without one; an example needs no network here. |
 | Overview, map | The legend leaves out every other sum where they are too long to stand beside each other, as in kroner. | The web's run into each other. |
 | Overview, map | No button to choose between base maps. | There is one ground: the countries. |
-| Customers | Three columns are 12 to 16 px wider. | A head keeps room for its sort arrow here even while unsorted, and would stand on two lines at the web's widths. |
 | Goals | A goal's line stops at today. | The web's repeats today's figure at the next day, which has not come. |
 | Charts and reports | A chart, or a report's CSV file, is saved where the app asks the system's dialog for the place, and the note says "CSV saved". | A window has no downloads. |
 | An address that leads nowhere | The way back is called as in every app. | The words are the library's. |

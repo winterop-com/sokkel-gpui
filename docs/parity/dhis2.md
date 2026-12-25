@@ -25,7 +25,6 @@ make snap NAME=dhis2     # its pictures
 | Expressions | A text an expression builds stops at 50,000 bytes, and `d2:validatePattern` matches at most 1,000 characters, 50 times in one run; past that the value is missing. | The same: `d2:concatenate` in itself doubles a text at each level. |
 | Expressions | A pattern with a look-around or a back-reference matches nothing. | The library's patterns are read by `regex`, whose time does not run away; it has neither. |
 | Expressions | They are read, checked and worked out once for each text and version, not again for each drawing. | A window draws again for each move of the pointer. |
-| Lists | The head of a table has room for a second line where a name and its sort arrow would not fit on one, though the arrow is not shown yet ("Norway, Oct 2026"). | The rows would jump down as the column is sorted. It is so in every table of the library. |
 | Program rules | While the rule shown has unsaved changes, the bar with Save stands under the rule, over the foot of its pane, and does not scroll with it. | The web's sticks to the pane's foot, which looks the same. |
 | Settings | The demo's reset is called Reset demo data, and its question is the same for every example. | One section serves every example. |
 

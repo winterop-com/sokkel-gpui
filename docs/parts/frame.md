@@ -30,7 +30,7 @@ The parts an app stands in. Built unless a line says what is missing.
 - shell: built, as `Shell` with the pieces named below.
 - kiosk: built. Its figures are the `Stat`s themselves, drawn as tiles, and its actions are given one at a time. The
   room's scale is worked out from the window, and `zoomed` draws the frame at it: see below what that reaches.
-- prompt: partly built, as `PromptDialog`: it takes no secret value ([beyond.md](beyond.md)).
+- prompt: built, as `PromptDialog` ([beyond.md](beyond.md)).
 
 Beside the parts: `Shell` with its phone layout (drawer, sheet, panel strip, place tabs), `ShellPage`,
 `ShellHead`, `ShellTop`, `ShellCommands` (the commands of a page that is built before its shell), `SearchField`, `SettingRow`, `ShortcutsDialog` and the keys a window listens for (`Shortcut`, `listen`).

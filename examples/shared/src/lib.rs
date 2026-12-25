@@ -5,6 +5,8 @@
 pub mod backend;
 pub mod clips;
 mod frame;
+#[cfg(feature = "http")]
+pub mod http;
 pub mod order;
 #[cfg(feature = "shots")]
 pub mod shots;
@@ -12,8 +14,10 @@ mod store;
 
 use std::borrow::Cow;
 use std::marker::PhantomData;
+use std::sync::Arc;
 use std::time::Duration;
 
+use gpui::http_client::HttpClient;
 use gpui::{App, AssetSource, Context, Render, SharedString, Window, prelude::*};
 use serde::{Serialize, de::DeserializeOwned};
 use sokkel_gpui::{Assets, Icon, desktop};
@@ -42,6 +46,12 @@ pub trait Demo: Render + Sized {
 
     /// The pictures it carries, by the paths its [`Icon::asset`]s name.
     fn picture(_: &str) -> Option<&'static [u8]> {
+        None
+    }
+
+    /// What it asks a live source with, for an app that has one: `http::client()`, with the feature
+    /// `http`. Only [`open`] asks for it, so no test and no picture reaches the network.
+    fn http_client() -> Option<Arc<dyn HttpClient>> {
         None
     }
 
@@ -106,6 +116,9 @@ pub fn open<V: Demo>() {
         .run(|cx: &mut App| {
             sokkel_gpui::init(cx);
             V::init(cx);
+            if let Some(client) = V::http_client() {
+                cx.set_http_client(client);
+            }
             let title = title(V::NAME);
             desktop::start(title.clone(), cx);
             desktop::open_window(title, cx, |window, cx| cx.new(|cx| resume::<V>(window, cx)));

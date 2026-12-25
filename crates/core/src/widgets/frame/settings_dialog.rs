@@ -15,14 +15,14 @@ use super::{SearchField, SettingLayout, SettingRow, pressable};
 use crate::widgets::dialog::{Close, DialogState, backdrop, closing, on_top};
 use crate::{
     Button, ConfirmDialog, DialogClose, DialogConfirm, Icon, IconButton, InputState, Layer, Outline, PaintExt, TextExt,
-    TextRole, Tokens, col, icons, over_window, phrase, ring, row, scroll_area, spoken, tokens, word,
+    TextRole, Tokens, col, icons, over_window, phrase, prose, ring, row, scroll_area, spoken, tokens, word,
 };
 
 /// One setting: its words, which the search reads, and its control.
 pub struct Setting {
     title: SharedString,
     description: Option<SharedString>,
-    note: Option<SharedString>,
+    note: Option<AnyElement>,
     keywords: Vec<SharedString>,
     layout: SettingLayout,
     control: AnyElement,
@@ -47,7 +47,13 @@ impl Setting {
 
     /// Under it all: what the setting needs, or what it changes elsewhere.
     pub fn note(mut self, words: impl Into<SharedString>) -> Self {
-        self.note = Some(words.into());
+        self.note = Some(prose(words.into()).into_any_element());
+        self
+    }
+
+    /// A note that is a part of its own, such as a sentence with links.
+    pub fn note_element(mut self, note: impl IntoElement) -> Self {
+        self.note = Some(note.into_any_element());
         self
     }
 
@@ -634,7 +640,7 @@ fn pane(section: Option<SettingsSection>, t: &Rc<Tokens>, window: &mut Window, c
                 div().when(i > 0, |r| r.border_t_1().border_color(rule)).child(
                     SettingRow::new(("setting", i), setting.title)
                         .description(setting.description)
-                        .note(setting.note)
+                        .note_element(setting.note)
                         .layout(setting.layout)
                         .control(setting.control),
                 )

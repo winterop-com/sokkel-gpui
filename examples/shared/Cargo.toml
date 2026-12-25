@@ -12,6 +12,8 @@ workspace = true
 [features]
 # the picture harness, for an app's tests alone
 shots = ["dep:sokkel-gpui-testkit"]
+# an HTTP client, for an app that can read a live source
+http = ["dep:ureq", "dep:futures-channel", "dep:anyhow"]
 
 [dependencies]
 sokkel-gpui.workspace = true
@@ -23,3 +25,7 @@ serde_json.workspace = true
 image.workspace = true
 tiny-skia.workspace = true
 ttf-parser.workspace = true
+anyhow = { workspace = true, optional = true }
+futures-channel = { version = "0.3", optional = true }
+# 3.6 brings a C library of its own for TLS, slow to build; 3.5 stands on ring
+ureq = { version = "~3.5.2", default-features = false, features = ["rustls"], optional = true }

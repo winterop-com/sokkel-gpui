@@ -35,6 +35,8 @@ The parts an app stands in. Built unless a line says what is missing.
 Beside the parts: `Shell` with its phone layout (drawer, sheet, panel strip, place tabs), `ShellPage`,
 `ShellHead`, `ShellTop`, `ShellCommands` (the commands of a page that is built before its shell), `SearchField`, `SettingRow`, `ShortcutsDialog` and the keys a window listens for (`Shortcut`, `listen`).
 
+A setting's `note` takes words and `note_element` a part, for a note with links such as a data source's attribution.
+
 `SearchField` is known by the `InputState` it is given, so it takes no id. Several of them on a page all hear `/`:
 leave the shortcut to one, as on the web. An item of a list, such as a `ToolbarItem`, a `PaletteCommand` or a
 `Shortcut`, takes what it does as its last argument, since it is nothing without it.

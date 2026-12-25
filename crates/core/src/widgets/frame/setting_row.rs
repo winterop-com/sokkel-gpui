@@ -26,7 +26,7 @@ pub struct SettingRow {
     id: ElementId,
     title: SharedString,
     description: Option<SharedString>,
-    note: Option<SharedString>,
+    note: Option<AnyElement>,
     control: Option<AnyElement>,
     layout: SettingLayout,
 }
@@ -50,7 +50,13 @@ impl SettingRow {
 
     /// Under it all: what the setting needs, or what it changes elsewhere.
     pub fn note(mut self, words: impl Into<Option<SharedString>>) -> Self {
-        self.note = words.into();
+        self.note = words.into().map(|words| prose(words).into_any_element());
+        self
+    }
+
+    /// A note that is a part of its own, such as a sentence with links.
+    pub fn note_element(mut self, note: impl Into<Option<AnyElement>>) -> Self {
+        self.note = note.into();
         self
     }
 
@@ -111,7 +117,7 @@ impl RenderOnce for SettingRow {
             .gap(px(8.0))
             .child(ruler)
             .child(body)
-            .children(self.note.map(|words| {
+            .children(self.note.map(|note| {
                 row().child(
                     div()
                         .min_w_0()
@@ -120,7 +126,7 @@ impl RenderOnce for SettingRow {
                         .rounded(t.radius("control"))
                         .text_role(&t, TextRole::Help)
                         .paint(paint("rowNote"))
-                        .child(prose(words)),
+                        .child(note),
                 )
             }))
     }

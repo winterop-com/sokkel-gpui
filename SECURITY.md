@@ -1,7 +1,7 @@
 # Security
 
-Report a vulnerability privately through GitHub: the repository's **Security** tab, then
-**Report a vulnerability**. Please do not open a public issue for it.
+Report a vulnerability privately through GitHub. Open the **Security** tab of the repository, then select
+**Report a vulnerability**. Do not open a public issue for a vulnerability.
 
-sokkel-gpui is in its early days, without releases; a fix lands on `main`. Dependencies are watched
-by Dependabot and checked against the RustSec advisories, the code by CodeQL.
+sokkel-gpui is in its early days and has no releases. We put each fix on `main`. Dependabot monitors the
+dependencies, and a check compares them with the RustSec advisories. CodeQL checks the code.

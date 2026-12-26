@@ -737,19 +737,25 @@ impl CommandPalette {
                         };
                         // in the page nothing opens it, unless the app says what does
                         let opens = !in_page || foot.keys.is_some();
-                        f.child(div().flex_1())
-                            .when(!narrow_window, |f| {
-                                f.children(foot.hints.into_iter().map(|(words, keys)| said(words, &keys, cx)))
-                            })
-                            .children(tab.as_ref().map(|(verb, _)| said(verb.clone(), "tab", cx)))
-                            .when(!in_page || !choices.is_empty(), |f| f.child(said(verb, "enter", cx)))
-                            .when(opens && !narrow_window, |f| {
-                                f.child(said(
-                                    foot.words.unwrap_or_else(|| word(cx, "commandPalette.palette")),
-                                    foot.keys.as_deref().unwrap_or("mod-k"),
-                                    cx,
-                                ))
-                            })
+                        let mut keys = Vec::new();
+                        if !narrow_window {
+                            keys.extend(foot.hints.into_iter().map(|(words, keys)| said(words, &keys, cx)));
+                        }
+                        keys.extend(tab.as_ref().map(|(verb, _)| said(verb.clone(), "tab", cx)));
+                        if !in_page || !choices.is_empty() {
+                            keys.push(said(verb, "enter", cx));
+                        }
+                        if opens && !narrow_window {
+                            keys.push(said(
+                                foot.words.unwrap_or_else(|| word(cx, "commandPalette.palette")),
+                                foot.keys.as_deref().unwrap_or("mod-k"),
+                                cx,
+                            ));
+                        }
+                        // one group at the end, so that nothing but its own gap is taken from the name
+                        f.when(!keys.is_empty(), |f| {
+                            f.child(row().flex_none().ml_auto().gap(px(12.0)).children(keys))
+                        })
                     }
                 })
         });

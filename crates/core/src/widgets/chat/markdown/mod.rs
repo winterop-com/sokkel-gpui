@@ -101,6 +101,30 @@ pub fn markdown_headings(text: &str) -> Vec<MarkdownHeading> {
         .collect()
 }
 
+/// The notes a markdown text draws in place, by the `![[Note#Heading]]` that stand alone, each once
+/// and in order: what [`MarkdownView::embed`] will be asked for, so an app can read them first. One
+/// inside a sentence is a link, and one in code is text.
+pub fn markdown_embeds(text: &str) -> Vec<MarkdownNote> {
+    fn gather(blocks: &[Block], notes: &mut Vec<MarkdownNote>) {
+        for block in blocks {
+            match block {
+                Block::Embed(note, heading) => {
+                    let note = MarkdownNote::new(note, heading.as_deref());
+                    if !notes.contains(&note) {
+                        notes.push(note);
+                    }
+                }
+                Block::List(_, items) => items.iter().for_each(|item| gather(&item.blocks, notes)),
+                Block::Quote(_, blocks) | Block::Footnote(_, blocks) => gather(blocks, notes),
+                _ => {}
+            }
+        }
+    }
+    let mut notes = Vec::new();
+    gather(&parse::lined(text).blocks, &mut notes);
+    notes
+}
+
 /// The note a `[[Note#Heading]]` names, and the heading after its `#`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MarkdownNote {

@@ -443,6 +443,34 @@ pub fn stories() -> Vec<Story> {
         })
         .light_only()
         .act("scrolled", |s| slide(s, "run-2417", -200.0, 0.0)),
+        Story::new("Table", "Icons", (420.0, 290.0), |_, cx| {
+            still(cx, |_, _| {
+                let title = |run: &Run| {
+                    let kind = if run.project == "harbor" {
+                        icons::FILE_TEXT
+                    } else {
+                        icons::FOLDER
+                    };
+                    Cell::text(format!("{} in {}", run.job, run.project))
+                        .icon(kind)
+                        .strong()
+                };
+                Table::new(
+                    "titles",
+                    "Titles",
+                    runs(5),
+                    |run| run.id.clone(),
+                    [
+                        Column::new("title", "Title", title).share(px(120.0), 1.0),
+                        Column::new("by", "By", |run: &Run| run.by).width(px(100.0)),
+                        Column::new("time", "Duration", seconds).width(px(90.0)).end(),
+                    ],
+                )
+                .stack_below(None)
+                .min_width(px(320.0))
+                .bar(false)
+            })
+        }),
         Story::new("Table", "Lists", (1000.0, 430.0), |_, cx| {
             still(cx, |window, cx| {
                 row()

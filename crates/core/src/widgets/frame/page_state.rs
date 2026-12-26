@@ -34,7 +34,14 @@ pub struct PageState {
     retry: Option<Click>,
     warning: bool,
     level: Option<usize>,
-    frame: bool,
+    frame: Frame,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Frame {
+    Box,
+    None,
+    Line,
 }
 
 /// The heading over a failed read: a 404 is an absence and no answer is silence, not a refusal; a
@@ -61,7 +68,7 @@ impl PageState {
             retry: None,
             warning: false,
             level: None,
-            frame: true,
+            frame: Frame::Box,
         }
     }
 
@@ -115,7 +122,14 @@ impl PageState {
 
     /// No box of its own, for one that sits in a panel already.
     pub fn unframed(mut self) -> Self {
-        self.frame = false;
+        self.frame = Frame::None;
+        self
+    }
+
+    /// No box and no padding: a quiet line where a section's rows would be, under a heading that is
+    /// there already.
+    pub fn line(mut self) -> Self {
+        self.frame = Frame::Line;
         self
     }
 }
@@ -137,17 +151,16 @@ impl RenderOnce for PageState {
             .gap(px(12.0))
             .text_role(&t, TextRole::Body)
             .map(|f| {
-                if self.frame {
-                    f.px(px(16.0))
+                if self.frame == Frame::Box {
+                    return f
+                        .px(px(16.0))
                         .py(px(24.0))
                         .border_1()
                         .corner(&t, "surface")
-                        .paint(paint(state, "frame"))
-                } else {
-                    f.px(t.density("panel-pad"))
-                        .py(px(12.0))
-                        .when_some(paint(state, "frame").ink, |f, ink| f.text_color(ink))
+                        .paint(paint(state, "frame"));
                 }
+                f.when(self.frame == Frame::None, |f| f.px(t.density("panel-pad")).py(px(12.0)))
+                    .when_some(paint(state, "frame").ink, |f, ink| f.text_color(ink))
             });
         let (diagnostic, said, warning) = match self.read {
             Read::Loading => {

@@ -1,6 +1,6 @@
 use std::{cell::Cell, rc::Rc, time::Duration};
 
-use gpui::{App, ClickEvent, Context, Render, SharedString, Task, Window, div, prelude::*, px};
+use gpui::{App, ClickEvent, Context, Render, SharedString, Task, Window, div, point, prelude::*, px, size};
 use sokkel_gpui::{
     Appearance, Banner, BannerTone, Button, CommandPalette, DialogClose, InputState, Kiosk, KioskScale, Motion, Moved,
     Notice, NotificationInbox, PageState, PaletteCommand, PaletteFilter, PaletteGroup, PaletteSearch, PaletteStep,
@@ -9,6 +9,7 @@ use sokkel_gpui::{
     SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col, desktop, icons, listen, reveal, scroll_area,
     scroll_state, set_appearance, tour_target,
 };
+use sokkel_gpui_testkit::Stage;
 
 use crate::{
     Test,
@@ -18,6 +19,12 @@ use crate::{
 pub const TESTS: &[Test] = &[
     ("the window's key closes the one in front", window_closed_by_key),
     ("a window that asks before it closes stays", window_asks_first),
+    (
+        "the stage goes back from a window that closes itself",
+        window_closes_itself,
+    ),
+    ("a panel is opened, given the keys and closed", panel_toggles),
+    ("a panel opens where it is told, inside the screen", panel_places),
     ("a screen reader is told as it happens", told_as_it_happens),
     ("Enter runs the best match", best_match),
     ("a result the palette finds is opened as the search's is", found_result),
@@ -623,6 +630,97 @@ fn window_asks_first() {
     assert!(play.stage.has("Second"), "{:?}", play.stage.names());
     play.stage.keys(close);
     assert!(play.stage.has("First"), "{:?}", play.stage.names());
+}
+
+/// Whichever drawing it closes at, the stage's last one included.
+fn window_closes_itself() {
+    for left in 1..=4 {
+        let mut play = Play::new((400.0, 300.0), (), |_, _, _| {
+            Button::new("first", "First").into_any_element()
+        });
+        play.stage.update(|_, cx| {
+            desktop::start("Tidevann", cx);
+            desktop::open_window("Tidevann", cx, move |_, cx| cx.new(|_| Brief(left)));
+        });
+        if play.stage.update(|_, cx| cx.windows().len()) > 1 {
+            play.stage.other_window();
+        }
+        assert!(play.stage.has("First"), "{left}: {:?}", play.stage.names());
+        play.stage.update(|_, _| {});
+    }
+}
+
+/// Closes its window once it has been drawn so many times.
+struct Brief(usize);
+
+impl Render for Brief {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.0 = self.0.saturating_sub(1);
+        if self.0 == 0 {
+            window.defer(cx, |window, _| window.remove_window());
+        }
+        Button::new("brief", "Brief")
+    }
+}
+
+fn panel_toggles() {
+    let mut play = Play::new((500.0, 300.0), (), |_, _, _| {
+        Button::new("first", "First").into_any_element()
+    });
+    let panel = desktop::Panel::new("New note", size(px(300.0), px(200.0)));
+    let toggle = |stage: &mut Stage| {
+        let panel = panel.clone();
+        stage.update(move |_, cx| panel.toggle(cx, |_, cx| cx.new(|_| Second)));
+    };
+    let windows = |stage: &mut Stage| stage.update(|_, cx| cx.windows().len());
+    play.stage.update(|_, cx| {
+        assert!(panel.window(cx).is_none());
+        // the key that brings it is held, or pressed twice before it is there
+        for _ in 0..2 {
+            panel.toggle(cx, |_, cx| cx.new(|_| Second));
+        }
+    });
+    assert_eq!(windows(&mut play.stage), 2);
+    assert!(play.stage.has("First"));
+    assert!(play.stage.update(|_, cx| panel.window(cx)).is_some());
+    // behind the app's own window it is given the keys, and in front it closes
+    play.stage.activate();
+    toggle(&mut play.stage);
+    assert_eq!(windows(&mut play.stage), 2);
+    toggle(&mut play.stage);
+    assert_eq!(windows(&mut play.stage), 1);
+    assert!(play.stage.update(|_, cx| panel.window(cx)).is_none());
+    toggle(&mut play.stage);
+    assert_eq!(windows(&mut play.stage), 2, "and opens anew");
+}
+
+fn panel_places() {
+    let mut play = Play::new((500.0, 300.0), (), |_, _, _| {
+        Button::new("first", "First").into_any_element()
+    });
+    let mut opened = |place, size| {
+        let panel = desktop::Panel::new("New note", size).place(place);
+        play.stage.update(|_, cx| panel.open(cx, |_, cx| cx.new(|_| Second)));
+        let (screen, bounds) = play.stage.update(|_, cx| {
+            let screen = cx.primary_display().expect("a screen").bounds();
+            let window = panel.window(cx).expect("it is open");
+            (screen, window.update(cx, |_, window, _| window.bounds()).unwrap())
+        });
+        play.stage.update(|_, cx| panel.close(cx));
+        (screen, bounds)
+    };
+    let small = size(px(300.0), px(200.0));
+    let (screen, upper) = opened(desktop::PanelPlace::Upper, small);
+    assert_eq!(upper.center().x, screen.center().x);
+    assert!(upper.center().y < screen.center().y);
+    let (_, center) = opened(desktop::PanelPlace::Center, small);
+    assert_eq!(center.center(), screen.center());
+    let at = point(px(40.0), px(60.0));
+    let (_, told) = opened(desktop::PanelPlace::At(at), small);
+    assert_eq!(told.origin, screen.origin + at);
+    let larger = size(screen.size.width * 2.0, screen.size.height * 2.0);
+    let (_, large) = opened(desktop::PanelPlace::Upper, larger);
+    assert_eq!(large, screen);
 }
 
 struct Second;

@@ -21,6 +21,7 @@
 - agenda: built.
 - series-scope-dialog: built.
 - departure-board: built. `Departure::operator_mark` draws a mark in place of the operator's name; it is as wide as the app says.
+  `title`, `track_word` and `empty_word` say the app's own words, for boards side by side.
 - run-timeline: built. A finger drags at once.
 - countdown: built.
 - alert-ticker: built.

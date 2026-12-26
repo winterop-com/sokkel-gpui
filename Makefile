@@ -41,6 +41,7 @@ PRESSED := $(patsubst examples/%/tests/window.rs,%,$(wildcard examples/*/tests/w
 COMPARED := $(patsubst examples/%/tests/web.rs,%,$(wildcard examples/*/tests/web.rs))
 
 test: ## Unit tests, and what the parts do in a window
+	python3 scripts/coverage_test.py
 	cargo test --workspace --lib
 	cargo test -p sokkel-gpui -p sokkel-gpui-charts -p sokkel-gpui-dock -p sokkel-gpui-media $(addprefix -p ,$(PRESSED)) --test window
 	cargo test $(addprefix -p ,$(COMPARED)) --test web

@@ -1,10 +1,22 @@
 # base
 
-The parts the others stand on, in `crates/core/src/widgets/`.
+The parts that the other parts use, in `crates/core/src/widgets/`.
 
-- button: built, with `IconButton`. `Button::href` makes it a link, followed as `open_link` does.
-- text-field: built; a text area grows with its text, and `on_submit` sends it by Enter or by Cmd or Ctrl and Enter (`SubmitKey`). `note` and `note_ui` say who set the value, after the hint. The web's `inRow` is `Columns::fields()`, which has fields side by side share the row of their labels and that of their descriptions.
-- select: built, and `Select::search` makes it searchable. A press lays the list over its trigger, the chosen row level with the value, where there is room; the keyboard, a list opened by the app and `Select::under` open it under. A list of more than 200 rows opens under too.
+- button: built, with `IconButton`. `Button::href` makes it a link, which opens as with `open_link`.
+- text-field: built.
+  - A text area grows with its text. `on_submit` sends the text on Enter, or on Cmd or Ctrl and Enter (`SubmitKey`).
+  - `note` and `note_ui` say who set the value, after the hint.
+  - The web's `inRow` is `Columns::fields()`. With it, fields side by side share the row of their labels and the row of
+    their descriptions.
+- select: built. `Select::search` makes it searchable.
+  - A press opens the list on top of its trigger, with the selected row level with the value, if there is space.
+  - The list opens under the trigger if the keyboard or the app opens it, or with `Select::under`. A list of more than
+    200 rows also opens under the trigger.
 - dropdown-menu: built (`Menu`), with submenus, check rows and `context_menu`.
-- dialog: built, with `ConfirmDialog`, which holds what stands between its question and its answers, and `ConfirmDialog::leaving`, the question before a page with changes not saved is left (the app asks it: there is no router to block); on a phone it is a sheet.
-- tooltip: built (`Tooltip`). A finger shows it by resting on the trigger, and with `tap` by a tap. Only gpui's iOS and web platforms tell a finger from a pointer. `gap` is the web's `sideOffset`.
+- dialog: built, with `ConfirmDialog`, which can have content between its question and its answers. On a phone, a dialog
+  is a sheet.
+  - `ConfirmDialog::leaving` is the question before a person leaves a page with unsaved changes. The app asks it, because
+    there is no router to block.
+- tooltip: built (`Tooltip`). `gap` is the web's `sideOffset`.
+  - A finger shows the tooltip when it rests on the trigger, and with `tap` also by a tap. Only gpui's iOS and web
+    platforms can tell a finger from a pointer.

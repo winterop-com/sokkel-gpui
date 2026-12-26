@@ -3,28 +3,33 @@
 - section: built.
 - unfoldable: built.
 - issue-count: built.
-- property-row: built. The dotted underline is drawn by the part, since gpui has none.
+- property-row: built. The part draws the dotted underline, because gpui has none.
 - component-section: built.
 - date-field: built.
 - time-field: built. Its placeholders, `hh:mm` and `h:mm`, have no message in sokkel-design.
-- time-range-picker: built. The calendar is in the crate, so only an app that waits for something itself sets `loading`.
+- time-range-picker: built. The calendar is in the crate, so an app sets `loading` only if the app itself waits for
+  something.
 - period-picker: built.
-- repeat-field: built. The weekdays in the rule's line are joined with an English "and": sokkel-design has no message for
-  a list. It has no label of its own to give, the select is always "Repeats".
+- repeat-field: built. An English "and" joins the weekdays in the line of the rule, because sokkel-design has no message
+  for a list. The field has no label of its own that an app can set: the select is always "Repeats".
 - tree-select: built.
-- reference-field: built. A page asked for is narrowed to the kinds taken once it has come, so a source that can filter by
-  kind should.
-- repeated-group: built. A drag near an edge scrolls a `scroll_area` around the group, not a `div` that scrolls by itself.
+- reference-field: built. The field filters a page to the accepted kinds after the page arrives. It is better
+  that the source filters by kind, if it can.
+- repeated-group: built. A drag near an edge scrolls a `scroll_area` around the group. It does not scroll a `div` that
+  scrolls by itself.
 - letter: built.
 - line-items: built.
-- schema-form: built. A form is a `SchemaFormState` the app keeps and a `SchemaForm` that draws it; `scrolls_in`
-  names the area its marks run along, which the web finds by itself.
+- schema-form: built. A form is a `SchemaFormState` that the app keeps and a `SchemaForm` that draws it. `scrolls_in`
+  names the area with the marks of the form. The web finds this area by itself.
 
-`PersonAvatar` and `PresenceDot`, which have no spec of their own, stand in `widgets/avatar.rs`.
-`SearchList`, which has no spec either, stands in `widgets/search_list.rs`: a search over options held
-or asked for a page at a time, by itself or in a `Select::search`; `on_create` offers to make what is typed.
-`ChoicesField` keeps several choices as chips, the web's `AsyncSelect` with `multiple`. Its search stands in the list,
-not among the chips.
+These items have no spec of their own:
 
-`Sorting` in `widgets/sortable.rs` holds the order of things dragged or moved by the arrow keys, in a column or
-a grid; the sortable grid stands on it.
+- `PersonAvatar` and `PresenceDot` are in `widgets/avatar.rs`.
+- `SearchList` is in `widgets/search_list.rs`. It is a search over options that it has, or that it asks for one page at a
+  time. It works alone or in a `Select::search`. `on_create` offers to make the item that the person types.
+
+`ChoicesField` keeps several choices as chips. It is the web's `AsyncSelect` with `multiple`. Its search is in the
+list, not among the chips.
+
+`Sorting` in `widgets/sortable.rs` contains the order of items that a person drags or moves with the arrow keys, in a
+column or a grid. The sortable grid uses it.

@@ -1,26 +1,31 @@
 # values
 
-- segmented: built. `Segment::dot_alone` is a color alone, its name in a tooltip, as an icon alone is.
-- checkbox-field: built, with the bare `Checkbox` and `CheckboxList`, whose `columns` stands short names side by side.
-- switch-field: built, with the bare `Switch`.
+- segmented: built. `Segment::dot_alone` is a color without words, with its name in a tooltip, as for an icon without
+  words.
+- checkbox-field: built, with the basic `Checkbox` and `CheckboxList`. The `columns` of the list put short names side by
+  side.
+- switch-field: built, with the basic `Switch`.
 - number-field: built on `TypedField`, which the other typed fields share.
-- slider-field: built, with the bare `Slider`.
+- slider-field: built, with the basic `Slider`.
 - yes-no-field: built.
 - choice-list: built.
 - rating: built.
 - money: built.
 - money-field: built.
 - money-choice-field: built.
-- phone-number: built. The dotted underline is drawn by the part, since gpui has none.
-- secret-field: built; the exact moment it was set is the tooltip of the whole sentence, as the time in it is not an element of its own.
-- one-time-code-field: built. The arrows, Home and End take the caret from place to place and the character there is typed
-  over; Shift with an arrow chooses no run of them. A whole code pasted over a whole one is a new code, where the web puts
-  it in at the caret and keeps what stood before.
+- phone-number: built. The part draws the dotted underline, because gpui has none.
+- secret-field: built. The exact moment when the secret was set is in the tooltip of the full sentence. The time in the
+  sentence is not an element of its own.
+- one-time-code-field: built.
+  - The arrow keys, Home and End move the caret from place to place. The next typed character replaces the one there.
+    Shift with an arrow key does not select a group of characters.
+  - If a person pastes a full code over a full code, it is a new code. The web inserts it at the caret and keeps the
+    characters before it.
 - vector-field: built.
-- color-field: built, with the bare `ColorPicker`. Its placeholder, `#rrggbb`, has no message in sokkel-design.
-- swatch-picker: built; a picture rounds its own corners, as gpui clips to rectangles only.
+- color-field: built, with the basic `ColorPicker`. Its placeholder, `#rrggbb`, has no message in sokkel-design.
+- swatch-picker: built. A picture rounds its own corners, because gpui clips to rectangles only.
 - computed-field: built.
 - tags-field: built.
 
-An input of gpui-base that is disabled stays in the tab order and offers no way out of it, so a shut field draws its
-text alone (`input_or_text`).
+A disabled input of gpui-base stays in the tab order, and the keyboard cannot leave it. For this reason, a disabled field
+draws only its text (`input_or_text`).

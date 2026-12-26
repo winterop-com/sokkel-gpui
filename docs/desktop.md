@@ -1,6 +1,6 @@
 # An app's window
 
-`sokkel_gpui::desktop` is what an app needs beside its first view:
+`sokkel_gpui::desktop` is what an app needs in addition to its first view:
 
 ```rust
 sokkel_gpui::init(cx);
@@ -8,35 +8,39 @@ desktop::start("Tidevann", cx);
 desktop::open_window("Tidevann", cx, |window, cx| cx.new(|cx| Console::new(window, cx)));
 ```
 
-- `start` gives the app its menus and keys (Quit, Hide, Close Window, Minimize, Zoom, Full Screen, and Edit's, which reach
-  the field in focus), and has it quit with its last window. Without a menu macOS answers no Cmd+Q.
-- `open_window` opens a window with no title bar on macOS: the page reaches the top edge and the window's buttons stand
-  over it, as in sokkel-ui's desktop apps. Elsewhere the system's title bar stays.
-- `Shell`, `SignIn` and `Kiosk` make room for the buttons by themselves, and their heads move the window; in full screen, where
-  macOS hides the buttons, they take the room back. An app that opens a window with options of its own says so with
-  `hide_title_bar`.
-- `before_closing` has a window ask before it closes, by its button, by Cmd+W or as the app quits: one with changes not
-  saved answers no, asks the person, and closes itself once they choose to leave.
-- A small window, such as a launcher or its settings, is narrow and no phone: `set_window_phone(Some(false), window, cx)`
-  says so for that window alone.
-- `Panel` is a small window over the other programs' windows, such as one a note is typed in from anywhere. The app keeps
-  one, by its title, size and place (`PanelPlace`: above the middle, in the middle, or at a point), and opens, closes or
-  toggles it; `window` hands back its handle. It has no title bar, so its head is a `drags_window`.
-  - On macOS it takes the keys while the program behind it stays in front, shows in every space and over an app in full
-    screen, and stays while the app is hidden.
-  - On Windows it stands over the other windows and out of the taskbar. On X11 the window manager is passed by, so it
-    may stand over the others and not be given the keys. On Wayland it is an ordinary window, placed by the compositor.
-    None of the three has been tried.
-  - It counts as a window: an app given `start` quits as its last one closes, a panel too.
-- `sokkel_gpui::keep_awake(id, reason, active, window, cx)`, called as a view is drawn, keeps the screen awake for a wall
-  nobody touches, as the web's `useWakeLock`; `Kiosk::awake()` calls it. It is let go of when the view is drawn no more,
-  when no part of the window is in sight, and when the window closes.
+- `start` gives the app its menus and keys: Quit, Hide, Close Window, Minimize, Zoom, Full Screen, and those of Edit,
+  which go to the field in focus. It also makes the app quit when its last window closes. Without a menu, macOS does not
+  do Cmd+Q.
+- `open_window` opens a window with no title bar on macOS. The page goes up to the top edge, and the window buttons are
+  on top of it, as in the desktop apps of sokkel-ui. On other systems, the title bar of the system stays.
+- `Shell`, `SignIn` and `Kiosk` make space for the buttons automatically, and their heads move the window. In full
+  screen, macOS hides the buttons, and these parts use the space again. If an app opens a window with its own options, it
+  calls `hide_title_bar`.
+- `before_closing` makes a window ask before it closes, by its button, by Cmd+W or when the app quits. A window with
+  unsaved changes answers no, asks the person, and closes itself after the person chooses to leave.
+- A small window, such as a launcher or its settings, is narrow but is not a phone. Call
+  `set_window_phone(Some(false), window, cx)` to set this for that window only.
+- `Panel` is a small window above the windows of other programs, for example a window for a note from anywhere.
+  - The app keeps one `Panel`, with its title, size and place (`PanelPlace`: above the middle, in the middle, or at a
+    point). The app opens, closes or toggles it, and `window` returns its handle. It has no title bar, so its head is a
+    `drags_window`.
+  - On macOS it gets the keys while the program behind it stays in front. It shows in every space and above an app in
+    full screen, and it stays while the app is hidden.
+  - On Windows it is above the other windows and is not in the taskbar. On X11 it bypasses the window manager, so it can
+    be above the other windows and not get the keys. On Wayland it is an ordinary window, and the compositor sets its
+    position. We have not tried any of these three.
+  - It counts as a window. An app that called `start` quits when its last window closes, also when that window is a panel.
+- `sokkel_gpui::keep_awake(id, reason, active, window, cx)` keeps the screen awake for a wall display that nobody touches,
+  as `useWakeLock` does on the web. Call it when a view is drawn. `Kiosk::awake()` calls it. The effect ends when the view
+  is no longer drawn, when no part of the window is in sight, and when the window closes.
   - On macOS the display stays on. `pmset -g assertions` lists it by its reason.
-  - On Windows and Linux only the computer is kept awake and its screen may still go dark: gpui (0.3) offers no more.
-    The answer is then `Awake::Computer`, or `Awake::Refused`. Turn the screen's own sleep off there. Neither has been
-    tried.
-- `drags_window` makes a bar of the app's own move the window, and zoom it on a double click.
-- `buttons(false, child)` is for a frame drawn inside another's page, as the storybook draws the shell's stories.
+  - On Windows and Linux only the computer stays awake, and its screen can still go dark, because gpui (0.3) has no more
+    than that. The answer is then `Awake::Computer`, or `Awake::Refused`. Set the screen's own sleep to off there. We
+    have not tried either system.
+- `drags_window` makes a bar of the app move the window, and zoom it on a double click.
+- `buttons(false, child)` is for a frame inside the page of another frame. The storybook draws the stories of the shell
+  this way.
 
-`make apps` builds every example as a macOS app with an icon in `dist/apps`; `make apps NAME=tasks` one of them. They are
-signed for the Mac they were built on only: giving them to others takes an Apple developer certificate and notarizing.
+`make apps` builds every example as a macOS app with an icon in `dist/apps`. `make apps NAME=tasks` builds one of them.
+The signature of these apps is only for the Mac that built them. To give them to other people, you need an Apple
+developer certificate and notarization.

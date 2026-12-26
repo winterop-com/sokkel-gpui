@@ -6,7 +6,7 @@
 - line-badge: built.
 - freshness: built.
 - tree: built. While a row's actions show, its words are cut before them, not faded: gpui has no mask. `Tree::on_rename_later` is for a name refused by a server.
-- table: built. A table inside a card is `Section::flush()` with the table `unframed()` in it and its count in the section's `meta`, rather than an `inSection` of the table's own. A row that opens has one detail, drawn by the app; a column's head is words, not a drawing.
+- table: built. A table inside a card is `Section::flush()` with the table `unframed()` in it and its count in the section's `meta`, rather than an `inSection` of the table's own. A row that opens has one detail, drawn by the app; a column's head is words, not a drawing. `Cell::icon` leads a cell's text with an icon.
 - stat: built.
 - progress-cell: built.
 - description-list: built. Values and terms wrap; a value cut to one line is the app's own element.

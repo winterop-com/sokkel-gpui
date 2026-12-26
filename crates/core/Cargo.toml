@@ -34,6 +34,11 @@ ratex-layout = { version = "0.1.16", default-features = false }
 ratex-types = "0.1.16"
 ratex-katex-fonts = "0.1.16"
 
+# a panel stays while its app is hidden, which gpui has no option for; gpui stands on both already
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSResponder", "NSView", "NSWindow"] }
+raw-window-handle = "0.6"
+
 [dev-dependencies]
 gpui_platform.workspace = true
 sokkel-gpui-testkit.workspace = true

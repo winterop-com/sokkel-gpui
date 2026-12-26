@@ -106,6 +106,17 @@ pub fn stories() -> Vec<Story> {
             })
         })
         .light_only(),
+        Story::new("Page state", "Line", (360.0, 170.0), |_, cx| {
+            still(cx, |_, _| {
+                let part = |title: &'static str, line: PageState| col().gap(px(4.0)).child(GroupLabel::new(title)).child(line);
+                col()
+                    .w_full()
+                    .gap(px(16.0))
+                    .child(part("Links here", PageState::empty("links", "No page links here yet.").line()))
+                    .child(part("Properties", PageState::loading("properties").line()))
+            })
+        })
+        .light_only(),
         Story::new("Kicker", "Tones", (420.0, 260.0), |_, cx| {
             still(cx, |window, cx| {
                 let t = tokens(window, cx);

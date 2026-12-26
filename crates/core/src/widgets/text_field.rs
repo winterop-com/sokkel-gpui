@@ -2,10 +2,14 @@
 //! area. The app keeps the text in an [`InputState`] or a [`TextareaState`] of its own and hears
 //! [`InputEvent`]s from it.
 
+use std::rc::Rc;
+
 use gpui::{AnyElement, App, Entity, Focusable as _, Role, SharedString, Window, div, prelude::*, px};
+use gpui_base::input::Enter;
 pub use gpui_base::input::{Input, InputEvent, InputState, TextareaState};
 use gpui_base::input::{InputAccessibility, InputBaseState, InputEditorStyle, InputModeKind, Textarea};
 
+use super::chat::touch_typing;
 use super::values::line::input_or_text;
 use crate::{ControlSize, Field, Fielded, Paint, TextExt, TextRole, Tokens, col, probe, row, tokens};
 
@@ -45,6 +49,20 @@ pub struct TextField {
     bare: bool,
     lead: Option<AnyElement>,
     trail: Option<AnyElement>,
+    submit: Option<(SubmitKey, Submit)>,
+}
+
+type Submit = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
+
+/// What sends a text area's text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SubmitKey {
+    /// Enter, with Cmd or Ctrl held or not. Shift+Enter starts a line, and so does Enter on a touch
+    /// screen, which has no Shift to hold.
+    #[default]
+    Enter,
+    /// Cmd+Enter on macOS and Ctrl+Enter elsewhere. Enter starts a line.
+    ModEnter,
 }
 
 impl Fielded for TextField {
@@ -67,6 +85,7 @@ impl TextField {
             bare: false,
             lead: None,
             trail: None,
+            submit: None,
         }
     }
 
@@ -88,6 +107,7 @@ impl TextField {
             bare: false,
             lead: None,
             trail: None,
+            submit: None,
         }
     }
 
@@ -104,6 +124,17 @@ impl TextField {
         if let Text::Area { max_rows, .. } = &mut self.text {
             *max_rows = Some(lines);
         }
+        self
+    }
+
+    /// Told a text area's text when it is sent by `key`; the app empties it. Not told while the
+    /// field is busy, read only or shut, nor by the Enter that ends a word an input method composes.
+    pub fn on_submit(
+        mut self,
+        key: SubmitKey,
+        submit: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.submit = Some((key, Rc::new(submit)));
         self
     }
 
@@ -223,6 +254,8 @@ impl RenderOnce for TextField {
                     .children(self.trail)
             }
             Text::Area { state, rows, max_rows } => {
+                let submit = self.submit.filter(|_| !shut && !held);
+                let touch = submit.is_some() && touch_typing(window, cx);
                 style_input(&state, paint, &t, cx);
                 let least = rows.unwrap_or(4);
                 let grows = (least, max_rows.unwrap_or(usize::MAX));
@@ -273,6 +306,20 @@ impl RenderOnce for TextField {
                     .py(pad)
                     .line_height(px(line))
                     .items_start()
+                    .when_some(submit, |c, (key, submit)| {
+                        c.capture_action(move |enter: &Enter, window, cx| {
+                            let sends = match key {
+                                SubmitKey::Enter => !enter.shift && !touch,
+                                SubmitKey::ModEnter => false,
+                            };
+                            let area = state.read(cx);
+                            if (sends || enter.secondary) && !area.is_composing() {
+                                let text = area.value();
+                                cx.stop_propagation();
+                                submit(&text, window, cx);
+                            }
+                        })
+                    })
                     .child(col().flex_1().min_w_0().h_full().child(text))
             }
         };

@@ -1,22 +1,40 @@
 # charts
 
-A crate of its own, `crates/charts` (`sokkel-gpui-charts`), charts and dashboard alike.
+Charts and the dashboard are in a crate of their own, `crates/charts` (`sokkel-gpui-charts`).
 
-- chart: built (`Chart` over a `ChartSpec` in 28 kinds, `ChartLegend` with `LegendState`). `ChartImage` draws a chart with its title and legend as an SVG or a PNG, and `ChartGrid` one for each label of a field. The charts of a grid share the value axes of the kinds drawn along categories; a histogram's bins, a radar's and a bullet's ends and a heatmap's scale are each chart's own unless the spec sets them. What a thousand rows or more gave is kept until they are another `Rc` or are read otherwise. Of more than 2,000 points a scatter draws the last three on a place, as those under them are not seen, and where that is more than 10,000 it counts places up to 4 px apart as one; the pointer still finds each point. The arrows step through a chart's marks and each is read out as the chart's value.
-  Numbers and dates on ticks, in tooltips, readouts, legends and on marks are written as the app's language does
-  (`Catalog::locale`), or as `ChartSpec::locale` says; `format_value` and its like write English, and `format_value_in`,
-  `format_number_in` and `format_tick_in` take a locale. A short number keeps its K, M, B and T in every language, where
-  the web's ticks have the language's own. The days of a calendar are read out as 2026-03-01, as on the web.
-- time-series-panel: built (`TimeSeriesPanel`, and `ChartPanel` for a chart of any other kind in the same frame; the rows as a table, the legend as a list or a table). `on_export` offers the chart in the head as an SVG or a PNG, and `ChartExport::save` asks where to; an SVG names the faces it is written in and does not hold them.
-- bar panel: built (`BarPanel`, sokkel-ui's; sokkel-design has no spec of it).
+- chart: built (`Chart` over a `ChartSpec` in 28 kinds, `ChartLegend` with `LegendState`).
+  - `ChartImage` draws a chart with its title and legend as an SVG or a PNG.
+  - `ChartGrid` draws one chart for each label of a field. The charts of a grid share the value axes of the kinds that
+    are drawn along categories. Each chart has its own histogram bins, radar and bullet ends, and heatmap scale, unless
+    the spec sets them.
+  - For 1,000 rows or more, the chart keeps the result of a reading. It reads the rows again if they are a different
+    `Rc`, or if it must read them in a different way.
+  - For more than 2,000 points, a scatter draws only the last three points at one place, because the points under them
+    are not visible. If that is still more than 10,000 points, it counts places up to 4 px apart as one place. The
+    pointer still finds each point.
+  - The arrow keys step through the marks of a chart. A screen reader says each mark as the value of the chart.
+  - Numbers and dates are in the language of the app (`Catalog::locale`), or in that of `ChartSpec::locale`. This is
+    true for ticks, tooltips, readouts, legends and marks. `format_value` and similar functions write English.
+    `format_value_in`, `format_number_in` and `format_tick_in` take a locale.
+  - A short number keeps its K, M, B and T in every language, but the web's ticks use those of the language. A screen
+    reader says the days of a calendar as 2026-03-01, as on the web.
+- time-series-panel: built (`TimeSeriesPanel`, and `ChartPanel` for a chart of any other kind in the same frame). It can
+  show the rows as a table, and the legend as a list or a table.
+  - `on_export` offers the chart in the head as an SVG or a PNG, and `ChartExport::save` asks where to save it. An SVG
+    contains the names of its fonts, but not the fonts.
+- bar panel: built (`BarPanel`, from sokkel-ui; sokkel-design has no spec for it).
 - heatmap-panel: built.
-- gauge-panel: built. `.on_export` offers the dial as a picture, as the other panels do.
-- bar-gauge: built (each bar a meter named by its reading).
-- stat-panel: built. `none` says what stands in the value's place where there is none. A stale mark on a filled tile is in the tile's own ink, not the warning's, which does not read there.
+- gauge-panel: built. `.on_export` offers the dial as a picture, as in the other panels.
+- bar-gauge: built (each bar is a meter, and its reading is its name).
+- stat-panel: built. `none` sets the text for a value that is absent. A stale mark on a filled tile uses the ink of
+  the tile. The ink of the warning is not readable there.
 - threshold legend: built (`ThresholdLegend`, `threshold_color`).
-- kpi row: built; `scroll_on_phone` is the web's `phone="scroll"`.
+- kpi row: built. `scroll_on_phone` is the web's `phone="scroll"`.
 - dashboard-panel: built.
 - dashboard-grid: built.
 - dashboard-row: built.
-- dashboard-arrange: built (`DashboardArrange`, `DashboardEdit`, `DashboardEditActions`; `DashboardEdit<I>` holds any layout, an app's own list of widgets with their options as well as `DashboardItem`s; `palette_label` and `end_words` say what is offered and where it lands; `PanelTools` puts the grip, sizes and remove in a head the app draws itself).
+- dashboard-arrange: built (`DashboardArrange`, `DashboardEdit`, `DashboardEditActions`).
+  - `DashboardEdit<I>` contains any layout: `DashboardItem`s, or an app's own list of widgets with their options.
+  - `palette_label` and `end_words` say what the palette offers and where a new panel goes.
+  - `PanelTools` puts the grip, the sizes and the remove button in a head that the app draws itself.
 - variables-bar: built.

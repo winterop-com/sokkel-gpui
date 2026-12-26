@@ -1,18 +1,39 @@
 # Beyond the contract
 
-What sokkel-ui's packages hold that sokkel-design has no part for.
+These items are in the packages of sokkel-ui, but sokkel-design has no part for them.
 
 | What | State |
 |:--|:--|
-| dhis2 | Built (`sokkel-gpui-dhis2`: the languages `dhis2-expression` and `dhis2-rule` with the names a server knows, and the health checks as data). As in sokkel-ui, the crate colors an expression only: the words offered, the findings and what a word means come from the app, through the editor's `complete`, `marks` and `describe`; nothing formats an expression. What judges an answer by its check is in `sokkel-gpui-tracking`, whose `Check` the app makes from this data, as add-ons do not know each other. |
-| fhir | Built (`sokkel-gpui-fhir`: the languages `fhirpath` and `cql`). As in sokkel-ui, the crate colors only; words offered and findings come from the app, and nothing formats a program. |
-| tracking | Built (`sokkel-gpui-tracking`), read and simulated as sokkel-ui does, its simulations giving the same feeds for the same seed. A position is (latitude, longitude), as the map takes it. Readers leave the affiliation to the app, which sets it on the tracks; `AisDecoder::classify` does it as they come. `SourceEngine` is an entity the app polls. One entity serves every window, so there is no snapshot to hand from one to another. `FeedRequest`, behind the `http` feature, asks with the client the app gives gpui, under this crate's name or the app's and with nothing of the person, and reads how many requests the server says are left, when the answer expires and when it was last changed; `SourceEngine::set_checks` changes what a source is asked while it runs; `Feed`s name each public feed's address, owner, license and shortest interval. Not there: a live AIS stream, which is a socket of the app's own that feeds `AisDecoder` its lines. |
+| dhis2 | Built (`sokkel-gpui-dhis2`: the languages `dhis2-expression` and `dhis2-rule` with the names that a server knows, and the health checks as data). See [dhis2](#dhis2). |
+| fhir | Built (`sokkel-gpui-fhir`: the languages `fhirpath` and `cql`). As in sokkel-ui, the crate only adds color. The offered words and the findings come from the app. Nothing formats a program. |
+| tracking | Built (`sokkel-gpui-tracking`). It reads and simulates as sokkel-ui does, and the same seed gives the same feeds. See [tracking](#tracking). |
+
+### dhis2
+
+As in sokkel-ui, the crate only adds color to an expression. The offered words, the findings and the meaning of a word
+come from the app, through `complete`, `marks` and `describe` of the editor. Nothing formats an expression.
+
+The code that judges an answer by its check is in `sokkel-gpui-tracking`. The app makes the `Check` of that crate from this
+data, because add-ons do not know each other.
+
+### tracking
+
+- A position is (latitude, longitude), as the map takes it.
+- Readers do not set the affiliation. The app sets it on the tracks. `AisDecoder::classify` sets it when the tracks arrive.
+- `SourceEngine` is an entity that the app polls. One entity serves every window, so no window gives a snapshot to another.
+  `SourceEngine::set_checks` changes the checks of a source while it runs.
+- `FeedRequest`, behind the `http` feature, sends a request with the client that the app gives gpui.
+  - The request has the name of this crate or of the app, and no data about the person.
+  - `FeedRequest` reads how many requests remain by the server's count, when the answer expires, and when it last changed.
+- `Feed`s give the address, the owner, the license and the shortest interval of each public feed.
+- There is no live AIS stream. That is a socket of the app, which gives its lines to `AisDecoder`.
 
 ## Parts
 
-Built from sokkel-ui's own code because an app needed them. `make coverage` does not count them: one that gets a
-spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `records/`, `status/`, `mail/`,
-`casework/`, `calendar/`, `chat/`, and for the last ones `base/`, `forms/`, `frame/`, `values/` and `data/`, under `examples/storybook/src/stories/`.
+We built these parts from sokkel-ui's own code because an app needed them. `make coverage` does not count them. When a
+part gets a spec, move it to the page of its family. Their stories are under `examples/storybook/src/stories/`, in
+`runs/`, `notes/`, `records/`, `status/`, `mail/`, `casework/`, `calendar/` and `chat/`. The stories of the last parts are
+in `base/`, `forms/`, `frame/`, `values/` and `data/`.
 
 | Part | sokkel-ui | What differs |
 |:--|:--|:--|
@@ -20,104 +41,145 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `Timeline` | `Timeline` | |
 | `InlineEdit`, `InlineValue` | `InlineEdit` | |
 | `SavedViews` | `SavedViews` | |
-| `SignIn`, `FlowLines` | `SignIn` | sokkel-design has no spec for it. `identifier(SignInIdentifier::Email)` is the web's `identifier="email"`: what is no address is not sent, and as no browser says so here, the field does, in sign-up's words. It looks nothing up and keeps nothing itself: `on_server` tells the app an address once typing pauses and `probe` takes the answer, `SignInValues::kept_user` is the username to keep and `SignInState::recall` puts it back, `on_brand_width` tells the width dragged. |
-| `StreetRoute` | `StreetRoute` | Given to `SignIn::art`, as `FlowLines` is. A seed is the same city as on the web. The web's other two, `LevelBars` and `Contours`, are not built. |
+| `SignIn`, `FlowLines` | `SignIn` | sokkel-design has no spec for it. See [Sign-in](#sign-in). |
+| `StreetRoute` | `StreetRoute` | An app gives it to `SignIn::art`, as with `FlowLines`. The same seed gives the same city as on the web. The web's other two, `LevelBars` and `Contours`, are not built. |
 | `AccountMenu` | `AccountMenu` | |
-| `RelativeTime` | `RelativeTime` | English only: sokkel-design has no message for "3 min. ago" (`freshness.*` is worded otherwise). It counts from `now(cx)`, which `set_now` holds still in a test. |
+| `RelativeTime` | `RelativeTime` | English only, because sokkel-design has no message for "3 min. ago" (`freshness.*` has different words). It counts from `now(cx)`, which `set_now` holds constant in a test. |
 | `ThemePicker` | `ThemePicker` | `.settings(cx)` gives the rows of a settings section. |
 | `Empty` | `Empty` | |
-| `MetaLine` | `MetaLine` | In two sizes and two inks: a header's facts, `sm()` and `strong()`. |
-| `Columns` | `Columns` | `Columns::new` goes by the window and `Columns::fitting` by its own box, whose width it knows a frame later. They are as tall as each other, or with `align_start()` as what each holds. `fields()` is the web's row of fields with `inRow`: the labels share a row and the descriptions theirs, known a frame later, as gpui has no subgrid. |
+| `MetaLine` | `MetaLine` | It shows the facts of a header, in two sizes and two inks: `sm()` sets the size of the page's text, and `strong()` sets the ink of the page's own words. |
+| `Columns` | `Columns` | `Columns::new` uses the width of the window. `Columns::fitting` uses the width of its own box, which it knows one frame later. All columns have the same height, or with `align_start()` the height of their content. `fields()` is the web's row of fields with `inRow`: the labels share a row, and the descriptions share a row. It knows these rows one frame later, because gpui has no subgrid. |
 | `ControlField` | `Field` | For a control without a field of its own, such as `Segmented`. |
-| `Sparkline` | `Sparkline` | In `sokkel-gpui-charts`; the stat panel draws its own with it. |
-| `DueText` | `DueText` | Always in the muted ink where it is not toned. |
-| `QuickAdd` | `QuickAdd` | The app holds the text in an `InputState`, and says `adding` and `refused` itself where the web awaits a promise. |
+| `Sparkline` | `Sparkline` | In `sokkel-gpui-charts`. The stat panel uses it to draw its own sparkline. |
+| `DueText` | `DueText` | Always in the muted ink where it has no tone. |
+| `QuickAdd` | `QuickAdd` | The app holds the text in an `InputState`. The app also sets `adding` and `refused`, where the web awaits a promise. |
 | `NotFound` | `NotFound` | |
-| `TextLink`, `LinkedText` | `TextLink` | `LinkedText` is a sentence with links among its words, which in the web are elements in the text; its `external` ones have the mark too. No dotted `data` variant: gpui draws no dotted underline. |
-| `Inspector`, `InspectorSection` | `Inspector`, `InspectorSection` | `full()` stands it under its list on a phone. |
-| `DetailSheet`, `SourceSheet` | `DetailSheet`, `SourceSheet` | Drawn while open, as a `Dialog` is. The chips and the actions of the head are both `item`s of one line. |
-| `FormBar` | `FormBar` | A page has one, which the shell draws under what scrolls. |
-| `SaveBar` | `SaveBar` | A `FormBar`, so a page has one of the two; `in_panel` is the panel inset. |
+| `TextLink`, `LinkedText` | `TextLink` | `LinkedText` is a sentence with links among its words. On the web, these are elements in the text. Its `external` links also have the mark. There is no dotted `data` variant, because gpui draws no dotted underline. |
+| `Inspector`, `InspectorSection` | `Inspector`, `InspectorSection` | `full()` puts it under its list on a phone. |
+| `DetailSheet`, `SourceSheet` | `DetailSheet`, `SourceSheet` | Drawn while open, as with a `Dialog`. The chips and the actions of the head are both `item`s of one line. |
+| `FormBar` | `FormBar` | A page has one. The shell draws it under the content that scrolls. |
+| `SaveBar` | `SaveBar` | It is a `FormBar`, so a page has only one of the two. `in_panel` is the panel inset. |
 | `FoldingRail` | `FoldingRail` | |
 | `ExampleList` | `ExampleList` | No tabs. |
 | `ApiPlayground` | `ApiPlayground` | The app holds the builder in an `ApiPlaygroundState`. |
-| `ActivityList`, `ActivityButton`, `ActivityMenu` | the same | Its items are `ActivityItem`s of plain words, acted on by a button (`action`) or a link (`link`). `read_all_label` names its button for all of them otherwise. `ActivityMenu` takes the list itself. |
-| `appearance_commands` | `appearanceCommands` | The look's commands for the palette. |
-| `Search` | `Search` | `ask` answers with a task, which a later question drops. |
-| `SearchResults` | `SearchResults` | The app holds the words in an `InputState` and says how the answer stands with `answer`. `count_facets` and `filter_groups` do the narrowing for both. |
-| `SplitPane` | `SplitPane` | On a phone the panes share the height they are given: they do not grow with the page. A pane not shown is not drawn. What is drawn in a pane reads which one stands alone with `split_alone`, the web's `useSplitPane`. |
-| `EditPreview` | `EditPreview` | `.edit_label` for an editor that is no text |
+| `ActivityList`, `ActivityButton`, `ActivityMenu` | the same | Its items are `ActivityItem`s of plain words, with a button (`action`) or a link (`link`). `read_all_label` changes the name of the button for all items. `ActivityMenu` takes the list itself. |
+| `appearance_commands` | `appearanceCommands` | The appearance commands for the palette. |
+| `Search` | `Search` | `ask` answers with a task. A later query drops that task. |
+| `SearchResults` | `SearchResults` | The app holds the words in an `InputState` and gives the state of the answer with `answer`. `count_facets` and `filter_groups` filter the results for both. |
+| `SplitPane` | `SplitPane` | On a phone the panes share the height that they get, and do not grow with the page. A pane that does not show is not drawn. Content in a pane calls `split_alone`, the web's `useSplitPane`, to read which pane shows alone. |
+| `EditPreview` | `EditPreview` | `.edit_label` is for an editor that is not a text editor. |
 | `DocumentTabs` | `DocumentTabs` | |
 | `PaneHeader` | `PaneHeader` | |
-| `WindowedPane`, `WindowedPaneButton` | `WindowedPane`, `WindowedPaneButton` | The content is made for the place it is drawn in, so two editors over one `SharedDocument` stand in the pane and in its window. `fullscreen` gives its window the whole screen, and `close_label` and `away_words` say what opening it is for. No button that sticks and no inset frame. |
+| `WindowedPane`, `WindowedPaneButton` | `WindowedPane`, `WindowedPaneButton` | The content is made for the place where it is drawn. Thus, two editors over one `SharedDocument` are in the pane and in its window. `fullscreen` gives its window the full screen. `close_label` and `away_words` say why a person opens it. There is no sticky button and no inset frame. |
 | `BarList` | `BarList` | Its bars are `BarItem`s. |
 | `MiniMonth` | `MiniMonth` | |
-| `WeekGrid`, `WorkingHours` | `WeekGrid` | Its events are moments and its days those of `.zone(..)`, the app's without one; a change comes back as a `CalendarChange` with the event's id. The second zone is given as a `Zone`, its hours those at noon of the first day. |
-| `MonthGrid` | `MonthGrid` | As `WeekGrid`. |
-| `DayAgenda` | `DayAgenda` | It draws a day as `Agenda` does, without its head. |
+| `WeekGrid`, `WorkingHours` | `WeekGrid` | Its events are moments. Its days are those of `.zone(..)`, or of the app's zone if there is none. A change comes back as a `CalendarChange` with the id of the event. The second zone is a `Zone`, and its hours are those at noon of the first day. |
+| `MonthGrid` | `MonthGrid` | The same as for `WeekGrid`. |
+| `DayAgenda` | `DayAgenda` | It draws a day as `Agenda` does, without the head. |
 | `DayStrip` | `DayStrip` | |
 | `EventDetails`, `EventPerson` | `EventDetails` | |
-| `ToolbarTitle` | `ToolbarTitle` | `level(1)` is the web's `as="h1"`. `Toolbar::title` stands one in the items' room, as the web's `itemsLead` can. |
+| `ToolbarTitle` | `ToolbarTitle` | `level(1)` is the web's `as="h1"`. `Toolbar::title` puts one in the space of the items, as the web's `itemsLead` can. |
 | `ConsequenceList` | `ConsequenceList` | |
-| `TableOfContents` | `TableOfContents` | The app says which heading is `active`, and scrolls in `on_jump`. `MarkdownView::on_active_heading` tells it which one is read as the page scrolls, as the web's `useActiveHeading` does. |
+| `TableOfContents` | `TableOfContents` | The app sets which heading is `active`, and scrolls in `on_jump`. While the page scrolls, `MarkdownView::on_active_heading` gives the app the current heading, as the web's `useActiveHeading` does. |
 | `Item` | `Item` | Two sizes. |
 | `TagChips` | `TagChips` | |
-| `marked_words` | `Highlight` | Marks each word of a query; `marked_text` marks the query as one. |
+| `marked_words` | `Highlight` | It marks each word of a query. `marked_text` marks the query as one unit. |
 | `wiki_links_in`, `tags_in`, `mentions_of` | `wikiLinksIn`, `tagsIn`, `mentionsOf` | Positions are bytes, as elsewhere in Rust. |
 | `Split` | `Split` | |
 | `ListRow`, `ListRows` | `ListRow`, `ListRows` | |
-| `CheckList`, `CheckItem`, `CheckVerdict`, `check_tree`, `worst_verdict` | `CheckList`, `Check`, `CheckStatus`, `checkTree`, `worstStatus` | Named so as not to be taken for `sokkel-gpui-tracking`'s `Check` and `CheckStatus`. |
+| `CheckList`, `CheckItem`, `CheckVerdict`, `check_tree`, `worst_verdict` | `CheckList`, `Check`, `CheckStatus`, `checkTree`, `worstStatus` | The names are different from `Check` and `CheckStatus` of `sokkel-gpui-tracking`, to prevent confusion. |
 | `PersonRow` | `PersonRow` | |
-| `ChipBar` | `ChipBar` | Its arrows page at once, where the web scrolls smoothly. |
+| `ChipBar` | `ChipBar` | Its arrows change the page immediately. The web scrolls smoothly. |
 | `UptimeBar`, `format_uptime`, `overall_uptime` | `UptimeBar`, `formatUptime`, `overallUptime` | |
-| `DateTimeField` | `DateTimeField` | Its value is the wall clock's words, `2026-11-18T09:00`, with `:30` after them once it takes `seconds`; the list of times is without them; `instant` takes and gives a moment in a zone. |
-| `KpiRow` | `KpiRow` | In `sokkel-gpui-charts`. `scroll_on_phone` has it scroll sideways on a phone, the web's `phone="scroll"`. |
-| `MessageRow` | `MessageRow` | `DragData::ids` carries a whole selection. |
+| `DateTimeField` | `DateTimeField` | Its value is the text of the wall clock, `2026-11-18T09:00`, with `:30` after it if it takes `seconds`. The list of times has no seconds. `instant` takes and gives a moment in a zone. |
+| `KpiRow` | `KpiRow` | In `sokkel-gpui-charts`. `scroll_on_phone` makes it scroll sideways on a phone, as the web's `phone="scroll"`. |
+| `MessageRow` | `MessageRow` | `DragData::ids` carries a full selection. |
 | `StarButton` | `StarButton` | |
 | `SelectionBar` | `SelectionBar` | |
-| `AttachmentList` | `AttachmentList` | A sound's player comes from the app, as `sokkel-gpui-media`'s stands above the core. |
-| `FilePreview` | `FilePreview` | No PDF: gpui has no viewer for one. |
+| `AttachmentList` | `AttachmentList` | The player for a sound comes from the app, because the player of `sokkel-gpui-media` is not in the core. |
+| `FilePreview` | `FilePreview` | No PDF, because gpui has no viewer for it. |
 | `ImageLightbox` | `ImageLightbox` | |
 | `AddressInput` | `AddressInput` | |
-| `InlineField` | `InlineField` | The app gives the control's focus handle, which a press on the label goes to. |
-| `FileField` | `FileField` | Small, unless told to be a `zone`, which takes a `description` and its types as they are said (`kinds`); with room for one file, one brought takes the place of the one held. It takes no photo: gpui reaches no camera, and a desktop has no picker that does. The app holds the files: `on_add` tells of those within the limits. |
-| `FileList`, `order_files` | `FileList`, `sortFiles` | A list only, without the grid of icons. A row of more than a file is a type of the app's that is `Filed`. |
+| `InlineField` | `InlineField` | The app gives the focus handle of the control. A press on the label moves the focus to it. |
+| `FileField` | `FileField` | See [File field](#file-field). |
+| `FileList`, `order_files` | `FileList`, `sortFiles` | A list only, without the grid of icons. If a row contains more than a file, its type is a type of the app that is `Filed`. |
 | `ImageAnnotations` | `ImageAnnotations` | |
 | `LoadingBar` | `LoadingBar` | |
-| `Waveform` | the primitive `waveform` | In `sokkel-gpui-media`. It is a picture only, without a bar's press, and `active` does nothing on the web either. |
+| `Waveform` | the primitive `waveform` | In `sokkel-gpui-media`. It is only a picture, and a person cannot press a bar. `active` has no effect, as on the web. |
 | `DownloadButton` | `DownloadButton` | |
 | `Callout` | `Callout` | |
-| `ChannelList` | `ChannelList` | `Shell::channels` stands it beside the rail, and with it in the drawer of a phone. |
+| `ChannelList` | `ChannelList` | `Shell::channels` puts it beside the rail. On a phone, it is in the drawer with the rail. |
 | `ChannelHeader` | `ChannelHeader` | |
-| `Conversation`, `ConversationStart`, `ThreadView` | `Conversation`, `ConversationStart`, `ThreadView` | A `ThreadView` scrolls with the side panel it stands in. |
-| `ChatMessage`, `ChatDay`, `ChatNewDivider`, `ChatTyping` | `ChatMessage`, `ChatDay`, `ChatNewDivider`, `ChatTyping` | The text is a `MarkdownView`. A file is a picture, a card, or a player the app draws (`ChatFile::audio`, `ChatFile::video`). One with a `drag` goes to a place in the window that takes it, by the pointer or by its grip's keys; one with a `path` on this computer goes to another program, on macOS and on Linux under Wayland: gpui sends no file out under X11 or on Windows. The web gives an address for the other program to fetch. |
+| `Conversation`, `ConversationStart`, `ThreadView` | `Conversation`, `ConversationStart`, `ThreadView` | A `ThreadView` scrolls with its side panel. |
+| `ChatMessage`, `ChatDay`, `ChatNewDivider`, `ChatTyping` | `ChatMessage`, `ChatDay`, `ChatNewDivider`, `ChatTyping` | See [Chat messages](#chat-messages). |
 | `ProfileRow` | `ProfileRow` | |
-| `PromptDialog` | `PromptDialog` | Drawn while open. The app says `busy` and `failed` itself where the web awaits a promise. |
-| `Tabs` | the primitive `tabs` | Its line look only, laid across. The app draws what the shown tab holds. |
-| `CommentThread`, `ThreadComment`, `CommentComposer` | `CommentThread`, `CommentComposer` | The app gives the comments as a tree and hears each change by the comment's id. |
+| `PromptDialog` | `PromptDialog` | Drawn while open. The app sets `busy` and `failed` itself, where the web awaits a promise. |
+| `Tabs` | the primitive `tabs` | Only its line look, in a horizontal row. The app draws the content of the visible tab. |
+| `CommentThread`, `ThreadComment`, `CommentComposer` | `CommentThread`, `CommentComposer` | The app gives the comments as a tree, and gets each change by the id of the comment. |
 | `ShowMore` | `ShowMore` | Its text is plain words. |
-| `AssistantReply`, `ReplyStage`, `ReplyLayout` | `AssistantReply` | The stage is the app's, `thinking` says what it waits for. Its text is a `MarkdownView`, its reasoning folds shut once the answer begins. The library has no voice: `speak` takes the app's own button, such as `SpeakButton` of `sokkel-gpui-media`, and a reading already made is a player among the children, where the web fetches and plays it itself. |
-| `ToolCalls`, `ToolCall`, `ToolStatus` | `ToolCalls` | A payload is drawn up to 32 KB or 400 lines, an ellipsis after it. |
-| `ConfirmCard`, `ConfirmState`, `ConfirmLook` | `ConfirmCard` | The app hears Approve or Deny and says what became of it (`state`). |
+| `AssistantReply`, `ReplyStage`, `ReplyLayout` | `AssistantReply` | See [Assistant reply](#assistant-reply). |
+| `ToolCalls`, `ToolCall`, `ToolStatus` | `ToolCalls` | It draws a payload up to 32 KB or 400 lines, with an ellipsis after it. |
+| `ConfirmCard`, `ConfirmState`, `ConfirmLook` | `ConfirmCard` | The app gets Approve or Deny, and sets the result (`state`). |
 | `AnswerColumn`, `AnswerStage` | `AnswerColumn` | |
 | `UsageLine` | `UsageLine` | |
 | `ConversationHistory`, `ConversationEntry` | `ConversationHistory` | |
-| `Bubble`, `BubbleTone` | The primitive `bubble` | No tail and no reactions of its own. |
-| `Sheet` | The primitive `sheet` | From the left or the right, as wide as the primitive's `sm`. |
+| `Bubble`, `BubbleTone` | The primitive `bubble` | It has no tail and no reactions of its own. |
+| `Sheet` | The primitive `sheet` | It comes from the left or the right, and is as wide as the primitive's `sm`. |
 | `ProgressBar` | The primitive `progress` | |
-| `LazyColumn` | None | Rows of any height by their keys, inside a scrolled box: those in view are drawn, and the heights of the rest are kept. For a conversation whose last answer streams. What a row held itself, such as a fold opened, is forgotten once it is out of view. |
-| `DiffView` | `DiffView` | Its lines are copied without their signs, and without the lines a fold hides. Past four million pairs of lines the changed middle is shown as one block taken out and one put in, and a line is cut at 2,000 characters. `diff_lines`, `fold_diff` and `diff_counts` give the lines without a part. |
-| `AppBar` | `AppBar` | It takes a `TopBar` as it is, for a page without a shell, and its children lie over the bar, as a `LoadingBar` along its edge. In a window without a title bar it drags the window and leaves room for the system's buttons. |
-| `SplitButton` | `SplitButton` | The ways are the `MenuItem`s of a `Menu`; the web's choices (`value`) are `MenuItem::radio`s, which have no line of detail. A shut one says its reason on both halves. A toolbar's split item is one. |
-| `SchemeToggle` | `SchemeToggle` | It turns the look every part reads; `on_change` is for keeping it. |
-| `StatusServer` | `StatusServer` | Its states are the server menu's, `ServerState`. |
-| `TypedConfirmDialog` | `TypedConfirmDialog` | Drawn while open, as a `Dialog` is. The app says `busy` itself where the web awaits a promise, and the dialog holds meanwhile, as any busy `Dialog` does. |
+| `LazyColumn` | None | Rows of any height by their keys, inside a scroll box. It draws the rows in view and keeps the heights of the others. Use it for a conversation whose last answer streams. When a row goes out of view, the state inside it is lost, such as an open fold. |
+| `DiffView` | `DiffView` | See [Diff view](#diff-view). |
+| `AppBar` | `AppBar` | It takes a `TopBar` without changes, for a page without a shell. Its children are over the bar, such as a `LoadingBar` along its edge. In a window without a title bar, it moves the window and makes space for the buttons of the system. |
+| `SplitButton` | `SplitButton` | The options are the `MenuItem`s of a `Menu`. The web's choices (`value`) are `MenuItem::radio`s, which have no line of detail. A disabled button gives its reason on both halves. The split item of a toolbar is a `SplitButton`. |
+| `SchemeToggle` | `SchemeToggle` | It changes the color scheme that every part reads. Use `on_change` to save it. |
+| `StatusServer` | `StatusServer` | Its states are those of the server menu, `ServerState`. |
+| `TypedConfirmDialog` | `TypedConfirmDialog` | Drawn while open, as with a `Dialog`. The app sets `busy` itself, where the web awaits a promise. During that time the dialog stays open, as any busy `Dialog` does. |
 | `SecretReveal` | `SecretReveal` | |
-| `AnsiText`, `parse_ansi`, `strip_ansi`, `AnsiStyle` | `AnsiText`, `parseAnsi`, `stripAnsi` | In a line it is an element of its own, so it stands beside other words and does not wrap as one of them. |
+| `AnsiText`, `parse_ansi`, `strip_ansi`, `AnsiStyle` | `AnsiText`, `parseAnsi`, `stripAnsi` | In a line, it is an element of its own. It is beside other words, and does not wrap as one of them. |
 | `CodeField`, `normalize_code`, `code_problem` | `CodeField`, `normalizeCode`, `codeProblem` | |
-| `CronField`, `Cron` | `CronField`, `parseCron`, `nextRuns`, `describeCron` | The zone is a `Zone`, `zone(cx)` without one; its name is said, or `zone_label`. `runs(None)` counts them here, `runs_pending` is the web's `runs="pending"`. |
+| `CronField`, `Cron` | `CronField`, `parseCron`, `nextRuns`, `describeCron` | The zone is a `Zone`, or `zone(cx)` if there is none. The field shows the name of the zone, or `zone_label`. `runs(None)` calculates the runs here, and `runs_pending` is the web's `runs="pending"`. |
 | `StepIndicator`, `Step` | `StepIndicator` | `vertical()` is the web's `orientation`. |
-| `WizardDialog` | `WizardDialog` | Its children are the step shown, drawn by the app from `on_current_change`. `after` is a step that comes when it has finished, with actions of its own. |
-| `PeopleFilter`, `FilterPerson` | `PeopleFilter` | One not chosen is washed in the page's ground, where the web fades it: gpui fades each layer by itself, and the letters would show under a picture. |
-| `DropZone`, `DroppedFiles` | `DropZone` | The limits are the file field's `FileLimits`; what is refused comes with its reason beside what is taken. Nothing is blurred under it. |
-| `UploadTray`, `Upload`, `UploadState` | `UploadTray` | The app places it, in a corner of its page. |
+| `WizardDialog` | `WizardDialog` | Its children are the current step, which the app draws from `on_current_change`. `after` is a step that shows after the wizard has finished, with actions of its own. |
+| `PeopleFilter`, `FilterPerson` | `PeopleFilter` | A person who is not selected gets a layer of the page's background color. The web fades the person. gpui fades each layer by itself, so the letters would show under a picture. |
+| `DropZone`, `DroppedFiles` | `DropZone` | The limits are the `FileLimits` of the file field. The refused files, with their reasons, come together with the accepted files. The content under the zone is not blurred. |
+| `UploadTray`, `Upload`, `UploadState` | `UploadTray` | The app sets its place, in a corner of its page. |
+
+## Details of some parts
+
+### Sign-in
+
+- `identifier(SignInIdentifier::Email)` is the web's `identifier="email"`. The form does not send text that is not an
+  address. No browser reports the error here, so the field reports it, in the words of sign-up.
+- The part looks up nothing and saves nothing itself. `on_server` gives the app an address when the person stops typing
+  for a moment, and `probe` takes the answer.
+- `SignInValues::kept_user` is the username to save, and `SignInState::recall` restores it.
+- `on_brand_width` gives the width that a person sets by a drag.
+
+### File field
+
+- The field is small, unless it is a `zone`. A `zone` takes a `description` and the names of its file types (`kinds`).
+- If the field has space for one file only, a new file replaces the current file.
+- The field takes no photo. gpui has no access to a camera, and a desktop has no picker that takes a photo.
+- The app holds the files. `on_add` gives the app the files that are within the limits.
+
+### Chat messages
+
+- The text is a `MarkdownView`.
+- A file is a picture, a card, or a player that the app draws (`ChatFile::audio`, `ChatFile::video`).
+- A person can move a file with a `drag` to a place in the window that accepts it. The pointer or the keys of the grip
+  move it.
+- A file with a `path` on this computer can go to another program, on macOS and on Linux under Wayland. Under X11 or on
+  Windows, gpui sends no file out. The web gives an address, and the other program fetches the file.
+
+### Assistant reply
+
+- The app controls the stage. `thinking` says what the stage waits for.
+- The text is a `MarkdownView`. The reasoning folds when the answer starts.
+- The library has no voice. `speak` takes the app's own button, such as `SpeakButton` of `sokkel-gpui-media`. If a
+  reading already exists, it is a player among the children. The web fetches and plays the reading itself.
+
+### Diff view
+
+- A copy of its lines has no signs, and does not have the lines that a fold hides.
+- If the changed middle has more than four million pairs of lines, the view shows one removed block and one added block.
+- The view cuts a line at 2,000 characters.
+- `diff_lines`, `fold_diff` and `diff_counts` give the lines without a part.

@@ -1,24 +1,34 @@
 # Map parts
 
-`crates/maps` (`sokkel-gpui-maps`) holds the map and what stands on it. The track glyph, card and
-roster are in core, since lists and task lines show them without a map.
+`crates/maps` (`sokkel-gpui-maps`) contains the map and the items on it. The track glyph, card and roster are in core,
+because lists and task lines show them without a map.
 
-There is no map engine for gpui, so this one is small: a Web Mercator camera with pan, zoom, momentum
-and a bearing, raster tiles through a `TileSource` the app gives, and land drawn from outlines. A map
-stands on raster tiles, on streets drawn from vector tiles (`Basemap::streets`), on Natural Earth's
-countries (at 1:110m, from zoom 3.5 at 1:50m and from 5 at 1:10m), on outlines of the app's own or on a
-blank ground. `HttpTiles`, behind the `http` feature, fetches raster or vector tiles with the client the
-app gives gpui, from their own address or from that of the TileJSON document that says it: six at a time, the middle of the view first, 20 seconds for each. A tile that failed is
-asked for again after 4 seconds, then 8, up to once a minute while it is in view; one that is not there
-(404) is not, and a service that answers 429 is left alone for as long as it says. The first error of
-each source goes to the `log` crate, without the address. A source of the app's own can do the same with
-`TileError`, `at_once` and `key`.
+There is no map engine for gpui, so this engine is small. It has a Web Mercator camera with pan, zoom, momentum and a
+bearing. It has raster tiles through a `TileSource` that the app gives, and land drawn from outlines. The base of a map is
+one of these:
+
+- raster tiles
+- streets drawn from vector tiles (`Basemap::streets`)
+- the countries of Natural Earth (at 1:110m, from zoom 3.5 at 1:50m and from 5 at 1:10m)
+- the app's own outlines
+- a blank background
+
+`HttpTiles`, behind the `http` feature, fetches raster or vector tiles with the client that the app gives gpui. It uses the
+address of the tiles, or the address of the TileJSON document that gives it.
+
+- It fetches six tiles at a time, the middle of the view first, with a limit of 20 seconds for each.
+- If a tile fails, it asks again after 4 seconds, then 8, up to once a minute while the tile is in view.
+- If a tile does not exist (404), it does not ask again.
+- If a service answers 429, it waits for the time that the service gives.
+- The first error of each source goes to the `log` crate, without the address.
+
+A source of the app can do the same with `TileError`, `at_once` and `key`.
 
 ## Streets from vector tiles
 
-`Basemap::streets` draws Mapbox Vector Tiles in the OpenMapTiles schema, gzipped or not: water, woods and
-parks, streams, roads in four classes with their tunnels, borders and the names of places and streets. A
-`VectorSource` gives the bytes; `HttpTiles` is one, and the app names whom the tiles are from:
+`Basemap::streets` draws Mapbox Vector Tiles in the OpenMapTiles schema, with or without gzip. It draws water, woods and
+parks, streams, roads in four classes with their tunnels, borders, and the names of places and streets. A `VectorSource`
+gives the bytes. `HttpTiles` is one, and the app names the sources of the tiles:
 
 ```rust
 let tiles = HttpTiles::new("https://tiles.openfreemap.org/planet", Credit::new("OpenFreeMap").href("https://openfreemap.org"))
@@ -28,14 +38,17 @@ let tiles = HttpTiles::new("https://tiles.openfreemap.org/planet", Credit::new("
 MapView::new(&state, "Harbor watch").basemap(Basemap::streets("streets", "Streets", tiles))
 ```
 
-The look is fixed and made of `card` and `foreground`, close to the web's Positron and Dark; there is no
-style language. It follows the page's scheme, or is always dark with `.dark()`. The names of places stand
-upright however the map is turned. Those of streets lie along them, never upside down, from zoom 12 for main
-roads, 15 for streets and 16 for paths. All keep clear of the layers' labels and take
-`MapView::label_scale`. Houses, railways and airfields are not drawn.
+The look is fixed. It uses `card` and `foreground`, and is almost the same as the web's Positron and Dark. There is no
+style language. It follows the color scheme of the page, or is always dark with `.dark()`.
 
-An app that has its streets already needs no tiles and no server. `StreetPlan` takes them as lines, each
-with a class and, where it has them, a name and a tunnel, and whom to credit:
+- The names of places are upright at any angle of the map.
+- The names of streets are along the streets, never upside down. They show from zoom 12 for main roads, 15 for streets
+  and 16 for paths.
+- All names stay clear of the labels of the layers, and `MapView::label_scale` applies to them.
+- Houses, railways and airfields are not drawn.
+
+An app that already has its streets needs no tiles and no server. `StreetPlan` takes the streets as lines, and the name of
+the source for the credit. Each line has a class, and can have a name and a tunnel:
 
 ```rust
 let streets = roads.iter().map(|road| Street::new(RoadClass::Street, road.line.clone()).name(road.name.clone()));
@@ -43,16 +56,21 @@ let plan = StreetPlan::new(streets, Credit::new("Tidevann Charts"));
 MapView::new(&state, "Harbor watch").basemap(Basemap::street_plan("own", "Streets", &plan))
 ```
 
-Make a plan once and keep it: each new one is drawn anew. Positions are latitude first. The streets may come
-in pieces from corner to corner; those that meet and share a name and a class are named as one. There is no
-water, park or place in a plan. Streets are drawn from zoom 11 and paths from 13, main roads and motorways
-always.
+Make a plan once and keep it, because the map draws each new plan again. Positions are latitude first. The streets can come
+in pieces from corner to corner. Pieces that meet and share a name and a class get one name.
 
-Each 256 point square is drawn once to a picture off the UI thread and held as a raster tile is, so a map
-that moves only lays pictures. The other way, gpui paths painted each frame, was built and measured before
-it was dropped. In release, 1280 x 800 at two pixels a point over a real capital's tiles, on a laptop busy
-with other builds (a load over 100, so read them against each other), milliseconds of the UI thread for the
-middle frame of 60, moving, under 500 tracks that move and 100 zones:
+A plan has no water, park or place. Streets are drawn from zoom 11 and paths from 13. Main roads and motorways are always
+drawn.
+
+### How the pictures are drawn, and their speed
+
+The map draws each 256 point square once to a picture, off the UI thread, and keeps it as it keeps a raster tile. A map
+that moves then only places pictures. We also built and measured a different method, gpui paths painted in each frame,
+and then removed it.
+
+The table gives milliseconds of the UI thread for the median frame of 60, in motion, under 500 tracks that move and
+100 zones. We measured in release, at 1280 x 800 and two pixels a point, with the tiles of a real capital. The laptop
+was busy with other builds (a load over 100), so compare the values only with each other.
 
 | Zoom | Pictures | Paths | No ground |
 |:--|--:|--:|--:|
@@ -62,18 +80,24 @@ middle frame of 60, moving, under 500 tracks that move and 100 zones:
 | 15.4 | 5 | 87 | 4 |
 | 17 | 4 | 20 | 6 |
 
-The squares met on the way are not in these; with them, zoom 12 came to 8 and zoom 14 to 5. Turned by 30
-degrees it is 5 to 14 for pictures and 16 to 216 for paths. A tile is read in under 1 ms and a picture
-of it drawn in 4 to 47 ms, both off the UI thread. What pictures cost: 1 MB each at two pixels a point, of
-the 96 MB a map holds; up to a frame or two before a square fills in; and between whole zooms, or on a map
-that is turned or leans, lines a little softer. Tiles end at zoom 14, and closer in the pictures are drawn
-anew from those, as sharp.
+These values do not include the squares that come into view during the movement. If you include them, zoom 12 is 8 and
+zoom 14 is 5. With a map turned by 30 degrees, the values are 5 to 14 for pictures and 16 to 216 for paths. To read a
+tile takes less than 1 ms. To draw a picture of it takes 4 to 47 ms. The two occur off the UI thread.
 
-gpui turns no text, so each letter of a street's name is a small picture that gpui keeps and turns, one for
-the letter and one for its halo. Names in scripts whose letters join are laid in one straight piece. The
-whole map with its names was measured the same way later, on a quieter laptop (a load of 11 to 25), so read
-it against its own last column and not against the table above: real tiles, and a made-up city of 51,200
-pieces of street in a plan, each named.
+Pictures have these costs:
+
+- 1 MB each at two pixels a point, of the 96 MB that a map holds.
+- A wait of up to one or two frames before a square fills in.
+- Lines that are a little softer between whole zooms, or on a map that is turned or tilted.
+
+Tiles end at zoom 14. At a closer zoom, the map draws the pictures again from those tiles, and they are equally sharp.
+
+Each letter of a street name is a small picture, because gpui turns no text. There is one picture for the letter and one
+for its halo, and gpui keeps and turns them. Names in scripts with joined letters are in one straight piece.
+
+We later measured the full map with its names in the same way, on a laptop with less load (a load of 11 to 25). Compare
+these values with the last column of this table, and not with the table above. The columns are real tiles, and a plan of
+an invented city with 51,200 pieces of street, each with a name.
 
 | Zoom | Real tiles | Plan | No ground |
 |:--|--:|--:|--:|
@@ -83,55 +107,83 @@ pieces of street in a plan, each named.
 | 15.4 | 2.3 | 2.3 | 1.4 |
 | 17 | 1.9 | 2.0 | 1.6 |
 
-That plan was made in 11 ms on the UI thread. Off it, a tile of the plan took 1 to 31 ms and a picture of
-it 2 to 100 ms, the most where the whole city shows. `cargo test -p sokkel-gpui-maps --release --test street_time` measures it again.
+To make that plan took 11 ms on the UI thread. Off the UI thread, a tile of the plan took 1 to 31 ms and a picture of it
+2 to 100 ms. The maximum is where the full city shows. `cargo test -p sokkel-gpui-maps --release --test street_time`
+measures it again.
 
-A tile is read by the crate's own reader, which holds the bytes unpacked, features, points and names to a
-limit. The two crates it needs were in the build already: `tiny-skia` (BSD-3-Clause) and `flate2` (MIT or
-Apache-2.0).
+The crate has its own tile reader. It limits the unpacked bytes, features, points and names. The two crates that it needs
+were in the build already: `tiny-skia` (BSD-3-Clause) and `flate2` (MIT or Apache-2.0).
 
 ## What is written and left out
 
-What the map writes itself (figures, distances, coordinates, counts and the breaks of a scale) is in the
-app's language. `format_distance` and its like write English; `format_distance_in`, `format_coordinates_in`,
+The text that the map writes itself is in the language of the app: figures, distances, coordinates, counts and the breaks
+of a scale. `format_distance` and similar functions write English. `format_distance_in`, `format_coordinates_in`,
 `ring_distance_in` and `scale_bar_in` take a locale.
 
-Positions that are no numbers are left out: the thing is not drawn, and the map does not go there.
-Bounds across the date line may be given as GeoJSON writes them, their east less than their west; the
-ones the map tells have an east past 180.
+If a position is not a number, the map does not draw the item and does not go there. An app can give bounds across the
+date line as GeoJSON writes them, with their east less than their west. In the bounds that the map gives, east is past 180.
 
 | Part | State |
 |:--|:--|
-| map | Built (`MapView`, `MapState`, `Basemap`, `MapPart`). `MapControls` has the globe and the export off by default, as the web has. A map that becomes a globe rolls up in 1.1 seconds; it is seen straight from above, is lit alike all over, and flattens again from zoom 11 to 12. `MapState::picture` and the export button keep the map as a PNG with its credits, without labels and controls: gpui cannot read back what it drew, so the map draws the same marks again as an SVG, and what an app paints with `Drawn::paint` is not in it. `reveal` stands for the web's `flyToSelected`: the app calls it with what was picked in a list. `fallback` is the ground drawn while no tile of the chosen one can be had. A fit keeps clear of what stands in the corners. `pitch_with_zoom` leans the map close in; a globe does not lean. `basemap_opacity` lays a veil of the card's color over the ground, and at 0 asks for no tiles. `label_scale` sizes the names a street map writes; the words of raster tiles are part of their pictures. gpui draws pictures upright and flat only, so a map that is turned or leans draws its tiles into one picture on the CPU, off the UI thread and a little softer than an upright one: while it turns the ground is coarse and a frame or two behind what stands on it, and it is drawn whole once it rests. The tracks, zones and links in view are one stop in the tab order after the map: the arrows go from one to the next that way, or move the map where there is none, Enter presses it and Escape goes back to the map. A link is named by its id, as it has no label. For a list to read through, give the reader one beside it, such as `TrackRoster`. |
-| street-map | Built (`Basemap::streets`, `VectorSource`, `HttpTiles`, `Basemap::street_plan`, `StreetPlan`, `Street`, `RoadClass`, `MapView::label_scale`). The names are on the screen only, not in the picture `MapState::picture` makes. |
-| map-area | Built (`MapArea`, `DrawnArea`). A box is taken the shorter way round the earth, so none is wider than half of it; across the date line its east is past 180. |
+| map | Built (`MapView`, `MapState`, `Basemap`, `MapPart`). See [The map part](#the-map-part). |
+| street-map | Built (`Basemap::streets`, `VectorSource`, `HttpTiles`, `Basemap::street_plan`, `StreetPlan`, `Street`, `RoadClass`, `MapView::label_scale`). The names are on the screen only, not in the picture that `MapState::picture` makes. |
+| map-area | Built (`MapArea`, `DrawnArea`). A box goes the shorter way around the earth, so no box is wider than half of it. Across the date line, its east is past 180. |
 | map-compass | Built (`MapCompass`). |
 | map-coordinates | Built (`MapCoordinates`). |
-| map-follow | Built (`MapFollow`). `on_release` is told once, by the drag or the press that let go. |
-| map-go-to | Built (`MapGoTo`). `placeholder` and `invalid` say what an app that `parse`s another reference system takes. |
+| map-follow | Built (`MapFollow`). The map calls `on_release` once, for the drag or the press that ends the follow mode. |
+| map-go-to | Built (`MapGoTo`). If an app `parse`s another reference system, `placeholder` and `invalid` say which text it accepts. |
 | map-layer-toggle | Built (`MapLayerToggle`). |
-| map-middle | Built (`MapMiddle`). The button is told in the app's own words; the app draws what was taken, as a point of its own. |
+| map-middle | Built (`MapMiddle`). The app gives the words of the button. The app also draws the position that a person takes, as a point of its own. |
 | map-note | Built (`MapNote`). |
 | map-ruler | Built (`MapRuler`). |
-| map-search | Built (`MapSearch`, `MapPlace`). A newer query drops the older one's task, which stands for the web's abort signal. |
+| map-search | Built (`MapSearch`, `MapPlace`). A newer query drops the task of the older query. This is the equivalent of the web's abort signal. |
 | zone-layer | Built (`ZoneLayer`). |
 | link-layer | Built (`LinkLayer`). |
-| coverage-layer | Built (`CoverageLayer`). gpui has no conic gradient: the sweep's trail is a run of thin sectors. |
-| track-layer | Built (`TrackLayer`). A band's color is a token's name or one of the app's own; the name is read as the map stands, so on a dark map in a light page it is the dark theme's. |
+| coverage-layer | Built (`CoverageLayer`). The trail of the sweep is a series of thin sectors, because gpui has no conic gradient. |
+| track-layer | Built (`TrackLayer`). The color of a band is the name of a token, or a color of the app. The map reads the name in its own color scheme. Thus, a dark map in a light page uses the color of the dark theme. |
 | track-glyph | Built (`TrackGlyph`, `TrackKind`). |
 | track-card | Built (`TrackCard`). |
-| track-roster | Built (`TrackRoster`, `track_filter_fields`). `sort` is an order the app holds, `default_sort` the one it starts in. |
+| track-roster | Built (`TrackRoster`, `track_filter_fields`). `sort` is an order that the app holds, and `default_sort` is the first order. |
+
+## The map part
+
+- `MapControls` has the globe and the export off by default, as the web has.
+- `reveal` is the web's `flyToSelected`: the app calls it with the item that a person selected in a list.
+- `fallback` is the background while no tile of the selected basemap is available.
+- A fit stays clear of the items in the corners.
+- `basemap_opacity` puts a layer of the card's color over the background. At 0 the map asks for no tiles.
+- `label_scale` sets the size of the names on a street map. The words of raster tiles are part of their pictures.
+
+**The globe.** A map becomes a globe in 1.1 seconds. The view is from directly above, and the light is the same in all
+places. The globe becomes flat again from zoom 11 to 12.
+
+**Tilt and turn.** `pitch_with_zoom` tilts the map at a close zoom. A globe does not tilt. gpui draws pictures upright and
+flat only. If a map is turned or tilted, it draws its tiles into one picture on the CPU, off the UI thread. This picture is
+a little softer than an upright one. While the map turns, the background is coarse and one or two frames behind the items
+on it. When the map stops, it draws the background in full quality.
+
+**The export.** `MapState::picture` and the export button save the map as a PNG with its credits, without labels and
+controls. The map draws the same marks again as an SVG, because gpui cannot read back what it drew. The picture does not
+contain what an app paints with `Drawn::paint`.
+
+**The keyboard.** The tracks, zones and links in view are one stop in the tab order, after the map. An arrow key goes to the
+next item in that direction, or moves the map if there is none. Enter presses the item, and Escape goes back to the map.
+
+**Screen readers.** A link has its id as its name, because it has no label. To give the reader a list, put one beside the
+map, such as `TrackRoster`.
+
+## Parts without a spec
 
 These are in sokkel-ui's `packages/maps` and have no spec in sokkel-design:
 
 | Part | State |
 |:--|:--|
-| BoundaryLayer, CountryLayer | Built (`BoundaryLayer`). `BoundaryLayer::countries()` is the web's `CountryLayer`: values by three-letter codes, and `unvalued(false)` leaves out the rest. |
-| PointLayer | Built (`PointLayer`, `PointSize`, `PointMoved`). `draggable` or `draggable_where` lets points be moved by hand; the arrows move the chosen one by 4 pixels, by 24 with Shift, and Escape puts it back. |
-| GeoJsonLayer | Built (`ShapeLayer`), from `MapFeature`s; `MapFeature::collection` reads them from GeoJSON. |
-| MapLegend | Built (`MapLegend`, `LegendEntry`). `LegendEntry::zone`, `emphasis` and `affiliations` stand for the web's helpers. On a map narrower than 480 it starts as a button, and its card leaves out every other break (or more) where they are too long to stand beside each other. |
+| BoundaryLayer, CountryLayer | Built (`BoundaryLayer`). `BoundaryLayer::countries()` is the web's `CountryLayer`: it has values by three-letter codes, and `unvalued(false)` does not draw the areas without a value. |
+| PointLayer | Built (`PointLayer`, `PointSize`, `PointMoved`). With `draggable` or `draggable_where`, a person can move points by hand. The arrow keys move the selected point by 4 pixels, or by 24 with Shift. Escape puts it back. |
+| GeoJsonLayer | Built (`ShapeLayer`), from `MapFeature`s. `MapFeature::collection` reads them from GeoJSON. |
+| MapLegend | Built (`MapLegend`, `LegendEntry`). `LegendEntry::zone`, `emphasis` and `affiliations` are the web's helpers. On a map narrower than 480, it starts as a button. If the breaks are too long to be side by side, its card leaves out every other break, or more. |
 | MapPopup | Built (`MapPopup`). |
-| Scales | Built (`ColorScale`): categories, sequential and diverging. A color is a token's name, read again under each theme, or one of the app's own. |
-| GridLayer | Built (`GridLayer`, `MapGrid`). On a map seen from straight above with north up the cells are rectangles; turned, leaning or on a globe they are shapes. `smooth` draws them as a picture, which only a map with north up can. |
-| MapLayerList | Built (`MapLayerList`, `MapLayerItem`, `BasemapGallery`, `BasemapItem`). The app holds what is shown and how strongly, and hears `LayerShown` and `LayerOpacity`. |
+| Scales | Built (`ColorScale`): categories, sequential and diverging. A color is the name of a token, which each theme reads again, or a color of the app. |
+| GridLayer | Built (`GridLayer`, `MapGrid`). The cells are rectangles on a map that is seen from directly above with north up. On a globe, or on a map that is turned or tilted, they are shapes. `smooth` draws them as a picture, which is possible only on a map with north up. |
+| MapLayerList | Built (`MapLayerList`, `MapLayerItem`, `BasemapGallery`, `BasemapItem`). The app holds the visible layers and their opacity, and gets `LayerShown` and `LayerOpacity`. |
 | PeriodSlider | Built (`PeriodSlider`, `Period`). |

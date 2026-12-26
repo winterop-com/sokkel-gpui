@@ -88,10 +88,10 @@ pub fn stories() -> Vec<Story> {
         .light_only(),
         Story::new("Map", "streets", ROOM, |_, cx| {
             on_map(cx, MapState::at(HARBOR, 14.0), |map, _, _| {
-                let quay = arc(destination(HARBOR, 250.0, 700.0), 500.0, 0.0, 360.0, 6);
+                let quay = arc(destination(HARBOR, 200.0, 420.0), 130.0, 0.0, 360.0, 6);
                 let boat = Track::new(
                     "PILOT 2",
-                    destination(HARBOR, 265.0, 1_500.0),
+                    destination(HARBOR, 255.0, 560.0),
                     TrackAffiliation::Friend,
                     TrackKind::Vessel,
                 );
@@ -105,11 +105,23 @@ pub fn stories() -> Vec<Story> {
             s.click("Zoom in");
             s.settle();
         }),
+        Story::new("Map", "streets always dark", ROOM, |_, cx| {
+            on_map(cx, MapState::at(HARBOR, 13.0), |map, _, _| {
+                map.basemap(TownTiles::basemap().dark())
+            })
+        })
+        .light_only(),
+        Story::new("Map", "streets on a wall", ROOM, |_, cx| {
+            on_map(cx, MapState::at(HARBOR, 13.0), |map, _, _| {
+                map.basemap(TownTiles::basemap()).label_scale(2.0)
+            })
+        })
+        .light_only(),
         Story::new("Map", "streets turned", ROOM, |_, cx| {
             on_map(
                 cx,
                 MapState::looking(Camera::new(HARBOR, 13.3).bearing(30.0)),
-                |map, _, _| map.basemap(TownTiles::basemap()).label_scale(1.5),
+                |map, _, _| map.basemap(TownTiles::basemap()),
             )
         }),
         Story::new("Map", "leaning", ROOM, |_, cx| {

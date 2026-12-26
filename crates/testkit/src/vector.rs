@@ -149,9 +149,9 @@ pub fn town_tile(center: (f64, f64), z: u8, x: u32, y: u32) -> Vec<u8> {
     let (lat, lon) = center;
     let middle = ((lon + 180.0) / 360.0, (1.0 - lat.to_radians().tan().asinh() / PI) / 2.0);
     let across = f64::from(1u32 << z);
-    // a unit of the plan is about a tile at depth 14
+    // five units of the plan are two tiles at depth 14
     let at = |(east, south): (f64, f64)| {
-        let place = |middle: f64, by: f64, nth: u32| (middle + by / 16384.0) * across - f64::from(nth);
+        let place = |middle: f64, by: f64, nth: u32| (middle + by / 40_960.0) * across - f64::from(nth);
         (place(middle.0, east, x), place(middle.1, south, y))
     };
     // in the plan's own units, bent a little so nothing is quite straight

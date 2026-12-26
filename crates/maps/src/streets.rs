@@ -76,7 +76,7 @@ impl Look {
         let [ground, park, wood, water, border, path, street, casing, road, tunnel] = if t.dark {
             [0.0, 0.05, 0.08, 0.11, 0.3, 0.07, 0.09, 0.2, 0.05, 0.03]
         } else {
-            [0.055, 0.105, 0.145, 0.24, 0.32, 0.09, 0.13, 0.175, 0.0, 0.085]
+            [0.06, 0.1, 0.14, 0.24, 0.32, 0.09, 0.13, 0.18, 0.0, 0.08]
         };
         Self {
             ground: ink(ground),
@@ -675,5 +675,43 @@ mod tests {
         left.sort();
         assert_eq!(left, [0, 9]);
         assert_eq!(shelf.names.len(), 3);
+    }
+
+    /// What reading a tile and drawing its pictures takes, off the UI thread: with `STREET_TILES` over
+    /// a folder of real ones, `cargo test --release -p sokkel-gpui-maps --lib -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "measures and checks nothing"]
+    fn how_long_a_picture_takes() {
+        let folder = std::env::var_os("STREET_TILES").expect("a folder of tiles");
+        let look = Look {
+            dense: 2,
+            ..look(false)
+        };
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+            let [z, x, y] = name
+                .split('-')
+                .map(|part| part.parse::<u32>().unwrap())
+                .collect::<Vec<_>>()[..]
+            else {
+                continue;
+            };
+            let bytes = std::fs::read(&path).unwrap();
+            let began = std::time::Instant::now();
+            let chart = Chart::read(&bytes).unwrap();
+            let read = began.elapsed();
+            let began = std::time::Instant::now();
+            let of = id(z as u8, x, y);
+            for nth in 0..4 {
+                drawn(&chart, of, id(of.z + 1, x * 2 + nth % 2, y * 2 + nth / 2), &look);
+            }
+            println!(
+                "{name}: {} kB read in {read:.1?}, held as {} kB, a picture in {:.1?}",
+                bytes.len() / 1024,
+                chart.weight() / 1024,
+                began.elapsed() / 4
+            );
+        }
     }
 }

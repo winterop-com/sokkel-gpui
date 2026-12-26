@@ -143,6 +143,8 @@ fn measure(name: &str, camera: Camera, ground: fn() -> Basemap, dark: bool) {
                 window.draw(cx).clear(cx);
                 spent.push(began.elapsed().as_secs_f64() * 1000.0);
             });
+            // what comes meanwhile is taken in by the next frame, which is timed too
+            stage.run_waiting();
         }
         spent.sort_by(f64::total_cmp);
         (spent[FRAMES / 2], spent[FRAMES * 95 / 100])

@@ -132,6 +132,11 @@ impl Stage {
         }
     }
 
+    /// Runs what is waiting and draws nothing, for a test that times the drawing itself.
+    pub fn run_waiting(&mut self) {
+        self.cx.run_until_parked();
+    }
+
     /// Lets time pass, as a tooltip's delay needs.
     pub fn advance(&mut self, time: Duration) {
         self.cx.advance_clock(time);

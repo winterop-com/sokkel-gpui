@@ -441,7 +441,12 @@ impl Basemap {
 
     /// A small look at it that fills its box.
     pub(crate) fn look(&self, t: &Tokens) -> AnyElement {
-        if let Some(preview) = self.preview {
+        let preview = self.preview.or(match self.ground {
+            Ground::Streets(_) if t.dark || self.dark => Some(MapPreview::Dark),
+            Ground::Streets(_) => Some(MapPreview::Light),
+            _ => None,
+        });
+        if let Some(preview) = preview {
             let picture = img(preview.image()).size_full().rounded(t.radius("mini"));
             return picture.object_fit(gpui::ObjectFit::Cover).into_any_element();
         }

@@ -13,7 +13,7 @@ use super::shortcuts::focus_nowhere;
 use super::{Shortcut, drags_window, listen};
 use crate::parts::own_width;
 use crate::widgets::surface::shift;
-use crate::{Stat, TextExt, TextRole, Weight, col, probe, row, scroll_area, scroll_state, tokens, zoomed};
+use crate::{Stat, TextExt, TextRole, Weight, col, keep_awake, probe, row, scroll_area, scroll_state, tokens, zoomed};
 
 /// From this width of its own the aside stands beside the stage.
 const WIDE: f32 = 768.0;
@@ -60,6 +60,7 @@ pub struct Kiosk {
     foot: Option<AnyElement>,
     scale: KioskScale,
     label: Option<SharedString>,
+    awake: bool,
 }
 
 impl Kiosk {
@@ -78,6 +79,7 @@ impl Kiosk {
             foot: None,
             scale: KioskScale::default(),
             label: None,
+            awake: false,
         }
     }
 
@@ -132,6 +134,13 @@ impl Kiosk {
         self.label = Some(label.into());
         self
     }
+
+    /// Keeps the screen awake while the wall is in sight, as far as the system lets it:
+    /// [`keep_awake`] says how far, and does it for a view without a kiosk.
+    pub fn awake(mut self) -> Self {
+        self.awake = true;
+        self
+    }
 }
 
 impl ParentElement for Kiosk {
@@ -141,7 +150,9 @@ impl ParentElement for Kiosk {
 }
 
 impl RenderOnce for Kiosk {
-    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let awake = (self.id.clone(), "awake");
+        keep_awake(awake, self.title.clone(), self.awake, window, cx);
         match self.scale {
             KioskScale::Page => Framed(self).into_any_element(),
             KioskScale::Room => zoomed(room_scale(window.viewport_size()), Framed(self)).into_any_element(),

@@ -3,10 +3,10 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 use gpui::{App, ClickEvent, Context, Render, SharedString, Task, Window, div, point, prelude::*, px, size};
 use sokkel_gpui::{
     Appearance, Banner, BannerTone, Button, CommandPalette, DialogClose, InputState, Kiosk, KioskScale, Motion, Moved,
-    Notice, NotificationInbox, PageState, PaletteCommand, PaletteFilter, PaletteGroup, PaletteSearch, PaletteStep,
-    PaneTab, PaneTabs, PanelHandle, Rail, RailBody, RailEntry, RailGroup, RefreshControl, SearchField, SearchGroup,
-    SearchHit, SearchResult, Select, Setting, SettingsDialog, SettingsGroup, SettingsSection, Shell, Shortcut,
-    SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col, desktop, icons, listen, reveal, scroll_area,
+    NoAccess, Notice, NotificationInbox, PageState, PaletteCommand, PaletteFilter, PaletteGroup, PaletteSearch,
+    PaletteStep, PaneTab, PaneTabs, PanelHandle, Rail, RailBody, RailEntry, RailGroup, RefreshControl, SearchField,
+    SearchGroup, SearchHit, SearchResult, Select, Setting, SettingsDialog, SettingsGroup, SettingsSection, Shell,
+    Shortcut, SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col, desktop, icons, listen, reveal, scroll_area,
     scroll_state, set_appearance, tour_target,
 };
 use sokkel_gpui_testkit::Stage;
@@ -47,10 +47,13 @@ pub const TESTS: &[Test] = &[
     ("a column folded leaves the focus on its edge", folded_column),
     ("a toast swiped far enough closes", swiped_toast),
     ("notices all read leave the focus in the inbox", read_inbox),
+    ("no access says the app's own words", no_access_words),
     ("the page keys scroll a kiosk", kiosk_keys),
     ("the page keys scroll a kiosk's aside", kiosk_aside),
     ("a kiosk's keys work once its button is gone", kiosk_focus),
     ("a kiosk sized to the room grows with the window", kiosk_room),
+    #[cfg(target_os = "macos")]
+    ("a kiosk keeps the screen awake while it is drawn", kiosk_awake),
     ("a key bound alone, beside a button's own", bound_keys),
     ("a key held down", a_held_key),
     ("the rail folds with what it holds in place", rail_folds),
@@ -744,9 +747,47 @@ fn kiosk(aside: f32) -> Kiosk {
         .foot(Button::new("foot", "At the foot"))
 }
 
+/// Asks macOS itself which programs keep the display on.
+#[cfg(target_os = "macos")]
+fn kiosk_awake() {
+    let title = "Tidevann, the wall of a test";
+    let mut play = Play::new((400.0, 300.0), Some(false), move |awake, _, _| match awake {
+        Some(true) => bare(Kiosk::new("wall", "Tidevann, the wall of a test").awake()),
+        Some(false) => bare(Kiosk::new("wall", "Tidevann, the wall of a test")),
+        None => bare(div()),
+    });
+    let listed = || {
+        let said = std::process::Command::new("pmset").args(["-g", "assertions"]).output();
+        let said = String::from_utf8_lossy(&said.expect("pmset runs").stdout).into_owned();
+        said.lines()
+            .any(|line| line.contains("PreventUserIdleDisplaySleep") && line.contains(title))
+    };
+    assert!(!listed());
+    play.set(|kiosk| *kiosk = Some(true));
+    assert!(listed());
+    play.set(|kiosk| *kiosk = None);
+    assert!(!listed());
+}
+
 /// A page as large as the window, without the padding the tests' pages have.
 fn bare(content: impl IntoElement) -> gpui::AnyElement {
     div().absolute().inset_0().child(content).into_any_element()
+}
+
+fn no_access_words() {
+    let mut play = Play::new((720.0, 520.0), (0, false), |(_, own), _, cx| {
+        let page = NoAccess::new("no-access", "grace@tidevann.example")
+            .on_sign_out(put(cx, |held: &mut (usize, bool), _: &ClickEvent| held.0 += 1));
+        bare(match own {
+            true => page.title("Not on this watch").sign_out_label("Leave the watch"),
+            false => page,
+        })
+    });
+    play.stage.click("Sign out");
+    play.set(|held| held.1 = true);
+    assert!(!play.stage.has("Sign out"));
+    play.stage.click("Leave the watch");
+    assert_eq!(play.held().0, 2);
 }
 
 fn kiosk_keys() {

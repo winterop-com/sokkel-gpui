@@ -11,9 +11,9 @@ use gpui::{
 
 use super::frame::drags_window;
 use crate::{
-    Button, CheckboxField, ControlSize, Icon, IconButton, InputEvent, InputState, Problem, ResizeEdge, TextExt,
-    TextField, TextRole, Tokens, col, desktop, focus_outline, icons, in_the_dark, parts::pressable, probe, ring, row,
-    scroll_area, spinner, spoken, tokens, word,
+    Button, CheckboxField, ControlSize, Fielded as _, Icon, IconButton, InputEvent, InputState, IssuePlacement,
+    Problem, ResizeEdge, TextExt, TextField, TextRole, Tokens, col, desktop, focus_outline, icons, in_the_dark,
+    parts::pressable, probe, ring, row, scroll_area, spinner, spoken, tokens, word,
 };
 
 /// Narrower than this, the brand is a bar over the form.
@@ -30,6 +30,15 @@ pub enum SignInMethod {
     #[default]
     Password,
     Token,
+}
+
+/// What the first credential is, which reaches the app as [`SignInValues::user`] either way.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SignInIdentifier {
+    #[default]
+    Username,
+    /// An email address: what is no address is not sent, and said under the field.
+    Email,
 }
 
 /// How the server is come by.
@@ -82,6 +91,8 @@ pub struct SignInState {
     shown: bool,
     opened: bool,
     refused: Option<SharedString>,
+    /// What was sent as an email address is none.
+    wrong: bool,
     /// Another server than the one found is asked for.
     another: bool,
     /// The address as typing last paused, and as it was last told.
@@ -99,6 +110,12 @@ impl SignInState {
         };
         let (server, user) = (field(false), field(false));
         let (password, token) = (field(true), field(true));
+        cx.subscribe(&user, |state, _, event, _| {
+            if matches!(event, InputEvent::Change) {
+                state.wrong = false;
+            }
+        })
+        .detach();
         cx.subscribe(&server, |state, server, event, cx| {
             if matches!(event, InputEvent::Change) {
                 let typed = server.read(cx).value();
@@ -122,6 +139,7 @@ impl SignInState {
             shown: false,
             opened: false,
             refused: None,
+            wrong: false,
             another: false,
             address: SharedString::default(),
             told: SharedString::default(),
@@ -165,6 +183,13 @@ impl SignInState {
     }
 }
 
+/// As loose as a browser's own check: a host of one name is an address too.
+fn could_be_email(text: &str) -> bool {
+    let part = |part: &str| !part.is_empty() && !part.contains(|c: char| c.is_whitespace() || c == '@');
+    text.split_once('@')
+        .is_some_and(|(name, host)| part(name) && part(host))
+}
+
 type Submit = Rc<dyn Fn(&SignInValues, &mut Window, &mut App)>;
 type Told<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
 
@@ -179,6 +204,7 @@ pub struct SignIn {
     eyebrow: Option<SharedString>,
     description: Option<SharedString>,
     method: SignInMethod,
+    identifier: SignInIdentifier,
     server: Option<SignInServer>,
     asks: Option<Told<SharedString>>,
     probe: Option<(SharedString, SignInAnswer)>,
@@ -207,6 +233,7 @@ impl SignIn {
             eyebrow: None,
             description: None,
             method: SignInMethod::default(),
+            identifier: SignInIdentifier::default(),
             server: None,
             asks: None,
             probe: None,
@@ -260,6 +287,12 @@ impl SignIn {
 
     pub fn method(mut self, method: SignInMethod) -> Self {
         self.method = method;
+        self
+    }
+
+    /// Whether the first credential is a username or an email address.
+    pub fn identifier(mut self, identifier: SignInIdentifier) -> Self {
+        self.identifier = identifier;
         self
     }
 
@@ -353,7 +386,11 @@ impl SignIn {
         let mut fields: Vec<_> = server.into_iter().collect();
         match self.method {
             SignInMethod::Password => {
-                fields.push(("user", icons::USER, state.user.clone(), false));
+                let (name, icon) = match self.identifier {
+                    SignInIdentifier::Username => ("user", icons::USER),
+                    SignInIdentifier::Email => ("email", icons::AT_SIGN),
+                };
+                fields.push((name, icon, state.user.clone(), false));
                 fields.push(("password", icons::LOCK, state.password.clone(), true));
             }
             SignInMethod::Token => fields.push(("token", icons::KEY_ROUND, state.token.clone(), true)),
@@ -447,14 +484,29 @@ impl SignIn {
         self.ask(window, cx);
         let found = self.found(t, window, cx);
         let muted = t.color("muted-foreground");
-        let shown = self.state.read(cx).shown;
+        let (shown, wrong) = (self.state.read(cx).shown, self.state.read(cx).wrong);
         let filled = fields.iter().all(|field| !field.2.read(cx).value().trim().is_empty());
         let ready = filled && self.ready && !self.busy && self.server != Some(SignInServer::Looking);
         let submit = {
             let (state, submit) = (self.state.clone(), self.submit.clone());
+            let email = self.method == SignInMethod::Password && self.identifier == SignInIdentifier::Email;
             Rc::new(move |window: &mut Window, cx: &mut App| {
-                let values = state.read(cx).values(cx);
-                if let Some(submit) = submit.as_ref().filter(|_| ready) {
+                if !ready {
+                    return;
+                }
+                let mut values = state.read(cx).values(cx);
+                if email {
+                    values.user = values.user.trim().to_owned().into();
+                    if !could_be_email(&values.user) {
+                        let field = state.update(cx, |state, cx| {
+                            state.wrong = true;
+                            cx.notify();
+                            state.user.focus_handle(cx)
+                        });
+                        return window.focus(&field, cx);
+                    }
+                }
+                if let Some(submit) = &submit {
                     submit(&values, window, cx);
                 }
             })
@@ -484,11 +536,10 @@ impl SignIn {
                     .map(|words| div().text_role(t, TextRole::Body).text_color(muted).child(words)),
             );
         let fields = fields.into_iter().map(|(name, icon, input, secret)| {
-            let hint = (name == "server").then(|| word(cx, "signIn.serverHint"));
-            let hint = hint.or((name == "token").then(|| word(cx, "signIn.tokenHint")));
+            let hint = word(cx, &format!("signIn.{name}Hint"));
             input.update(cx, |input, cx| {
                 input.set_masked(secret && !shown, window, cx);
-                input.set_placeholder(hint.unwrap_or_default(), window, cx);
+                input.set_placeholder(hint, window, cx);
             });
             let show = secret.then(|| {
                 let state = self.state.clone();
@@ -511,7 +562,13 @@ impl SignIn {
                 .tall()
                 .read_only(self.busy)
                 .lead(icon.size(px(16.0)).ink(muted));
-            let field = if name == "user" { field } else { field.mono() };
+            let field = match name {
+                "user" => field,
+                "email" => field
+                    .issue_placement(IssuePlacement::Below)
+                    .error(wrong.then(|| word(cx, "signUp.emailWrong"))),
+                _ => field.mono(),
+            };
             match show {
                 Some(show) => field.trail(show),
                 None => field,

@@ -49,9 +49,10 @@ impl MapImage {
             let corner = view.bottom_right() - gpui::point(px(width), px(height));
             let ground = Bounds::from_corners(corner, view.bottom_right());
             sheet.rect(ground, 0.0, t.color_at("card", 0.85));
+            // in quotes, as a word of its name begins with a digit
             let _ = write!(
                 sheet.body,
-                r#"<text x="{}" y="{}" font-family="{}, sans-serif" font-size="{}"{}>{}</text>"#,
+                r#"<text x="{}" y="{}" font-family="'{}', sans-serif" font-size="{}"{}>{}</text>"#,
                 corner.x.as_f32() + 6.0,
                 corner.y.as_f32() + height / 2.0 + role.size * 0.36,
                 escaped(&t.sans(role.weight)),

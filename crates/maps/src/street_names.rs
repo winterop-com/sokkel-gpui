@@ -14,6 +14,10 @@ use crate::chart::RoadClass;
 
 /// How far a street bends at most from one letter to the next, in degrees.
 const BEND: f32 = 30.0;
+/// How far it bends at most in all under letters this many times their size apart, and how far a
+/// letter leans at most: past upright it would be read upside down.
+const TURN: (f32, f32) = (45.0, 2.5);
+const LEAN: f32 = 100.0;
 /// How many written names are kept before all are made again.
 const KEPT: usize = 2_000;
 
@@ -157,6 +161,12 @@ pub(crate) struct Spot {
     pub turn: f32,
 }
 
+/// How far it is from one turn to another, the shorter way round.
+fn bend(from: f32, to: f32) -> f32 {
+    use std::f32::consts::{PI, TAU};
+    ((to - from + PI).rem_euclid(TAU) - PI).abs()
+}
+
 /// Lays a name along a line on the screen, its middle `middle` along it: never upside down, and not
 /// where the line is too short for it or bends too much under it.
 pub(crate) fn laid(line: &[Point<Pixels>], middle: f32, name: &Lettering) -> Option<Vec<Spot>> {
@@ -194,11 +204,15 @@ pub(crate) fn laid(line: &[Point<Pixels>], middle: f32, name: &Lettering) -> Opt
             step = -step;
         }
         let turn = step.y.as_f32().atan2(step.x.as_f32());
-        if let Some(before) = spots.last() {
-            let bend = (turn - before.turn + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU);
-            if (bend - std::f32::consts::PI).abs() > BEND.to_radians() {
-                return None;
-            }
+        let near = name.letters[..spots.len()]
+            .iter()
+            .zip(&spots)
+            .rev()
+            .take_while(|(other, _)| letter.middle - other.middle <= name.size * TURN.1);
+        let bends = near.map(|(_, spot)| bend(spot.turn, turn));
+        let most = |nth: usize| if nth == 0 { BEND } else { TURN.0 }.to_radians();
+        if turn.abs() > LEAN.to_radians() || bends.enumerate().any(|(nth, bend)| bend > most(nth)) {
+            return None;
         }
         spots.push(Spot { at: at(far), turn });
     }
@@ -316,6 +330,18 @@ mod tests {
         let turns = degrees(&bent);
         assert!(turns[0] == 0 && turns[4] == 22 && turns.is_sorted(), "{turns:?}");
         assert!(laid(&[], 0.0, &name).is_none());
+        // no single step is sharp, and still it turns a corner under three letters
+        let corner = line(&[(0.0, 0.0), (20.0, 0.0), (27.0, 4.0), (31.0, 11.0), (31.0, 60.0)]);
+        assert!(laid(&corner, 27.0, &name).is_none());
+        // a wide bend is followed as far as its letters stand up
+        let round = |nth: i32| (nth as f32 * 10.0).to_radians().sin_cos();
+        let wide: Vec<_> = (-9..=18)
+            .map(round)
+            .map(|(sin, cos)| (sin * 80.0, -cos * 80.0))
+            .collect();
+        assert!(laid(&line(&wide), 126.0, &name).is_some());
+        let hook = line(&[(0.0, 0.0), (0.0, 30.0), (-12.0, 34.0), (-60.0, 34.0)]);
+        assert!(laid(&hook, 40.0, &name).is_none());
     }
 
     #[test]

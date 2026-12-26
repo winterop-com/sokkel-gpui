@@ -20,7 +20,7 @@ make snap NAME=records       # its pictures
 
 | Where | What | Why |
 |:--|:--|:--|
-| Everywhere | The app keeps its data in `sokkel-gpui-records/settings.json` in the config folder of the person. The data is the preferences, the look and the rail. It is also the responses, the households and the order of the forms, after one of them changes, the requests that the API page sent, and whether the server is down. The pictures and the tests never read or write this file. | The web keeps them in the storage of the browser. |
+| Everywhere | The app keeps its data in `sokkel-gpui-records/settings.json` in the config folder of the person. The data is the preferences, the look and the rail. It is also the responses, the households and the order of the forms, after one of them changes. The app also keeps the requests that the playground sent, and whether the server is down. The pictures and the tests never read or write this file. | The web keeps them in the storage of the browser. |
 | Everywhere | A page never waits for its first read. To file, send on, withdraw, remove and check, and to ask the API, the app waits, as on the web. | The data of the server is in the app's own memory. |
 | Everywhere | There is no address bar. A page has an address, `people/household-1`, but a person can go to it only from inside the app. | A window has no address bar. |
 | Reset | The question is the same for every example, and the app does not load the page again. | A window has no page to load. |

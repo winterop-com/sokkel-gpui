@@ -12,6 +12,7 @@ pub struct SecretReveal {
     id: ElementId,
     value: SharedString,
     label: Option<SharedString>,
+    warning: Option<SharedString>,
     note: Option<SharedString>,
     autofocus: bool,
 }
@@ -22,6 +23,7 @@ impl SecretReveal {
             id: id.into(),
             value: value.into(),
             label: None,
+            warning: None,
             note: None,
             autofocus: false,
         }
@@ -30,6 +32,12 @@ impl SecretReveal {
     /// The name of the secret, above it: the name of the token.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
+        self
+    }
+
+    /// The warning below the secret, in the words of the app. The default says that the secret will not show again.
+    pub fn warning(mut self, words: impl Into<SharedString>) -> Self {
+        self.warning = Some(words.into());
         self
     }
 
@@ -78,6 +86,7 @@ impl RenderOnce for SecretReveal {
         let role = t.typed(TextRole::Body);
         let warning = t.color("warning-ink");
         let line = t.role(TextRole::Help).line_height;
+        let warned = self.warning.unwrap_or_else(|| word(cx, "secretReveal.warning"));
         col()
             .id(self.id)
             .w_full()
@@ -130,13 +139,10 @@ impl RenderOnce for SecretReveal {
                             .child(icons::TRIANGLE_ALERT.size(px(14.0)).ink(warning)),
                     )
                     .child(
-                        col()
-                            .min_w_0()
-                            .child(div().text_color(warning).child(word(cx, "secretReveal.warning")))
-                            .children(
-                                self.note
-                                    .map(|note| div().text_color(t.color("muted-foreground")).child(note)),
-                            ),
+                        col().min_w_0().child(div().text_color(warning).child(warned)).children(
+                            self.note
+                                .map(|note| div().text_color(t.color("muted-foreground")).child(note)),
+                        ),
                     ),
             )
     }

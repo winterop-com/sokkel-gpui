@@ -318,5 +318,16 @@ pub fn stories() -> Vec<Story> {
         })
         .light_only()
         .act("typed", |s| s.type_text("larkspur")),
+        Story::new("Prompt dialog", "Destructive", (640.0, 400.0), |_, cx| {
+            still(cx, |_, _| {
+                PromptDialog::new("prompt", "Remove nightly-export", "Reason")
+                    .description("Its runs and their logs are removed with it.")
+                    .hint("ada, grace and linus see it in the log of the project, next to the name of the job")
+                    .default_value("sync-inventory replaces it")
+                    .submit_label("Remove job")
+                    .destructive()
+            })
+        })
+        .light_only(),
     ]
 }

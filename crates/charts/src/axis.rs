@@ -430,7 +430,7 @@ pub(crate) fn draw(s: &Sheet, layout: &Layout<'_>) -> Plot {
     } else {
         painter.hline(plot.x_range(), base, rule);
     }
-    category_labels(painter, t, &frame, layout, line);
+    category_labels(painter, t, &frame, layout, line, (rect.left(), rect.right()));
     for i in 0..frame.count {
         s.stop(if frame.sideways {
             pos2(plot.center().x, frame.at(i))
@@ -451,8 +451,15 @@ fn category_font(t: &Tokens, layout: &Layout<'_>) -> Face {
 
 /// The category axis' labels: every nth as asked, or as many as fit as ECharts' auto interval
 /// picks them; on a line's axis the first and last always, aligned inward, a label too close to
-/// them giving way.
-fn category_labels(painter: &Painter, t: &Tokens, frame: &Plot, layout: &Layout<'_>, line: f32) {
+/// them giving way. Upright, each label stays in `room`, the start and the end of the chart.
+fn category_labels(
+    painter: &Painter,
+    t: &Tokens,
+    frame: &Plot,
+    layout: &Layout<'_>,
+    line: f32,
+    (start, end): (f32, f32),
+) {
     let font = category_font(t, layout);
     let ink = t.color("muted-foreground");
     let categories = layout.categories;
@@ -485,6 +492,7 @@ fn category_labels(painter: &Painter, t: &Tokens, frame: &Plot, layout: &Layout<
         None => label_every(widest, frame.band()).max(1),
     };
     let picked: Vec<usize> = (0..categories.len()).filter(|i| i % every == 0).collect();
+    let clear = |(a, b): (f32, f32), (c, d): (f32, f32)| b + 4.0 <= c || d + 4.0 <= a;
     if layout.every.is_none() && layout.edge && categories.len() > 1 {
         let last = categories.len() - 1;
         let place = |i: usize| {
@@ -495,7 +503,6 @@ fn category_labels(painter: &Painter, t: &Tokens, frame: &Plot, layout: &Layout<
                 _ => (x - w / 2.0, x + w / 2.0),
             }
         };
-        let clear = |(a, b): (f32, f32), (c, d): (f32, f32)| b + 4.0 <= c || d + 4.0 <= a;
         let mut labels = vec![0];
         labels.extend(picked.iter().copied().filter(|i| *i != 0 && *i != last));
         labels.push(last);
@@ -521,8 +528,27 @@ fn category_labels(painter: &Painter, t: &Tokens, frame: &Plot, layout: &Layout<
         }
         return;
     }
+    // each label is centered on its category. One that would pass an end of the chart moves in, and the label that it
+    // then covers gives way to it
+    let place = |i: usize| {
+        let w = width(i);
+        let from = (frame.at(i) - w / 2.0).min(end - w).max(start);
+        (from, from + w)
+    };
+    let moved = |i: usize| place(i).0 != frame.at(i) - width(i) / 2.0;
+    let mut shown: Vec<usize> = Vec::new();
     for i in picked {
-        painter.text(pos2(frame.at(i), under), Anchor::CenterTop, &categories[i], &font, ink);
+        let covers = |kept: &usize| !clear(place(*kept), place(i));
+        if shown.last().is_some_and(|kept| moved(*kept) && covers(kept)) {
+            continue;
+        }
+        while moved(i) && shown.last().is_some_and(covers) {
+            shown.pop();
+        }
+        shown.push(i);
+    }
+    for i in shown {
+        painter.text(pos2(place(i).0, under), Anchor::LeftTop, &categories[i], &font, ink);
     }
 }
 

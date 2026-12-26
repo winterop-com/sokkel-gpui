@@ -30,6 +30,7 @@ pub struct PromptDialog {
     mono: bool,
     secret: bool,
     allow_empty: bool,
+    destructive: bool,
     busy: bool,
     failed: Option<SharedString>,
     check: Option<Check>,
@@ -62,6 +63,7 @@ impl PromptDialog {
             mono: false,
             secret: false,
             allow_empty: false,
+            destructive: false,
             busy: false,
             failed: None,
             check: None,
@@ -77,7 +79,7 @@ impl PromptDialog {
         self
     }
 
-    /// A short note beside the label: a unit or a format.
+    /// A short note beside the label: a unit or a format. A long one goes below the label and wraps.
     pub fn hint(mut self, words: impl Into<SharedString>) -> Self {
         self.hint = Some(words.into());
         self
@@ -115,6 +117,13 @@ impl PromptDialog {
     /// Lets the user submit an empty value. By default, Submit is disabled while the field is empty.
     pub fn allow_empty(mut self) -> Self {
         self.allow_empty = true;
+        self
+    }
+
+    /// The submit deletes something or cannot be undone. Submit then has the destructive look, as with
+    /// [`DialogConfirm::destructive`].
+    pub fn destructive(mut self) -> Self {
+        self.destructive = true;
         self
     }
 
@@ -235,6 +244,11 @@ impl RenderOnce for PromptDialog {
             .busy(self.busy)
             .busy_label(word(cx, "promptDialog.submitting"))
             .reason(why);
+        let confirm = if self.destructive {
+            confirm.destructive()
+        } else {
+            confirm
+        };
         let mut dialog = Dialog::new(self.id, self.title)
             .width(DialogWidth::Sm)
             .fit_on_phone()

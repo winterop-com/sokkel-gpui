@@ -1,7 +1,7 @@
 use gpui::{SharedString, point, prelude::*, px};
 use sokkel_gpui::{
-    Button, ChoiceList, ChoiceOption, Fielded, MoneyChoiceField, NumberField, OneTimeCodeField, Rating, Slider,
-    TagsField, Typed, col,
+    Button, Catalog, ChoiceList, ChoiceOption, Fielded, InlineEdit, MoneyChoiceField, NumberField, OneTimeCodeField,
+    Rating, Slider, TagsField, Typed, col, locale,
 };
 
 use crate::{
@@ -13,6 +13,8 @@ pub const TESTS: &[Test] = &[
     ("a shut tags field keeps its tags", shut_tags),
     ("a tag taken away leaves the focus in its field", gone_tag),
     ("a shut number offers no way past its bounds", shut_number),
+    ("a number has the marks of the locale if asked", localized_number),
+    ("an inline number has the marks of the locale", inline_number),
     ("a press on the thumb changes nothing", thumb),
     ("the option chosen is not chosen again", chosen_again),
     ("a rating past its stars is still reached", rating),
@@ -81,6 +83,42 @@ fn shut_number() {
     let names = play.stage.names();
     assert!(!names.iter().any(|(name, _)| name == "Use 3"), "{names:?}");
     assert_eq!(play.held(), Some(9.0));
+}
+
+fn localized_number() {
+    let mut play = Play::new((400.0, 300.0), [Some(1250.5); 2], |held, _, cx| {
+        // the fields come after the catalog, as in an app
+        if locale(cx) != "nb-NO" {
+            return col().into_any_element();
+        }
+        let field = |at: usize, name: &'static str| {
+            NumberField::new(name, name)
+                .value(held[at])
+                .on_change(put(cx, move |held: &mut [Option<f64>; 2], value| held[at] = *value))
+        };
+        col()
+            .gap(px(16.0))
+            .child(field(0, "Depth").localized())
+            .child(field(1, "Plain"))
+            .into_any_element()
+    });
+    let messages = [("numberField.unreadable", "Skriv et tall")];
+    play.stage
+        .update(|_, cx| Catalog::new(messages).locale("nb-NO").install(cx));
+    let shown = |play: &mut Play<[Option<f64>; 2]>, name: &str| {
+        play.stage.click(name);
+        play.stage.keys("cmd-a cmd-c");
+        play.stage
+            .update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()))
+    };
+    assert_eq!(shown(&mut play, "Depth").as_deref(), Some("1\u{a0}250,5"));
+    play.stage.type_text("2,5");
+    assert_eq!(play.held(), [Some(2.5), Some(1250.5)]);
+
+    // the default is plain digits with a point in each locale
+    assert_eq!(shown(&mut play, "Plain").as_deref(), Some("1250.5"));
+    play.stage.type_text("2,5");
+    assert_eq!(play.held(), [Some(2.5), None]);
 }
 
 fn thumb() {
@@ -224,4 +262,24 @@ fn checked_code() {
     });
     play.stage.keys("backspace");
     assert_eq!(play.held(), words(&["1234"]));
+}
+
+fn inline_number() {
+    let mut play = Play::new((320.0, 160.0), Some(1250.5), |held: &Option<f64>, _, cx| {
+        InlineEdit::number("depth", "Depth", *held)
+            .on_save(put(cx, |held: &mut Option<f64>, value| *held = *value))
+            .into_any_element()
+    });
+    let messages = [("edit.save", "Lagre")];
+    play.stage
+        .update(|_, cx| Catalog::new(messages).locale("nb-NO").install(cx));
+    // the editor starts at 1250,5
+    play.stage.keys("tab enter end");
+    play.stage.type_text("7");
+    play.stage.keys("enter");
+    assert_eq!(play.held(), Some(1250.57));
+    play.stage.keys("enter cmd-a");
+    play.stage.type_text("2,5");
+    play.stage.keys("enter");
+    assert_eq!(play.held(), Some(2.5));
 }

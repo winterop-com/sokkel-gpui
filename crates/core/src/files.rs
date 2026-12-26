@@ -8,7 +8,7 @@ use gpui::{
     Task, Window,
 };
 
-use crate::numbers::to_fixed;
+use crate::numbers::{file_size_in, sized};
 use crate::{Icon, Tokens, icons};
 
 /// One file from the user. A pasted picture without a file, such as a screenshot, has its bytes and
@@ -51,11 +51,21 @@ impl BroughtFile {
         type_of(&self.name)?.starts_with("image/").then(|| path.into())
     }
 
-    /// The kind of the file, from the end of its name, and its size: "PNG, 24 KB".
+    /// The kind of the file, from the end of its name, and its size: "PNG, 24 KB". The size has a decimal point. For the
+    /// decimal mark of a locale, use [`BroughtFile::detail_in`].
     pub fn detail(&self) -> String {
+        self.with_kind(format_size(self.size))
+    }
+
+    /// [`BroughtFile::detail`] with the decimal mark of `locale`: "PNG, 2,4 MB" in nb-NO.
+    pub fn detail_in(&self, locale: &str) -> String {
+        self.with_kind(file_size_in(self.size, locale))
+    }
+
+    fn with_kind(&self, size: String) -> String {
         match extension(&self.name) {
-            Some(kind) => format!("{}, {}", kind.to_uppercase(), format_size(self.size)),
-            None => format_size(self.size),
+            Some(kind) => format!("{}, {size}", kind.to_uppercase()),
+            None => size,
         }
     }
 }
@@ -134,21 +144,12 @@ impl FileKind {
 
 /// A size in words for a reader: "812 B", "14 KB", "3.1 MB". The next unit starts where the number
 /// would round to 1000.
+///
+/// It always has a decimal point. On the screen of an app, use [`crate::numbers::file_size`], which has the decimal
+/// mark of the app's locale.
 pub fn format_size(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
-    let mut value = bytes as f64;
-    let mut unit = 0;
-    while (value >= 1000.0 || (unit > 0 && value.round() >= 1000.0)) && unit < UNITS.len() - 1 {
-        value /= 1000.0;
-        unit += 1;
-    }
-    if unit == 0 {
-        format!("{bytes} B")
-    } else if (value * 10.0).round() < 100.0 {
-        format!("{} {}", to_fixed(value, 1), UNITS[unit])
-    } else {
-        format!("{} {}", value.round(), UNITS[unit])
-    }
+    let (number, unit) = sized(bytes);
+    format!("{number} {unit}")
 }
 
 fn extension(name: &str) -> Option<&str> {
@@ -303,6 +304,7 @@ mod tests {
         let (files, text) = pasted_files(&ClipboardItem::new_image(&shot));
         assert_eq!(files[0].name, "image.png");
         assert_eq!(files[0].detail(), "PNG, 2.0 KB");
+        assert_eq!(files[0].detail_in("nb-NO"), "PNG, 2,0 KB");
         assert!(files[0].picture().is_some() && text.is_none());
     }
 }

@@ -921,7 +921,7 @@ impl MessageComposer {
                         div()
                             .truncate()
                             .text_color(t.color("muted-foreground"))
-                            .child(file.detail()),
+                            .child(file.detail_in(crate::locale(cx))),
                     );
                 let label = crate::phrase(cx, "attachmentList.remove", &[("name", file.name.clone().into())]);
                 let remove = (!self.disabled).then(|| {

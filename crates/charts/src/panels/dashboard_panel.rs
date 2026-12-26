@@ -5,7 +5,8 @@ use gpui::{AnyElement, App, ElementId, SharedString, Window, div, prelude::*, px
 use sokkel_gpui::{PaintExt, TextExt, TextRole, Weight, col, row, tokens, word};
 
 use super::frame::{
-    Expanded, Frame, ToolPaints, ToolSize, arranged_tools, expand_tool, failure, frame_options, menu_tool, stale_mark,
+    AFTER_SUBTITLE, Expanded, Frame, ToolPaints, ToolSize, arranged_tools, expand_tool, failure, frame_options,
+    menu_tool, stale_mark,
 };
 use super::loading::loading_over;
 
@@ -95,6 +96,10 @@ impl RenderOnce for DashboardPanel {
                 (Some(_), _) => el.flex_shrink_1(),
                 (None, true) => el.flex_grow_1().flex_basis(px(128.0)),
                 (None, false) => el.flex_1(),
+            })
+            // at the end of the title, so a figure on a line of its own starts at the edge
+            .when(figure.is_some() && self.frame.subtitle.is_some(), |el| {
+                el.mr(px(AFTER_SUBTITLE - 8.0))
             })
             .child(
                 div()

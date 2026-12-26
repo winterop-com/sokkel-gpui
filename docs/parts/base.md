@@ -10,6 +10,7 @@ The parts that the other parts use, in `crates/core/src/widgets/`.
     addresses it opens.
 - text-field: built.
   - A text area grows with its text. `on_submit` sends the text on Enter, or on Cmd or Ctrl and Enter (`SubmitKey`).
+  - A hint or a note that has no space beside the label goes below it, and wraps there.
   - `note` and `note_ui` say who set the value, after the hint.
   - The web's `inRow` is `Columns::fields()`. With it, fields side by side share the row of their labels and the row of
     their descriptions.

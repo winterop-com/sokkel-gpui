@@ -12,12 +12,13 @@ use super::order::Entry;
 use super::rows::draw_cell;
 use super::{CellEditor, CellSave, SavedCell, View};
 use crate::dates::{ISO_DATE, format_date, format_time, read_date, read_time_in, times_of_day};
+use crate::numbers::{plain_in, ungrouped_in};
 use crate::widgets::forms::{TimeList, clock_format};
 use crate::widgets::text_field::style_input;
 use crate::{
     Align, ControlSize, DayPicker, InputEvent, InputState, Paint, Place, Popover, PopoverHandle, Select, SelectOption,
-    Side, TextExt, TextRole, TextareaState, TimeFormat, Tokens, attach, icons, popup_surface, row, spinner, spoken,
-    word,
+    Side, TextExt, TextRole, TextareaState, TimeFormat, Tokens, attach, icons, locale, popup_surface, row, spinner,
+    spoken, word,
 };
 
 /// The mark of the active cell while the table has the focus.
@@ -63,23 +64,25 @@ impl Draft {
 }
 
 impl CellEditor {
-    /// A value as its editor writes it: a day in the format `date`, a time on `clock`.
-    fn write(&self, value: SharedString, date: &str, clock: &TimeFormat) -> SharedString {
+    /// A value as its editor writes it: a number with the decimal mark of `locale`, a day in the format `date`, a time
+    /// on `clock`.
+    fn write(&self, value: SharedString, locale: &str, date: &str, clock: &TimeFormat) -> SharedString {
         match self {
+            CellEditor::Number => ungrouped_in(&value, locale).into(),
             CellEditor::Date(_) => read_date(&value, ISO_DATE).map_or(value, |day| format_date(day, date).into()),
             CellEditor::Time if !value.is_empty() => format_time(&value, clock).into(),
             _ => value,
         }
     }
 
-    /// What is typed as the column keeps it, or the word that refuses it.
-    fn read(&self, typed: &str, date: &str, clock: &TimeFormat) -> Result<SharedString, &'static str> {
+    /// What is typed as the column keeps it, or the word that refuses it. A number is kept as plain digits with a point.
+    fn read(&self, typed: &str, locale: &str, date: &str, clock: &TimeFormat) -> Result<SharedString, &'static str> {
         let typed = typed.trim();
         if typed.is_empty() {
             return Ok(SharedString::default());
         }
         match self {
-            CellEditor::Number if !typed.parse().is_ok_and(f64::is_finite) => Err("dataTable.notNumber"),
+            CellEditor::Number => plain_in(typed, locale).map(Into::into).ok_or("dataTable.notNumber"),
             CellEditor::Date(_) => match read_date(typed, date) {
                 Some(day) => Ok(day.to_string().into()),
                 None => Err("dateField.unreadable"),
@@ -172,7 +175,7 @@ impl<R: 'static> View<R> {
             (None, Some(refused)) => refused.typed.clone(),
             (None, None) => {
                 let value = (edit.value)(self.data(entry));
-                edit.editor.write(value, &edit.date, &clock)
+                edit.editor.write(value, locale(cx), &edit.date, &clock)
             }
         };
         let hint: SharedString = match edit.editor {
@@ -321,7 +324,7 @@ impl<R: 'static> View<R> {
         let typed = draft.value(cx);
         let row = &self.table.rows[at];
         let clock = clock_format(edit.twelve, false, cx);
-        let read = edit.editor.read(&typed, &edit.date, &clock);
+        let read = edit.editor.read(&typed, locale(cx), &edit.date, &clock);
         let read = read.map_err(|refusal| word(cx, refusal));
         let checked = read.and_then(|value| match edit.check.as_ref().and_then(|check| check(row, &value)) {
             Some(why) => Err(why),
@@ -819,7 +822,7 @@ mod tests {
     use crate::WeekStart;
 
     fn read(editor: &CellEditor, typed: &str) -> Result<SharedString, &'static str> {
-        editor.read(typed, ISO_DATE, &TimeFormat::default())
+        editor.read(typed, "en-US", ISO_DATE, &TimeFormat::default())
     }
 
     #[test]
@@ -834,6 +837,20 @@ mod tests {
             assert_eq!(read(&CellEditor::Number, none), Err("dataTable.notNumber"));
         }
         assert_eq!(read(&CellEditor::Number, ""), Ok("".into()));
+        assert_eq!(read(&CellEditor::Number, "1,250.5"), Ok("1250.5".into()));
+    }
+
+    #[test]
+    fn a_number_is_typed_with_the_marks_of_the_locale() {
+        let (number, clock) = (CellEditor::Number, TimeFormat::default());
+        assert_eq!(number.write("1250.5".into(), "nb-NO", ISO_DATE, &clock), "1250,5");
+        for typed in ["1250,5", "1 250,5", "1250.5"] {
+            assert_eq!(number.read(typed, "nb-NO", ISO_DATE, &clock), Ok("1250.5".into()));
+        }
+        assert_eq!(
+            number.read("1,5", "en-US", ISO_DATE, &clock),
+            Err("dataTable.notNumber")
+        );
     }
 
     #[test]
@@ -843,12 +860,24 @@ mod tests {
             ..TimeFormat::default()
         };
         let day = CellEditor::Date(WeekStart::Monday);
-        assert_eq!(day.write("2026-12-03".into(), "DD.MM.YYYY", &twelve), "03.12.2026");
-        assert_eq!(day.write("soon".into(), "DD.MM.YYYY", &twelve), "soon");
-        assert_eq!(day.read("4.1.2027", "DD.MM.YYYY", &twelve), Ok("2027-01-04".into()));
-        assert_eq!(CellEditor::Time.write("14:30".into(), ISO_DATE, &twelve), "2:30 PM");
-        assert_eq!(CellEditor::Time.read("2:30 pm", ISO_DATE, &twelve), Ok("14:30".into()));
-        assert_eq!(CellEditor::Time.write("".into(), ISO_DATE, &twelve), "");
+        assert_eq!(
+            day.write("2026-12-03".into(), "en-US", "DD.MM.YYYY", &twelve),
+            "03.12.2026"
+        );
+        assert_eq!(day.write("soon".into(), "en-US", "DD.MM.YYYY", &twelve), "soon");
+        assert_eq!(
+            day.read("4.1.2027", "en-US", "DD.MM.YYYY", &twelve),
+            Ok("2027-01-04".into())
+        );
+        assert_eq!(
+            CellEditor::Time.write("14:30".into(), "en-US", ISO_DATE, &twelve),
+            "2:30 PM"
+        );
+        assert_eq!(
+            CellEditor::Time.read("2:30 pm", "en-US", ISO_DATE, &twelve),
+            Ok("14:30".into())
+        );
+        assert_eq!(CellEditor::Time.write("".into(), "en-US", ISO_DATE, &twelve), "");
     }
 
     #[test]

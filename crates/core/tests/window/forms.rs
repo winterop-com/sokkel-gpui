@@ -34,6 +34,7 @@ pub const TESTS: &[Test] = &[
     ("a parameter's name is completed", named_param),
     ("a bare field has a width of its own", bare_width),
     ("a prompt for a secret tells what was typed", secret_asked),
+    ("a long hint wraps below its label", long_hint),
     ("a moment is typed to the second", typed_seconds),
 ];
 
@@ -77,6 +78,22 @@ fn secret_asked() {
     play.stage.type_text("larkspur");
     play.stage.keys("enter");
     assert_eq!(play.held(), 8);
+}
+
+fn long_hint() {
+    // a note has always wrapped, so the control below a hint of the same words is at the same height
+    let words = "in English, Norwegian or Filipino, and never longer than one line of the printed label";
+    let top = |held: bool| {
+        let mut play = Play::new((348.0, 300.0), (held, words), |(hint, words), _, _| {
+            let field = NumberField::new("days", "Days").value(30.0);
+            match hint {
+                true => field.hint(*words).into_any_element(),
+                false => field.note(*words).into_any_element(),
+            }
+        });
+        play.stage.find("Days").top()
+    };
+    assert_eq!(top(true), top(false));
 }
 
 fn typed_seconds() {

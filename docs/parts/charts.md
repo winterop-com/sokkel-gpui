@@ -20,6 +20,8 @@ Charts and the dashboard are in a crate of their own, `crates/charts` (`sokkel-g
     reader says the days of a calendar as 2026-03-01, as on the web.
 - time-series-panel: built (`TimeSeriesPanel`, and `ChartPanel` for a chart of any other kind in the same frame). It can
   show the rows as a table, and the legend as a list or a table.
+  - With `label_every`, a label is centered below its point. A label that would pass an end of the chart moves in, and a
+    label that it then covers does not show. On the web, the plot becomes smaller.
   - `on_export` offers the chart in the head as an SVG or a PNG, and `ChartExport::save` asks where to save it. An SVG
     contains the names of its fonts, but not the fonts.
 - bar panel: built (`BarPanel`, from sokkel-ui; sokkel-design has no spec for it).
@@ -30,7 +32,7 @@ Charts and the dashboard are in a crate of their own, `crates/charts` (`sokkel-g
   the tile. The ink of the warning is not readable there.
 - threshold legend: built (`ThresholdLegend`, `threshold_color`).
 - kpi row: built. `scroll_on_phone` is the web's `phone="scroll"`.
-- dashboard-panel: built.
+- dashboard-panel: built. A figure is 16 after a subtitle, also in the frame of a chart.
 - dashboard-grid: built.
 - dashboard-row: built.
 - dashboard-arrange: built (`DashboardArrange`, `DashboardEdit`, `DashboardEditActions`).

@@ -11,8 +11,8 @@ use std::ops::RangeInclusive;
 
 use gpui::App;
 
-use crate::locale;
-use crate::tongue::tongue;
+use crate::tongue::{Tongue, tongue};
+use crate::{locale, read_number};
 
 /// The number as `String(number)` writes it, for what is not finite.
 fn not_finite(value: f64) -> String {
@@ -236,6 +236,118 @@ pub fn compact_in(value: f64, tag: &str) -> String {
     format!("{}{unit}", tongue(tag).number(number))
 }
 
+/// A size of `bytes` in words for a reader, with the decimal mark of the app's locale: `3.1 MB`, `3,1 MB` in nb-NO.
+/// The units are the same letters in each locale. The next unit starts where the number would round to 1000.
+pub fn file_size(bytes: u64, cx: &App) -> String {
+    file_size_in(bytes, locale(cx))
+}
+
+/// [`file_size`] in the locale `tag`.
+pub fn file_size_in(bytes: u64, tag: &str) -> String {
+    let (number, unit) = sized(bytes);
+    format!("{} {unit}", tongue(tag).number(&number))
+}
+
+/// The number of a size, with a point and no groups, and its unit.
+pub(crate) fn sized(bytes: u64) -> (String, &'static str) {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while (value >= 1000.0 || (unit > 0 && value.round() >= 1000.0)) && unit < UNITS.len() - 1 {
+        value /= 1000.0;
+        unit += 1;
+    }
+    let number = if unit == 0 {
+        bytes.to_string()
+    } else if (value * 10.0).round() < 100.0 {
+        to_fixed(value, 1)
+    } else {
+        value.round().to_string()
+    };
+    (number, UNITS[unit])
+}
+
+/// Reads a number that a person types with the marks of `locale`, as `parse` of the web's `localeNumber`. It is the
+/// reader for the text of [`number_to`] in the same locale.
+///
+/// - It uses the decimal mark of the locale. Thus `1,5` is 1.5 in nb-NO, and no number in en-US.
+/// - It also reads a decimal point if the point is no mark of the locale, as in nb-NO.
+/// - It drops the group marks between complete groups of digits. Thus `1.250,5` is 1250.5 in de-DE, and `3.5` is no
+///   number there.
+/// - If the locale groups digits with a space, it also reads a plain space.
+/// - It reads the digits of the locale and also 0 to 9.
+pub fn read_in(text: &str, locale: &str) -> Option<f64> {
+    read_number(&plain_in(text, locale)?)
+}
+
+/// The text of [`read_in`] as plain digits with a point, if it is a number: `1250.5` for `1 250,5` in nb-NO. It keeps
+/// each digit, so a number with more digits than an `f64` can hold does not change.
+pub(crate) fn plain_in(text: &str, locale: &str) -> Option<String> {
+    // the marks come from the writer, so the two always agree
+    let tongue = tongue(locale);
+    let digits: Vec<char> = (0..10)
+        .filter_map(|d: u8| tongue.number(&d.to_string()).chars().next())
+        .collect();
+    let digit = |c: char| match digits.iter().position(|own| *own == c) {
+        Some(at) => char::from(b'0' + at as u8),
+        None => c,
+    };
+    let (group, decimal) = marks(&tongue)?;
+
+    // the marks for the direction of the text are not part of the number
+    let text = text.replace(['\u{61c}', '\u{200e}', '\u{200f}'], "");
+    let typed: String = text.trim().chars().map(digit).collect();
+    let (sign, rest) = match typed.strip_prefix(['-', '\u{2212}']) {
+        Some(rest) => ("-", rest),
+        None => ("", typed.strip_prefix('+').unwrap_or(&typed)),
+    };
+    let (whole, fraction) = match rest.split_once(decimal) {
+        Some((whole, fraction)) => (whole, Some(fraction)),
+        None => (rest, None),
+    };
+    let is_group = |c: char| group.is_some_and(|group| c == group || (group.is_whitespace() && c.is_whitespace()));
+    let groups: Vec<&str> = whole.split(is_group).collect();
+    if let [first, middle @ .., last] = groups.as_slice() {
+        // some locales have groups of two digits before the last group of three
+        let fits = |part: &str, sizes: RangeInclusive<usize>| {
+            sizes.contains(&part.len()) && part.bytes().all(|c| c.is_ascii_digit())
+        };
+        if !fits(first, 1..=3) || !middle.iter().all(|part| fits(part, 2..=3)) || !fits(last, 3..=3) {
+            return None;
+        }
+    }
+    let point = if fraction.is_some() { "." } else { "" };
+    let plain = format!("{sign}{}{point}{}", groups.concat(), fraction.unwrap_or(""));
+    read_number(&plain).map(|_| plain)
+}
+
+/// The group mark, if there is one, and the decimal mark that `tongue` writes.
+fn marks(tongue: &Tongue) -> Option<(Option<char>, char)> {
+    let sample = tongue.number("12345.6");
+    let mut marks = sample.chars().filter(|c| !c.is_numeric());
+    let (first, second) = (marks.next()?, marks.next());
+    Some(match second {
+        Some(decimal) => (Some(first), decimal),
+        None => (None, first),
+    })
+}
+
+/// A number of plain digits as an editor starts from it, as `editNumber` on the web: with the decimal mark of `locale`
+/// and without group marks. Text that is not plain digits stays as it is.
+pub(crate) fn ungrouped_in(plain: &str, locale: &str) -> String {
+    let digits = plain.strip_prefix('-').unwrap_or(plain);
+    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, "0"));
+    if [whole, fraction]
+        .iter()
+        .any(|part| part.is_empty() || !part.bytes().all(|c| c.is_ascii_digit()))
+    {
+        return plain.to_owned();
+    }
+    let tongue = tongue(locale);
+    let group = marks(&tongue).and_then(|(group, _)| group);
+    tongue.number(plain).chars().filter(|c| Some(*c) != group).collect()
+}
+
 /// A number to three places with a point and no groups.
 pub(crate) fn plain(value: f64) -> String {
     let (whole, fraction) = shifted(value, 0, 3);
@@ -297,6 +409,83 @@ mod tests {
         assert_eq!(number_to(1234.0, 0..=2, "en-US"), "1,234");
         assert_eq!(number_to(-0.004, 0..=2, "en-US"), "0");
         assert_eq!(number_to(-1234.56, 1..=1, "nb-NO"), "\u{2212}1\u{a0}234,6");
+    }
+
+    #[test]
+    fn a_size_has_the_decimal_mark_of_its_locale() {
+        assert_eq!(file_size_in(3_100_000, "nb-NO"), "3,1 MB");
+        assert_eq!(file_size_in(3_100_000, "en-US"), "3.1 MB");
+        assert_eq!(file_size_in(812, "nb-NO"), "812 B");
+        assert_eq!(file_size_in(24_310, "nb-NO"), "24 KB");
+        assert_eq!(file_size_in(999_999, "nb-NO"), "1,0 MB");
+    }
+
+    #[test]
+    fn a_number_is_read_with_the_marks_of_its_locale() {
+        assert_eq!(read_in("1,5", "nb-NO"), Some(1.5));
+        assert_eq!(read_in("3 600,5", "nb-NO"), Some(3600.5));
+        assert_eq!(read_in("3\u{a0}600", "nb-NO"), Some(3600.0));
+        assert_eq!(read_in("-0,25", "nb-NO"), Some(-0.25));
+        assert_eq!(read_in(",5", "nb-NO"), Some(0.5));
+        // a point is not a mark of this locale, so it can only be a decimal point
+        assert_eq!(read_in("1.5", "nb-NO"), Some(1.5));
+        assert_eq!(read_in("1.250,5", "de-DE"), Some(1250.5));
+        assert_eq!(read_in("1,250,000", "en-US"), Some(1_250_000.0));
+        assert_eq!(read_in("12,34,567.5", "en-IN"), Some(1_234_567.5));
+        assert_eq!(read_in("\u{661}\u{662}\u{66b}\u{665}", "ar-EG"), Some(12.5));
+        // a mark of another locale never gives another number
+        for (text, locale) in [
+            ("1,2,3", "nb-NO"),
+            ("3 6", "nb-NO"),
+            ("3.5", "de-DE"),
+            ("1,5", "en-US"),
+            ("1,5", "en-IN"),
+            ("", "nb-NO"),
+            ("-", "nb-NO"),
+            (",", "nb-NO"),
+            ("--1", "nb-NO"),
+            ("12 kr", "nb-NO"),
+        ] {
+            assert_eq!(read_in(text, locale), None, "{text} in {locale}");
+        }
+    }
+
+    #[test]
+    fn an_editor_starts_without_groups_and_keeps_each_digit() {
+        assert_eq!(ungrouped_in("1250.5", "nb-NO"), "1250,5");
+        assert_eq!(ungrouped_in("1250.50", "de-DE"), "1250,50");
+        assert_eq!(ungrouped_in("1250.5", "en-US"), "1250.5");
+        for text in ["", "twelve", "1,5", "1e-7", "-", "."] {
+            assert_eq!(ungrouped_in(text, "nb-NO"), text);
+        }
+        for tag in [
+            "en-US", "nb-NO", "de-DE", "fr-FR", "en-IN", "ar-EG", "fa", "fil", "sv-SE",
+        ] {
+            for plain in ["0", "1.5", "-1250.50", "12345678901234567890.123"] {
+                let typed = ungrouped_in(plain, tag);
+                assert_eq!(plain_in(&typed, tag).as_deref(), Some(plain), "{typed} in {tag}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_number_reads_back_as_it_was_written() {
+        for tag in [
+            "en-US", "nb-NO", "de-DE", "fr-FR", "de-CH", "en-IN", "ar-EG", "fa", "pl", "es", "fil", "sv-SE",
+        ] {
+            for value in [
+                0.0,
+                1.5,
+                -1.5,
+                1234.5,
+                -1_234_567.891_234_5,
+                0.000_000_1,
+                12_345_678_901.0,
+            ] {
+                let written = number_to(value, 0..=20, tag);
+                assert_eq!(read_in(&written, tag), Some(value), "{written} in {tag}");
+            }
+        }
     }
 
     #[test]

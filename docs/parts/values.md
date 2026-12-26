@@ -6,6 +6,10 @@
   side.
 - switch-field: built, with the basic `Switch`.
 - number-field: built on `TypedField`, which the other typed fields share.
+  - The default is plain digits with a point in each locale, as in the spec.
+  - `localized()` writes and reads the marks of the app's locale: `1 250,5` in nb-NO. It is the web's `format` with
+    `localeNumber`.
+  - For the marks of another locale, give `format` the pair `numbers::number_to` and `numbers::read_in`.
 - slider-field: built, with the basic `Slider`.
 - yes-no-field: built.
 - choice-list: built.

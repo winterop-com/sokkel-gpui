@@ -27,7 +27,8 @@ pub fn open_link(href: &str, window: &mut Window, cx: &mut App) {
     match cx.try_global::<Links>().map(|links| links.0.clone()) {
         Some(open) => open(href, window, cx),
         None if system_opens(href) => cx.open_url(href),
-        None => {}
+        // the app's developer sees why the press does nothing
+        None => eprintln!("The link {href:?} does not open: the app has no opener (set_link_opener)."),
     }
 }
 

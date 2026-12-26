@@ -1,12 +1,16 @@
 //! What the map stories share: a map that holds its own state, and grounds that need no network.
 
 use std::rc::Rc;
+use std::sync::LazyLock;
 
 use anyhow::Result;
 use gpui::{AnyView, App, Context, Entity, IntoElement, Render, Task, Window, prelude::*};
 use image::{Rgba, RgbaImage};
-use sokkel_gpui_maps::{Basemap, Credit, MapPreview, MapState, MapView, Outlines, TileId, TileSource, VectorSource};
-use sokkel_gpui_testkit::town_tile;
+use sokkel_gpui_maps::{
+    Basemap, Credit, MapPreview, MapState, MapView, Outlines, RoadClass, Street, StreetPlan, TileId, TileSource,
+    VectorSource,
+};
+use sokkel_gpui_testkit::{town_streets, town_tile};
 
 pub const HARBOR: (f64, f64) = (60.4, 5.27);
 pub const JUNIPER: (f64, f64) = (59.0, 5.62);
@@ -67,6 +71,27 @@ impl VectorSource for TownTiles {
     fn credits(&self) -> Vec<Credit> {
         vec![Credit::new("Tidevann Charts").href("https://tidevann.example/charts")]
     }
+}
+
+/// The same town as streets an app holds itself.
+pub fn town_plan() -> &'static StreetPlan {
+    static PLAN: LazyLock<StreetPlan> = LazyLock::new(|| {
+        let streets = town_streets(HARBOR).into_iter().map(|(class, name, tunnel, line)| {
+            let class = match class {
+                "motorway" => RoadClass::Motorway,
+                "primary" | "secondary" => RoadClass::Main,
+                "path" => RoadClass::Path,
+                _ => RoadClass::Street,
+            };
+            let street = Street::new(class, line).name(name);
+            if tunnel { street.tunnel() } else { street }
+        });
+        StreetPlan::new(
+            streets,
+            Credit::new("Tidevann Charts").href("https://tidevann.example/charts"),
+        )
+    });
+    &PLAN
 }
 
 /// An invented land, drawn a tile at a time, for pictures of tiles without a network.

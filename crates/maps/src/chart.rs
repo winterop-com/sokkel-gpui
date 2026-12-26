@@ -3,23 +3,30 @@
 //! length in them is held to a limit.
 
 use std::io::Read as _;
+use std::sync::Arc;
 
 use anyhow::{Context as _, Result, bail, ensure};
+use gpui::SharedString;
 
-/// The most a tile may unpack to, and the most points, features and names read from it.
+/// The most a tile may unpack to, and the most points, features and names of places and
+/// of streets read from it.
 const UNPACKED: u64 = 48 * 1024 * 1024;
 const POINTS: usize = 3_000_000;
 const FEATURES: usize = 400_000;
 const NAMES: usize = 4_000;
+const STREETS: usize = 20_000;
 /// The most tags a feature is read for, and letters a name.
 const TAGS: usize = 1_024;
 const LETTERS: usize = 80;
 
 /// How grand a road is, the plainest first, as they are drawn over each other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) enum Road {
+pub enum RoadClass {
+    /// For those on foot.
     Path,
+    /// A minor street, a service road or a track.
     Street,
+    /// A road that carries traffic through a town or between towns.
     Main,
     Motorway,
 }
@@ -31,8 +38,8 @@ pub(crate) enum Kind {
     Wood,
     Water,
     Stream,
-    Tunnel(Road),
-    Road(Road),
+    Tunnel(RoadClass),
+    Road(RoadClass),
     Region,
     Country,
 }
@@ -60,9 +67,87 @@ pub(crate) struct PlaceName {
     pub size: PlaceSize,
     /// 1 for the most known of its size.
     pub rank: u32,
-    pub text: String,
+    pub text: SharedString,
     /// In the tile, 0 to 1 from its top left.
     pub at: [f32; 2],
+}
+
+/// A stretch of a street with its name, inside the tile.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct StreetName {
+    pub class: RoadClass,
+    pub text: SharedString,
+    /// In the tile, 0 to 1 from its top left.
+    pub line: Vec<[f32; 2]>,
+    /// How far along the line each of its points is.
+    pub along: Vec<f32>,
+}
+
+impl StreetName {
+    /// The stretches of a line that lie in the tile: its neighbor names the rest.
+    pub fn stretches(class: RoadClass, text: &SharedString, line: &[[f32; 2]]) -> Vec<Self> {
+        let mut stretches: Vec<Self> = Vec::new();
+        for pair in line.windows(2) {
+            let Some([from, upto]) = inside(pair[0], pair[1]) else {
+                continue;
+            };
+            let long = (upto[0] - from[0]).hypot(upto[1] - from[1]);
+            if long <= 0.0 {
+                continue;
+            }
+            match stretches.last_mut().filter(|one| one.line.last() == Some(&from)) {
+                Some(one) => {
+                    one.line.push(upto);
+                    one.along.push(one.long() + long);
+                }
+                None => stretches.push(Self {
+                    class,
+                    text: text.clone(),
+                    line: vec![from, upto],
+                    along: vec![0.0, long],
+                }),
+            }
+        }
+        stretches
+    }
+
+    pub fn long(&self) -> f32 {
+        self.along.last().copied().unwrap_or_default()
+    }
+
+    /// The point so far along it.
+    pub fn at(&self, far: f32) -> [f32; 2] {
+        let next = self
+            .along
+            .partition_point(|along| *along < far)
+            .clamp(1, self.line.len() - 1);
+        let (from, upto) = (self.along[next - 1], self.along[next]);
+        let share = ((far - from) / (upto - from)).clamp(0.0, 1.0);
+        let ([ax, ay], [bx, by]) = (self.line[next - 1], self.line[next]);
+        [ax + (bx - ax) * share, ay + (by - ay) * share]
+    }
+}
+
+/// The part of a step that lies in the tile.
+fn inside(from: [f32; 2], upto: [f32; 2]) -> Option<[[f32; 2]; 2]> {
+    let (mut enters, mut leaves) = (0.0f32, 1.0f32);
+    for side in 0..2 {
+        let step = upto[side] - from[side];
+        if step == 0.0 {
+            if !(0.0..=1.0).contains(&from[side]) {
+                return None;
+            }
+            continue;
+        }
+        let (a, b) = (-from[side] / step, (1.0 - from[side]) / step);
+        enters = enters.max(a.min(b));
+        leaves = leaves.min(a.max(b));
+    }
+    let at = |share: f32| [0, 1].map(|side| from[side] + (upto[side] - from[side]) * share);
+    // an end that is inside stays the very point it was, so the next step joins it
+    let start = if enters == 0.0 { from } else { at(enters) };
+    let end = if leaves == 1.0 { upto } else { at(leaves) };
+    (enters < leaves).then_some([start, end])
 }
 
 /// The rings of an area, or the lines of a road, in the tile from 0 to 1 and a little past it.
@@ -74,11 +159,22 @@ pub(crate) struct Feature {
     pub lines: Vec<Vec<[f32; 2]>>,
 }
 
+impl Feature {
+    pub fn new(kind: Kind, lines: Vec<Vec<[f32; 2]>>) -> Self {
+        let extent = lines.iter().flatten().fold(
+            [f32::MAX, f32::MAX, f32::MIN, f32::MIN],
+            |[left, top, right, bottom], [x, y]| [left.min(*x), top.min(*y), right.max(*x), bottom.max(*y)],
+        );
+        Self { kind, extent, lines }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Chart {
     /// Sorted by kind.
     pub features: Vec<Feature>,
     pub names: Vec<PlaceName>,
+    pub streets: Vec<Arc<StreetName>>,
 }
 
 impl Chart {
@@ -104,7 +200,8 @@ impl Chart {
     pub fn weight(&self) -> usize {
         let lines = self.features.iter().flat_map(|one| &one.lines);
         let points: usize = lines.map(|line| line.len() * 8 + 24).sum();
-        points + self.features.len() * size_of::<Feature>() + self.names.len() * 64
+        let named: usize = self.streets.iter().map(|one| one.line.len() * 12 + 128).sum();
+        points + named + self.features.len() * size_of::<Feature>() + self.names.len() * 64
     }
 
     fn layer(&mut self, bytes: &[u8], room: &mut Room) -> Result<()> {
@@ -131,6 +228,7 @@ impl Chart {
             "water",
             "waterway",
             "transportation",
+            "transportation_name",
             "boundary",
             "place",
         ]
@@ -171,6 +269,19 @@ impl Chart {
             }
             return Ok(());
         }
+        if layer == "transportation_name" {
+            let (Some(class), Some(name)) = (tags.road(), tags.said_name()) else {
+                return Ok(());
+            };
+            if shape == 2 {
+                for line in lines(geometry, size, room)? {
+                    let left = STREETS.saturating_sub(self.streets.len());
+                    let stretches = StreetName::stretches(class, &name, &line).into_iter().take(left);
+                    self.streets.extend(stretches.map(Arc::new));
+                }
+            }
+            return Ok(());
+        }
         let Some(kind) = tags
             .kind(layer)
             .filter(|kind| shape == if kind.is_area() { 3 } else { 2 })
@@ -183,11 +294,7 @@ impl Chart {
         if lines.is_empty() {
             return Ok(());
         }
-        let extent = lines.iter().flatten().fold(
-            [f32::MAX, f32::MAX, f32::MIN, f32::MIN],
-            |[left, top, right, bottom], [x, y]| [left.min(*x), top.min(*y), right.max(*x), bottom.max(*y)],
-        );
-        self.features.push(Feature { kind, extent, lines });
+        self.features.push(Feature::new(kind, lines));
         Ok(())
     }
 }
@@ -320,13 +427,7 @@ impl<'a> Tags<'a> {
             "water" if !under => Kind::Water,
             "waterway" if !under => Kind::Stream,
             "transportation" => {
-                let road = match self.class {
-                    "motorway" => Road::Motorway,
-                    "trunk" | "primary" | "secondary" | "tertiary" => Road::Main,
-                    "minor" | "service" | "track" => Road::Street,
-                    "path" => Road::Path,
-                    _ => return None,
-                };
+                let road = self.road()?;
                 if under { Kind::Tunnel(road) } else { Kind::Road(road) }
             }
             "boundary" if self.maritime || self.disputed => return None,
@@ -334,6 +435,23 @@ impl<'a> Tags<'a> {
             "boundary" if (3..=6).contains(&self.level) => Kind::Region,
             _ => return None,
         })
+    }
+
+    fn road(&self) -> Option<RoadClass> {
+        Some(match self.class {
+            "motorway" => RoadClass::Motorway,
+            "trunk" | "primary" | "secondary" | "tertiary" => RoadClass::Main,
+            "minor" | "service" | "track" => RoadClass::Street,
+            "path" => RoadClass::Path,
+            _ => return None,
+        })
+    }
+
+    /// Its name, in Latin letters where it has one in others.
+    fn said_name(&self) -> Option<SharedString> {
+        let latin = if self.nonlatin { self.latin } else { "" };
+        let mut names = [latin, self.english, self.name].into_iter().map(str::trim);
+        names.find_map(written)
     }
 
     fn place(&self, geometry: &[u8], size: f32) -> Result<Option<PlaceName>> {
@@ -349,9 +467,7 @@ impl<'a> Tags<'a> {
             }
             _ => return Ok(None),
         };
-        let latin = if self.nonlatin { self.latin } else { "" };
-        let mut names = [latin, self.english, self.name].into_iter().map(str::trim);
-        let Some(text) = names.find(|name| !name.is_empty()) else {
+        let Some(text) = self.said_name() else {
             return Ok(None);
         };
         let mut from = geometry;
@@ -360,10 +476,21 @@ impl<'a> Tags<'a> {
         Ok(Some(PlaceName {
             size: place,
             rank: self.rank.unwrap_or(99).min(99) as u32,
-            text: text.chars().filter(|one| !one.is_control()).take(LETTERS).collect(),
+            text,
             at,
         }))
     }
+}
+
+/// A name as it may be written: one line, not too long, or none when nothing is left of it.
+pub(crate) fn written(name: &str) -> Option<SharedString> {
+    let text: String = name
+        .trim()
+        .chars()
+        .filter(|one| !one.is_control())
+        .take(LETTERS)
+        .collect();
+    (!text.is_empty()).then(|| text.into())
 }
 
 /// A tag's value as text and as a count, whichever it is.
@@ -463,6 +590,13 @@ mod tests {
                     VectorFeature::point((0.5, 0.5)).text("class", "town"),
                 ],
             ),
+            (
+                "transportation_name",
+                vec![
+                    road("minor").text("name", "Quay Street"),
+                    road("path").text("name", " "),
+                ],
+            ),
             ("poi", vec![VectorFeature::point((0.5, 0.5)).text("name", "Kiosk")]),
         ])
     }
@@ -475,8 +609,8 @@ mod tests {
             kinds,
             [
                 Kind::Water,
-                Kind::Tunnel(Road::Motorway),
-                Kind::Road(Road::Main),
+                Kind::Tunnel(RoadClass::Motorway),
+                Kind::Road(RoadClass::Main),
                 Kind::Country
             ]
         );
@@ -522,6 +656,31 @@ mod tests {
         let chart = Chart::read(&vector_tile([("place", names)])).unwrap();
         let read: Vec<_> = chart.names.iter().map(|name| name.text.as_str()).collect();
         assert_eq!(read, ["Навн", "Name", "Navn"]);
+    }
+
+    #[test]
+    fn a_street_is_named_where_it_lies_in_the_tile() {
+        let line = [(-0.5, 0.5), (0.5, 0.5), (0.5, 1.5), (0.75, 1.5), (0.75, 0.5)];
+        let street = |class| {
+            VectorFeature::line(line)
+                .text("class", class)
+                .text("name", "Quay Street")
+        };
+        let unnamed = VectorFeature::line(line).text("class", "minor");
+        let named = vec![street("minor"), street("ferry"), unnamed];
+        let chart = Chart::read(&vector_tile([("transportation_name", named)])).unwrap();
+        assert!(chart.features.is_empty());
+        let lines: Vec<_> = chart.streets.iter().map(|one| one.line.clone()).collect();
+        assert_eq!(
+            lines,
+            [vec![[0.0, 0.5], [0.5, 0.5], [0.5, 1.0]], vec![[0.75, 1.0], [0.75, 0.5]]]
+        );
+        let first = &chart.streets[0];
+        assert_eq!((first.class, first.text.as_str()), (RoadClass::Street, "Quay Street"));
+        assert_eq!(
+            (first.long(), first.at(0.25), first.at(0.75)),
+            (1.0, [0.25, 0.5], [0.5, 0.75])
+        );
     }
 
     #[test]

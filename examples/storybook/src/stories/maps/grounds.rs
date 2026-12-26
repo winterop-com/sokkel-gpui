@@ -6,7 +6,7 @@ use sokkel_gpui_maps::{
     Zone, ZoneLayer, ZoomPitch, arc, destination,
 };
 
-use super::scene::{DrawnTiles, HARBOR, TownTiles, coast, on_map};
+use super::scene::{DrawnTiles, HARBOR, TownTiles, coast, on_map, town_plan};
 use crate::Story;
 
 const ROOM: (f32, f32) = (760.0, 460.0);
@@ -123,6 +123,23 @@ pub fn stories() -> Vec<Story> {
                 MapState::looking(Camera::new(HARBOR, 13.3).bearing(30.0)),
                 |map, _, _| map.basemap(TownTiles::basemap()),
             )
+        }),
+        Story::new("Map", "street names", ROOM, |_, cx| {
+            on_map(cx, MapState::at(destination(HARBOR, 60.0, 600.0), 15.4), |map, _, _| {
+                map.basemap(TownTiles::basemap())
+            })
+        }),
+        Story::new("Map", "street names turned", ROOM, |_, cx| {
+            let camera = Camera::new(destination(HARBOR, 60.0, 600.0), 15.4).bearing(115.0);
+            on_map(cx, MapState::looking(camera), |map, _, _| {
+                map.basemap(TownTiles::basemap())
+            })
+        })
+        .light_only(),
+        Story::new("Map", "own streets", ROOM, |_, cx| {
+            on_map(cx, MapState::at(destination(HARBOR, 60.0, 600.0), 15.0), |map, _, _| {
+                map.basemap(Basemap::street_plan("own", "Own streets", town_plan()))
+            })
         }),
         Story::new("Map", "leaning", ROOM, |_, cx| {
             on_map(cx, MapState::at(HARBOR, 12.4), |map, _, _| {

@@ -14,8 +14,8 @@ use sokkel_gpui_maps::{
     Basemap, BasemapItem, BoundaryLayer, Camera, ColorScale, CoverageLayer, CoverageSweep, Credit, DrawnArea,
     GridLayer, LayerOpacity, LayerShown, LinkLayer, MapArea, MapControls, MapCorner, MapEvent, MapFeature, MapFollow,
     MapGrid, MapLayerItem, MapLayerList, MapLegend, MapLink, MapPopup, MapState, MapView, Period, PeriodSlider,
-    PointLayer, PointMoved, Position, RangeRings, SensorCone, TileError, TileId, TileSource, Track, TrackCluster,
-    TrackLayer, VectorSource, Zone, ZoneLayer, ZoomPitch,
+    PointLayer, PointMoved, Position, RangeRings, RoadClass, SensorCone, Street, StreetPlan, TileError, TileId,
+    TileSource, Track, TrackCluster, TrackLayer, VectorSource, Zone, ZoneLayer, ZoomPitch, destination,
 };
 use sokkel_gpui_testkit::{Held, Stage, Test, run, stage, town_tile};
 
@@ -50,6 +50,7 @@ const TESTS: &[Test] = &[
     ("tiles_lie_under_a_turned_map", tiles_lie_under_a_turned_map),
     ("streets_ask_for_a_tile_once", streets_ask_for_a_tile_once),
     ("streets_say_which_tiles_failed", streets_say_which_tiles_failed),
+    ("own_streets_are_named_and_credited", own_streets_are_named_and_credited),
     (
         "streets_wear_the_scheme_of_the_page",
         streets_wear_the_scheme_of_the_page,
@@ -924,6 +925,26 @@ fn streets_ask_for_a_tile_once() {
     settled(&mut stage);
     settled(&mut stage);
     assert_eq!(service.asked.borrow().len(), asked.len());
+}
+
+fn own_streets_are_named_and_credited() {
+    let drawn = |name: &'static str, class: RoadClass| {
+        let line = [-2_000.0, 2_000.0].map(|away: f64| destination(HARBOR, 80.0, away));
+        // those with a page are links, which are told apart by their names
+        let credit = |label: &'static str| Credit::new(label).href("https://tidevann.example/charts");
+        let street = Street::new(class, line).name(name);
+        let plan = StreetPlan::new([street], credit("Tidevann Charts")).credit(credit("Larkspur Survey"));
+        let (mut stage, _, _) = map(MapState::at(HARBOR, 14.0), move |map, _| {
+            map.basemap(Basemap::street_plan("own", "Own streets", &plan))
+        });
+        settled(&mut stage);
+        assert!(stage.has("Tidevann Charts") && stage.has("Larkspur Survey"));
+        stage.image()
+    };
+    let plain = drawn("", RoadClass::Main);
+    assert!(drawn("Quay Street", RoadClass::Main) != plain, "its name is written");
+    // a minor street is drawn at this zoom and not yet named
+    assert!(drawn("Quay Street", RoadClass::Street) == drawn("", RoadClass::Street));
 }
 
 fn streets_say_which_tiles_failed() {

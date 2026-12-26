@@ -3,7 +3,8 @@
 //! tile; the names of places are left out of the pictures and written upright over the map.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::cmp::Reverse;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -15,8 +16,13 @@ use image::RgbaImage;
 use sokkel_gpui::{Tokens, one_line};
 use tiny_skia::{Color, FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, Stroke, StrokeDash, Transform};
 
-use crate::chart::{Chart, Feature, Kind, PlaceName, PlaceSize, Road};
+use crate::chart::{Chart, Feature, Kind, PlaceName, PlaceSize, RoadClass, StreetName};
 use crate::layer::MapFrame;
+use crate::paint::lengths;
+use crate::street_names::{
+    Lettered, Lettering, Spot, laid as laid_along, letters_at, named_from, painted as painted_along, room,
+};
+use crate::street_plan::StreetPlan;
 use crate::tiles::wanted;
 use crate::{Credit, Projection, TileError, TileId, TileSource};
 
@@ -45,6 +51,61 @@ pub trait VectorSource: 'static {
     }
 }
 
+/// What a street map is drawn from.
+#[derive(Clone)]
+pub(crate) enum Source {
+    Tiles(Rc<dyn VectorSource>),
+    Plan(StreetPlan),
+}
+
+impl Source {
+    pub fn credits(&self) -> Vec<Credit> {
+        match self {
+            Self::Tiles(source) => source.credits(),
+            Self::Plan(plan) => plan.credits().to_vec(),
+        }
+    }
+
+    pub fn max_zoom(&self) -> u8 {
+        match self {
+            Self::Tiles(source) => source.max_zoom(),
+            Self::Plan(_) => 14,
+        }
+    }
+
+    fn at_once(&self) -> usize {
+        match self {
+            Self::Tiles(source) => source.at_once(),
+            // each goes through the whole plan, and there are only so many cores
+            Self::Plan(_) => 8,
+        }
+    }
+
+    fn key(&self) -> SharedString {
+        match self {
+            Self::Tiles(source) => source.key(),
+            Self::Plan(plan) => plan.key(),
+        }
+    }
+
+    fn chart(&self, id: TileId, cx: &mut App) -> Task<Result<Chart>> {
+        let work = cx.background_executor().clone();
+        match self {
+            Self::Tiles(source) => {
+                let bytes = source.vector_tile(id, cx);
+                cx.spawn(async move |_| {
+                    let bytes = bytes.await?;
+                    work.spawn(async move { Chart::read(&bytes) }).await
+                })
+            }
+            Self::Plan(plan) => {
+                let plan = plan.clone();
+                work.spawn(async move { Ok(plan.chart(id)) })
+            }
+        }
+    }
+}
+
 /// The deepest pictures drawn: those of the closest zoom there is.
 pub(crate) const DEEPEST: u8 = 23;
 /// How wide a picture is on the map, in points.
@@ -53,6 +114,11 @@ const SIDE: f32 = 256.0;
 /// longer: more than there are pictures held.
 const HELD: usize = 48 * 1024 * 1024;
 const NAMED: usize = 512;
+/// About how far along a street its name is said again, how near two of the same may be, and the
+/// most names of streets on a map.
+const AGAIN: f32 = 320.0;
+const APART: f64 = 200.0;
+const WRITTEN: usize = 400;
 
 /// The colors of a street map on a theme, and how many pixels a point has.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -121,18 +187,18 @@ impl Look {
                 let under = matches!(kind, Kind::Tunnel(_));
                 let inside = if under { self.tunnel } else { self.road };
                 match road {
-                    Road::Path => vec![line(self.path, grown(zoom, 1.2, (13.0, 1.0), (20.0, 10.0)))],
-                    Road::Street => {
+                    RoadClass::Path => vec![line(self.path, grown(zoom, 1.2, (13.0, 1.0), (20.0, 10.0)))],
+                    RoadClass::Street => {
                         let color = if under { self.tunnel } else { self.street };
                         vec![line(color, grown(zoom, 1.55, (13.0, 1.8), (20.0, 20.0)))]
                     }
-                    Road::Main if zoom < 11.0 => vec![line(self.street, 2.0)],
-                    Road::Main => vec![
+                    RoadClass::Main if zoom < 11.0 => vec![line(self.street, 2.0)],
+                    RoadClass::Main => vec![
                         line(self.casing, grown(zoom, 1.3, (10.0, 3.0), (20.0, 23.0))),
                         line(inside, grown(zoom, 1.3, (10.0, 2.0), (20.0, 20.0))),
                     ],
-                    Road::Motorway if zoom < 6.0 => vec![line(self.street, 1.3)],
-                    Road::Motorway => vec![
+                    RoadClass::Motorway if zoom < 6.0 => vec![line(self.street, 1.3)],
+                    RoadClass::Motorway => vec![
                         line(self.casing, grown(zoom, 1.4, (6.0, 3.0), (20.0, 40.0))),
                         line(inside, grown(zoom, 1.4, (6.0, 1.3), (20.0, 30.0))),
                     ],
@@ -230,7 +296,7 @@ pub(crate) fn drawn(chart: &Chart, of: TileId, id: TileId, look: &Look) -> RgbaI
             roads.push((path, coats));
             continue;
         }
-        if of > Kind::Road(Road::Motorway) {
+        if of > Kind::Road(RoadClass::Motorway) {
             finished(&mut roads, look, &mut sheet);
         }
         for coat in coats {
@@ -331,11 +397,30 @@ enum Held {
     Read(Arc<Chart>, usize),
 }
 
+/// What a tile names, kept longer than the tile.
+struct Names {
+    places: Vec<PlaceName>,
+    streets: Vec<Arc<StreetName>>,
+}
+
+/// A place on a street in view where its name may stand.
+struct Along {
+    street: Arc<StreetName>,
+    /// How far along it, in its tile.
+    far: f32,
+    tile: TileId,
+    turn: f64,
+    /// On the world's square, and on the screen.
+    world: (f64, f64),
+    at: Point<Pixels>,
+}
+
 #[derive(Default)]
 struct Shelf {
     key: SharedString,
     charts: HashMap<TileId, (Held, u64)>,
-    names: HashMap<TileId, (Rc<[PlaceName]>, u64)>,
+    names: HashMap<TileId, (Names, u64)>,
+    lettered: Lettered,
     /// Counts what is asked of it, so the least used can go.
     asked: u64,
 }
@@ -352,7 +437,11 @@ impl Shelf {
             .names
             .iter()
             .filter(|name| name.at.iter().all(|at| (0.0..1.0).contains(at)));
-        self.names.insert(id, (names.cloned().collect(), asked));
+        let names = Names {
+            places: names.cloned().collect(),
+            streets: chart.streets.clone(),
+        };
+        self.names.insert(id, (names, asked));
         self.charts
             .insert(id, (Held::Read(chart.clone(), chart.weight()), asked));
         let weight = |held: &Held| match held {
@@ -387,7 +476,7 @@ pub(crate) struct Streets(Rc<RefCell<Shelf>>);
 
 impl Streets {
     /// The pictures of a source in a look, as the map asks for any others.
-    pub fn pictures(&self, basemap: &SharedString, source: &Rc<dyn VectorSource>, look: Look) -> Rc<dyn TileSource> {
+    pub fn pictures(&self, basemap: &SharedString, source: &Source, look: Look) -> Rc<dyn TileSource> {
         let key = SharedString::from(format!("{basemap} {}", source.key()));
         let mut shelf = self.0.borrow_mut();
         if shelf.key != key {
@@ -404,7 +493,7 @@ impl Streets {
     }
 
     /// A tile once it is read; those who ask for one on its way wait for the same.
-    fn chart(&self, id: TileId, source: &Rc<dyn VectorSource>, cx: &mut App) -> Shared<Coming> {
+    fn chart(&self, id: TileId, source: &Source, cx: &mut App) -> Shared<Coming> {
         let mut shelf = self.0.borrow_mut();
         match shelf.charts.get(&id) {
             Some((Held::Read(chart, _), _)) => return std::future::ready(Ok(chart.clone())).boxed_local().shared(),
@@ -420,13 +509,8 @@ impl Streets {
             Held::Coming(coming) => coming.upgrade().is_some(),
             Held::Read(..) => true,
         });
-        let bytes = source.vector_tile(id, cx);
-        let work = cx.background_executor().clone();
-        let coming = async move {
-            let bytes = bytes.await?;
-            let read = work.spawn(async move { Chart::read(&bytes) }).await;
-            Ok(Arc::new(read?))
-        };
+        let read = source.chart(id, cx);
+        let coming = async move { Ok(Arc::new(read.await?)) };
         let coming = coming.boxed_local().shared();
         if let Some(weak) = coming.downgrade() {
             shelf.charts.insert(id, (Held::Coming(weak), 0));
@@ -434,13 +518,14 @@ impl Streets {
         coming
     }
 
-    /// The names of the places in view, the largest first, and where each lies.
-    fn names(&self, map: &Projection, deepest: u8) -> Vec<(PlaceName, Point<Pixels>)> {
+    /// The names of the places in view, the largest first, and where each lies; and where on the
+    /// streets in view a name may stand, the grandest first.
+    fn names(&self, map: &Projection, deepest: u8) -> (Vec<(PlaceName, Point<Pixels>)>, Vec<Along>) {
         let mut shelf = self.0.borrow_mut();
         shelf.asked += 1;
         let asked = shelf.asked;
-        let mut named = Vec::new();
-        let mut seen = std::collections::HashSet::new();
+        let (mut named, mut along) = (Vec::new(), Vec::new());
+        let (mut seen, mut streets) = (HashSet::new(), HashSet::new());
         for (id, turn) in wanted(map, DEEPEST) {
             let id = from_tile(id, deepest);
             if !seen.insert((id, turn as i64)) {
@@ -456,7 +541,11 @@ impl Streets {
                 *used = asked;
                 let across = f64::from(1u32 << here.z);
                 let (corner, wide) = within(id, here);
-                for name in names.iter() {
+                if streets.insert((here, turn as i64)) {
+                    let on = names.streets.iter();
+                    on.for_each(|street| stands(street, here, turn, map, &mut along));
+                }
+                for name in &names.places {
                     let inside = (0..2).all(|side| (corner[side]..corner[side] + wide).contains(&name.at[side]));
                     let x = (f64::from(here.x) + f64::from(name.at[0])) / across + turn;
                     let y = (f64::from(here.y) + f64::from(name.at[1])) / across;
@@ -469,10 +558,17 @@ impl Streets {
             }
         }
         named.sort_by(|(a, _), (b, _)| (a.size, a.rank, &a.text).cmp(&(b.size, b.rank, &b.text)));
-        named
+        // told apart by where they are on the earth, so the same ones stay as the map moves
+        along.sort_by(|a, b| {
+            let order = |one: &Along| (Reverse(one.street.class), one.street.text.clone());
+            let place = a.world.0.total_cmp(&b.world.0).then(a.world.1.total_cmp(&b.world.1));
+            order(a).cmp(&order(b)).then(place)
+        });
+        (named, along)
     }
 
-    /// Writes the names of places where no layer's label stands, `scale` times their size.
+    /// Writes the names of places where no layer's label stands, and those of streets where neither
+    /// does, `scale` times their size.
     pub fn named(
         &self,
         deepest: u8,
@@ -484,12 +580,17 @@ impl Streets {
         let t = frame.t.clone();
         let zoom = frame.map.camera.zoom as f32;
         let mut words = Vec::new();
-        for (name, at) in self.names(&frame.map, deepest) {
+        let (places, along) = self.names(&frame.map, deepest);
+        for (name, at) in places {
             let Some((size, weight, loud)) = writing(name.size, zoom) else {
                 continue;
             };
             let size = t.px(size * scale);
-            let text = one_line(&if loud { name.text.to_uppercase() } else { name.text }.into());
+            let text = one_line(&if loud {
+                name.text.to_uppercase().into()
+            } else {
+                name.text
+            });
             let line = |color: Hsla| -> ShapedLine {
                 let mut style = window.text_style();
                 style.font_family = t.sans(weight);
@@ -506,7 +607,10 @@ impl Streets {
             }
         }
         let wide = t.px(1.2 * scale);
+        let streets = self.along(along, scale, frame, window);
+        let (ink, ground) = (t.color("muted-foreground"), look.ground());
         move |window, cx| {
+            painted_along(&streets, ink, ground, window, cx);
             for (at, tall, ink, halo) in words {
                 for step in 0..8 {
                     let (sin, cos) = (step as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
@@ -515,6 +619,114 @@ impl Streets {
                 }
                 ink.paint(at, tall, TextAlign::Left, None, window, cx).ok();
             }
+        }
+    }
+}
+
+impl Streets {
+    /// The names of streets laid along them where there is room.
+    fn along(
+        &self,
+        stands: Vec<Along>,
+        scale: f32,
+        frame: &mut MapFrame,
+        window: &mut Window,
+    ) -> Vec<(Rc<Lettering>, Vec<Spot>)> {
+        let t = frame.t.clone();
+        let points = |points: f32| t.px(points * scale).as_f32();
+        let (high, halo) = (points(letters_at(frame.map.camera.zoom as f32)), points(1.2));
+        let mut said: HashMap<SharedString, Vec<Point<Pixels>>> = HashMap::new();
+        let mut written = Vec::new();
+        let mut shelf = self.0.borrow_mut();
+        for one in stands {
+            if written.len() >= WRITTEN {
+                break;
+            }
+            let long = one.street.long();
+            let side = across(&frame.map, one.tile);
+            // no letter is so narrow that a name on so short a street would fit
+            if one.street.text.chars().count() as f32 * high * 0.2 > long * side {
+                continue;
+            }
+            let others = said.get(&one.street.text);
+            if others.is_some_and(|others| others.iter().any(|at| (*at - one.at).magnitude() < APART)) {
+                continue;
+            }
+            let name = shelf.lettered.get(&one.street.text, &t, high, halo, window);
+            // twice what it needs on a flat map, as the far side of one that leans is smaller
+            let around = name.wide / side;
+            let (from, upto) = ((one.far - around).max(0.0), (one.far + around).min(long));
+            let along = &one.street.along;
+            let between = along.partition_point(|at| *at <= from)..along.partition_point(|at| *at < upto);
+            let before = [one.street.at(from)].into_iter();
+            let (near, far) = (one.street.at(one.far), one.street.at(upto));
+            let split = between.start + along[between.clone()].partition_point(|at| *at < one.far);
+            let first = before
+                .chain(one.street.line[between.start..split].iter().copied())
+                .chain([near]);
+            let last = one.street.line[split..between.end].iter().copied().chain([far]);
+            let place = |at: [f32; 2]| {
+                let world = world(at, one.tile, one.turn);
+                frame.map.sees_world(world).then(|| frame.map.world(world))
+            };
+            let Some(mut line) = first.map(place).collect::<Option<Vec<_>>>() else {
+                continue;
+            };
+            let middle = lengths(&line).last().copied().unwrap_or_default();
+            let Some(last) = last.map(place).collect::<Option<Vec<_>>>() else {
+                continue;
+            };
+            line.extend(last);
+            let Some(spots) = laid_along(&line, middle, &name) else {
+                continue;
+            };
+            let room = room(&name, &spots);
+            if room.iter().any(|one| frame.labels.touches(one)) {
+                continue;
+            }
+            room.into_iter().for_each(|one| frame.labels.add(one));
+            said.entry(one.street.text.clone()).or_default().push(one.at);
+            written.push((name, spots));
+        }
+        written
+    }
+}
+
+/// Where a point of a tile is on the world's square.
+fn world(at: [f32; 2], tile: TileId, turn: f64) -> (f64, f64) {
+    let across = f64::from(1u32 << tile.z);
+    let x = (f64::from(tile.x) + f64::from(at[0])) / across + turn;
+    (x, (f64::from(tile.y) + f64::from(at[1])) / across)
+}
+
+/// How wide a tile is on a map, in points.
+fn across(map: &Projection, tile: TileId) -> f32 {
+    (512.0 * (map.camera.zoom - f64::from(tile.z)).exp2()) as f32
+}
+
+/// The places on a street in view where its name may stand. They are told from the street and the
+/// whole zoom alone, so a name stays where it is as the map moves.
+fn stands(street: &Arc<StreetName>, tile: TileId, turn: f64, map: &Projection, out: &mut Vec<Along>) {
+    if (map.camera.zoom as f32) < named_from(street.class) {
+        return;
+    }
+    let side = across(map, tile) / (map.camera.zoom.fract()).exp2() as f32;
+    let times = ((street.long() * side / AGAIN) as usize).clamp(1, 4_096);
+    // one whose middle is just past the edge still shows in part
+    let seen = map.bounds.dilate(px(100.0));
+    for nth in 0..times {
+        let far = (nth as f32 + 0.5) * street.long() / times as f32;
+        let world = world(street.at(far), tile, turn);
+        let at = map.world(world);
+        if seen.contains(&at) && map.sees_world(world) {
+            out.push(Along {
+                street: street.clone(),
+                far,
+                tile,
+                turn,
+                world,
+                at,
+            });
         }
     }
 }
@@ -536,7 +748,7 @@ fn writing(place: PlaceSize, zoom: f32) -> Option<(f32, f32, bool)> {
 
 /// A vector source's tiles as pictures.
 struct Pictures {
-    source: Rc<dyn VectorSource>,
+    source: Source,
     look: Look,
     streets: Streets,
 }
@@ -611,6 +823,28 @@ mod tests {
             within(id(18, 33, 17), id(14, 2, 1)),
             ([1.0 / 16.0, 1.0 / 16.0], 1.0 / 16.0)
         );
+    }
+
+    #[test]
+    fn a_name_stays_where_it_is_on_its_street_as_the_map_moves() {
+        let line = [[0.0, 0.5], [0.6, 0.45], [1.0, 0.5]];
+        let street = StreetName::stretches(RoadClass::Street, &"Quay Street".into(), &line);
+        let street = Arc::new(street[0].clone());
+        let tile = id(14, 8431, 4747);
+        let seen = |zoom: f64, by: f64, bearing: f64| -> Vec<(f64, f64)> {
+            let center = crate::camera::unmercator(world([0.5 + by as f32, 0.5], tile, 0.0));
+            let bounds = Bounds::new(point(px(0.0), px(0.0)), gpui::size(px(800.0), px(600.0)));
+            let map = Projection::new(crate::Camera::new(center, zoom).bearing(bearing), bounds);
+            let mut out = Vec::new();
+            stands(&street, tile, 0.0, &map, &mut out);
+            out.iter().map(|one| one.world).collect()
+        };
+        // a tile is 1024 points at 15 and 2048 at 16
+        assert_eq!((seen(14.9, 0.0, 0.0).len(), seen(15.0, 0.0, 0.0).len()), (0, 3));
+        assert_eq!(seen(15.0, 0.0, 0.0), seen(15.0, 0.02, 40.0));
+        assert_eq!(seen(15.0, 0.0, 0.0), seen(15.3, 0.0, 0.0));
+        let (here, further) = (seen(16.0, 0.0, 0.0), seen(16.0, 0.1, 0.0));
+        assert!(here.iter().filter(|at| further.contains(at)).count() >= 2);
     }
 
     #[test]

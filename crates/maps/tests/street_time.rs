@@ -2,16 +2,18 @@
 //! and 100 zones, by zoom, upright and turned: `cargo test -p sokkel-gpui-maps --release --test
 //! street_time`. It measures and checks nothing. `STREET_TILES` names a folder of real vector tiles
 //! to read in place of the invented town's, as `14-8681-4765.pbf`, round `STREET_AT=59.91,10.75`;
-//! `STREET_PICTURES` one to leave pictures in. Without a test harness, as gpui wants the main thread.
+//! `STREET_PLAN=1` draws a made-up city of some 51,000 pieces of street the app holds itself;
+//! `STREET_PICTURES` names a folder to leave pictures in. Without a test harness, as gpui wants the main thread.
 
 use std::path::PathBuf;
+use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 use gpui::{App, Context, Entity, IntoElement, Render, Task, Window, prelude::*};
 use sokkel_gpui::{Appearance, Scheme, TrackAffiliation, TrackKind};
 use sokkel_gpui_maps::{
-    Basemap, Camera, Credit, MapState, MapView, Position, TileId, Track, TrackLayer, VectorSource, Zone, ZoneLayer,
-    arc, destination,
+    Basemap, Camera, Credit, MapState, MapView, Position, RoadClass, Street, StreetPlan, TileId, Track, TrackLayer,
+    VectorSource, Zone, ZoneLayer, arc, destination,
 };
 use sokkel_gpui_testkit::{Stage, town_tile};
 
@@ -87,7 +89,43 @@ thread_local! {
     static ZOOM: std::cell::Cell<f64> = const { std::cell::Cell::new(14.0) };
 }
 
+/// A made-up city of some 51,000 pieces of street, each named, 80 meters from corner to corner.
+fn city() -> &'static StreetPlan {
+    static CITY: LazyLock<StreetPlan> = LazyLock::new(|| {
+        let corner = |east: i32, north: i32| {
+            let bent = (f64::from(north) / 9.0).sin() * 40.0;
+            let up = destination(center(), 0.0, f64::from(north) * 80.0);
+            destination(up, 90.0, f64::from(east) * 80.0 + bent)
+        };
+        let class = |nth: i32| {
+            if nth % 8 == 0 {
+                RoadClass::Main
+            } else {
+                RoadClass::Street
+            }
+        };
+        let mut pieces = Vec::new();
+        for (a, b) in (-80..80).flat_map(|a| (-80..80).map(move |b| (a, b))) {
+            let along = Street::new(class(b), [corner(a, b), corner(a + 1, b)]);
+            pieces.push(along.name(format!("Harbor Street {}", b + 81)));
+            let across = Street::new(class(a), [corner(a, b), corner(a, b + 1)]);
+            pieces.push(across.name(format!("Juniper Lane {}", a + 81)));
+        }
+        let (many, began) = (pieces.len(), Instant::now());
+        let plan = StreetPlan::new(pieces, Credit::new("Tidevann Charts"));
+        println!(
+            "a plan of {many} pieces made in {:.1} ms",
+            began.elapsed().as_secs_f64() * 1000.0
+        );
+        plan
+    });
+    &CITY
+}
+
 fn streets() -> Basemap {
+    if std::env::var_os("STREET_PLAN").is_some() {
+        return Basemap::street_plan("city", "City", city());
+    }
     Basemap::streets(
         "streets",
         "Streets",

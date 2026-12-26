@@ -14,7 +14,8 @@ use crate::geodesy::joined_bounds;
 use crate::globe::{paint_air, paint_space};
 use crate::packed;
 use crate::paint::{Brush, Sketch, Stroke, disc, lines, shape};
-use crate::streets::{DEEPEST, Look, Streets};
+use crate::street_plan::StreetPlan;
+use crate::streets::{DEEPEST, Look, Source, Streets};
 use crate::tiles::{Tiles, render_image};
 use crate::{Camera, Credit, MapBounds, Position, Projection, TileSource, VectorSource};
 
@@ -266,7 +267,7 @@ enum Ground {
     Blank,
     Tiles(Rc<dyn TileSource>),
     Land(Rc<Outlines>),
-    Streets(Rc<dyn VectorSource>),
+    Streets(Source),
 }
 
 /// One ground a map can be drawn on.
@@ -318,12 +319,20 @@ impl Basemap {
     }
 
     /// A street map drawn from vector tiles in the OpenMapTiles schema: water, green areas, roads,
-    /// borders and the names of places in the theme's own colors, light or dark as the page is, or
-    /// always dark with [`Basemap::dark`]. The names stay upright however the map is turned.
+    /// borders and names in the theme's own colors, light or dark as the page is, or always dark with
+    /// [`Basemap::dark`]. The names of places stay upright however the map is turned, and those of
+    /// streets lie along them.
     pub fn streets(id: impl Into<SharedString>, name: impl Into<SharedString>, source: impl VectorSource) -> Self {
         let credits = source.credits();
-        let mut map = Self::new(id, name, Ground::Streets(Rc::new(source)));
+        let mut map = Self::new(id, name, Ground::Streets(Source::Tiles(Rc::new(source))));
         map.credits = credits;
+        map
+    }
+
+    /// The app's own streets, with no tiles and no server, in the look of [`Basemap::streets`].
+    pub fn street_plan(id: impl Into<SharedString>, name: impl Into<SharedString>, plan: &StreetPlan) -> Self {
+        let mut map = Self::new(id, name, Ground::Streets(Source::Plan(plan.clone())));
+        map.credits = plan.credits().to_vec();
         map
     }
 

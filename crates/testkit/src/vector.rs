@@ -142,24 +142,131 @@ fn geometry(one: &VectorFeature) -> Vec<u8> {
     out
 }
 
+/// A road of the invented town, in the units of its plan: east and south of its middle.
+struct TownRoad {
+    class: &'static str,
+    name: &'static str,
+    tunnel: bool,
+    from: (f64, f64),
+    upto: (f64, f64),
+}
+
+/// The names its streets are given in turn, those along and those across.
+const ALONG: [&str; 7] = [
+    "Capstan Street",
+    "Chandler Street",
+    "Beacon Street",
+    "Tiller Street",
+    "Herring Street",
+    "Anchor Street",
+    "Compass Street",
+];
+const ACROSS: [&str; 7] = [
+    "Juniper Lane",
+    "Larkspur Lane",
+    "Sailmaker Lane",
+    "Mooring Lane",
+    "Tern Lane",
+    "Rigger Lane",
+    "Pilot Lane",
+];
+
+fn roads() -> Vec<TownRoad> {
+    let road = |class, name, from, upto| TownRoad {
+        class,
+        name,
+        tunnel: false,
+        from,
+        upto,
+    };
+    let mut roads = Vec::new();
+    for nth in -14i32..=14 {
+        let on = f64::from(nth) / 5.0;
+        let main = nth % 5 == 0;
+        let class = if main { "secondary" } else { "minor" };
+        let named = |of: [&'static str; 7], grand: [&'static str; 5]| match main {
+            true => grand[(nth / 5 + 2) as usize],
+            false => of[(nth + 14) as usize % 7],
+        };
+        let along = [
+            "North Dock Road",
+            "Mill Road",
+            "Harbor Road",
+            "Quay Road",
+            "Ropewalk Road",
+        ];
+        let across = [
+            "West Avenue",
+            "Customs Avenue",
+            "Market Avenue",
+            "Station Avenue",
+            "East Avenue",
+        ];
+        // the bay lies west of the streets
+        roads.push(road(class, named(ALONG, along), (-0.1, on), (2.9, on)));
+        let east = 1.4 + on / 2.0;
+        roads.push(road(class, named(ACROSS, across), (east, -2.8), (east, 2.8)));
+    }
+    roads.push(road("primary", "Lighthouse Road", (-4.0, -2.2), (0.2, -0.6)));
+    roads.push(road("path", "Heron Walk", (0.6, -1.3), (1.9, -0.4)));
+    let ring = "Tidevann Ring";
+    roads.push(road("motorway", ring, (3.1, -8.0), (3.1, -0.6)));
+    roads.push(TownRoad {
+        tunnel: true,
+        ..road("motorway", ring, (3.1, -0.6), (3.1, 0.7))
+    });
+    roads.push(road("motorway", ring, (3.1, 0.7), (3.1, 8.0)));
+    roads
+}
+
+/// A line of the plan, bent a little so nothing is quite straight.
+fn bent(from: (f64, f64), upto: (f64, f64)) -> impl Iterator<Item = (f64, f64)> {
+    (0..=24).map(move |nth| {
+        let share = f64::from(nth) / 24.0;
+        let (a, b) = (from.0 + (upto.0 - from.0) * share, from.1 + (upto.1 - from.1) * share);
+        (a + (b * 0.9).sin() * 0.12, b + (a * 0.7).sin() * 0.16)
+    })
+}
+
+/// How many of the plan's units the world is wide: five are two tiles at depth 14.
+const WORLD: f64 = 40_960.0;
+
+/// A piece of a street of the invented town, as an app holds its own: its class as OpenMapTiles has
+/// it, its name, whether it is in a tunnel, and its two ends, latitude first.
+pub type TownStreet = (&'static str, &'static str, bool, [(f64, f64); 2]);
+
+/// The streets of the invented town round `center`, in the pieces between their corners.
+pub fn town_streets(center: (f64, f64)) -> Vec<TownStreet> {
+    let middle = square(center);
+    let place = move |(east, south): (f64, f64)| {
+        let (x, y) = (middle.0 + east / WORLD, middle.1 + south / WORLD);
+        ((PI * (1.0 - 2.0 * y)).sinh().atan().to_degrees(), x * 360.0 - 180.0)
+    };
+    let mut streets = Vec::new();
+    for road in roads() {
+        let line: Vec<_> = bent(road.from, road.upto).map(place).collect();
+        let pieces = line.windows(2);
+        streets.extend(pieces.map(|pair| (road.class, road.name, road.tunnel, [pair[0], pair[1]])));
+    }
+    streets
+}
+
+/// Where a position is on the world's square, 0 to 1 from its top left.
+fn square((lat, lon): (f64, f64)) -> (f64, f64) {
+    ((lon + 180.0) / 360.0, (1.0 - lat.to_radians().tan().asinh() / PI) / 2.0)
+}
+
 /// The invented town of Harbor round `center`, latitude first, as the vector tile at a depth holds it:
 /// a bay, a river, parks, streets in a grid that bends, a ring road, a motorway with a tunnel, a
-/// border and the names of its parts.
+/// border and the names of its parts and its streets.
 pub fn town_tile(center: (f64, f64), z: u8, x: u32, y: u32) -> Vec<u8> {
-    let (lat, lon) = center;
-    let middle = ((lon + 180.0) / 360.0, (1.0 - lat.to_radians().tan().asinh() / PI) / 2.0);
+    let middle = square(center);
     let across = f64::from(1u32 << z);
-    // five units of the plan are two tiles at depth 14
     let at = |(east, south): (f64, f64)| {
-        let place = |middle: f64, by: f64, nth: u32| (middle + by / 40_960.0) * across - f64::from(nth);
+        let place = |middle: f64, by: f64, nth: u32| (middle + by / WORLD) * across - f64::from(nth);
         (place(middle.0, east, x), place(middle.1, south, y))
     };
-    // in the plan's own units, bent a little so nothing is quite straight
-    let bent = |(a, b): (f64, f64)| (a + (b * 0.9).sin() * 0.12, b + (a * 0.7).sin() * 0.16);
-    let road = |from: (f64, f64), upto: (f64, f64)| {
-        let part = |share: f64| (from.0 + (upto.0 - from.0) * share, from.1 + (upto.1 - from.1) * share);
-        VectorFeature::line((0..=24).map(|nth| at(bent(part(f64::from(nth) / 24.0)))))
-    };
+    let road = |from: (f64, f64), upto: (f64, f64)| VectorFeature::line(bent(from, upto).map(at));
     let blob = |(a, b): (f64, f64), wide: f64, tall: f64| {
         VectorFeature::area((0..40).map(|nth| {
             let turn = f64::from(nth) / 40.0 * 2.0 * PI;
@@ -184,20 +291,18 @@ pub fn town_tile(center: (f64, f64), z: u8, x: u32, y: u32) -> Vec<u8> {
             .text("class", "wood")
             .text("subclass", "forest"),
     ];
-    let mut roads = Vec::new();
-    for nth in -14..=14 {
-        let on = f64::from(nth) / 5.0;
-        let class = if nth % 5 == 0 { "secondary" } else { "minor" };
-        // the bay lies west of the streets
-        roads.push(road((-0.1, on), (2.9, on)).text("class", class));
-        roads.push(road((1.4 + on / 2.0, -2.8), (1.4 + on / 2.0, 2.8)).text("class", class));
-    }
-    roads.push(road((-4.0, -2.2), (0.2, -0.6)).text("class", "primary"));
-    roads.push(road((0.6, -1.3), (1.9, -0.4)).text("class", "path"));
-    roads.push(road((3.1, -8.0), (3.1, -0.6)).text("class", "motorway"));
-    let under = road((3.1, -0.6), (3.1, 0.7)).text("class", "motorway");
-    roads.push(under.text("brunnel", "tunnel"));
-    roads.push(road((3.1, 0.7), (3.1, 8.0)).text("class", "motorway"));
+    let roads = roads();
+    let road_of = |one: &TownRoad| {
+        let line = road(one.from, one.upto).text("class", one.class);
+        if one.tunnel {
+            line.text("brunnel", "tunnel")
+        } else {
+            line
+        }
+    };
+    let named = roads.iter().filter(|one| !one.name.is_empty());
+    let named = named.map(|one| road(one.from, one.upto).text("class", one.class).text("name", one.name));
+    let (roads, named) = (roads.iter().map(road_of).collect(), named.collect());
     let border = road((6.0, -9.0), (5.4, 9.0)).count("admin_level", 4);
     let name = |to: (f64, f64), class: &str, rank: u64, name: &str| {
         let place = VectorFeature::point(at(to)).text("class", class).text("name", name);
@@ -233,6 +338,7 @@ pub fn town_tile(center: (f64, f64), z: u8, x: u32, y: u32) -> Vec<u8> {
         ("waterway", near(vec![river.text("class", "river")])),
         ("landcover", near(green)),
         ("transportation", near(roads)),
+        ("transportation_name", near(named)),
         ("boundary", near(vec![border])),
         ("place", names),
     ])

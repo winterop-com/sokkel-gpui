@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub use held::{Held, Test, run, stage};
-pub use vector::{VectorFeature, town_tile, vector_tile};
+pub use vector::{TownStreet, VectorFeature, town_streets, town_tile, vector_tile};
 
 use gpui::{
     AnyView, AnyWindowHandle, App, AssetSource, Bounds, ExternalPaths, FileDropEvent, HeadlessAppContext, KeyDownEvent,

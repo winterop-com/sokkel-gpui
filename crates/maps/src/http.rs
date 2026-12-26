@@ -21,6 +21,8 @@ const PATIENCE: Duration = Duration::from_secs(20);
 const AT_ONCE: usize = 6;
 /// How long a service that is busy is left alone when it does not say.
 const PAUSE: Duration = Duration::from_secs(60);
+/// The most pixels along a side of a tile's picture, unless the app says another.
+const MOST_SIDE: u32 = 2048;
 /// How long where a service keeps its tiles is taken to hold.
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -38,6 +40,7 @@ pub struct HttpTiles {
     address: SharedString,
     credits: Vec<Credit>,
     max_zoom: Option<u8>,
+    max_side: u32,
     user_agent: SharedString,
 }
 
@@ -48,12 +51,20 @@ impl HttpTiles {
             address: address.into(),
             credits: vec![credit],
             max_zoom: None,
+            max_side: MOST_SIDE,
             user_agent: concat!("sokkel-gpui-maps/", env!("CARGO_PKG_VERSION")).into(),
         }
     }
 
     pub fn credit(mut self, credit: Credit) -> Self {
         self.credits.push(credit);
+        self
+    }
+
+    /// The most pixels along a side of a tile's picture; 2048 unless told. A larger picture is
+    /// refused before it is decoded: a small file can hold a picture that fills the memory.
+    pub fn max_side(mut self, pixels: u32) -> Self {
+        self.max_side = pixels;
         self
     }
 
@@ -79,8 +90,8 @@ impl HttpTiles {
 
 impl TileSource for HttpTiles {
     fn tile(&self, id: TileId, cx: &mut App) -> Task<Result<RgbaImage>> {
-        let asked = self.asked(id, cx);
-        cx.background_spawn(async move { picture(&asked.await?) })
+        let (asked, most) = (self.asked(id, cx), self.max_side);
+        cx.background_spawn(async move { picture(&asked.await?, most) })
     }
 
     fn credits(&self) -> Vec<Credit> {
@@ -122,7 +133,17 @@ impl VectorSource for HttpTiles {
     }
 }
 
-fn picture(bytes: &[u8]) -> Result<RgbaImage> {
+fn picture(bytes: &[u8], most: u32) -> Result<RgbaImage> {
+    // the size stands at the start of the file, so it is read before the pixels are
+    let reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format();
+    let (wide, high) = reader
+        .ok()
+        .and_then(|reader| reader.into_dimensions().ok())
+        .context("the tile is no picture")?;
+    anyhow::ensure!(
+        wide <= most && high <= most,
+        "the tile is {wide} by {high} pixels, and the most is {most}"
+    );
     let image = image::load_from_memory(bytes).context("the tile is no picture")?;
     Ok(image.into_rgba8())
 }
@@ -349,7 +370,8 @@ mod tests {
             // it names its depth, so it is a tile's own address
             let address = format!("http://{server}{path}?{{z}}");
             let id = TileId { z: 3, x: 5, y: 2 };
-            smol::block_on(fetched(Arc::new(Plain), &address, id, "test", late)).and_then(|bytes| picture(&bytes))
+            smol::block_on(fetched(Arc::new(Plain), &address, id, "test", late))
+                .and_then(|bytes| picture(&bytes, MOST_SIDE))
         };
         let why = |path| *ask(path, 4000).unwrap_err().downcast_ref::<TileError>().expect(path);
         assert_eq!(ask("/tile", 4000).expect("a tile").dimensions(), (4, 4));
@@ -382,5 +404,31 @@ mod tests {
         ] {
             assert_eq!(ask(path).unwrap_err().to_string(), said);
         }
+    }
+
+    /// A gray picture of one color, which packs small.
+    fn gray(side: u32) -> Vec<u8> {
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::GrayImage::new(side, side)
+            .write_to(&mut png, image::ImageFormat::Png)
+            .expect("a png");
+        png.into_inner()
+    }
+
+    #[test]
+    fn a_tile_larger_than_the_most_is_refused_before_it_is_decoded() {
+        let why = picture(&gray(2049), MOST_SIDE).unwrap_err();
+        assert_eq!(why.to_string(), "the tile is 2049 by 2049 pixels, and the most is 2048");
+        assert_eq!(
+            picture(&gray(2048), MOST_SIDE).expect("a tile").dimensions(),
+            (2048, 2048)
+        );
+        // the app sets another size
+        let small = HttpTiles::new("https://tiles.example/{z}/{x}/{y}.png", Credit::new("Tidevann")).max_side(256);
+        assert!(picture(&gray(257), small.max_side).is_err());
+        assert_eq!(
+            picture(&gray(256), small.max_side).expect("a tile").dimensions(),
+            (256, 256)
+        );
     }
 }

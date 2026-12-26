@@ -12,7 +12,7 @@ use gpui::{
 };
 use gpui_base::input;
 
-pub use crate::widgets::drags_window;
+pub use crate::widgets::{drags_window, window_strip};
 use crate::{innermost, within};
 
 actions!(
@@ -48,6 +48,26 @@ impl Global for Bare {}
 struct Asks(HashMap<WindowId, Rc<dyn Fn(&mut Window, &mut App) -> bool>>);
 
 impl Global for Asks {}
+
+/// Says that a window which closes leaves the lists of windows.
+struct Tidy;
+
+impl Global for Tidy {}
+
+/// A list of windows, made when it is first asked for. A window that closes leaves each list, so
+/// that an app which opens many windows keeps nothing of them.
+fn listed<T: Global + Default>(cx: &mut App) -> &mut T {
+    if !cx.has_global::<Tidy>() {
+        cx.set_global(Tidy);
+        cx.on_window_closed(|cx, closed| {
+            cx.default_global::<Asks>().0.remove(&closed);
+            cx.default_global::<Bare>().0.remove(&closed);
+            cx.default_global::<Panels>().0.remove(&closed);
+        })
+        .detach();
+    }
+    cx.default_global::<T>()
+}
 
 /// Gives the app its menus and keys, by the name a menu calls it, and has it quit with its last
 /// window. Call it once, after [`crate::init`].
@@ -127,7 +147,7 @@ fn in_front(cx: &mut App, act: fn(&mut Window, &mut App)) {
 /// and closes the window itself ([`Window::remove_window`]) once they choose to leave.
 pub fn before_closing(window: &Window, cx: &mut App, ask: impl Fn(&mut Window, &mut App) -> bool + 'static) {
     let id = window.window_handle().window_id();
-    cx.default_global::<Asks>().0.insert(id, Rc::new(ask));
+    listed::<Asks>(cx).0.insert(id, Rc::new(ask));
     window.on_window_should_close(cx, may_close);
 }
 
@@ -181,8 +201,13 @@ pub fn open_window<V: Into<AnyView>>(
         let view = build(window, cx);
         crate::root(view, window, cx)
     });
-    cx.spawn(async move |_| opening.await.map(|_| ()).expect("a window opens"))
-        .detach();
+    cx.spawn(async move |_| {
+        // a system that refuses a window does not stop the app
+        if let Err(why) = opening.await {
+            eprintln!("A window does not open: {why}");
+        }
+    })
+    .detach();
     cx.activate(true);
 }
 
@@ -266,9 +291,7 @@ impl Panel {
         let (title, opened) = (self.title.clone(), self.window.clone());
         let opening = cx.open_window(options, move |window, cx| {
             window.set_window_title(&title);
-            cx.default_global::<Panels>()
-                .0
-                .insert(window.window_handle().window_id());
+            listed::<Panels>(cx).0.insert(window.window_handle().window_id());
             stays_while_hidden(window);
             let view = build(window, cx);
             crate::root(view, window, cx)
@@ -363,7 +386,7 @@ fn stays_while_hidden(_: &Window) {}
 
 /// Says that `window` was opened without the system's title bar, for one the app opens itself.
 pub fn hide_title_bar(window: &Window, cx: &mut App) {
-    cx.default_global::<Bare>().0.insert(window.window_handle().window_id());
+    listed::<Bare>(cx).0.insert(window.window_handle().window_id());
 }
 
 #[derive(Clone, Copy)]
@@ -383,4 +406,36 @@ pub(crate) fn buttons_over(window: &Window, cx: &App) -> bool {
     }
     let bare = cx.try_global::<Bare>();
     bare.is_some_and(|bare| bare.0.contains(&window.window_handle().window_id())) && !window.is_fullscreen()
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Render, TestAppContext, div};
+
+    use super::*;
+
+    struct Blank;
+
+    impl Render for Blank {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+        }
+    }
+
+    #[gpui::test]
+    fn a_closed_window_leaves_no_question_behind(cx: &mut TestAppContext) {
+        let held = Rc::new(());
+        for _ in 0..3 {
+            let window = cx.add_window(|_, _| Blank);
+            let held = held.clone();
+            let ask = move |_: &mut Blank, window: &mut Window, cx: &mut Context<Blank>| {
+                before_closing(window, cx, move |_, _| Rc::strong_count(&held) > 0);
+                window.remove_window();
+            };
+            window.update(cx, ask).unwrap();
+            cx.run_until_parked();
+        }
+        let asks = cx.update(|cx| cx.global::<Asks>().0.len());
+        assert_eq!((asks, Rc::strong_count(&held)), (0, 1));
+    }
 }

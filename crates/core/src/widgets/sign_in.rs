@@ -9,7 +9,7 @@ use gpui::{
     SharedString, Task, Window, container_query, div, prelude::*, px,
 };
 
-use super::frame::drags_window;
+use super::frame::{drags_window, window_strip};
 use crate::{
     Button, CheckboxField, ControlSize, Fielded as _, Icon, IconButton, InputEvent, InputState, IssuePlacement,
     Problem, ResizeEdge, TextExt, TextField, TextRole, Tokens, col, desktop, focus_outline, icons, in_the_dark,
@@ -820,6 +820,9 @@ impl RenderOnce for SignIn {
                     .child(form.flex_1().min_h_0())
                     .into_any_element();
             }
+            // without a title bar, the top of the form's side moves the window as the brand does
+            let strip = window_strip("strip", window, cx);
+            let form = form.when(strip.is_some(), |form| form.block_mouse_except_scroll());
             let form = scroll_area("form-scroll", window, cx, |area| {
                 area.child(
                     col()
@@ -854,8 +857,11 @@ impl RenderOnce for SignIn {
                     })
             });
             div()
+                .relative()
                 .flex()
                 .size_full()
+                // under the seam and the form, which keep their presses
+                .children(strip.map(|strip| strip.left(width)))
                 .child(
                     div()
                         .relative()
@@ -877,5 +883,97 @@ impl RenderOnce for SignIn {
             .bg(page)
             .child(probe(name))
             .child(room)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{
+        Context, Modifiers, MouseButton, MouseDownEvent, Render, ScrollDelta, ScrollEvent, TestAppContext,
+        VisualTestContext, point, size,
+    };
+
+    use super::*;
+    use crate::widgets::frame::DRAGGED;
+
+    struct Door(Entity<SignInState>);
+
+    impl Render for Door {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            // as in a window without a title bar
+            crate::desktop::buttons(true, SignIn::new("door", "Tidevann", &self.0).resizable())
+        }
+    }
+
+    fn door(cx: &mut TestAppContext, wide: f32, high: f32) -> VisualTestContext {
+        cx.update(|cx| {
+            if !cx.has_global::<crate::Theme>() {
+                crate::init(cx);
+            }
+        });
+        let window = cx.add_window(|window, cx| Door(cx.new(|cx| SignInState::new(window, cx))));
+        let cx = VisualTestContext::from_window(window.into(), cx);
+        cx.simulate_resize(size(px(wide), px(high)));
+        cx.run_until_parked();
+        cx
+    }
+
+    /// Presses at a point and moves. Gives how many times the window started to move.
+    fn moves_from(cx: &mut VisualTestContext, x: f32, y: f32) -> usize {
+        let before = DRAGGED.get().0;
+        let to = point(px(x + 6.0), px(y + 2.0));
+        cx.simulate_mouse_down(point(px(x), px(y)), MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+        DRAGGED.get().0 - before
+    }
+
+    #[gpui::test]
+    fn the_top_strip_over_the_form_moves_the_window(cx: &mut TestAppContext) {
+        let mut cx = door(cx, 1200.0, 800.0);
+        // the brand is the left half, and the form is the right half
+        assert_eq!(moves_from(&mut cx, 900.0, 20.0), 1);
+        assert_eq!(moves_from(&mut cx, 1190.0, 4.0), 1);
+        assert_eq!(moves_from(&mut cx, 200.0, 20.0), 1);
+        assert_eq!(moves_from(&mut cx, 900.0, 60.0), 0, "below the strip");
+    }
+
+    #[gpui::test]
+    fn a_double_click_in_the_strip_over_the_form_zooms_the_window(cx: &mut TestAppContext) {
+        let mut cx = door(cx, 1200.0, 800.0);
+        let before = DRAGGED.get();
+        cx.simulate_event(MouseDownEvent {
+            button: MouseButton::Left,
+            position: point(px(900.0), px(20.0)),
+            modifiers: Modifiers::none(),
+            click_count: 2,
+            first_mouse: false,
+        });
+        assert_eq!(DRAGGED.get(), (before.0, before.1 + 1));
+    }
+
+    #[gpui::test]
+    fn the_bar_of_the_narrow_layout_moves_the_window(cx: &mut TestAppContext) {
+        let mut cx = door(cx, 600.0, 800.0);
+        assert_eq!(moves_from(&mut cx, 300.0, 20.0), 1);
+        assert_eq!(moves_from(&mut cx, 590.0, 4.0), 1);
+    }
+
+    #[gpui::test]
+    fn the_form_and_the_seam_keep_their_presses_in_the_strip(cx: &mut TestAppContext) {
+        let mut cx = door(cx, 1200.0, 300.0);
+        assert_eq!(moves_from(&mut cx, 900.0, 20.0), 1, "the space above the form");
+        // the form scrolls up, under the strip
+        cx.simulate_event(ScrollEvent {
+            position: point(px(900.0), px(150.0)),
+            delta: ScrollDelta::Pixels(point(px(0.0), px(-120.0))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        assert_eq!(moves_from(&mut cx, 900.0, 20.0), 0, "the form");
+        assert_eq!(moves_from(&mut cx, 640.0, 20.0), 1, "the space beside the form");
+        for x in [598.0, 602.0] {
+            assert_eq!(moves_from(&mut cx, x, 20.0), 0, "the seam");
+        }
     }
 }

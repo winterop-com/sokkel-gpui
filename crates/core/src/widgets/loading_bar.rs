@@ -95,6 +95,7 @@ impl RenderOnce for LoadingBar {
             None => {
                 let sliding = Animation::new(Duration::from_millis(1400))
                     .repeat_synced()
+                    .with_max_fps(crate::parts::MOTION_FPS)
                     .with_easing(gpui::ease_in_out);
                 bar.child(
                     fill.w(relative(SLIDING))

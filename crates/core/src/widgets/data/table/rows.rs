@@ -262,7 +262,9 @@ impl<R: 'static> View<R> {
                 }
                 mode => self.draw_card_on_its_way(mode, BARS[nth % BARS.len()], layout, t),
             };
-            let pulse = Animation::new(std::time::Duration::from_secs(2)).repeat();
+            let pulse = Animation::new(std::time::Duration::from_secs(2))
+                .repeat()
+                .with_max_fps(crate::parts::PULSE_FPS);
             let line = line.with_animation(("placeholder", nth), pulse, |line, at| {
                 line.opacity(0.75 + 0.25 * (at * std::f32::consts::TAU).cos())
             });
@@ -770,6 +772,8 @@ impl<R: 'static> View<R> {
             .aria_label(self.row_name(entry))
             .aria_row_index(entry.place + 1)
             .aria_selected(self.selected.contains(&key))
+            // the grid keeps the focus, and a screen reader reads the row that the keys are on
+            .when(on, |el| el.aria_active_descendant())
             .when(entry.branch, |el| el.aria_expanded(entry.open))
             .when(auto, |el| el.min_h(self.row))
             .when(!auto, |el| el.h(self.row))

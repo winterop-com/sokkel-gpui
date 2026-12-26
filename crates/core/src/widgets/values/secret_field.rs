@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     Button, ControlSize, Field, Fielded, PaintExt, TextExt, TextRole, Tooltip, clock, focus, icons, locale, now,
-    phrase, probe, relative_time, row_focus, style_input, tokens, tracked, word, zone,
+    phrase, probe, relative_time_in, row_focus, style_input, tokens, tracked, word, zone,
 };
 use crate::{dates::moment, widgets::relative_time::tick};
 
@@ -262,7 +262,7 @@ impl RenderOnce for SecretField {
                     phrase(
                         cx,
                         "secretField.setWhen",
-                        &[("when", relative_time(at - now, false).into())],
+                        &[("when", relative_time_in(at - now, false, locale(cx)).into())],
                     )
                 }
                 None => word(cx, "secretField.set"),

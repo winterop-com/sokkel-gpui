@@ -181,7 +181,8 @@ pub fn quantile(sorted: &[f64], at: f64) -> Option<f64> {
     Some(sorted[low] + (sorted[high] - sorted[low]) * (index - low as f64))
 }
 
-/// The values combined into one figure; `Count` counts them, the rest need at least one.
+/// The values combined into one figure; `Count` counts them, the rest need at least one. A value
+/// that is no number (NaN) is not in a `Min`, a `Max`, a `Median` or a `P90`.
 pub fn aggregate(values: &[f64], how: Aggregate) -> Option<f64> {
     if how == Aggregate::Count {
         return Some(values.len() as f64);
@@ -195,8 +196,9 @@ pub fn aggregate(values: &[f64], how: Aggregate) -> Option<f64> {
         Aggregate::Min => extent(values).map(|(low, _)| low),
         Aggregate::Max => extent(values).map(|(_, high)| high),
         _ => {
-            let mut sorted = values.to_vec();
-            sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            // a value that is no number has no place in an order
+            let mut sorted: Vec<f64> = values.iter().copied().filter(|value| !value.is_nan()).collect();
+            sorted.sort_by(f64::total_cmp);
             quantile(&sorted, if how == Aggregate::Median { 0.5 } else { 0.9 })
         }
     }
@@ -743,5 +745,24 @@ mod tests {
         assert_eq!(label_of(Some(&Cell::Number(0.1 + 0.2))), "0.30000000000000004");
         assert_eq!(label_of(Some(&Cell::Number(1e21))), "1e+21");
         assert_eq!(label_of(Some(&Cell::Null)), "");
+    }
+
+    #[test]
+    fn a_median_does_not_count_what_is_no_number() {
+        assert_eq!(aggregate(&[3.0, f64::NAN, 1.0, 2.0], Aggregate::Median), Some(2.0));
+        assert_eq!(aggregate(&[f64::NAN], Aggregate::P90), None);
+        // 50 values in an order that stays the same, each fourth one no number
+        let mut seed = 7_u32;
+        let values: Vec<f64> = (0..50)
+            .map(|nth| {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                if nth % 4 == 0 { f64::NAN } else { f64::from(seed >> 16) }
+            })
+            .collect();
+        let mut numbers: Vec<f64> = values.iter().copied().filter(|value| !value.is_nan()).collect();
+        numbers.sort_by(f64::total_cmp);
+        for (how, at) in [(Aggregate::Median, 0.5), (Aggregate::P90, 0.9)] {
+            assert_eq!(aggregate(&values, how), quantile(&numbers, at));
+        }
     }
 }

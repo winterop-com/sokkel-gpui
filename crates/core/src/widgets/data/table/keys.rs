@@ -157,7 +157,8 @@ impl<R: 'static> View<R> {
                     self.go(over, cx);
                 }
             }
-            "f10" if held.shift => {
+            // Shift+F10, or the menu key, which gpui names on Windows and on Linux
+            "menu" | "f10" if key == "menu" || held.shift => {
                 let actions = self.table.actions.as_ref().map(|actions| actions(self.data(&entry)));
                 if actions.is_none_or(|actions| actions.is_empty()) {
                     return;
@@ -223,5 +224,106 @@ impl<R: 'static> View<R> {
                 view.turn_fold(&group, window, cx);
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::rc::Rc;
+
+    use gpui::{
+        Bounds, Context, Modifiers, Pixels, Render, SharedString, TestAppContext, VisualTestContext, Window,
+        WindowOptions, div, prelude::*, px, size,
+    };
+    use serde_json::Value;
+
+    use crate::{Column, Probe, RowAction, Table};
+
+    struct Page(Rc<Vec<&'static str>>);
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let name = Column::new("name", "Name", |run: &&'static str| *run);
+            let table = Table::new("runs", "Runs", self.0.clone(), |run| (*run).into(), [name])
+                .actions(|_| vec![RowAction::new("Retry the run", |_, _| {})]);
+            div().size_full().child(table)
+        }
+    }
+
+    /// The name of the part that a screen reader has the focus on: of the row that the grid names,
+    /// or else of the part with the keys.
+    fn in_focus(cx: &mut VisualTestContext) -> String {
+        cx.run_until_parked();
+        let tree = cx.update(|window, _| window.debug_a11y_tree_json());
+        let tree: Value = serde_json::from_str(&tree.expect("the window has a tree")).expect("the tree is JSON");
+        let named = tree["active_descendant_focus"].as_str();
+        let id = named.or(tree["gpui_focus"].as_str()).unwrap_or_default();
+        tree["nodes"][id]["aria"]["label"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned()
+    }
+
+    /// The parts that the window draws now, by their names.
+    fn parts(cx: &mut VisualTestContext) -> Vec<(SharedString, Bounds<Pixels>)> {
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            cx.set_global(Probe::default());
+            window.draw(cx).clear(cx);
+            cx.global::<Probe>().0.clone()
+        })
+    }
+
+    /// A table of three runs with the keys on its first row, in a window that a screen `reader`
+    /// reads or not.
+    fn table(cx: &mut TestAppContext, reader: bool) -> VisualTestContext {
+        cx.update(|cx| {
+            if !cx.has_global::<crate::Theme>() {
+                crate::init(cx);
+            }
+        });
+        let opening = cx.update(|cx| {
+            let runs = Rc::new(vec!["nightly-export", "weekly-report", "hourly-sync"]);
+            cx.open_window(WindowOptions::default(), |window, cx| {
+                let page = cx.new(|_| Page(runs));
+                crate::root(page, window, cx)
+            })
+        });
+        cx.run_until_parked();
+        let window = gpui::block_on(opening).expect("a window opens");
+        let mut cx = VisualTestContext::from_window(window.into(), cx);
+        if reader {
+            cx.simulate_accessibility_activation();
+        }
+        cx.simulate_resize(size(px(800.0), px(600.0)));
+        let rows = parts(&mut cx);
+        let row = rows.iter().find(|(name, _)| name.contains("weekly-report"));
+        // a press on a row gives the keys to the table
+        cx.simulate_click(row.expect("the table draws its rows").1.center(), Modifiers::none());
+        cx.simulate_keystrokes("home");
+        cx
+    }
+
+    #[gpui::test]
+    fn a_screen_reader_reads_the_active_row_each_time_that_it_moves(cx: &mut TestAppContext) {
+        let mut cx = table(cx, true);
+        assert_eq!(in_focus(&mut cx), "nightly-export");
+        cx.simulate_keystrokes("down");
+        assert_eq!(in_focus(&mut cx), "weekly-report");
+        cx.simulate_keystrokes("end");
+        assert_eq!(in_focus(&mut cx), "hourly-sync");
+    }
+
+    #[gpui::test]
+    fn the_menu_key_opens_the_menu_of_the_active_row(cx: &mut TestAppContext) {
+        let mut cx = table(cx, false);
+        let open = |cx: &mut VisualTestContext| parts(cx).iter().any(|(name, _)| name == "Retry the run");
+        assert!(!open(&mut cx));
+        cx.simulate_keystrokes("shift-f10");
+        assert!(open(&mut cx), "Shift+F10");
+        cx.simulate_keystrokes("escape");
+        assert!(!open(&mut cx));
+        cx.simulate_keystrokes("menu");
+        assert!(open(&mut cx), "the menu key");
     }
 }

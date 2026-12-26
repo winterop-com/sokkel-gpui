@@ -10,6 +10,12 @@ use gpui::{
 
 use crate::{Focus, focus, probe};
 
+/// How many times in a second a part that moves, or that fades much, draws a step. Without a
+/// limit the screen asks for 60 or more, and each one builds the view again.
+pub const MOTION_FPS: f32 = 30.0;
+/// How many times in a second a part that fades a little draws a step.
+pub const PULSE_FPS: f32 = 15.0;
+
 /// A press target of a part's own drawing: named, in the tab order. The caller draws its face and,
 /// while the focus is visible, its ring.
 pub fn pressable(

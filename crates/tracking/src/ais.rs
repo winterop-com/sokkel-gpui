@@ -268,12 +268,18 @@ struct Waiting {
 pub struct AisDecoder {
     trail: usize,
     patience: Duration,
+    /// How long a vessel that is not heard is kept.
+    keep: Option<Duration>,
     source: SharedString,
     classify: Option<Rc<dyn Fn(&Track) -> Option<TrackAffiliation>>>,
     vessels: BTreeMap<u32, AisVessel>,
+    /// When each vessel was last heard.
+    last: BTreeMap<u32, i64>,
     /// In the order they were first heard.
     heard: Vec<u32>,
     waiting: BTreeMap<String, Waiting>,
+    /// When the vessels that were not heard last left.
+    swept: Option<i64>,
 }
 
 impl Default for AisDecoder {
@@ -287,12 +293,22 @@ impl AisDecoder {
         Self {
             trail: 20,
             patience: Duration::from_secs(10),
+            keep: Some(Duration::from_secs(24 * 60 * 60)),
             source: "ais".into(),
             classify: None,
             vessels: BTreeMap::new(),
+            last: BTreeMap::new(),
             heard: Vec::new(),
             waiting: BTreeMap::new(),
+            swept: None,
         }
+    }
+
+    /// How long a vessel that is not heard is kept; a day unless told. A feed of a busy sea names
+    /// new vessels all the time. `None` keeps them all until [`AisDecoder::clear`].
+    pub fn forget_after(mut self, age: impl Into<Option<Duration>>) -> Self {
+        self.keep = age.into();
+        self
     }
 
     /// How many past positions a track's trail keeps; 20 unless told.
@@ -322,6 +338,7 @@ impl AisDecoder {
     /// Reads one line, or many apart by newlines, and gives the tracks they changed: a position moves
     /// a vessel, and static data renames one already placed. `at` is when they were received.
     pub fn push(&mut self, lines: &str, at: i64) -> Vec<Track> {
+        self.forget(at);
         let mut changed = Vec::new();
         for line in lines.lines() {
             if let Some(mmsi) = self.read(line, at)
@@ -346,8 +363,29 @@ impl AisDecoder {
     /// Forgets every vessel and every fragment.
     pub fn clear(&mut self) {
         self.vessels.clear();
+        self.last.clear();
         self.heard.clear();
         self.waiting.clear();
+        self.swept = None;
+    }
+
+    /// Forgets the vessels that were not heard for longer than they are kept. It looks at them all,
+    /// so it does that once in a minute of the feed at most.
+    fn forget(&mut self, at: i64) {
+        let Some(keep) = self.keep.map(|keep| keep.as_millis() as i64) else {
+            return;
+        };
+        if self
+            .swept
+            .is_some_and(|swept| at.saturating_sub(swept) < keep.min(60_000))
+        {
+            return;
+        }
+        self.swept = Some(at);
+        self.last.retain(|_, heard| at.saturating_sub(*heard) <= keep);
+        let last = &self.last;
+        self.vessels.retain(|mmsi, _| last.contains_key(mmsi));
+        self.heard.retain(|mmsi| last.contains_key(mmsi));
     }
 
     /// Reads a line and gives the vessel it tells of.
@@ -360,9 +398,12 @@ impl AisDecoder {
         let (AisMessage::Position(AisPosition { mmsi, .. })
         | AisMessage::Static(AisStatic { mmsi, .. })
         | AisMessage::Other { mmsi, .. }) = message;
-        if mmsi == 0 {
+        // a message that tells nothing of a vessel makes no vessel
+        let tells = !matches!(message, AisMessage::Other { .. });
+        if mmsi == 0 || !(tells || self.vessels.contains_key(&mmsi)) {
             return None;
         }
+        self.last.insert(mmsi, at);
         let heard = &mut self.heard;
         let vessel = self.vessels.entry(mmsi).or_insert_with(|| {
             heard.push(mmsi);
@@ -741,6 +782,29 @@ mod tests {
         assert!(tracks[1].is("own") && !tracks[0].is("own"));
         assert_eq!(tracks[1].source.as_deref(), Some("harbor-receiver"));
         decoder.clear();
+        assert!(decoder.vessels().is_empty());
+    }
+
+    #[test]
+    fn a_vessel_not_heard_for_a_day_is_forgotten() {
+        let mut decoder = AisDecoder::new();
+        let day = 24 * 60 * 60 * 1000;
+        decoder.push(&report(257_000_001, (59.0, 10.0), 5.0, 90.0), 0);
+        decoder.push(&report(257_000_002, (59.0, 10.0), 5.0, 90.0), day / 2);
+        assert_eq!(decoder.vessels().len(), 2);
+        decoder.push(&report(257_000_003, (59.0, 10.0), 5.0, 90.0), day + 1000);
+        let kept: Vec<u32> = decoder.vessels().keys().copied().collect();
+        assert_eq!(kept, [257_000_002, 257_000_003]);
+        assert_eq!(decoder.tracks().len(), 2);
+    }
+
+    #[test]
+    fn a_message_that_tells_nothing_of_a_vessel_adds_none() {
+        // a base station's report, from the same reference
+        let mut decoder = AisDecoder::new();
+        let line = signed("AIVDM,1,1,,A,403sj1h000000000000000000000,0");
+        assert!(parse_ais_sentence(&line).is_some());
+        decoder.push(&line, 0);
         assert!(decoder.vessels().is_empty());
     }
 }

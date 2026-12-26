@@ -27,6 +27,8 @@ data, because add-ons do not know each other.
   - `FeedRequest` reads how many requests remain by the server's count, when the answer expires, and when it last changed.
 - `Feed`s give the address, the owner, the license and the shortest interval of each public feed.
 - There is no live AIS stream. That is a socket of the app, which gives its lines to `AisDecoder`.
+- `AisDecoder` forgets a vessel that it did not hear for a day. `AisDecoder::forget_after` sets another time, and `None`
+  keeps each vessel. A message that says nothing about a vessel adds no vessel.
 
 ## Parts
 
@@ -44,7 +46,7 @@ in `base/`, `forms/`, `frame/`, `values/` and `data/`.
 | `SignIn`, `FlowLines` | `SignIn` | sokkel-design has no spec for it. See [Sign-in](#sign-in). |
 | `StreetRoute` | `StreetRoute` | An app gives it to `SignIn::art`, as with `FlowLines`. The same seed gives the same city as on the web. The web's other two, `LevelBars` and `Contours`, are not built. |
 | `AccountMenu` | `AccountMenu` | |
-| `RelativeTime` | `RelativeTime` | English only, because sokkel-design has no message for "3 min. ago" (`freshness.*` has different words). It counts from `now(cx)`, which `set_now` holds constant in a test. |
+| `RelativeTime` | `RelativeTime` | It writes the words of the locale of the app, as `Intl.RelativeTimeFormat` does, for English, Norwegian Bokmål, Norwegian Nynorsk and Filipino. Another language gets English. `relative_time_in` gives the same words to an app. It counts from `now(cx)`, which `set_now` holds constant in a test. |
 | `ThemePicker` | `ThemePicker` | `.settings(cx)` gives the rows of a settings section. |
 | `Empty` | `Empty` | |
 | `MetaLine` | `MetaLine` | It shows the facts of a header, in two sizes and two inks: `sm()` sets the size of the page's text, and `strong()` sets the ink of the page's own words. |

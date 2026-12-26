@@ -37,6 +37,10 @@ impl Zoom {
     }
 }
 
+/// How many sets of tokens are kept. A page reads few at a time, so more than this are those of
+/// looks and zoom steps that are gone.
+const KEPT: usize = 64;
+
 /// The app's appearance, as a global.
 pub struct Theme {
     appearance: Appearance,
@@ -135,9 +139,12 @@ pub fn tokens(window: &Window, cx: &App) -> Rc<Tokens> {
             .unwrap_or(window.viewport_size().width < PHONE_BELOW),
         zoom: zoom(cx).unwrap_or(Zoom::NONE),
     };
-    theme
-        .resolved
-        .borrow_mut()
+    let mut resolved = theme.resolved.borrow_mut();
+    if resolved.len() >= KEPT && !resolved.contains_key(&key) {
+        // those in use are made again, in less than a millisecond each
+        resolved.clear();
+    }
+    resolved
         .entry(key)
         .or_insert_with_key(|key| {
             let plain = Tokens::resolve(&key.appearance, key.system_dark, key.phone);
@@ -247,5 +254,46 @@ impl Element for Themed {
         cx: &mut App,
     ) {
         self.worn(cx, |child, cx| child.paint(window, cx));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, IntoElement, Render, TestAppContext, div, prelude::*};
+
+    use super::*;
+
+    #[derive(IntoElement)]
+    struct Reads;
+
+    impl RenderOnce for Reads {
+        fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+            div().w(tokens(window, cx).px(10.0))
+        }
+    }
+
+    struct Wall(f32);
+
+    impl Render for Wall {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().child(zoomed(self.0, Reads))
+        }
+    }
+
+    #[gpui::test]
+    fn the_tokens_of_each_zoom_step_are_not_kept_for_ever(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let window = cx.add_window(|_, _| Wall(1.0));
+        // a wall that grows by a 64th at a time, as a window that a person makes wider
+        for step in 0..200 {
+            let grow = |wall: &mut Wall, _: &mut Window, cx: &mut Context<Wall>| {
+                wall.0 = 1.0 + step as f32 / 64.0;
+                cx.notify();
+            };
+            window.update(cx, grow).unwrap();
+            cx.run_until_parked();
+        }
+        let kept = cx.update(|cx| cx.global::<Theme>().resolved.borrow().len());
+        assert!(kept <= 64, "{kept} sets of tokens are kept");
     }
 }

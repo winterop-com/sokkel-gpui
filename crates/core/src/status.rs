@@ -127,9 +127,11 @@ pub fn status_look(name: &str, cx: &App) -> StatusLook {
 }
 
 /// `child` breathing as a live state's mark does, every one on the same clock; still when motion
-/// is reduced.
+/// is reduced. It draws 30 steps in a second, not one for each frame of the screen.
 pub fn live<E: IntoElement + gpui::Styled + 'static>(id: impl Into<ElementId>, child: E) -> impl IntoElement {
-    let breath = gpui::Animation::new(std::time::Duration::from_millis(1600)).repeat_synced();
+    let breath = gpui::Animation::new(std::time::Duration::from_millis(1600))
+        .repeat_synced()
+        .with_max_fps(crate::parts::MOTION_FPS);
     child.with_animation(id, breath, |child, share| {
         let dim = gpui::ease_in_out(1.0 - (share * 2.0 - 1.0).abs());
         child.opacity(1.0 - 0.65 * dim)
@@ -143,5 +145,39 @@ pub fn status_dot(id: impl Into<ElementId>, look: &StatusLook, side: Pixels, t: 
         live(id, mark).into_any_element()
     } else {
         mark.into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{cell::Cell, rc::Rc, time::Duration};
+
+    use gpui::{Context, Render, TestAppContext, Window, div, prelude::*};
+
+    struct Page(Rc<Cell<usize>>);
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            self.0.set(self.0.get() + 1);
+            div().size_full().child(super::live("mark", div().size_4()))
+        }
+    }
+
+    #[gpui::test]
+    fn a_live_mark_draws_its_view_thirty_times_a_second(cx: &mut TestAppContext) {
+        let drawn = Rc::new(Cell::new(0));
+        let _window = cx.add_window({
+            let drawn = drawn.clone();
+            move |_, _| Page(drawn)
+        });
+        cx.run_until_parked();
+        let first = drawn.get();
+        // two seconds, in the steps of a screen of 60 Hz
+        for _ in 0..120 {
+            cx.executor().advance_clock(Duration::from_micros(16_667));
+            cx.run_until_parked();
+        }
+        let drawn = drawn.get() - first;
+        assert!((58..=61).contains(&drawn), "{drawn} times in two seconds");
     }
 }

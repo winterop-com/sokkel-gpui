@@ -257,8 +257,10 @@ pub fn mentions_of(text: &str, name: &str) -> Vec<Range<usize>> {
 }
 
 /// The `[[link]]` being typed at the caret, if any: where its name starts and what is typed of it so
-/// far.
+/// far. The caret counts bytes. One after the end or inside a character goes back to the place
+/// before it.
 pub fn wiki_link_query(text: &str, caret: usize) -> Option<(usize, &str)> {
+    let caret = text.floor_char_boundary(caret);
     let start = text[..caret].rfind('\n').map_or(0, |at| at + 1);
     let line = &text[start..caret];
     let query = &line[line.rfind("[[")? + 2..];
@@ -349,5 +351,12 @@ mod tests {
         assert_eq!(wiki_link_query("see [[Ret", 9), Some((6, "Ret")));
         assert_eq!(wiki_link_query("a\n[[x]] b", 9), None);
         assert_eq!(wiki_link_query("[[a", 3), Some((2, "a")));
+    }
+
+    #[test]
+    fn a_caret_outside_the_text_or_inside_a_character_is_moved_back() {
+        assert_eq!(wiki_link_query("[[ab", 9), Some((2, "ab")));
+        // the é is two bytes: a caret between them goes before it
+        assert_eq!(wiki_link_query("[[é", 3), Some((2, "")));
     }
 }

@@ -17,7 +17,10 @@ use icu_locale_core::Locale;
 use icu_plurals::{PluralCategory, PluralRuleType, PluralRules};
 use writeable::TryWriteable as _;
 
+use self::relative::{RELATIVE, Relative, Said};
 use crate::Day;
+
+mod relative;
 
 /// The languages with a space before a percent sign.
 const SPACED_PERCENT: [&str; 21] = [
@@ -120,6 +123,43 @@ impl Tongue {
             PluralCategory::Many => "many",
             PluralCategory::Other => "other",
         }
+    }
+
+    /// A count of a unit of time from now, behind now below zero: `-3` of unit 3 is `3 days ago`.
+    /// The units go from the year, 0, to the minute, 5. A language without words here gets English.
+    pub fn relative(&self, count: i64, unit: usize, short: bool) -> String {
+        let Some(words) = self.relative_words() else {
+            return tongue("en-US").relative(count, unit, short);
+        };
+        let Said(names, behind, ahead) = &(if short { &words.short } else { &words.long })[unit];
+        let name = match count {
+            -2 => names[0],
+            -1 => names[1],
+            1 => names[2],
+            2 => names[3],
+            _ => "",
+        };
+        if !name.is_empty() {
+            return name.to_owned();
+        }
+        let size = count.unsigned_abs().to_string();
+        let forms = if count < 0 { behind } else { ahead };
+        let form = forms[usize::from(self.plural(&size, false) != "one")];
+        form.replace("{0}", &self.number(&size))
+    }
+
+    /// The word for this moment: `now`.
+    pub fn now(&self) -> &'static str {
+        self.relative_words().unwrap_or(&RELATIVE[0]).now
+    }
+
+    fn relative_words(&self) -> Option<&'static Relative> {
+        let language = match self.locale.id.language.as_str() {
+            // CLDR has the words of Norwegian under Bokmål
+            "no" => "nb",
+            language => language,
+        };
+        RELATIVE.iter().find(|words| words.language == language)
     }
 
     /// A day with the parts ICU's `skeleton` names: `EEEMMMd` is `Thu, Dec 3` in English.

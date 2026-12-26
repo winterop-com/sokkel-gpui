@@ -155,6 +155,33 @@ pub(crate) struct Slot {
     target: Option<Target>,
     /// The app's meshes in the last picture.
     meshes: HashMap<u64, wgpu::Buffer>,
+    /// The size of the picture that the device had no memory for.
+    starved: Option<[u32; 2]>,
+}
+
+impl Slot {
+    /// Whether the device had no memory for the last picture.
+    pub fn starved(&self) -> bool {
+        self.starved.is_some()
+    }
+}
+
+/// What the device refused.
+#[derive(Debug, PartialEq)]
+enum Refused {
+    /// It had no memory for a texture or a buffer.
+    Memory,
+    /// A fault in here.
+    Fault(String),
+}
+
+impl Refused {
+    fn of(error: &wgpu::Error) -> Self {
+        match error {
+            wgpu::Error::OutOfMemory { .. } => Self::Memory,
+            fault => Self::Fault(fault.to_string()),
+        }
+    }
 }
 
 /// The device the scenes draw on, and what they all draw with.
@@ -165,7 +192,7 @@ pub(crate) struct Gpu {
     lost: Arc<AtomicBool>,
     /// The first thing the device refused: a fault in here, unless the device is lost, which is
     /// told only after what it refused.
-    refused: Arc<Mutex<Option<String>>>,
+    refused: Arc<Mutex<Option<Refused>>>,
     device: wgpu::Device,
     queue: wgpu::Queue,
     /// For a mesh as it is, and for one mirrored, whose corners turn the other way round.
@@ -220,10 +247,10 @@ impl Gpu {
         let lost = Arc::new(AtomicBool::new(false));
         let told = lost.clone();
         device.set_device_lost_callback(move |_, _| told.store(true, Ordering::Relaxed));
-        let refused = Arc::<Mutex<Option<String>>>::default();
+        let refused = Arc::<Mutex<Option<Refused>>>::default();
         let hears = refused.clone();
         device.on_uncaptured_error(Arc::new(move |error: wgpu::Error| {
-            hears.lock().unwrap().get_or_insert(error.to_string());
+            hears.lock().unwrap().get_or_insert(Refused::of(&error));
         }));
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("scene shaders"),
@@ -405,7 +432,7 @@ impl Gpu {
     }
 
     /// Draws `picture` at `size` pixels and reads it back, ready for the window to paint; `None`
-    /// when the device is lost on the way.
+    /// when the device is lost on the way, or has no memory for the picture.
     pub fn draw(&self, slot: &mut Slot, size: [u32; 2], picture: &Picture) -> Option<Arc<RenderImage>> {
         let limits = self.device.limits();
         let size = size.map(|side| side.min(limits.max_texture_dimension_2d));
@@ -414,6 +441,10 @@ impl Gpu {
                 device: self.number,
                 ..Slot::default()
             };
+        }
+        if slot.starved == Some(size) {
+            // the same size gets the same answer, so it is not asked for again
+            return None;
         }
         if slot.target.as_ref().is_none_or(|target| target.size != size) {
             slot.target = Some(self.target(size));
@@ -507,8 +538,18 @@ impl Gpu {
         self.queue.submit([encoder.finish()]);
         let image = self.read(target);
         let refused = self.refused.lock().unwrap().take().filter(|_| !self.lost());
-        if let Some(error) = refused {
-            panic!("the scene's GPU: {error}");
+        match refused {
+            Some(Refused::Memory) => {
+                // the slot gives back what it holds, and the canvas says that it cannot draw
+                *slot = Slot {
+                    device: self.number,
+                    starved: Some(size),
+                    ..Slot::default()
+                };
+                return None;
+            }
+            Some(Refused::Fault(error)) => panic!("the scene's GPU: {error}"),
+            None => slot.starved = None,
         }
         image.map(|image| Arc::new(RenderImage::new([Frame::new(image)])))
     }
@@ -690,5 +731,36 @@ mod tests {
             }
             println!("{size:?}: {:.2} ms", began.elapsed().as_secs_f64() * 1000.0 / 60.0);
         }
+    }
+
+    #[test]
+    fn a_device_without_memory_draws_nothing_and_the_app_goes_on() {
+        let Some(gpu) = gpui::block_on(Gpu::open()) else {
+            return;
+        };
+        let mut slot = Slot::default();
+        let picture = proof_picture(1.0);
+        gpu.draw(&mut slot, [64, 64], &picture).unwrap();
+        // as the device tells it when it has no memory for a texture or a buffer
+        *gpu.refused.lock().unwrap() = Some(Refused::Memory);
+        assert!(gpu.draw(&mut slot, [80, 64], &picture).is_none());
+        assert!(slot.starved());
+        // the same size is not asked for again, and another size is
+        assert!(gpu.draw(&mut slot, [80, 64], &picture).is_none());
+        assert!(gpu.draw(&mut slot, [64, 64], &picture).is_some());
+        assert!(!slot.starved());
+    }
+
+    #[test]
+    fn no_memory_is_not_a_fault() {
+        let none = wgpu::Error::OutOfMemory {
+            source: "no memory".into(),
+        };
+        assert_eq!(Refused::of(&none), Refused::Memory);
+        let fault = wgpu::Error::Validation {
+            source: "a fault".into(),
+            description: "a buffer is too small".to_owned(),
+        };
+        assert_eq!(Refused::of(&fault), Refused::Fault("a buffer is too small".to_owned()));
     }
 }

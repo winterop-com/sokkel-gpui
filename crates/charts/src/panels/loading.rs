@@ -50,6 +50,7 @@ pub(crate) fn loading_over(
     let long = long_wait(id.clone(), loading, window, cx);
     let slide = Animation::new(Duration::from_millis(1400))
         .repeat_synced()
+        .with_max_fps(sokkel_gpui::parts::MOTION_FPS)
         .with_easing(gpui::ease_in_out);
     let segment = div()
         .absolute()

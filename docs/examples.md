@@ -27,6 +27,9 @@ this example and takes its pictures only.
     `package.metadata.bundle`.
   - its themes, how it starts, what it keeps and restores, and what it does each second.
 - `Kept` is written to `sokkel-gpui-<name>/settings.json`, with the look and the rail. Only a window writes it.
+  - A save writes a new file and then gives it the name of the old file, so a stop in the middle loses nothing.
+  - A file that does not read gets the name `settings.json.bad`, and the app prints one line and starts with its
+    defaults.
 - `Frame` contains what every app has: the address, the open settings and their search, and the reset question. It also
   knows if the rail is folded and if the changes are saved. `app.go("larkspur")` goes to a page. `settings/appearance`
   opens a section over the page.

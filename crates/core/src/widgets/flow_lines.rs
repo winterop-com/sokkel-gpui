@@ -147,7 +147,9 @@ impl RenderOnce for FlowLines {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let inks = std::rc::Rc::new(Inks::of(&tokens(window, cx)));
         let drawing = std::rc::Rc::new(graph(self.seed));
-        let flow = Animation::new(Duration::from_millis(1600)).repeat();
+        let flow = Animation::new(Duration::from_millis(1600))
+            .repeat()
+            .with_max_fps(crate::parts::MOTION_FPS);
         div().size_full().with_animation("flow", flow, move |art, share| {
             let (inks, drawing) = (inks.clone(), drawing.clone());
             art.child(

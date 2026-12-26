@@ -226,10 +226,9 @@ impl RenderOnce for StreetRoute {
         if !flows {
             return room.child(art(0.0)).into_any_element();
         }
-        room.with_animation("flow", Animation::new(ROUND).repeat(), move |room, share| {
-            room.child(art(share))
-        })
-        .into_any_element()
+        let flow = Animation::new(ROUND).repeat().with_max_fps(crate::parts::MOTION_FPS);
+        room.with_animation("flow", flow, move |room, share| room.child(art(share)))
+            .into_any_element()
     }
 }
 

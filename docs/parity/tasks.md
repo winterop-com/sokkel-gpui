@@ -1,8 +1,8 @@
 # Tasks: sokkel-ui's lists of tasks
 
-`examples/tasks` is sokkel-ui's `examples/tasks/web`, ported one to one with the public parts of sokkel-gpui and the
-ground every example stands on (`examples/shared`). Its fourteen tasks, its lists, their order and their counts give
-the web's values. The pictures in `examples/tasks/tests/snapshots` are taken at 2026-11-18 09:00 UTC.
+`examples/tasks` is a port of sokkel-ui's `examples/tasks/web`, one to one. It uses the public parts of sokkel-gpui and
+the code that all examples share (`examples/shared`). Its fourteen tasks, its lists, their order and their counts give
+the values of the web. The pictures in `examples/tasks/tests/snapshots` are taken at 2026-11-18 09:00 UTC.
 
 ```sh
 make app NAME=tasks          # the app in a window
@@ -13,7 +13,7 @@ make snap NAME=tasks         # its pictures
 
 | Where | What | Why |
 |:--|:--|:--|
-| Everywhere | The tasks (once one has changed), the preferences, the look and the rail are kept in `sokkel-gpui-tasks/settings.json` under the person's config folder; the pictures and the tests never read or write it. | The web keeps them in the browser's storage. |
-| Everywhere | Nothing waits for the backend: no table shows its first load, and a change shows at once, the status line alone saying that it is being saved. | The web's waits are made up too, to show the parts' busy states; the storybook has those. |
-| Everywhere | No address bar: a list has an address, `larkspur`, but it can only be gone to from inside. | A window has none. |
-| Reset | One question for every example, and the page is not loaded again. | A window has no page to load. |
+| Everywhere | The app keeps the preferences, the look and the rail in `sokkel-gpui-tasks/settings.json` in the config folder of the person. It also keeps the tasks there, after one of them changes. The pictures and the tests never read or write this file. | The web keeps them in the storage of the browser. |
+| Everywhere | Nothing waits for the backend: no table shows its first load, and a change shows immediately. Only the status line says that the app saves the change. | The waits of the web are also simulated, to show the busy states of the parts. The storybook has those states. |
+| Everywhere | There is no address bar. A list has an address, `larkspur`, but a person can go to it only from inside the app. | A window has no address bar. |
+| Reset | The question is the same for every example, and the app does not load the page again. | A window has no page to load. |

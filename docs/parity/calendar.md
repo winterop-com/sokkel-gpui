@@ -3,9 +3,14 @@
 `examples/calendar` is a port of sokkel-ui's `examples/calendar/web`, one to one. It uses the public parts of
 sokkel-gpui and the code that all examples share (`examples/shared`).
 
-The events and how they repeat give the values of the web. The effect of a change to a series, and who answers an
-invitation and how, also give them. The unit tests compare them with the web's own functions. The pictures in
-`examples/calendar/tests/snapshots` are taken at 2026-12-03 08:30 UTC, the day of the web's server.
+These give the values of the web:
+
+- the events, and how they repeat
+- the effect of a change to a series
+- who answers an invitation, and how
+
+The unit tests compare them with the web's own functions. The pictures in `examples/calendar/tests/snapshots` are taken
+at 2026-12-03 08:30 UTC, the day of the web's server.
 
 ```sh
 make app NAME=calendar       # the app in a window

@@ -1,15 +1,17 @@
 //! Tiles over HTTP, by the client the app has given gpui.
 
-use std::sync::Arc;
-use std::time::Duration;
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, anyhow, ensure};
 use futures_lite::AsyncReadExt as _;
+use futures_util::lock::Mutex as Turn;
 use gpui::http_client::{AsyncBody, HttpClient, Request, Response, StatusCode};
 use gpui::{App, SharedString, Task, prelude::*};
 use image::RgbaImage;
 
-use crate::{Credit, TileError, TileId, TileSource};
+use crate::{Credit, TileError, TileId, TileSource, VectorSource};
 
 /// No tile is larger: an answer past it is cut, and then is no picture.
 const MOST: u64 = 16 * 1024 * 1024;
@@ -19,16 +21,23 @@ const PATIENCE: Duration = Duration::from_secs(20);
 const AT_ONCE: usize = 6;
 /// How long a service that is busy is left alone when it does not say.
 const PAUSE: Duration = Duration::from_secs(60);
+/// How long where a service keeps its tiles is taken to hold.
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// Raster tiles from an address with `{z}`, `{x}` and `{y}` in it. Many services ask that their
-/// terms are read first and that an app names itself: give it with [`HttpTiles::user_agent`].
+/// Tiles from an address with `{z}`, `{x}` and `{y}` in it: pictures for [`Basemap::tiles`], or vector
+/// tiles for [`Basemap::streets`]. An address without `{z}` is that of a TileJSON document, which says
+/// where the tiles are; it is read once a day. Many services ask that their terms are read first and
+/// that an app names itself: give it with [`HttpTiles::user_agent`].
+///
+/// [`Basemap::tiles`]: crate::Basemap::tiles
+/// [`Basemap::streets`]: crate::Basemap::streets
 ///
 /// A map asks for six at a time and waits 20 seconds for each. A 404 is not asked for again, and a
 /// service that answers 429 is left alone for as long as its `Retry-After` says.
 pub struct HttpTiles {
     address: SharedString,
     credits: Vec<Credit>,
-    max_zoom: u8,
+    max_zoom: Option<u8>,
     user_agent: SharedString,
 }
 
@@ -38,7 +47,7 @@ impl HttpTiles {
         Self {
             address: address.into(),
             credits: vec![credit],
-            max_zoom: 19,
+            max_zoom: None,
             user_agent: concat!("sokkel-gpui-maps/", env!("CARGO_PKG_VERSION")).into(),
         }
     }
@@ -48,8 +57,9 @@ impl HttpTiles {
         self
     }
 
+    /// The deepest tiles there are: 19 for pictures and 14 for vector tiles without.
     pub fn max_zoom(mut self, zoom: u8) -> Self {
-        self.max_zoom = zoom;
+        self.max_zoom = Some(zoom);
         self
     }
 
@@ -58,23 +68,19 @@ impl HttpTiles {
         self
     }
 
-    fn address(&self, id: TileId) -> String {
-        self.address
-            .replace("{z}", &id.z.to_string())
-            .replace("{x}", &id.x.to_string())
-            .replace("{y}", &id.y.to_string())
+    /// The bytes of a tile, unless it takes too long.
+    fn asked(&self, id: TileId, cx: &App) -> impl Future<Output = Result<Vec<u8>>> + Send + use<> {
+        let client = cx.http_client();
+        let (address, agent) = (self.address.clone(), self.user_agent.clone());
+        let late = cx.background_executor().timer(PATIENCE);
+        async move { fetched(client, &address, id, &agent, late).await }
     }
 }
 
 impl TileSource for HttpTiles {
     fn tile(&self, id: TileId, cx: &mut App) -> Task<Result<RgbaImage>> {
-        let client = cx.http_client();
-        let request = Request::builder()
-            .uri(self.address(id))
-            .header("User-Agent", self.user_agent.as_ref())
-            .body(AsyncBody::empty());
-        let late = cx.background_executor().timer(PATIENCE);
-        cx.background_spawn(async move { fetched(client, request?, late).await })
+        let asked = self.asked(id, cx);
+        cx.background_spawn(async move { picture(&asked.await?) })
     }
 
     fn credits(&self) -> Vec<Credit> {
@@ -82,7 +88,7 @@ impl TileSource for HttpTiles {
     }
 
     fn max_zoom(&self) -> u8 {
-        self.max_zoom
+        self.max_zoom.unwrap_or(19)
     }
 
     fn at_once(&self) -> usize {
@@ -94,25 +100,102 @@ impl TileSource for HttpTiles {
     }
 }
 
-/// The picture a request answers, unless `late` is over first.
+impl VectorSource for HttpTiles {
+    fn vector_tile(&self, id: TileId, cx: &mut App) -> Task<Result<Vec<u8>>> {
+        cx.background_spawn(self.asked(id, cx))
+    }
+
+    fn credits(&self) -> Vec<Credit> {
+        self.credits.clone()
+    }
+
+    fn max_zoom(&self) -> u8 {
+        self.max_zoom.unwrap_or(14)
+    }
+
+    fn at_once(&self) -> usize {
+        AT_ONCE
+    }
+
+    fn key(&self) -> SharedString {
+        self.address.clone()
+    }
+}
+
+fn picture(bytes: &[u8]) -> Result<RgbaImage> {
+    let image = image::load_from_memory(bytes).context("the tile is no picture")?;
+    Ok(image.into_rgba8())
+}
+
+fn placed(address: &str, id: TileId) -> String {
+    address
+        .replace("{z}", &id.z.to_string())
+        .replace("{x}", &id.x.to_string())
+        .replace("{y}", &id.y.to_string())
+}
+
+/// The bytes of a tile, unless `late` is over first.
 async fn fetched(
     client: Arc<dyn HttpClient>,
-    request: Request<AsyncBody>,
+    address: &str,
+    id: TileId,
+    agent: &str,
     late: impl Future<Output = ()>,
-) -> Result<RgbaImage> {
+) -> Result<Vec<u8>> {
     let asked = async {
-        let mut response = client.send(request).await.map_err(unaddressed)?;
-        checked(&response)?;
-        let mut bytes = Vec::new();
-        response.body_mut().take(MOST).read_to_end(&mut bytes).await?;
-        let image = image::load_from_memory(&bytes).context("the tile is no picture")?;
-        Ok(image.into_rgba8())
+        if address.contains("{z}") {
+            return answered(&client, &placed(address, id), agent).await;
+        }
+        let told = described(&client, address, agent).await?;
+        answered(&client, &placed(&told, id), agent).await
     };
     let late = async {
         late.await;
         Err(anyhow!("the tile did not come in time"))
     };
     futures_lite::future::or(asked, late).await
+}
+
+async fn answered(client: &Arc<dyn HttpClient>, address: &str, agent: &str) -> Result<Vec<u8>> {
+    let request = Request::builder()
+        .uri(address)
+        .header("User-Agent", agent)
+        .body(AsyncBody::empty())?;
+    let mut response = client.send(request).await.map_err(unaddressed)?;
+    checked(&response)?;
+    let mut bytes = Vec::new();
+    response.body_mut().take(MOST).read_to_end(&mut bytes).await?;
+    Ok(bytes)
+}
+
+type Told = Arc<Turn<Option<(Instant, String)>>>;
+
+/// Where the TileJSON document at `address` says the tiles are. A map makes its source anew each
+/// frame, so what was read is kept here; those who ask at the same time wait for one call.
+async fn described(client: &Arc<dyn HttpClient>, address: &str, agent: &str) -> Result<String> {
+    static TOLD: LazyLock<Mutex<HashMap<String, Told>>> = LazyLock::new(Mutex::default);
+    let told = {
+        let mut all = TOLD.lock().unwrap_or_else(PoisonError::into_inner);
+        all.entry(address.to_string()).or_default().clone()
+    };
+    let mut told = told.lock().await;
+    if let Some((_, tiles)) = told.as_ref().filter(|(at, _)| at.elapsed() < DAY) {
+        return Ok(tiles.clone());
+    }
+    let answer = answered(client, address, agent).await;
+    // without its description there may still be tiles, so it is asked for again
+    let answer = answer.map_err(|error| match error.downcast_ref::<TileError>() {
+        Some(TileError::Missing) => anyhow!("the tiles' description is not there"),
+        _ => error,
+    })?;
+    let said: serde_json::Value = serde_json::from_slice(&answer).context("the tiles' description is no JSON")?;
+    let tiles = said["tiles"][0]
+        .as_str()
+        .context("the tiles' description names no tiles")?;
+    let safe = tiles.starts_with("https://") || (tiles.starts_with("http://") && address.starts_with("http://"));
+    ensure!(safe && tiles.contains("{z}"), "the tiles' description names no address");
+    *told = Some((Instant::now(), tiles.to_string()));
+    Ok(tiles.to_string())
 }
 
 /// What an answer without a tile means.
@@ -153,9 +236,8 @@ mod tests {
 
     #[test]
     fn an_address_names_its_tile() {
-        let tiles = HttpTiles::new("https://tiles.example/{z}/{y}/{x}.png", Credit::new("Example"));
         assert_eq!(
-            tiles.address(TileId { z: 3, x: 5, y: 2 }),
+            placed("https://tiles.example/{z}/{y}/{x}.png", TileId { z: 3, x: 5, y: 2 }),
             "https://tiles.example/3/2/5.png"
         );
     }
@@ -189,6 +271,12 @@ mod tests {
                             tile.write_to(&mut png, image::ImageFormat::Png).expect("a png");
                             answer("200 OK", png.get_ref());
                         }
+                        Some("/tiles.json") => {
+                            let tiles = format!(r#"{{"tiles":["http://{address}/{{z}}-{{x}}-{{y}}"]}}"#);
+                            answer("200 OK", tiles.as_bytes());
+                        }
+                        Some("/3-5-2") => answer("200 OK", b"a tile"),
+                        Some("/elsewhere.json") => answer("200 OK", br#"{"tiles":["file:///{z}"]}"#),
                         Some("/busy") => answer("429 Too Many Requests\r\nRetry-After: 7", b""),
                         Some("/crowded") => answer("429 Too Many Requests", b""),
                         Some("/down") => answer("503 Service Unavailable", b""),
@@ -255,14 +343,13 @@ mod tests {
     fn an_answer_is_a_tile_or_says_why_not() {
         let server = server();
         let ask = |path: &str, patience: u64| {
-            let request = Request::builder()
-                .uri(format!("http://{server}{path}"))
-                .body(AsyncBody::empty())
-                .expect("a request");
             let late = async move {
                 smol::Timer::after(Duration::from_millis(patience)).await;
             };
-            smol::block_on(fetched(Arc::new(Plain), request, late))
+            // it names its depth, so it is a tile's own address
+            let address = format!("http://{server}{path}?{{z}}");
+            let id = TileId { z: 3, x: 5, y: 2 };
+            smol::block_on(fetched(Arc::new(Plain), &address, id, "test", late)).and_then(|bytes| picture(&bytes))
         };
         let why = |path| *ask(path, 4000).unwrap_err().downcast_ref::<TileError>().expect(path);
         assert_eq!(ask("/tile", 4000).expect("a tile").dimensions(), (4, 4));
@@ -278,6 +365,22 @@ mod tests {
             let error = ask(path, patience).unwrap_err();
             assert_eq!(error.to_string(), said);
             assert!(error.downcast_ref::<TileError>().is_none());
+        }
+    }
+    #[test]
+    fn a_description_says_where_the_tiles_are() {
+        let server = server();
+        let ask = |path: &str| {
+            let (address, id) = (format!("http://{server}{path}"), TileId { z: 3, x: 5, y: 2 });
+            smol::block_on(fetched(Arc::new(Plain), &address, id, "test", std::future::pending()))
+        };
+        assert_eq!(ask("/tiles.json").expect("a tile"), b"a tile");
+        for (path, said) in [
+            ("/elsewhere.json", "the tiles' description names no address"),
+            ("/words", "the tiles' description is no JSON"),
+            ("/nowhere", "the tiles' description is not there"),
+        ] {
+            assert_eq!(ask(path).unwrap_err().to_string(), said);
         }
     }
 }

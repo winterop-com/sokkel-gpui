@@ -15,9 +15,9 @@ use sokkel_gpui_maps::{
     GridLayer, LayerOpacity, LayerShown, LinkLayer, MapArea, MapControls, MapCorner, MapEvent, MapFeature, MapFollow,
     MapGrid, MapLayerItem, MapLayerList, MapLegend, MapLink, MapPopup, MapState, MapView, Period, PeriodSlider,
     PointLayer, PointMoved, Position, RangeRings, SensorCone, TileError, TileId, TileSource, Track, TrackCluster,
-    TrackLayer, Zone, ZoneLayer, ZoomPitch,
+    TrackLayer, VectorSource, Zone, ZoneLayer, ZoomPitch,
 };
-use sokkel_gpui_testkit::{Held, Stage, Test, run, stage};
+use sokkel_gpui_testkit::{Held, Stage, Test, run, stage, town_tile};
 
 const TESTS: &[Test] = &[
     (
@@ -48,6 +48,12 @@ const TESTS: &[Test] = &[
     ("tiles_of_a_busy_source_wait", tiles_of_a_busy_source_wait),
     ("tiles_of_another_source_are_new", tiles_of_another_source_are_new),
     ("tiles_lie_under_a_turned_map", tiles_lie_under_a_turned_map),
+    ("streets_ask_for_a_tile_once", streets_ask_for_a_tile_once),
+    ("streets_say_which_tiles_failed", streets_say_which_tiles_failed),
+    (
+        "streets_wear_the_scheme_of_the_page",
+        streets_wear_the_scheme_of_the_page,
+    ),
     ("a_map_leans_close_in", a_map_leans_close_in),
     ("the_keyboard_chooses_a_track", the_keyboard_chooses_a_track),
     ("a_press_chooses_an_area", a_press_chooses_an_area),
@@ -869,6 +875,93 @@ fn tiles_of_another_source_are_new() {
     let asked = service.asked.borrow();
     assert_eq!(asked.len(), first.len() * 2);
     assert_eq!(asked[first.len()..], first[..]);
+}
+
+impl VectorSource for Source {
+    fn vector_tile(&self, id: TileId, cx: &mut App) -> Task<anyhow::Result<Vec<u8>>> {
+        let picture = self.tile(id, cx);
+        cx.spawn(async move |_| {
+            picture.await?;
+            Ok(town_tile(HARBOR, id.z, id.x, id.y))
+        })
+    }
+
+    fn credits(&self) -> Vec<Credit> {
+        TileSource::credits(self)
+    }
+
+    fn at_once(&self) -> usize {
+        self.at_once
+    }
+}
+
+fn streets(service: &Rc<Service>) -> Basemap {
+    let service = service.clone();
+    let source = Source {
+        service,
+        key: "one",
+        at_once: 6,
+    };
+    Basemap::streets("streets", "Streets", source)
+}
+
+fn streets_ask_for_a_tile_once() {
+    let service = Rc::new(Service::default());
+    service.slow.set(true);
+    let given = service.clone();
+    // deeper than the source goes, so many pictures are drawn from one tile
+    let (mut stage, map, _) = map(MapState::at(HARBOR, 16.0), move |map, _| map.basemap(streets(&given)));
+    for _ in 0..12 {
+        settled(&mut stage);
+    }
+    let asked = service.asked.borrow().clone();
+    assert!(!asked.is_empty() && asked.len() <= 4, "{asked:?}");
+    assert!(asked.iter().all(|id| id.z == 14));
+    assert_eq!(asked.iter().collect::<HashSet<_>>().len(), asked.len());
+    assert!(stage.has("Tidevann Charts"));
+    // further in there is nothing more to ask for
+    stage.update(|_, cx| map.update(cx, |map, cx| map.zoom_by(1.0, cx)));
+    settled(&mut stage);
+    settled(&mut stage);
+    assert_eq!(service.asked.borrow().len(), asked.len());
+}
+
+fn streets_say_which_tiles_failed() {
+    let service = Rc::new(Service::default());
+    *service.fails.borrow_mut() = Some(|| TileError::Missing.into());
+    let given = service.clone();
+    let (mut stage, _, _) = map(MapState::at(HARBOR, 14.0), move |map, _| map.basemap(streets(&given)));
+    settled(&mut stage);
+    let asked = service.asked.borrow().len();
+    stage.advance(Duration::from_secs(120));
+    assert_eq!(
+        service.asked.borrow().len(),
+        asked,
+        "one that is not there is not asked for again"
+    );
+}
+
+fn streets_wear_the_scheme_of_the_page() {
+    let service = Rc::new(Service::default());
+    let dark: Rc<Cell<bool>> = Rc::default();
+    let (given, is_dark) = (service.clone(), dark.clone());
+    let (mut stage, map, _) = map(MapState::at(HARBOR, 14.0), move |map, _| {
+        let ground = streets(&given);
+        map.basemap(if is_dark.get() { ground.dark() } else { ground })
+    });
+    settled(&mut stage);
+    let bright = |stage: &mut Stage| {
+        let image = stage.image();
+        let pixels = image.pixels().map(|pixel| u64::from(pixel.0[0])).sum::<u64>();
+        pixels / u64::from(image.width() * image.height())
+    };
+    assert!(bright(&mut stage) > 180);
+    let asked = service.asked.borrow().len();
+    dark.set(true);
+    stage.update(|_, cx| map.update(cx, |_, cx| cx.notify()));
+    settled(&mut stage);
+    assert!(bright(&mut stage) < 70);
+    assert_eq!(service.asked.borrow().len(), asked, "drawn anew from the tiles it has");
 }
 
 fn tiles_lie_under_a_turned_map() {

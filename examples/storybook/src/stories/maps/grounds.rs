@@ -6,7 +6,7 @@ use sokkel_gpui_maps::{
     Zone, ZoneLayer, ZoomPitch, arc, destination,
 };
 
-use super::scene::{DrawnTiles, HARBOR, coast, on_map};
+use super::scene::{DrawnTiles, HARBOR, TownTiles, coast, on_map};
 use crate::Story;
 
 const ROOM: (f32, f32) = (760.0, 460.0);
@@ -86,6 +86,32 @@ pub fn stories() -> Vec<Story> {
             )
         })
         .light_only(),
+        Story::new("Map", "streets", ROOM, |_, cx| {
+            on_map(cx, MapState::at(HARBOR, 14.0), |map, _, _| {
+                let quay = arc(destination(HARBOR, 250.0, 700.0), 500.0, 0.0, 360.0, 6);
+                let boat = Track::new(
+                    "PILOT 2",
+                    destination(HARBOR, 265.0, 1_500.0),
+                    TrackAffiliation::Friend,
+                    TrackKind::Vessel,
+                );
+                map.basemap(TownTiles::basemap())
+                    .with(ZoneLayer::new([Zone::new("quay", quay).label("Quay")]))
+                    .with(TrackLayer::new([boat.heading(75.0).label("PILOT 2")]))
+            })
+        })
+        .act("closer", |s| {
+            s.click("Zoom in");
+            s.click("Zoom in");
+            s.settle();
+        }),
+        Story::new("Map", "streets turned", ROOM, |_, cx| {
+            on_map(
+                cx,
+                MapState::looking(Camera::new(HARBOR, 13.3).bearing(30.0)),
+                |map, _, _| map.basemap(TownTiles::basemap()).label_scale(1.5),
+            )
+        }),
         Story::new("Map", "leaning", ROOM, |_, cx| {
             on_map(cx, MapState::at(HARBOR, 12.4), |map, _, _| {
                 let quay = arc(HARBOR, 900.0, 0.0, 360.0, 6);

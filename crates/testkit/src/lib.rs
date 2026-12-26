@@ -4,12 +4,14 @@
 mod held;
 
 mod png;
+mod vector;
 
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
 pub use held::{Held, Test, run, stage};
+pub use vector::{VectorFeature, town_tile, vector_tile};
 
 use gpui::{
     AnyView, AnyWindowHandle, App, AssetSource, Bounds, ExternalPaths, FileDropEvent, HeadlessAppContext, KeyDownEvent,

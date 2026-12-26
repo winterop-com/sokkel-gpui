@@ -14,6 +14,7 @@ use crate::camera::{Ease, Flight, MAX_ZOOM, whole_globe};
 use crate::coverage::readable;
 use crate::geodesy::normalize_bearing;
 use crate::layer::Grab;
+use crate::streets::{Look, Streets};
 use crate::tiles::Tiles;
 use crate::{Camera, MapBounds, MapCorner, MapImage, Position, Projection, ZoomPitch};
 
@@ -157,6 +158,7 @@ pub struct MapState {
     /// Who waits for a picture of the map.
     pub(crate) asked_for: Vec<oneshot::Sender<MapImage>>,
     pub(crate) tiles: Tiles,
+    pub(crate) streets: Streets,
     pub(crate) land: Rc<Land>,
 }
 
@@ -203,6 +205,7 @@ impl MapState {
             stop: None,
             asked_for: Vec::new(),
             tiles: Tiles::default(),
+            streets: Streets::default(),
             land: Rc::default(),
         }
     }
@@ -807,11 +810,11 @@ impl MapState {
 
     /// Asks for the tiles this view lacks: on its way, those of where it is going, not of all it
     /// passes.
-    pub(crate) fn ask(&mut self, basemap: &Basemap, window: &mut Window, cx: &mut Context<Self>) {
-        if let (Some(source), Some(map)) = (basemap.source(), self.projection()) {
+    pub(crate) fn ask(&mut self, basemap: &Basemap, look: &Look, window: &mut Window, cx: &mut Context<Self>) {
+        if let (Some(source), Some(map)) = (basemap.source(look, &self.streets), self.projection()) {
             let there = self.look(self.bound_for().held(self.bounds.size, self.is_round()));
             let mut tiles = std::mem::take(&mut self.tiles);
-            tiles.ask(&basemap.id, source, &there, window, cx, |state| &mut state.tiles);
+            tiles.ask(&basemap.id, &source, &there, window, cx, |state| &mut state.tiles);
             tiles.turn(&basemap.id, &map, source.max_zoom(), cx, |state| &mut state.tiles);
             self.tiles = tiles;
         }

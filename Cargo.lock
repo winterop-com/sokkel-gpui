@@ -5926,8 +5926,10 @@ name = "sokkel-gpui-maps"
 version = "0.46.0"
 dependencies = [
  "anyhow",
+ "flate2",
  "futures-channel",
  "futures-lite",
+ "futures-util",
  "gpui",
  "image",
  "log",
@@ -5937,6 +5939,7 @@ dependencies = [
  "smol",
  "sokkel-gpui",
  "sokkel-gpui-testkit",
+ "tiny-skia",
 ]
 
 [[package]]

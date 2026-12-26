@@ -5,7 +5,8 @@ use std::rc::Rc;
 use anyhow::Result;
 use gpui::{AnyView, App, Context, Entity, IntoElement, Render, Task, Window, prelude::*};
 use image::{Rgba, RgbaImage};
-use sokkel_gpui_maps::{Basemap, Credit, MapPreview, MapState, MapView, Outlines, TileId, TileSource};
+use sokkel_gpui_maps::{Basemap, Credit, MapPreview, MapState, MapView, Outlines, TileId, TileSource, VectorSource};
+use sokkel_gpui_testkit::town_tile;
 
 pub const HARBOR: (f64, f64) = (60.4, 5.27);
 pub const JUNIPER: (f64, f64) = (59.0, 5.62);
@@ -47,6 +48,25 @@ pub fn coast() -> Basemap {
         );
     }
     Basemap::outlines("coast", "Coast", COAST.with(Rc::clone))
+}
+
+/// The invented town of Harbor as vector tiles.
+pub struct TownTiles;
+
+impl TownTiles {
+    pub fn basemap() -> Basemap {
+        Basemap::streets("streets", "Streets", Self)
+    }
+}
+
+impl VectorSource for TownTiles {
+    fn vector_tile(&self, id: TileId, _: &mut App) -> Task<Result<Vec<u8>>> {
+        Task::ready(Ok(town_tile(HARBOR, id.z, id.x, id.y)))
+    }
+
+    fn credits(&self) -> Vec<Credit> {
+        vec![Credit::new("Tidevann Charts").href("https://tidevann.example/charts")]
+    }
 }
 
 /// An invented land, drawn a tile at a time, for pictures of tiles without a network.

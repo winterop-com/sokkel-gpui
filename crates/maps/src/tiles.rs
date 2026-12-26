@@ -23,7 +23,7 @@ pub struct TileId {
 }
 
 impl TileId {
-    fn parent(self) -> Option<Self> {
+    pub(crate) fn parent(self) -> Option<Self> {
         (self.z > 0).then(|| Self {
             z: self.z - 1,
             x: self.x / 2,
@@ -541,7 +541,7 @@ fn from_the_middle(map: &Projection, most: u8) -> Vec<TileId> {
 }
 
 /// The tiles in view, each with the turn of the world it stands on.
-fn wanted(map: &Projection, most: u8) -> Vec<(TileId, f64)> {
+pub(crate) fn wanted(map: &Projection, most: u8) -> Vec<(TileId, f64)> {
     let z = Tiles::depth(map.camera.zoom, most);
     let across = f64::from(1u32 << z);
     let [left, top, right, bottom] = map.world_box();

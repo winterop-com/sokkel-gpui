@@ -10,7 +10,7 @@ publish.workspace = true
 workspace = true
 
 [features]
-# Raster tiles through the app's own HTTP client.
+# Tiles through the app's own HTTP client.
 http = ["dep:futures-lite"]
 
 [dependencies]
@@ -22,6 +22,10 @@ serde.workspace = true
 serde_json.workspace = true
 futures-channel = "0.3"
 futures-lite = { version = "2", optional = true }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+# vector tiles come packed, and are drawn to pictures
+flate2 = "1"
+tiny-skia.workspace = true
 log = "0.4"
 smallvec = "1"
 
@@ -35,4 +39,8 @@ harness = false
 
 [[test]]
 name = "pan_time"
+harness = false
+
+[[test]]
+name = "street_time"
 harness = false

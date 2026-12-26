@@ -21,6 +21,7 @@ use crate::geodesy::joined_bounds;
 use crate::layer::{Crowd, Drawn, MapFrame, MapPress};
 use crate::paint::Brush;
 use crate::state::{Press, is_drag};
+use crate::streets::Look;
 use crate::tiles::Standing;
 use crate::{
     Basemap, Credit, MapButton, MapCorner, MapHit, MapImage, MapPart, MapState, MapStop, Position, PressPhase,
@@ -72,6 +73,7 @@ pub struct MapView {
     basemaps: Vec<Basemap>,
     fallback: Option<Basemap>,
     basemap_opacity: f32,
+    label_scale: f32,
     lean: Option<ZoomPitch>,
     parts: Vec<Box<dyn MapPart>>,
     controls: MapControls,
@@ -94,6 +96,7 @@ impl MapView {
             basemaps: Vec::new(),
             fallback: None,
             basemap_opacity: 1.0,
+            label_scale: 1.0,
             lean: None,
             parts: Vec::new(),
             controls: MapControls::default(),
@@ -138,6 +141,13 @@ impl MapView {
     /// nobody is credited.
     pub fn basemap_opacity(mut self, opacity: f32) -> Self {
         self.basemap_opacity = opacity.clamp(0.0, 1.0);
+        self
+    }
+
+    /// How large a street map writes the names of places, 1 as they are: more on a wall that is read
+    /// from afar.
+    pub fn label_scale(mut self, scale: f32) -> Self {
+        self.label_scale = if scale.is_finite() { scale.clamp(0.5, 4.0) } else { 1.0 };
         self
     }
 
@@ -214,7 +224,7 @@ impl RenderOnce for MapView {
         // the chosen ground is still asked for, and comes back when a tile of it does
         let gone = |state: &MapState| {
             let (one, map) = (&self.basemaps[shown], state.projection()?);
-            Some(state.tiles.standing(&one.id, &map, one.source()?.max_zoom()) == Standing::Failed)
+            Some(state.tiles.standing(&one.id, &map, one.deepest()?) == Standing::Failed)
         };
         if gone(state.read(cx)) != Some(true) {
             self.fallback = None;
@@ -354,11 +364,12 @@ impl MapView {
         let data = joined_bounds(self.parts.iter().filter_map(|part| part.bounds()));
         let chosen = self.basemaps[shown].clone();
         let basemap = self.fallback.clone().unwrap_or_else(|| chosen.clone());
+        let look = Look::new(&t, window.scale_factor());
         let (moving, now) = state.update(cx, |state, cx| {
             state.lean = self.lean;
             let moving = state.step(bounds, data, still, cx);
             if self.basemap_opacity > 0.0 {
-                state.ask(&chosen, window, cx);
+                state.ask(&chosen, &look, window, cx);
             }
             (moving, state.now(cx))
         });
@@ -388,6 +399,13 @@ impl MapView {
             })
             .collect();
         drawn.sort_by_key(|(i, _)| *i);
+        let named = basemap
+            .streets_deepest()
+            .filter(|_| self.basemap_opacity > 0.0)
+            .map(|deepest| {
+                let streets = state.read(cx).streets.clone();
+                streets.named(deepest, self.label_scale, &mut frame, &look, window)
+            });
         // what it followed is no longer there to follow
         frame.moving |= state.update(cx, |state, cx| state.unfollow(cx));
         if frame.moving {
@@ -433,9 +451,9 @@ impl MapView {
         let bare = opacity <= 0.0;
         let credits = if bare { Vec::new() } else { basemap.credits().to_vec() };
         let standing = basemap
-            .source()
+            .deepest()
             .filter(|_| !bare)
-            .map(|source| state.read(cx).tiles.standing(&basemap.id, &map, source.max_zoom()));
+            .map(|deepest| state.read(cx).tiles.standing(&basemap.id, &map, deepest));
         let focus = focus("map", window, cx);
         let held = state.update(cx, |state, _| state.held.take());
         if held.is_some_and(|held| held.is_focused(window)) {
@@ -491,6 +509,9 @@ impl MapView {
                         for one in asked {
                             one.send(image.clone()).ok();
                         }
+                    }
+                    if let Some(named) = named {
+                        named(window, cx);
                     }
                     for paint in over {
                         paint(window, cx);

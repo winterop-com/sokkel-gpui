@@ -4,12 +4,14 @@
 mod held;
 
 mod png;
+mod vector;
 
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
 pub use held::{Held, Test, run, stage};
+pub use vector::{TownStreet, VectorFeature, town_streets, town_tile, vector_tile};
 
 use gpui::{
     AnyView, AnyWindowHandle, App, AssetSource, Bounds, ExternalPaths, FileDropEvent, HeadlessAppContext, KeyDownEvent,
@@ -128,6 +130,11 @@ impl Stage {
                 .expect("the window is open");
             drawn += 1;
         }
+    }
+
+    /// Runs what is waiting and draws nothing, for a test that times the drawing itself.
+    pub fn run_waiting(&mut self) {
+        self.cx.run_until_parked();
     }
 
     /// Lets time pass, as a tooltip's delay needs.

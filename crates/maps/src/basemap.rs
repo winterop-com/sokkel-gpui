@@ -14,8 +14,10 @@ use crate::geodesy::joined_bounds;
 use crate::globe::{paint_air, paint_space};
 use crate::packed;
 use crate::paint::{Brush, Sketch, Stroke, disc, lines, shape};
+use crate::street_plan::StreetPlan;
+use crate::streets::{DEEPEST, Look, Source, Streets};
 use crate::tiles::{Tiles, render_image};
-use crate::{Camera, Credit, MapBounds, Position, Projection, TileSource};
+use crate::{Camera, Credit, MapBounds, Position, Projection, TileSource, VectorSource};
 
 /// Countries, coasts or any other outlines, as a basemap draws them.
 #[derive(Debug, Default)]
@@ -265,6 +267,7 @@ enum Ground {
     Blank,
     Tiles(Rc<dyn TileSource>),
     Land(Rc<Outlines>),
+    Streets(Source),
 }
 
 /// One ground a map can be drawn on.
@@ -315,6 +318,24 @@ impl Basemap {
         map
     }
 
+    /// A street map drawn from vector tiles in the OpenMapTiles schema: water, green areas, roads,
+    /// borders and names in the theme's own colors, light or dark as the page is, or always dark with
+    /// [`Basemap::dark`]. The names of places stay upright however the map is turned, and those of
+    /// streets lie along them.
+    pub fn streets(id: impl Into<SharedString>, name: impl Into<SharedString>, source: impl VectorSource) -> Self {
+        let credits = source.credits();
+        let mut map = Self::new(id, name, Ground::Streets(Source::Tiles(Rc::new(source))));
+        map.credits = credits;
+        map
+    }
+
+    /// The app's own streets, with no tiles and no server, in the look of [`Basemap::streets`].
+    pub fn street_plan(id: impl Into<SharedString>, name: impl Into<SharedString>, plan: &StreetPlan) -> Self {
+        let mut map = Self::new(id, name, Ground::Streets(Source::Plan(plan.clone())));
+        map.credits = plan.credits().to_vec();
+        map
+    }
+
     /// Its tiles are dark: what is drawn over them wears the dark scheme, whatever the page does.
     pub fn dark(mut self) -> Self {
         self.dark = true;
@@ -345,9 +366,28 @@ impl Basemap {
         &self.credits
     }
 
-    pub(crate) fn source(&self) -> Option<&Rc<dyn TileSource>> {
+    /// Where its pictures come from; a street map's are drawn in a look.
+    pub(crate) fn source(&self, look: &Look, streets: &Streets) -> Option<Rc<dyn TileSource>> {
         match &self.ground {
-            Ground::Tiles(source) => Some(source),
+            Ground::Tiles(source) => Some(source.clone()),
+            Ground::Streets(source) => Some(streets.pictures(&self.id, source, *look)),
+            _ => None,
+        }
+    }
+
+    /// How deep its pictures go, of a ground that has any.
+    pub(crate) fn deepest(&self) -> Option<u8> {
+        match &self.ground {
+            Ground::Tiles(source) => Some(source.max_zoom()),
+            Ground::Streets(_) => Some(DEEPEST),
+            _ => None,
+        }
+    }
+
+    /// How deep the vector tiles of a street map go.
+    pub(crate) fn streets_deepest(&self) -> Option<u8> {
+        match &self.ground {
+            Ground::Streets(source) => Some(source.max_zoom()),
             _ => None,
         }
     }
@@ -371,6 +411,10 @@ impl Basemap {
             _ if opacity <= 0.0 => {}
             Ground::Blank => {}
             Ground::Land(outlines) => land.paint(outlines, map, t, brush),
+            Ground::Streets(_) => {
+                veil(Look::new(t, 1.0).ground(), brush);
+                tiles.paint(&self.id, map, DEEPEST, brush);
+            }
             Ground::Tiles(source) => {
                 tiles.paint(&self.id, map, source.max_zoom(), brush);
                 if t.dark && !self.dark {
@@ -406,7 +450,12 @@ impl Basemap {
 
     /// A small look at it that fills its box.
     pub(crate) fn look(&self, t: &Tokens) -> AnyElement {
-        if let Some(preview) = self.preview {
+        let preview = self.preview.or(match self.ground {
+            Ground::Streets(_) if t.dark || self.dark => Some(MapPreview::Dark),
+            Ground::Streets(_) => Some(MapPreview::Light),
+            _ => None,
+        });
+        if let Some(preview) = preview {
             let picture = img(preview.image()).size_full().rounded(t.radius("mini"));
             return picture.object_fit(gpui::ObjectFit::Cover).into_any_element();
         }

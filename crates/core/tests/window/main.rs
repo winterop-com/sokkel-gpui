@@ -16,6 +16,7 @@ mod frame;
 mod notes;
 mod play;
 mod replies;
+mod settings;
 mod values;
 
 fn main() {
@@ -30,6 +31,7 @@ fn main() {
             frame::TESTS,
             notes::TESTS,
             replies::TESTS,
+            settings::TESTS,
             values::TESTS,
         ]
         .concat(),

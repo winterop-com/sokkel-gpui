@@ -18,6 +18,13 @@ The parts an app stands in. Built unless a line says what is missing.
 - command-palette: built. `PaletteSearch` puts what the app finds under the commands; a `Shell` takes it through `palette(|palette| palette.search(..))`. `PaletteSearch::results` asks and opens what the top bar's `Search` does. `title`, `empty` and the foot's `keys` and `words` are for a second palette, such as one that opens a note by its name. A command that answers later is a `Task`, which the palette drops when it lets it go. `in_page` draws it as the whole of a launcher's window: see below.
 - toast: built. It is swiped away with the pointer, down or toward the end; gpui tells of no finger apart from it.
 - settings-dialog: built; its state is the app's, there is no route.
+- settings-page: built, as `SettingsPage`, from the groups `SettingsDialog` takes. It wants a box with a height. In a
+  window of its own, `head()` draws the title, moves the window and makes room for its buttons. Escape with nothing in
+  the search is the app's, to close the window with.
+- hotkey-field: built. gpui 0.3 names a key and its modifiers and does not tell its place on the keyboard, so `KeyPress`
+  has none. An app that registers keys by place asks the platform inside `on_record`, which runs while the system's own
+  event is being handled. `on_recording` has no window to give, since a recording also ends as its window closes.
+- key-caps: built.
 - server-menu: built; `on_recheck` is asked as the pointer or the focus comes to the face, before the tooltip shows.
 - notification-inbox: built.
 - tour: built; a step's target is a part marked with `tour_target`. One out of sight is scrolled to in every `scroll_area` around it;
@@ -34,6 +41,10 @@ The parts an app stands in. Built unless a line says what is missing.
 
 Beside the parts: `Shell` with its phone layout (drawer, sheet, panel strip, place tabs), `ShellPage`,
 `ShellHead`, `ShellTop`, `ShellCommands` (the commands of a page that is built before its shell), `SearchField`, `SettingRow`, `ShortcutsDialog` and the keys a window listens for (`Shortcut`, `listen`).
+
+A `Setting` is an element too, so what `ThemePicker::settings` gives can stand on any page; `Setting::row` gives it an
+id of its own, where two have one title. `SettingRow::dense` is as low as the density has a row, and `SettingCard`
+gathers settings or rows, dense, on a card. An `error` says what stands in a setting's way.
 
 A setting's `note` takes words and `note_element` a part, for a note with links such as a data source's attribution.
 

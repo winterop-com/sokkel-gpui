@@ -10,6 +10,7 @@ mod panels;
 mod rails;
 mod screens;
 mod servers;
+mod settings_pages;
 mod shells;
 mod toasts;
 
@@ -24,6 +25,7 @@ pub fn stories() -> Vec<Story> {
         rails::stories(),
         screens::stories(),
         servers::stories(),
+        settings_pages::stories(),
         shells::stories(),
         toasts::stories(),
     ]

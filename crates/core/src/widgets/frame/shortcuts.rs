@@ -60,21 +60,6 @@ impl Press {
 
     /// Its keys, each as this platform's keyboard writes it.
     fn labels(&self, mac: bool) -> Vec<SharedString> {
-        let key = match self.key.as_str() {
-            "escape" => "Esc".to_owned(),
-            "enter" if mac => "\u{23ce}".to_owned(),
-            "backspace" if mac => "\u{232b}".to_owned(),
-            "up" => "\u{2191}".to_owned(),
-            "down" => "\u{2193}".to_owned(),
-            "left" => "\u{2190}".to_owned(),
-            "right" => "\u{2192}".to_owned(),
-            key if key.chars().count() == 1 => key.to_uppercase(),
-            key => {
-                let mut letters = key.chars();
-                let first = letters.next().into_iter().flat_map(char::to_uppercase);
-                first.chain(letters.clone()).collect()
-            }
-        };
         let held = if mac {
             [(self.shift, "\u{21e7}"), (self.main, "\u{2318}")]
         } else {
@@ -83,9 +68,29 @@ impl Press {
         held.into_iter()
             .filter(|(held, _)| *held)
             .map(|(_, name)| name.into())
-            .chain([key.into()])
+            .chain([key_name(&self.key, mac)])
             .collect()
     }
+}
+
+/// A key as this platform's keyboard writes it.
+pub(super) fn key_name(key: &str, mac: bool) -> SharedString {
+    let name = match key {
+        "escape" => "Esc".to_owned(),
+        "enter" if mac => "\u{23ce}".to_owned(),
+        "backspace" if mac => "\u{232b}".to_owned(),
+        "up" => "\u{2191}".to_owned(),
+        "down" => "\u{2193}".to_owned(),
+        "left" => "\u{2190}".to_owned(),
+        "right" => "\u{2192}".to_owned(),
+        key if key.chars().count() == 1 => key.to_uppercase(),
+        key => {
+            let mut letters = key.chars();
+            let first = letters.next().into_iter().flat_map(char::to_uppercase);
+            first.chain(letters.clone()).collect()
+        }
+    };
+    name.into()
 }
 
 /// How keys are written in a menu or a tooltip: `mod-k` is \u{2318}K on a Mac and Ctrl K elsewhere.

@@ -1,5 +1,6 @@
 //! Settings dialog (sokkel-design `parts/settings-dialog`): an app's preferences over the page they
-//! were opened from, in sections with a search over every setting. Draw it while it is open.
+//! were opened from, in sections with a search over every setting. Draw it while it is open. What it
+//! holds is laid out by [`Panes`], as a settings page's is.
 
 use std::rc::Rc;
 
@@ -11,20 +12,23 @@ use gpui_base::input::InputEvent;
 
 use crate::widgets::values::Change;
 
-use super::{SearchField, SettingLayout, SettingRow, pressable};
+use super::{SearchField, SettingCard, SettingLayout, SettingRow, pressable};
 use crate::widgets::dialog::{Close, DialogState, backdrop, closing, on_top};
 use crate::{
     Button, ConfirmDialog, DialogClose, DialogConfirm, Icon, IconButton, InputState, Layer, Outline, PaintExt, TextExt,
     TextRole, Tokens, col, icons, over_window, phrase, probe, prose, ring, row, scroll_area, spoken, tokens, word,
 };
 
-/// One setting: its words, which the search reads, and its control.
+/// One setting: its words, which the search reads, and its control. A section takes it, and it is
+/// drawn by itself too, as [`Setting::row`].
+#[derive(IntoElement)]
 pub struct Setting {
     title: SharedString,
     description: Option<SharedString>,
     note: Option<AnyElement>,
     keywords: Vec<SharedString>,
     layout: SettingLayout,
+    error: Option<SharedString>,
     control: AnyElement,
 }
 
@@ -36,6 +40,7 @@ impl Setting {
             note: None,
             keywords: Vec::new(),
             layout: SettingLayout::Auto,
+            error: None,
             control: control.into_any_element(),
         }
     }
@@ -66,6 +71,36 @@ impl Setting {
     pub fn layout(mut self, layout: SettingLayout) -> Self {
         self.layout = layout;
         self
+    }
+
+    /// What stands in its way, under its words.
+    pub fn error(mut self, words: impl Into<Option<SharedString>>) -> Self {
+        self.error = words.into();
+        self
+    }
+
+    /// Its row, to draw outside a section.
+    pub fn row(self, id: impl Into<ElementId>) -> SettingRow {
+        SettingRow::new(id, self.title)
+            .description(self.description)
+            .note_element(self.note)
+            .error(self.error)
+            .layout(self.layout)
+            .control(self.control)
+    }
+}
+
+/// Known by its title, so two of one title are drawn with [`Setting::row`].
+impl From<Setting> for SettingRow {
+    fn from(setting: Setting) -> Self {
+        let id = ElementId::from((ElementId::from("setting"), setting.title.clone()));
+        setting.row(id)
+    }
+}
+
+impl RenderOnce for Setting {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        SettingRow::from(self)
     }
 }
 
@@ -184,27 +219,23 @@ pub enum ResetScope {
 
 type Reset = Change<Option<SharedString>>;
 
-#[derive(IntoElement)]
-pub struct SettingsDialog {
-    id: ElementId,
-    groups: Vec<SettingsGroup>,
-    close: Close,
-    value: Option<SharedString>,
-    default_value: Option<SharedString>,
-    change: Option<Change<SharedString>>,
-    search: Option<Entity<InputState>>,
-    into: bool,
-    footer: Option<SharedString>,
-    reset: Option<Reset>,
-    scope: ResetScope,
+/// What a settings dialog and a settings page share: the sections, the search and the reset.
+pub(super) struct Panes {
+    pub(super) groups: Vec<SettingsGroup>,
+    pub(super) value: Option<SharedString>,
+    pub(super) default_value: Option<SharedString>,
+    pub(super) change: Option<Change<SharedString>>,
+    pub(super) search: Option<Entity<InputState>>,
+    pub(super) into: bool,
+    pub(super) footer: Option<SharedString>,
+    pub(super) reset: Option<Reset>,
+    pub(super) scope: ResetScope,
 }
 
-impl SettingsDialog {
-    pub fn new(id: impl Into<ElementId>, groups: impl IntoIterator<Item = SettingsGroup>) -> Self {
+impl Panes {
+    pub(super) fn new(groups: impl IntoIterator<Item = SettingsGroup>) -> Self {
         Self {
-            id: id.into(),
             groups: groups.into_iter().collect(),
-            close: Rc::new(|_, _, _| {}),
             value: None,
             default_value: None,
             change: None,
@@ -215,6 +246,75 @@ impl SettingsDialog {
             scope: ResetScope::Section,
         }
     }
+}
+
+/// The options a settings dialog and a settings page both take, in the one impl of each.
+macro_rules! pane_options {
+    () => {
+        /// The section shown, by its id, held by the app; without it this holds its own.
+        pub fn value(mut self, id: impl Into<Option<SharedString>>) -> Self {
+            self.panes.value = id.into();
+            self
+        }
+
+        /// The section shown at the start, else the first.
+        pub fn default_value(mut self, id: impl Into<SharedString>) -> Self {
+            self.panes.default_value = Some(id.into());
+            self
+        }
+
+        pub fn on_change(mut self, change: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
+            self.panes.change = Some(Rc::new(change));
+            self
+        }
+
+        /// The app's own search text; one is kept here without this.
+        pub fn search(mut self, search: &Entity<InputState>) -> Self {
+            self.panes.search = Some(search.clone());
+            self
+        }
+
+        /// Opens in its section where there is no room for the list beside it, not in the list.
+        pub fn starts_in_section(mut self) -> Self {
+            self.panes.into = true;
+            self
+        }
+
+        /// What the footer says, in place of that changes are saved as they are made.
+        pub fn footer(mut self, words: impl Into<SharedString>) -> Self {
+            self.panes.footer = Some(words.into());
+            self
+        }
+
+        /// Adds Reset to defaults, which asks once more; it hears the section, or none for every one.
+        pub fn on_reset(mut self, reset: impl Fn(&Option<SharedString>, &mut Window, &mut App) + 'static) -> Self {
+            self.panes.reset = Some(Rc::new(reset));
+            self
+        }
+
+        pub fn reset_scope(mut self, scope: ResetScope) -> Self {
+            self.panes.scope = scope;
+            self
+        }
+    };
+}
+pub(super) use pane_options;
+
+#[derive(IntoElement)]
+pub struct SettingsDialog {
+    id: ElementId,
+    close: Close,
+    panes: Panes,
+}
+
+impl SettingsDialog {
+    pub fn new(id: impl Into<ElementId>, groups: impl IntoIterator<Item = SettingsGroup>) -> Self {
+        Self {
+            id: id.into(),
+            close: Rc::new(|_, _, _| {}),
+            panes: Panes::new(groups),
+        }
+    }
 
     /// Asked to close; the app stops drawing it.
     pub fn on_close(mut self, close: impl Fn(&DialogClose, &mut Window, &mut App) + 'static) -> Self {
@@ -222,69 +322,35 @@ impl SettingsDialog {
         self
     }
 
-    /// The section shown, by its id, held by the app; without it the dialog holds its own.
-    pub fn value(mut self, id: impl Into<Option<SharedString>>) -> Self {
-        self.value = id.into();
-        self
-    }
-
-    /// The section shown at the start, else the first.
-    pub fn default_value(mut self, id: impl Into<SharedString>) -> Self {
-        self.default_value = Some(id.into());
-        self
-    }
-
-    pub fn on_change(mut self, change: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
-        self.change = Some(Rc::new(change));
-        self
-    }
-
-    /// The app's own search text; the dialog keeps one without this.
-    pub fn search(mut self, search: &Entity<InputState>) -> Self {
-        self.search = Some(search.clone());
-        self
-    }
-
-    /// Opens in its section on a phone, not in the list of them.
-    pub fn starts_in_section(mut self) -> Self {
-        self.into = true;
-        self
-    }
-
-    /// What the footer says, in place of that changes are saved as they are made.
-    pub fn footer(mut self, words: impl Into<SharedString>) -> Self {
-        self.footer = Some(words.into());
-        self
-    }
-
-    /// Adds Reset to defaults, which asks once more; it hears the section, or none for every one.
-    pub fn on_reset(mut self, reset: impl Fn(&Option<SharedString>, &mut Window, &mut App) + 'static) -> Self {
-        self.reset = Some(Rc::new(reset));
-        self
-    }
-
-    pub fn reset_scope(mut self, scope: ResetScope) -> Self {
-        self.scope = scope;
-        self
-    }
+    pane_options!();
 }
 
-/// What the dialog keeps itself while it is open.
-struct Own {
+/// What the panes keep themselves while they are drawn.
+pub(super) struct Own {
     active: Option<SharedString>,
     search: Entity<InputState>,
-    /// On a phone: a section fills the box, not the list.
+    /// Without room for both: a section is shown, not the list.
     inside: bool,
     asking: bool,
     settled: bool,
     _typed: Subscription,
 }
 
-impl RenderOnce for SettingsDialog {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let state = window.use_keyed_state((self.id.clone(), "dialog"), cx, DialogState::new);
+/// The panes' pieces, for the box or the page to put in place.
+pub(super) struct Laid {
+    /// The way back to the list, where a section is shown in its place.
+    pub inside: Option<IconButton>,
+    pub column: Option<AnyElement>,
+    pub pane: Option<AnyElement>,
+    pub reset: Option<Button>,
+    pub note: SharedString,
+    pub asking: Option<ConfirmDialog>,
+}
+
+impl Panes {
+    pub(super) fn own(&self, id: &ElementId, window: &mut Window, cx: &mut App) -> Entity<Own> {
         let (given, into, first) = (self.search.clone(), self.into, self.default_value.clone());
-        let own = window.use_keyed_state((self.id.clone(), "own"), cx, |window, cx| {
+        window.use_keyed_state((id.clone(), "own"), cx, |window, cx| {
             let search = given.unwrap_or_else(|| cx.new(|cx| InputState::new(window, cx)));
             let typed = cx.subscribe(&search, |_: &mut Own, _, _: &InputEvent, cx| cx.notify());
             Own {
@@ -295,25 +361,19 @@ impl RenderOnce for SettingsDialog {
                 settled: false,
                 _typed: typed,
             }
-        });
-        over_window(Layer::Dialog, move |room, window, cx| {
-            window.with_id(self.id.clone(), |window| self.draw(state, own, room, window, cx))
         })
     }
-}
 
-impl SettingsDialog {
-    fn draw(
+    /// `narrow` has room for the list or a section, not both; `card` gathers a section's rows.
+    pub(super) fn lay(
         self,
-        state: Entity<DialogState>,
-        own: Entity<Own>,
-        room: Size<gpui::Pixels>,
+        own: &Entity<Own>,
+        narrow: bool,
+        card: bool,
+        t: &Rc<Tokens>,
         window: &mut Window,
         cx: &mut App,
-    ) -> impl IntoElement + use<> {
-        let t = tokens(window, cx);
-        let paint = |state: &str, piece: &str| t.paint(&format!("settings-dialog.base.{state}.{piece}"));
-        let trap = state.read(cx).focus.clone();
+    ) -> Laid {
         let (search, inside, asking, kept) = {
             let own = own.read(cx);
             (own.search.clone(), own.inside, own.asking, own.active.clone())
@@ -325,9 +385,7 @@ impl SettingsDialog {
             .find(|section| Some(&section.id) == active.as_ref())
             .or_else(|| sections().next())
             .map(|section| (section.id.clone(), section.label.clone(), section.reset));
-        let inside = inside && t.phone;
-        let listed = !t.phone || !inside;
-        self::settle(&own, &trap, &search, t.phone, window, cx);
+        let inside = inside && narrow;
 
         let choose = {
             let (own, held, change) = (own.clone(), self.value.is_some(), self.change);
@@ -356,40 +414,95 @@ impl SettingsDialog {
                     .collect(),
             })
             .collect();
-        let column = listed.then(|| column(&search, entries, shown_id.clone(), choose, &t, window, cx));
+        let column = (!inside).then(|| column(&search, entries, shown_id.clone(), choose, narrow, t, window, cx));
         let section = groups
             .into_iter()
             .flat_map(|group| group.sections)
             .find(|section| Some(&section.id) == shown_id.as_ref());
-        let pane = (!t.phone || inside).then(|| pane(section, &t, window, cx));
+        let pane = (!narrow || inside).then(|| pane(section, narrow, card, t, window, cx));
+
+        let scope = self.scope;
+        let resets = match scope {
+            ResetScope::All => true,
+            ResetScope::Section => shown.as_ref().is_some_and(|(_, _, resets)| *resets) && (!narrow || inside),
+        };
+        let (out, ask) = (own.clone(), own.clone());
+        let reset = (self.reset.is_some() && resets).then(|| {
+            Button::new("reset", word(cx, "settings.reset"))
+                .ghost()
+                .on_click(move |_, _, cx| {
+                    ask.update(cx, |own, cx| {
+                        own.asking = true;
+                        cx.notify();
+                    })
+                })
+        });
+        Laid {
+            inside: inside.then(|| {
+                IconButton::new("back", icons::ARROW_LEFT, word(cx, "settingsDialog.back")).on_click(move |_, _, cx| {
+                    out.update(cx, |own, cx| {
+                        own.inside = false;
+                        cx.notify();
+                    })
+                })
+            }),
+            column,
+            pane,
+            reset,
+            note: self.footer.unwrap_or_else(|| word(cx, "settings.saved")),
+            asking: self.reset.filter(|_| asking).zip(shown).map(|(reset, (id, label, _))| {
+                confirm(
+                    own.clone(),
+                    reset,
+                    (scope == ResetScope::Section).then_some((id, label)),
+                    cx,
+                )
+            }),
+        }
+    }
+}
+
+impl RenderOnce for SettingsDialog {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let state = window.use_keyed_state((self.id.clone(), "dialog"), cx, DialogState::new);
+        let own = self.panes.own(&self.id, window, cx);
+        over_window(Layer::Dialog, move |room, window, cx| {
+            window.with_id(self.id.clone(), |window| self.draw(state, own, room, window, cx))
+        })
+    }
+}
+
+impl SettingsDialog {
+    fn draw(
+        self,
+        state: Entity<DialogState>,
+        own: Entity<Own>,
+        room: Size<gpui::Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> impl IntoElement + use<> {
+        let t = tokens(window, cx);
+        let paint = |state: &str, piece: &str| t.paint(&format!("settings-dialog.base.{state}.{piece}"));
+        let trap = state.read(cx).focus.clone();
+        let search = own.read(cx).search.clone();
+        settle(&own, &trap, &search, t.phone, window, cx);
+        let laid = self.panes.lay(&own, t.phone, false, &t, window, cx);
 
         let rule = |piece: &str| paint("rest", piece).rule.unwrap_or_else(|| t.color("border"));
         let (shut, done) = (
             closing(&self.close, DialogClose::Cancel),
             closing(&self.close, DialogClose::Done),
         );
-        let out = own.clone();
         let title = word(cx, "settings.title");
         let head = row()
             .flex_none()
             .h(px(48.0))
             .gap(px(4.0))
-            .pl(px(if inside { 8.0 } else { 16.0 }))
+            .pl(px(if laid.inside.is_some() { 8.0 } else { 16.0 }))
             .pr(px(if t.phone { 8.0 } else { 12.0 }))
             .border_b_1()
             .border_color(rule("head"))
-            .when(inside, |h| {
-                h.child(
-                    IconButton::new("back", icons::ARROW_LEFT, word(cx, "settingsDialog.back")).on_click(
-                        move |_, _, cx| {
-                            out.update(cx, |own, cx| {
-                                own.inside = false;
-                                cx.notify();
-                            })
-                        },
-                    ),
-                )
-            })
+            .children(laid.inside)
             .child(
                 div()
                     .flex_1()
@@ -403,33 +516,15 @@ impl SettingsDialog {
                     .on_click(move |_, window, cx| shut(window, cx)),
             );
 
-        let scope = self.scope;
-        let resets = match scope {
-            ResetScope::All => true,
-            ResetScope::Section => shown.as_ref().is_some_and(|(_, _, resets)| *resets) && (!t.phone || inside),
-        };
-        let ask = own.clone();
-        let footer = paint("rest", "footer");
-        let saved = self.footer.unwrap_or_else(|| word(cx, "settings.saved"));
+        let saved = laid.note;
         let foot = row()
             .flex_none()
             .gap(px(8.0))
             .p(px(16.0))
             .border_t_1()
-            .paint(footer)
+            .paint(paint("rest", "footer"))
             .border_color(rule("footer"))
-            .when(self.reset.is_some() && resets, |f| {
-                f.child(
-                    Button::new("reset", word(cx, "settings.reset"))
-                        .ghost()
-                        .on_click(move |_, _, cx| {
-                            ask.update(cx, |own, cx| {
-                                own.asking = true;
-                                cx.notify();
-                            })
-                        }),
-                )
-            })
+            .children(laid.reset)
             .child(
                 div()
                     .flex_1()
@@ -462,7 +557,14 @@ impl SettingsDialog {
                     .elevation(&t, "dialog"),
             })
             .child(head)
-            .child(row().items_stretch().flex_1().min_h_0().children(column).children(pane))
+            .child(
+                row()
+                    .items_stretch()
+                    .flex_1()
+                    .min_h_0()
+                    .children(laid.column)
+                    .children(laid.pane),
+            )
             .child(foot.when(!t.phone, |f| f.rounded_b(inner)))
             .when(nested, |b| {
                 b.child(
@@ -473,9 +575,7 @@ impl SettingsDialog {
                         .paint(t.paint("dialog.base.nested.nestedShade")),
                 )
             })
-            .children(self.reset.filter(|_| asking).zip(shown).map(|(reset, (id, label, _))| {
-                confirm(own, reset, (scope == ResetScope::Section).then_some((id, label)), cx)
-            }));
+            .children(laid.asking);
         backdrop(
             "settings".into(),
             &trap,
@@ -513,11 +613,13 @@ struct Entries {
 }
 
 /// The search over the sections under their groups' titles.
+#[allow(clippy::too_many_arguments)]
 fn column(
     search: &Entity<InputState>,
     groups: Vec<Entries>,
     shown: Option<SharedString>,
     choose: Rc<impl Fn(&SharedString, &mut Window, &mut App) + 'static>,
+    narrow: bool,
     t: &Rc<Tokens>,
     window: &mut Window,
     cx: &mut App,
@@ -532,14 +634,14 @@ fn column(
                 .rows
                 .into_iter()
                 .map(|(id, label, icon)| {
-                    let on = !t.phone && shown.as_ref() == Some(&id);
+                    let on = !narrow && shown.as_ref() == Some(&id);
                     let (face, focus) = pressable(
                         ElementId::from((ElementId::from("entry"), id.clone())),
                         label.clone(),
                         window,
                         cx,
                     );
-                    let look = match (t.phone, on) {
+                    let look = match (narrow, on) {
                         (true, _) => paint("phoneList", "entry"),
                         (_, true) => paint("shown", "entry"),
                         _ => paint("rest", "entry"),
@@ -564,7 +666,7 @@ fn column(
                         .on_click(move |_, window, cx| choose(&id, window, cx))
                         .children(icon.map(|icon| icon.size(px(16.0))))
                         .child(div().flex_1().min_w_0().truncate().child(label))
-                        .when(t.phone, |f| {
+                        .when(narrow, |f| {
                             f.child(
                                 icons::CHEVRON_RIGHT
                                     .size(px(16.0))
@@ -590,7 +692,7 @@ fn column(
                 .child(col().gap(px(2.0)).children(rows))
         })
         .collect();
-    let empty = (none && t.phone).then(|| {
+    let empty = (none && narrow).then(|| {
         div()
             .px(px(8.0))
             .paint(paint("rest", "noMatch"))
@@ -611,7 +713,7 @@ fn column(
     div()
         .flex()
         .flex_col()
-        .map(|c| match t.phone {
+        .map(|c| match narrow {
             true => c.w_full(),
             false => c
                 .flex_none()
@@ -623,7 +725,14 @@ fn column(
         .into_any_element()
 }
 
-fn pane(section: Option<SettingsSection>, t: &Rc<Tokens>, window: &mut Window, cx: &mut App) -> AnyElement {
+fn pane(
+    section: Option<SettingsSection>,
+    narrow: bool,
+    card: bool,
+    t: &Rc<Tokens>,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
     let paint = |piece: &str| t.paint(&format!("settings-dialog.base.rest.{piece}"));
     // named by its section, so a new one starts at its top
     let id = match &section {
@@ -637,15 +746,16 @@ fn pane(section: Option<SettingsSection>, t: &Rc<Tokens>, window: &mut Window, c
             .into_any_element(),
         Some(section) => {
             let rule = paint("rowRule").rule.unwrap_or_else(|| t.color("border"));
-            let rows = section.settings.into_iter().enumerate().map(|(i, setting)| {
-                div().when(i > 0, |r| r.border_t_1().border_color(rule)).child(
-                    SettingRow::new(("setting", i), setting.title)
-                        .description(setting.description)
-                        .note_element(setting.note)
-                        .layout(setting.layout)
-                        .control(setting.control),
-                )
-            });
+            let rows = section.settings.into_iter().enumerate();
+            let rows = rows.map(|(i, setting)| setting.row(("setting", i)));
+            let rows = if card {
+                div().py(px(8.0)).child(SettingCard::new(rows)).into_any_element()
+            } else {
+                let ruled = rows
+                    .enumerate()
+                    .map(|(i, row)| div().when(i > 0, |r| r.border_t_1().border_color(rule)).child(row));
+                col().children(ruled).into_any_element()
+            };
             let heading = section.heading.unwrap_or(section.label);
             col()
                 .child(
@@ -658,12 +768,12 @@ fn pane(section: Option<SettingsSection>, t: &Rc<Tokens>, window: &mut Window, c
                         .child(heading),
                 )
                 .children(section.lead.map(|lead| div().paint(paint("lead")).child(lead)))
-                .children(rows)
+                .child(rows)
                 .children(section.foot)
                 .into_any_element()
         }
     };
-    let across = px(if t.phone { 16.0 } else { 32.0 });
+    let across = px(if narrow { 16.0 } else { 32.0 });
     scroll_area(id, window, cx, |area| area.px(across).py(px(20.0)).child(content))
         .flex_1()
         .min_w_0()

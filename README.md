@@ -143,12 +143,15 @@ catalog.locale("nb-NO").install(cx);
 `from_json` returns an error when the text is not such JSON. `install` puts the messages in every part. Numbers, days,
 moments, sums of money and plural forms follow the locale. They come from CLDR through
 [ICU4X](https://github.com/unicode-org/icu4x), which adds about 1.2 MB to a program. An app writes its own values with
-`numbers::number`, `numbers::percent`, `dates::short_day` and `words::fill_in`. If the catalog does not have a message,
-that message is in English, and its numbers and days are also in English.
+`numbers::number`, `numbers::percent`, `numbers::file_size`, `dates::short_day` and `words::fill_in`. If the catalog does
+not have a message, that message is in English, and its numbers and days are also in English.
+
+A `NumberField` has plain digits with a point in each locale. With `NumberField::localized`, it writes and reads the marks
+of the app's locale.
 
 Some items still use American English:
 
-- A short count keeps its `K`, `M` and `B` (`52,4K`).
+- A short count keeps its `K`, `M` and `B` (`52,4K`), and a size keeps its `KB` and `MB` (`3,1 MB`).
 - The ticks of charts, the scale of a map and the readout of the media bar write their figures and days in English.
 
 ## Working on it

@@ -1,4 +1,5 @@
 use gpui::{AnyView, App, SharedString, Window, point, prelude::*, px};
+use sokkel_gpui::numbers::{number_to, read_in};
 use sokkel_gpui::{
     ControlSize, Fielded, Issue, IssuePlacement, NumberField, PropertyGroup, PropertyRow, SliderField, Typed, col, row,
 };
@@ -71,6 +72,34 @@ fn numbers(_: &mut Window, cx: &mut App) -> AnyView {
                     .reason(SharedString::from("Set by the administrator")),
             );
         page().child(row().w_full().items_start().gap(px(24.0)).child(left).child(right))
+    })
+}
+
+/// The marks of the app's locale beside those of a locale that the app gives.
+fn marks(_: &mut Window, cx: &mut App) -> AnyView {
+    hold(cx, [Some(1250.5); 3], |held, _, cx| {
+        page()
+            .gap(px(16.0))
+            .child(
+                NumberField::new("plain", "Plain digits")
+                    .suffix("m")
+                    .value(held[0])
+                    .on_change(put(cx, |held: &mut [Option<f64>; 3], value| held[0] = value)),
+            )
+            .child(
+                NumberField::new("app", "Marks of the app's locale")
+                    .suffix("m")
+                    .localized()
+                    .value(held[1])
+                    .on_change(put(cx, |held: &mut [Option<f64>; 3], value| held[1] = value)),
+            )
+            .child(
+                NumberField::new("given", "Marks of nb-NO")
+                    .suffix("m")
+                    .format(|value| number_to(value, 0..=20, "nb-NO"), |text| read_in(text, "nb-NO"))
+                    .value(held[2])
+                    .on_change(put(cx, |held: &mut [Option<f64>; 3], value| held[2] = value)),
+            )
     })
 }
 
@@ -156,6 +185,14 @@ pub fn stories() -> Vec<Story> {
             })
             .act("issue", |s| s.click("Enter 100 or less")),
         Story::new("Number field", "Sizes", (360.0, 220.0), sizes).act("focus", |s| s.click("Intensity")),
+        Story::new("Number field", "Marks", (360.0, 280.0), marks)
+            .light_only()
+            .act("typed", |s| {
+                s.activate();
+                s.click("Marks of nb-NO");
+                s.keys("cmd-a");
+                s.type_text("2 400,75");
+            }),
         Story::new("Number field", "Phone", (400.0, 400.0), numbers)
             .phone()
             .light_only(),

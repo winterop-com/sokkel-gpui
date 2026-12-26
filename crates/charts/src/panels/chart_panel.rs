@@ -13,8 +13,8 @@ use sokkel_gpui::{
 };
 
 use super::frame::{
-    Expanded, Frame, Hears, Place, ToolPaints, ToolSize, arranged_tools, expand_tool, failure, frame_options,
-    info_tool, list_tool, menu_tool, stale_mark,
+    AFTER_SUBTITLE, Expanded, Frame, Hears, Place, ToolPaints, ToolSize, arranged_tools, expand_tool, failure,
+    frame_options, info_tool, list_tool, menu_tool, stale_mark,
 };
 use super::loading::loading_over;
 use crate::data::{Row, label_of, number_of};
@@ -113,6 +113,9 @@ pub(crate) fn chart_frame(
             (None, true, true) => el.flex_grow_1().flex_basis(px(96.0)),
             (None, true, false) if t.phone && frame.subtitle.is_none() => el.flex_grow_1().flex_shrink_1(),
             (None, true, false) => el.flex_1(),
+        })
+        .when(figure.is_some() && frame.subtitle.is_some(), |el| {
+            el.mr(px(AFTER_SUBTITLE - 4.0))
         })
         // the title keeps its whole width while the subtitle gives up room
         .child(

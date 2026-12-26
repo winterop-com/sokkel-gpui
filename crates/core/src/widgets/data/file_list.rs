@@ -5,9 +5,9 @@ use std::rc::Rc;
 use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
 use super::{Cell, Column, RowAction, Sort, SortValue, StackPlace, Table};
-use crate::files::format_size;
+use crate::numbers::file_size_in;
 use crate::widgets::values::Change;
-use crate::{FileKind, Icon, Tooltip, dot, row, tokens, word};
+use crate::{FileKind, Icon, Tooltip, dot, locale, row, tokens, word};
 
 /// The color of a file's mark.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -341,11 +341,12 @@ impl<T: Filed> FileList<T> {
                     .when(!file.marks.is_empty(), |el| el.child(marks)),
             )
         });
-        let size = Column::new("size", head(FileColumn::Size), |entry: &T| {
+        let tag = locale(cx).to_owned();
+        let size = Column::new("size", head(FileColumn::Size), move |entry: &T| {
             entry
                 .file()
                 .size
-                .map_or_else(Cell::missing, |size| Cell::text(format_size(size)).muted())
+                .map_or_else(Cell::missing, |size| Cell::text(file_size_in(size, &tag)).muted())
         });
         let modified = Column::new("modified", head(FileColumn::Modified), |entry: &T| {
             Cell::text(entry.file().modified.clone()).muted()

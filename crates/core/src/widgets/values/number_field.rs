@@ -6,7 +6,10 @@ use std::rc::Rc;
 use gpui::{App, ElementId, Entity, KeyDownEvent, SharedString, Window, prelude::*};
 
 use super::entry::{Entry, FrameButton, Read, Typed, TypedField, Write};
-use crate::{ControlSize, Field, Fielded, Issue, Scrub, ScrubRange, icons, money::within_places, phrase, row, word};
+use crate::numbers::{number_to, read_in};
+use crate::{
+    ControlSize, Field, Fielded, Issue, Scrub, ScrubRange, icons, locale, money::within_places, phrase, row, word,
+};
 
 /// A number as plain text, with a point before its decimals and without groups of digits.
 pub fn write_number(value: f64) -> String {
@@ -68,6 +71,7 @@ pub struct NumberField {
     places: Option<u32>,
     stepper: bool,
     scrub: bool,
+    localized: bool,
     read: Read<f64>,
     write: Write<f64>,
 }
@@ -88,6 +92,7 @@ impl NumberField {
             places: None,
             stepper: false,
             scrub: false,
+            localized: false,
             read: Rc::new(read_number),
             write: Rc::new(|value| write_number(*value)),
         }
@@ -148,7 +153,18 @@ impl NumberField {
         self
     }
 
-    /// The functions that write the number and read it from the typed text.
+    /// Writes and reads the number with the marks of the app's locale: `1 250,5` in nb-NO. Without this, the field has
+    /// plain digits with a point in each locale. It replaces the functions of [`NumberField::format`].
+    pub fn localized(mut self) -> Self {
+        self.localized = true;
+        self
+    }
+
+    /// The functions that write the number and read it from the typed text. The default is [`write_number`] and
+    /// [`read_number`], plain digits with a point.
+    ///
+    /// For the marks of the app's locale, use [`NumberField::localized`]. For the marks of another locale or a fixed
+    /// number of decimals, use [`crate::numbers::number_to`] and [`crate::numbers::read_in`].
     pub fn format(
         mut self,
         write: impl Fn(f64) -> String + 'static,
@@ -249,7 +265,15 @@ pub(crate) fn number_issue(reads: bool, places: Option<u32>, sample: String, cx:
 }
 
 impl RenderOnce for NumberField {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        if self.localized {
+            let (writes, reads) = (locale(cx).to_owned(), locale(cx).to_owned());
+            // 20 decimals, so that the text never has less than the value
+            self = self.format(
+                move |value| number_to(value, 0..=20, &writes),
+                move |text| read_in(text, &reads),
+            );
+        }
         let mut inner = self.inner;
         let integer = self.integer || self.places == Some(0);
         let places = if integer { Some(0) } else { self.places };

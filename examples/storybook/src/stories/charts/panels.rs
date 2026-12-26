@@ -44,6 +44,10 @@ pub fn stories() -> Vec<Story> {
         })
         .act("details", |s| s.click("Technical details"))
         .act("loading", |s| s.advance(Duration::from_millis(900))),
+        Story::new("Time series panel", "Long labels", (1040.0, 330.0), |_, cx| {
+            still(cx, |_, _| long_labels())
+        })
+        .light_only(),
         Story::new("Time series panel", "Phone", (390.0, 650.0), |_, cx| {
             still(cx, |_, _| {
                 DashboardGrid::new("phone")
@@ -192,6 +196,27 @@ fn time_series() -> impl IntoElement {
                 .height(px(160.0))
                 .legend(PanelLegend::Table(LegendStat::ALL.to_vec())),
         )
+}
+
+/// Days written out, wider than the space beside the first and the last point.
+fn long_labels() -> impl IntoElement {
+    let days = |id: &'static str| {
+        TimeSeriesPanel::new(
+            id,
+            "Runs",
+            ["Monday 14 December", "Wednesday 16 December", "Friday 18 December"],
+            [PanelSeries::new("nightly-export", [81.0, 96.0, 74.0])],
+        )
+        .subtitle("each day")
+    };
+    DashboardGrid::new("long-labels")
+        .panel(
+            PanelSpan::Half,
+            days("every")
+                .label_every(1)
+                .figure(PanelFigure::new("74").unit("runs").change("-22").good(false)),
+        )
+        .panel(PanelSpan::Half, days("chosen"))
 }
 
 fn time_series_states() -> impl IntoElement {

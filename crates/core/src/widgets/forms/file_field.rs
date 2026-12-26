@@ -8,7 +8,8 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 
-use crate::files::{accepts, format_size, pick_files};
+use crate::files::{accepts, pick_files};
+use crate::numbers::file_size;
 use crate::{
     AttachmentFile, AttachmentList, BroughtFile, Button, Chip, ChipTone, ControlSize, Field, Fielded, IconButton,
     TextExt, TextRole, Tokens, Weight, col, icons, phrase, row, tokens,
@@ -84,7 +85,7 @@ impl FileLimits {
         let types = self.kinds(kinds, cx);
         let many = self.max_files != Some(1);
         let size = self.max_size.map(|most| {
-            let args = [("each", many.to_string().into()), ("limit", format_size(most).into())];
+            let args = [("each", many.to_string().into()), ("limit", file_size(most, cx).into())];
             phrase(cx, "fileField.sizeLimit", &args).to_string()
         });
         let count = self.max_files;
@@ -107,8 +108,8 @@ impl FileLimits {
                 phrase(cx, "fileField.type", &[("types", types.into())])
             }
             FileRefusal::Size => {
-                let most = format_size(self.max_size.unwrap_or(0));
-                let args = [("size", format_size(file.size).into()), ("limit", most.into())];
+                let most = file_size(self.max_size.unwrap_or(0), cx);
+                let args = [("size", file_size(file.size, cx).into()), ("limit", most.into())];
                 phrase(cx, "fileField.size", &args)
             }
             FileRefusal::Count => {
@@ -407,7 +408,7 @@ impl Beside {
             let named = phrase(cx, "attachmentList.remove", &[("name", (&file.name).into())]);
             let mut chip = Chip::new(ElementId::Name(format!("file-{}", file.id).into()), file.name.clone())
                 .tone(ChipTone::Outline)
-                .title(format!("{} \u{b7} {}", file.name, format_size(file.size)));
+                .title(format!("{} \u{b7} {}", file.name, file_size(file.size, cx)));
             chip = match file.image {
                 Some(image) => chip.picture(image),
                 None => chip.icon(icons::FILE_TEXT),
@@ -521,7 +522,7 @@ impl Zone {
         let zone = div().relative().w_full().child(drops(zone, take, px(1.0), &t));
         let list = (!self.files.is_empty()).then(|| {
             let files = self.files.into_iter().map(|file| {
-                let listed = AttachmentFile::new(file.id, file.name).detail(format_size(file.size));
+                let listed = AttachmentFile::new(file.id, file.name).detail(file_size(file.size, cx));
                 match file.image {
                     Some(image) => listed.image(image),
                     None => listed,
@@ -577,6 +578,19 @@ mod tests {
                 ("One file".into(), String::new())
             );
             assert_eq!(limits.kinds(Some("CSV or JSON"), cx), "CSV or JSON");
+        });
+    }
+
+    #[gpui::test]
+    fn a_size_has_the_decimal_mark_of_the_app(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            let messages = [("fileField.sizeLimit", "opptil {limit}")];
+            crate::Catalog::new(messages).locale("nb-NO").install(cx);
+            let limits = FileLimits {
+                max_size: Some(3_100_000),
+                ..FileLimits::default()
+            };
+            assert_eq!(limits.said(None, cx), "Opptil 3,1 MB");
         });
     }
 

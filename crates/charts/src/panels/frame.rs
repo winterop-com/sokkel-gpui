@@ -53,6 +53,10 @@ impl From<Option<SharedString>> for PanelState {
     }
 }
 
+/// The space between a subtitle and the figure after it. It is wider than the 8 between a title and its subtitle.
+/// Without it, "today" and "81 runs" read as one phrase.
+pub(crate) const AFTER_SUBTITLE: f32 = 16.0;
+
 /// The options every panel takes.
 #[derive(Default)]
 pub(crate) struct Frame {

@@ -286,7 +286,9 @@ impl Field {
                 )
             })
             .children(self.hint.clone().map(|hint| {
+                // a long hint goes below the label, and wraps there
                 div()
+                    .min_w_0()
                     .map(|h| {
                         if self.key_hint {
                             h.code_role(&t, TextRole::Help)
@@ -653,7 +655,8 @@ pub trait Fielded: Sized {
         self
     }
 
-    /// A hint beside the label: a unit, a format or a default.
+    /// A hint beside the label: a unit, a format or a default. If there is no space for it there, it goes below the
+    /// label and wraps.
     fn hint(mut self, hint: impl Into<SharedString>) -> Self {
         self.field_mut().hint = Some(hint.into());
         self

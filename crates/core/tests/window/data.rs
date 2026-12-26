@@ -34,6 +34,10 @@ pub const TESTS: &[Test] = &[
     ("table: two in one parent", two_tables_in_one_parent),
     ("table: the edited row goes", the_edited_row_goes),
     ("table: a refused number is kept", a_refused_number_is_kept),
+    (
+        "table: a number is typed as its locale writes it",
+        a_number_in_its_locale,
+    ),
     ("table: a choice shut ends its editor", a_choice_shut_ends_its_editor),
     ("table: a row moves on a later page", a_row_moves_on_a_later_page),
     (
@@ -359,6 +363,28 @@ fn a_refused_number_is_kept() {
     stage.keys("enter end backspace 7 enter");
     let saved = stage.update(|_, cx| view.read(cx).state.clone());
     assert_eq!(saved.last().map(|cell| cell.value.to_string()), Some("127".into()));
+}
+
+fn a_number_in_its_locale() {
+    let (mut stage, view) = stage(Vec::new(), |_: &Vec<SavedCell>, _, cx| {
+        let edited = Column::new("depth", "Depth", |_: &&'static str| "12.5")
+            .edit(CellEditor::Number, |_| "12.5".into())
+            .on_save(cx.listener(|held, cell: &SavedCell, _, _| held.state.push(cell.clone())));
+        table("docks", &["a", "b"], vec![edited])
+    });
+    let words = [("dataTable.notNumber", "Ikke et tall.")];
+    stage.update(|_, cx| sokkel_gpui::Catalog::new(words).locale("nb-NO").install(cx));
+    // the editor starts at 12,5
+    stage.keys("tab enter end");
+    stage.type_text("7");
+    stage.keys("enter");
+    let saved = stage.update(|_, cx| view.read(cx).state.clone());
+    assert_eq!(saved.last().map(|cell| cell.value.to_string()), Some("12.57".into()));
+    stage.keys("enter");
+    stage.type_text("1,5");
+    stage.keys("enter");
+    let saved = stage.update(|_, cx| view.read(cx).state.clone());
+    assert_eq!(saved.last().map(|cell| cell.value.to_string()), Some("1.5".into()));
 }
 
 fn a_choice_shut_ends_its_editor() {

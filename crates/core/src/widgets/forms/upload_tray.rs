@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px, relative};
 
-use crate::files::format_size;
+use crate::numbers::file_size;
 use crate::numbers::percent;
 use crate::{
     Button, ControlSize, IconButton, PaintExt, TextExt, TextRole, Tokens, Weight, col, icons, phrase, row, scroll_area,
@@ -124,12 +124,12 @@ fn line(upload: Upload, first: bool, retry: &Told, cancel: &Told, t: &Tokens, cx
     let quiet = t.color("muted-foreground");
     let (ink, below) = match &upload.state {
         UploadState::Uploading(_) => {
-            let sent = format_size(upload.sent().round() as u64);
-            (quiet, format!("{sent} / {}", format_size(upload.size)).into())
+            let sent = file_size(upload.sent().round() as u64, cx);
+            (quiet, format!("{sent} / {}", file_size(upload.size, cx)).into())
         }
         UploadState::Failed(why) if !why.is_empty() => (t.color("critical-ink"), why.clone()),
-        UploadState::Failed(_) => (t.color("critical-ink"), format_size(upload.size).into()),
-        UploadState::Done => (quiet, SharedString::from(format_size(upload.size))),
+        UploadState::Failed(_) => (t.color("critical-ink"), file_size(upload.size, cx).into()),
+        UploadState::Done => (quiet, SharedString::from(file_size(upload.size, cx))),
     };
     let share = match upload.state {
         UploadState::Uploading(share) => Some(share),

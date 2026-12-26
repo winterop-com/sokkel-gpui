@@ -2,9 +2,9 @@
 
 use gpui::{Point, SharedString, div, prelude::*, px};
 use sokkel_gpui::{
-    CodeField, CronField, DialogConfirm, DropZone, DroppedFiles, Fielded, FileLimits, FilterPerson, MenuItem,
+    Button, CodeField, CronField, DialogConfirm, DropZone, DroppedFiles, Fielded, FileLimits, FilterPerson, MenuItem,
     PeopleFilter, Scheme, SchemeToggle, SecretReveal, SplitButton, Step, StepIndicator, TypedConfirmDialog, Upload,
-    UploadState, UploadTray, WizardDialog, Zone,
+    UploadState, UploadTray, WizardDialog, Zone, col,
 };
 
 use crate::{
@@ -20,6 +20,7 @@ pub const TESTS: &[Test] = &[
     ("a deletion waits for the code to be typed", typed_out),
     ("a deletion at work is not agreed to twice", typed_busy),
     ("a secret shown once is copied", secret_copied),
+    ("a secret warns in the app's own words", secret_warned),
     ("a code takes its shape where the caret is", code_shaped),
     ("a schedule is said in words as it is typed", schedule_typed),
     ("a schedule read only shows no presets", schedule_kept),
@@ -153,6 +154,26 @@ fn secret_copied() {
         .update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
     assert_eq!(copied.as_deref(), Some("tv_example_7Qm2"));
     assert!(play.stage.has("Copied"), "{:?}", play.stage.names());
+}
+
+fn secret_warned() {
+    // a longer warning makes the part higher, so the place below it shows whose words it has
+    let below = |own: bool| {
+        let mut play = Play::new((300.0, 400.0), own, |own, _, _| {
+            let secret = SecretReveal::new("token", "tv_example_7Qm2");
+            let secret = match own {
+                true => secret.warning("Use it one time. ".repeat(20)),
+                false => secret,
+            };
+            col()
+                .w_full()
+                .child(secret)
+                .child(Button::new("after", "After").on_click(|_, _, _| {}))
+                .into_any_element()
+        });
+        play.stage.find("After").top()
+    };
+    assert!(below(true) > below(false) + px(60.0));
 }
 
 fn code_shaped() {

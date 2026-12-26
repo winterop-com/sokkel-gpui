@@ -12,8 +12,8 @@ use gpui_base::input::{Enter, Input};
 use super::field::{Field, halo};
 use crate::{
     Button, CellSave, ControlSize, DateField, Day, Fielded, InputEvent, InputState, Issue, NumberField, Select,
-    SelectOption, TextExt, TextField, TextRole, TextareaState, TimeField, Tokens, Typed, col, focus, icons, numbers,
-    pressable, row, spinner, style_input, tokens, word,
+    SelectOption, TextExt, TextField, TextRole, TextareaState, TimeField, Tokens, Typed, col, focus, icons, locale,
+    numbers, pressable, row, spinner, style_input, tokens, word, write_number,
 };
 
 /// A value of a kind that an editor edits. It is a text if the editor has no type of its own.
@@ -536,12 +536,20 @@ impl<V: Edited> InlineEdit<V> {
                     })
                     .into_any_element()
             }
-            (Draft::Typed, EditValue::Number(value)) => typed(NumberField::new("number", label), refusal)
-                .placeholder(placeholder)
-                .value(value)
-                .on_issue(unreadable)
-                .on_change(move |value, _, cx| hold(EditValue::Number(*value), cx))
-                .into_any_element(),
+            (Draft::Typed, EditValue::Number(value)) => {
+                let (writes, reads) = (locale(cx).to_owned(), locale(cx).to_owned());
+                typed(NumberField::new("number", label), refusal)
+                    .placeholder(placeholder)
+                    // the marks of the text at rest, without groups
+                    .format(
+                        move |value| numbers::ungrouped_in(&write_number(value), &writes),
+                        move |text| numbers::read_in(text, &reads),
+                    )
+                    .value(value)
+                    .on_issue(unreadable)
+                    .on_change(move |value, _, cx| hold(EditValue::Number(*value), cx))
+                    .into_any_element()
+            }
             (Draft::Typed, EditValue::Date(value)) => typed(DateField::new("date", label), refusal)
                 .value(value)
                 .on_issue(unreadable)

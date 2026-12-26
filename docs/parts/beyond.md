@@ -41,7 +41,7 @@ in `base/`, `forms/`, `frame/`, `values/` and `data/`.
 |:--|:--|:--|
 | `LogView` | `LogView` | |
 | `Timeline` | `Timeline` | |
-| `InlineEdit`, `InlineValue` | `InlineEdit` | |
+| `InlineEdit`, `InlineValue` | `InlineEdit` | A number is written and read with the decimal mark of the app's locale, without groups. |
 | `SavedViews` | `SavedViews` | |
 | `SignIn`, `FlowLines` | `SignIn` | sokkel-design has no spec for it. See [Sign-in](#sign-in). |
 | `StreetRoute` | `StreetRoute` | An app gives it to `SignIn::art`, as with `FlowLines`. The same seed gives the same city as on the web. The web's other two, `LevelBars` and `Contours`, are not built. |
@@ -115,7 +115,7 @@ in `base/`, `forms/`, `frame/`, `values/` and `data/`.
 | `Conversation`, `ConversationStart`, `ThreadView` | `Conversation`, `ConversationStart`, `ThreadView` | A `ThreadView` scrolls with its side panel. |
 | `ChatMessage`, `ChatDay`, `ChatNewDivider`, `ChatTyping` | `ChatMessage`, `ChatDay`, `ChatNewDivider`, `ChatTyping` | See [Chat messages](#chat-messages). |
 | `ProfileRow` | `ProfileRow` | |
-| `PromptDialog` | `PromptDialog` | Drawn while open. The app sets `busy` and `failed` itself, where the web awaits a promise. |
+| `PromptDialog` | `PromptDialog` | Drawn while open. The app sets `busy` and `failed` itself, where the web awaits a promise. `destructive` gives Submit the destructive look, which the web's dialog does not have. |
 | `Tabs` | the primitive `tabs` | Only its line look, in a horizontal row. The app draws the content of the visible tab. |
 | `CommentThread`, `ThreadComment`, `CommentComposer` | `CommentThread`, `CommentComposer` | The app gives the comments as a tree, and gets each change by the id of the comment. |
 | `ShowMore` | `ShowMore` | Its text is plain words. |
@@ -135,7 +135,7 @@ in `base/`, `forms/`, `frame/`, `values/` and `data/`.
 | `SchemeToggle` | `SchemeToggle` | It changes the color scheme that every part reads. Use `on_change` to save it. |
 | `StatusServer` | `StatusServer` | Its states are those of the server menu, `ServerState`. |
 | `TypedConfirmDialog` | `TypedConfirmDialog` | Drawn while open, as with a `Dialog`. The app sets `busy` itself, where the web awaits a promise. During that time the dialog stays open, as any busy `Dialog` does. |
-| `SecretReveal` | `SecretReveal` | |
+| `SecretReveal` | `SecretReveal` | `warning` is the web's `words.warning`. |
 | `AnsiText`, `parse_ansi`, `strip_ansi`, `AnsiStyle` | `AnsiText`, `parseAnsi`, `stripAnsi` | In a line, it is an element of its own. It is beside other words, and does not wrap as one of them. |
 | `CodeField`, `normalize_code`, `code_problem` | `CodeField`, `normalizeCode`, `codeProblem` | |
 | `CronField`, `Cron` | `CronField`, `parseCron`, `nextRuns`, `describeCron` | The zone is a `Zone`, or `zone(cx)` if there is none. The field shows the name of the zone, or `zone_label`. `runs(None)` calculates the runs here, and `runs_pending` is the web's `runs="pending"`. |
@@ -162,6 +162,8 @@ in `base/`, `forms/`, `frame/`, `values/` and `data/`.
 - If the field has space for one file only, a new file replaces the current file.
 - The field takes no photo. gpui has no access to a camera, and a desktop has no picker that takes a photo.
 - The app holds the files. `on_add` gives the app the files that are within the limits.
+- A size has the decimal mark of the app's locale, as in each part that shows one: `3,1 MB` in nb-NO. The web always
+  writes a point. An app writes its own sizes with `numbers::file_size`.
 
 ### Chat messages
 

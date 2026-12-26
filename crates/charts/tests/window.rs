@@ -1,7 +1,7 @@
 //! What charts and panels do in a window, with no picture taken: hard data drawn, and what is
 //! pressed. `cargo test -p sokkel-gpui-charts --test window -- word` runs those named with a word.
 
-use gpui::{SharedString, div, prelude::*, px};
+use gpui::{SharedString, TextRun, div, font, prelude::*, px};
 use sokkel_gpui::{Catalog, col};
 use sokkel_gpui_charts::data::{Cell, Row};
 use sokkel_gpui_charts::{
@@ -16,6 +16,7 @@ const TESTS: &[Test] = &[
     ("a legend hides in any language", a_legend_hides_in_any_language),
     ("a sunburst opens by key", a_sunburst_opens_by_key),
     ("a panel hands its picture over", a_panel_hands_its_picture_over),
+    ("the end labels stay inside the chart", the_end_labels_stay_inside),
     ("small multiples draw hard data", small_multiples_draw_hard_data),
     (
         "an arranged board says what it takes",
@@ -211,6 +212,73 @@ fn a_panel_hands_its_picture_over() {
                 let drawn = image::load_from_memory(&bytes).expect("a PNG");
                 assert!(drawn.width() > 700 && drawn.height() > 400, "two pixels to one");
             }
+        }
+    }
+}
+
+/// The part of `text` between `from` and the next `to`.
+fn between<'a>(text: &'a str, from: &str, to: &str) -> &'a str {
+    let rest = text.split_once(from).expect(from).1;
+    rest.split_once(to).expect(to).0
+}
+
+/// Where the labels of `days` start and end below a chart, and the width of its picture.
+fn day_labels(kind: ChartKind, days: &[&'static str], every: usize) -> (Vec<(f32, f32)>, f32) {
+    let of: Vec<_> = days.iter().map(|day| (*day, "g", 3.0, 4.0)).collect();
+    let spec = ChartSpec::new(rows(&of)).x("x").y("y").label_every(every);
+    let (mut stage, view) = stage((None::<ChartExport>, kind, spec), |(_, kind, spec), _, cx| {
+        let kept = cx.listener(|held, export: &ChartExport, _, cx| {
+            held.state.0 = Some(export.clone());
+            cx.notify();
+        });
+        let panel = ChartPanel::new("panel", "Runs", *kind, spec.clone());
+        div().w(px(400.0)).child(panel.height(px(200.0)).on_export(kept))
+    });
+    stage.click("Export");
+    stage.click("Export as SVG");
+    stage.update(|window, cx| {
+        let export = view.read(cx).state.0.clone().expect("it was told");
+        let svg = export.image.svg();
+        let labels = svg.split("<text ").skip(1).filter_map(|text| {
+            let words = between(text, ">", "</text>").to_owned();
+            days.contains(&words.as_str()).then(|| {
+                let start: f32 = between(text, "x=\"", "\"").parse().expect("a number");
+                let size: f32 = between(text, "font-size=\"", "\"").parse().expect("a number");
+                let run = TextRun {
+                    len: words.len(),
+                    font: font(between(text, "font-family=\"'", "'").to_owned()),
+                    color: gpui::black(),
+                    background_color: None,
+                    underline: None,
+                    strikethrough: None,
+                };
+                let line = window.text_system().shape_line(words.into(), px(size), &[run], None);
+                (start, start + f32::from(line.width))
+            })
+        });
+        let labels = labels.collect();
+        (labels, between(svg, "width=\"", "\"").parse().expect("a number"))
+    })
+}
+
+fn the_end_labels_stay_inside() {
+    // the space around the chart in its picture
+    let pad = 16.0;
+    let (monday, sunday) = ("Monday 14 December", "Sunday 20 December");
+    let week = [monday, "Tue", "Wed", "Thu", "Fri", "Sat", sunday];
+    for (kind, days, every) in [
+        (ChartKind::Area, &[monday, sunday][..], 1),
+        (ChartKind::Line, &[monday, "Wed", sunday], 1),
+        (ChartKind::Step, &week, 3),
+        (ChartKind::Bar, &week, 6),
+    ] {
+        let (labels, wide) = day_labels(kind, days, every);
+        assert!(labels.len() > 1, "{kind:?}: {labels:?}");
+        for (start, end) in &labels {
+            assert!(*start >= pad && *end <= wide - pad, "{kind:?}: {labels:?} in {wide}");
+        }
+        for pair in labels.windows(2) {
+            assert!(pair[0].1 < pair[1].0, "{kind:?}: {labels:?} run together");
         }
     }
 }

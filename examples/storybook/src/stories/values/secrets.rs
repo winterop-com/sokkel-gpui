@@ -20,7 +20,10 @@ pub fn stories() -> Vec<Story> {
                             .label("Token for the nightly export")
                             .note("Set it as TIDEVANN_TOKEN on the machine that runs the job."),
                     )
-                    .child(SecretReveal::new("code", "HARBOR-4812-NOVEMBER"))
+                    .child(
+                        SecretReveal::new("code", "HARBOR-4812-NOVEMBER")
+                            .warning("This code opens the harbor gate one time. Then it stops."),
+                    )
             })
         })
         .act("copied", |stage| stage.click("Copy")),

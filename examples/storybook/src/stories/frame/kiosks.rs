@@ -248,6 +248,34 @@ pub fn stories() -> Vec<Story> {
                 stage.activate();
                 stage.keys("end");
             }),
+        Story::new("Kiosk", "Its own row", (1280.0, 640.0), |_, cx| {
+            whole(cx, |window, cx| {
+                let t = tokens(window, cx);
+                let row = row()
+                    .items_stretch()
+                    .gap(t.px(12.0))
+                    .child(
+                        div().flex_1().min_w_0().child(
+                            StatusWall::new("row", "Sources", sources().take(4))
+                                .size(ControlSize::Sm)
+                                .fill(),
+                        ),
+                    )
+                    .child(
+                        // a tile fills its cell
+                        div()
+                            .flex()
+                            .flex_none()
+                            .w(t.px(200.0))
+                            .child(Stat::new("vessels", "Vessels", "312").note("in view").tile()),
+                    );
+                Kiosk::new("wall", "Tidevann operations")
+                    .mark(Mark)
+                    .clock("14:30:00")
+                    .figures_row(row)
+                    .child(Map)
+            })
+        }),
         Story::new("Kiosk", "Short room", (1280.0, 420.0), |_, cx| whole(cx, operations))
             .light_only()
             .act("end", |stage| {

@@ -242,6 +242,28 @@ pub fn stories() -> Vec<Story> {
                     )
             })
         }),
+        Story::new("DepartureBoard", "Own words", (980.0, 520.0), |_, cx| {
+            still(cx, |_, _| {
+                col()
+                    .w_full()
+                    .gap(px(16.0))
+                    .child(
+                        DepartureBoard::new("wide", departures().into_iter().take(3))
+                            .title("From the north pier")
+                            .track_word("Berth"),
+                    )
+                    .child(
+                        DepartureBoard::new("bare", departures().into_iter().take(2))
+                            .title("From the south pier")
+                            .track_word(""),
+                    )
+                    .child(
+                        DepartureBoard::new("none", [])
+                            .title("From the fuel dock")
+                            .empty_word("Nothing before noon"),
+                    )
+            })
+        }),
         Story::new("DepartureBoard", "On a wall", (980.0, 720.0), |_, cx| {
             still(cx, |_, _| {
                 col()

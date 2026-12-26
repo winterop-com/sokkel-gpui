@@ -36,7 +36,8 @@ The parts an app stands in. Built unless a line says what is missing.
 - no-access: built. `title`, `reason`, `signed_in_as` and `sign_out_label` stand for the web's `words`. The web's `desktop` is the window's own to say ([desktop.md](../desktop.md)).
 - service-notice: built.
 - shell: built, as `Shell` with the pieces named below.
-- kiosk: built. Its figures are the `Stat`s themselves, drawn as tiles, and its actions are given one at a time. The
+- kiosk: built. Its figures are the `Stat`s themselves, drawn as tiles, and its actions are given one at a time.
+  `figures_row` takes any other row in their place, such as a status wall. The
   room's scale is worked out from the window, and `zoomed` draws the frame at it: see below what that reaches.
   `awake()` keeps the screen awake while the kiosk is drawn and its window is in sight; `keep_awake` does so for any
   other view ([desktop.md](../desktop.md)).

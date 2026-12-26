@@ -775,6 +775,9 @@ impl RenderOnce for SceneCanvas {
                         .child(spoken("loading", word(cx, "sceneCanvas.loading")).around(spinner("spinner", px(16.0)))),
                 )
             })
+            .when(state.read(cx).slot.starved(), |page| {
+                page.child(message(word(cx, "sceneCanvas.unavailable")))
+            })
             .child(within(context, div().absolute().inset_0().children(self.children)))
             .child(spoken("said", state.read(cx).said.clone()))
             .children(
@@ -802,7 +805,7 @@ fn drawing(live: Rc<Live>, gpu: Arc<Gpu>, grid: bool) -> impl IntoElement {
                 pixels(bounds.origin.y, bounds.size.height),
             ];
             let index = drawn.index();
-            let (image, old, marks) = drawn.state().clone().update(cx, |state, _| {
+            let (image, old, marks, turned) = drawn.state().clone().update(cx, |state, _| {
                 state.room = bounds.into();
                 let world = World::new(&drawn.objects, &t, &mut state.meshes);
                 let look = Look {
@@ -811,23 +814,28 @@ fn drawing(live: Rc<Live>, gpu: Arc<Gpu>, grid: bool) -> impl IntoElement {
                 };
                 let picture = picture(&world, &state.camera, state.room.aspect(), &t, &look);
                 let key = picture.key(size);
-                let mut old = None;
+                let (mut old, was) = (None, state.slot.starved());
                 if state.shown.as_ref().is_none_or(|(shown, _)| *shown != key)
                     && let Some(image) = gpu.draw(&mut state.slot, size, &picture)
                 {
                     old = state.shown.replace((key, image));
                 }
+                if state.slot.starved() {
+                    // no memory for this picture: the canvas says so, over no older picture
+                    old = state.shown.take();
+                }
+                let turned = state.slot.starved() != was;
                 let hot = state.drag.as_ref().map(|(drag, _, _)| drag.handle).or(state.hot);
                 let marks = drawn
                     .handles(state)
                     .map(|handles| handles.marks(&t, &state.camera, state.room, hot));
-                (state.shown.as_ref().map(|(_, image)| image.clone()), old, marks)
+                (state.shown.as_ref().map(|(_, image)| image.clone()), old, marks, turned)
             });
             if let Some((_, old)) = old {
                 window.drop_image(old).ok();
             }
-            if gpu.lost() {
-                // the next frame opens another device
+            if gpu.lost() || turned {
+                // the next frame opens another device, or says that this one has no memory
                 cx.defer(App::refresh_windows);
             }
             (image, marks.unwrap_or_default())

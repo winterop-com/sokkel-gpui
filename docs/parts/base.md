@@ -3,6 +3,11 @@
 The parts that the other parts use, in `crates/core/src/widgets/`.
 
 - button: built, with `IconButton`. `Button::href` makes it a link, which opens as with `open_link`.
+  - `open_link` gives the address to the opener of the app (`set_link_opener`).
+  - Without an opener, the system opens only an `http`, `https`, `mailto` or `tel` address. A press on another address
+    does nothing.
+  - An app that has pages of its own, or that opens files or other schemes, sets an opener. The opener decides which
+    addresses it opens.
 - text-field: built.
   - A text area grows with its text. `on_submit` sends the text on Enter, or on Cmd or Ctrl and Enter (`SubmitKey`).
   - `note` and `note_ui` say who set the value, after the hint.

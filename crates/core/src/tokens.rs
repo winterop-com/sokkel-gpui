@@ -611,6 +611,9 @@ fn token_hex(value: &str) -> Hsla {
 }
 
 #[cfg(test)]
+mod used_keys;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

@@ -17,6 +17,8 @@ one of these:
 address of the tiles, or the address of the TileJSON document that gives it.
 
 - It fetches six tiles at a time, the middle of the view first, with a limit of 20 seconds for each.
+- It refuses a picture of more than 2048 pixels along a side, before it decodes the picture. `HttpTiles::max_side` sets
+  another limit.
 - If a tile fails, it asks again after 4 seconds, then 8, up to once a minute while the tile is in view.
 - If a tile does not exist (404), it does not ask again.
 - If a service answers 429, it waits for the time that the service gives.

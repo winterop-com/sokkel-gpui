@@ -111,3 +111,25 @@ The rules for a part:
 - `make storybook` opens the app.
 
 Pictures need a GPU (Metal or Vulkan) but no screen.
+
+## Merge and release
+
+GitHub opens no window and compares no picture. It runs only the format check, clippy, the unit tests, the comparison
+of the tokens and the audit. Thus a green result on GitHub is not sufficient for a change of code.
+
+Before a merge of code:
+
+1. Run `make lint`, `make test` and `make snap` locally on the exact commit that you merge.
+2. If a commit is added after that, run the three commands again.
+3. If the change builds or completes a part, update `docs/parts/<family>.md`. Then update the `renderers` record of
+   the part in sokkel-design to the merged commit.
+
+A release is a signed tag `vX.Y.Z` on `main`. An app depends on a tag. The minor version is the minor version of the
+contract (sokkel-design). The patch version is ours.
+
+1. Get the approval of the owner. Never make a tag without it.
+2. Run `make tokens-check`. Its message gives the commit of sokkel-design that the copies agree with.
+3. Open a pull request `chore: X.Y.Z`. It sets `version` in `[workspace.package]` of `Cargo.toml`, updates `Cargo.lock`
+   and changes the tag in "In an app of your own" in `README.md`. Write the commit of sokkel-design in its description.
+4. After the merge, run `make lint`, `make test` and `make snap` on that commit of `main`.
+5. If all three pass, tag that commit as `vX.Y.Z` and push the tag.

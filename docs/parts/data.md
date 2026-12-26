@@ -12,6 +12,9 @@
     section. The table has no `inSection` of its own.
   - A row that opens has one detail, which the app draws. The head of a column is words, not a drawing.
   - `Cell::icon` puts an icon before the text of a cell.
+  - Shift+F10 opens the menu of the active row. The menu key does the same on Windows and on Linux. gpui does not
+    name this key on macOS.
+  - The grid names its active row for a screen reader, which reads the row each time that the keys move it.
 - stat: built.
 - progress-cell: built.
 - description-list: built. Values and terms wrap. If a value must be cut to one line, the app gives its own element.

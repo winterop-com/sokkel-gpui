@@ -112,9 +112,12 @@ impl IconElement {
         self
     }
 
-    /// Turning once a second, as a spinner; still when motion is reduced.
+    /// Turning once a second, as a spinner; still when motion is reduced. It draws 30 steps in a
+    /// second, not one for each frame of the screen.
     pub fn spin(self, id: impl Into<ElementId>) -> impl IntoElement {
-        let second = gpui::Animation::new(std::time::Duration::from_secs(1)).repeat_synced();
+        let second = gpui::Animation::new(std::time::Duration::from_secs(1))
+            .repeat_synced()
+            .with_max_fps(crate::parts::MOTION_FPS);
         self.with_animation(id, second, |icon, share| icon.turn(share * 360.0))
     }
 }
@@ -235,4 +238,40 @@ pub fn dot(side: impl Into<Pixels>, color: Hsla) -> gpui::Div {
     use gpui::Styled as _;
     let side = side.into();
     gpui::div().flex_none().size(side).rounded(side.max(px(1.0))).bg(color)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{cell::Cell, rc::Rc, time::Duration};
+
+    use gpui::{Context, Render, TestAppContext, Window, div, prelude::*, px};
+
+    struct Page(Rc<Cell<usize>>);
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            self.0.set(self.0.get() + 1);
+            div()
+                .size_full()
+                .child(crate::icons::LOADER_CIRCLE.size(px(16.0)).spin("spinner"))
+        }
+    }
+
+    #[gpui::test]
+    fn a_spinner_draws_its_view_thirty_times_a_second(cx: &mut TestAppContext) {
+        let drawn = Rc::new(Cell::new(0));
+        let _window = cx.add_window({
+            let drawn = drawn.clone();
+            move |_, _| Page(drawn)
+        });
+        cx.run_until_parked();
+        let first = drawn.get();
+        // two seconds, in the steps of a screen of 60 Hz
+        for _ in 0..120 {
+            cx.executor().advance_clock(Duration::from_micros(16_667));
+            cx.run_until_parked();
+        }
+        let drawn = drawn.get() - first;
+        assert!((58..=61).contains(&drawn), "{drawn} times in two seconds");
+    }
 }

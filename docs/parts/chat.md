@@ -27,6 +27,12 @@
 - Quotes, lists and notes nest to 20 levels. The view draws deeper content as words.
 - A highlight can continue over a line break in its paragraph.
 - An image or a file that is embedded with `![[..]]` goes through `resolve_url`.
+- A link is live only when a press on it does something:
+  - Its address is `http`, `https`, `mailto` or `tel`, also after `resolve_url`. The system opens it.
+  - Its address starts with `#`. The view goes to that heading.
+  - The app follows links itself, with `on_link` or with `set_link_opener`. Then a relative address is live, and each
+    scheme that `link_schemes` permits.
+  - Other links show as text.
 - In a text of more than 100 rows (a block, or an item of a list), the view draws only the rows in sight.
   - It estimates the heights of the other rows until it draws them. The visible text stays in its place while the heights
     change.

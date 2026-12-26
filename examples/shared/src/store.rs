@@ -2,6 +2,7 @@
 //! what the app names, in `sokkel-gpui-<app>/settings.json` under the person's config folder. Only
 //! [`crate::open`] reads and writes it, so the pictures and the tests never do.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use gpui::App;
@@ -31,8 +32,7 @@ impl<T: Clone + Default + PartialEq + Serialize + DeserializeOwned> Store<T> {
     }
 
     fn at(file: Option<PathBuf>) -> Self {
-        let read = |file: &PathBuf| serde_json::from_slice(&std::fs::read(file).ok()?).ok();
-        let kept = file.as_ref().and_then(read);
+        let kept = file.as_deref().and_then(read);
         Self { file, kept }
     }
 
@@ -63,11 +63,61 @@ impl<T: Clone + Default + PartialEq + Serialize + DeserializeOwned> Store<T> {
     }
 }
 
+/// What stands in the file. A file that is there and does not read gets the ending `.bad`, so
+/// that the next save does not write over it.
+fn read<T: Default + DeserializeOwned>(file: &Path) -> Option<Kept<T>> {
+    let bytes = match std::fs::read(file) {
+        Ok(bytes) => bytes,
+        Err(why) if why.kind() == std::io::ErrorKind::NotFound => return None,
+        Err(why) => {
+            eprintln!("The settings in {} do not read: {why}", file.display());
+            return None;
+        }
+    };
+    let why = match serde_json::from_slice(&bytes) {
+        Ok(kept) => return Some(kept),
+        Err(why) => why,
+    };
+    let bad = beside(file, "bad");
+    match std::fs::rename(file, &bad) {
+        Ok(()) => eprintln!(
+            "The settings in {} do not read ({why}). The file is now {}.",
+            file.display(),
+            bad.display()
+        ),
+        Err(stays) => eprintln!(
+            "The settings in {} do not read ({why}). The file stays: {stays}",
+            file.display()
+        ),
+    }
+    None
+}
+
+/// The file's own name with an ending after it, in the same folder.
+fn beside(file: &Path, ending: &str) -> PathBuf {
+    let mut name = file.file_name().unwrap_or_default().to_os_string();
+    name.push(".");
+    name.push(ending);
+    file.with_file_name(name)
+}
+
+/// Writes a new file beside the old one and then gives it the old one's name. A stop in the
+/// middle leaves the old settings whole.
 fn write<T: Default + Serialize>(file: &Path, kept: &Kept<T>) -> std::io::Result<()> {
     if let Some(folder) = file.parent() {
         std::fs::create_dir_all(folder)?;
     }
-    std::fs::write(file, serde_json::to_vec_pretty(kept)?)
+    let new = beside(file, "new");
+    let written = (|| {
+        let mut to = std::fs::File::create(&new)?;
+        to.write_all(&serde_json::to_vec_pretty(kept)?)?;
+        to.sync_all()?;
+        std::fs::rename(&new, file)
+    })();
+    if written.is_err() {
+        std::fs::remove_file(&new).ok();
+    }
+    written
 }
 
 fn folder() -> Option<PathBuf> {
@@ -117,6 +167,56 @@ mod tests {
         );
         std::fs::write(&file, "nothing that reads").unwrap();
         assert_eq!(Store::<Own>::at(Some(file)).kept(), None);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    fn own(list: &str) -> Kept<Own> {
+        Kept {
+            own: Own {
+                list: list.to_owned(),
+                count: 1,
+            },
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_save_does_not_write_over_the_bytes_of_the_old_file() {
+        let folder = std::env::temp_dir().join(format!("tidevann-shared-save-{}", std::process::id()));
+        let file = folder.join("app/settings.json");
+        let mut store = Store::<Own>::at(Some(file.clone()));
+        store.save(own("inbox"));
+        let before = std::fs::read(&file).unwrap();
+        // a second name for the old file shows what becomes of its bytes
+        let twin = folder.join("app/twin.json");
+        std::fs::hard_link(&file, &twin).unwrap();
+        store.save(own("today"));
+        assert_eq!(std::fs::read(&twin).unwrap(), before);
+        assert_eq!(Store::<Own>::at(Some(file.clone())).kept(), Some(own("today")));
+        std::fs::remove_file(&twin).unwrap();
+        let left: Vec<_> = std::fs::read_dir(folder.join("app"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(left, ["settings.json"]);
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_file_that_does_not_read_stays_beside_the_new_one() {
+        let folder = std::env::temp_dir().join(format!("tidevann-shared-bad-{}", std::process::id()));
+        let file = folder.join("app/settings.json");
+        std::fs::create_dir_all(folder.join("app")).unwrap();
+        let bad = r#"{"list": "today", "count": "many"}"#;
+        std::fs::write(&file, bad).unwrap();
+        let mut store = Store::<Own>::at(Some(file.clone()));
+        assert_eq!(store.kept(), None);
+        store.save(own("inbox"));
+        assert_eq!(
+            std::fs::read_to_string(folder.join("app/settings.json.bad")).unwrap(),
+            bad
+        );
+        assert_eq!(Store::<Own>::at(Some(file)).kept(), Some(own("inbox")));
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

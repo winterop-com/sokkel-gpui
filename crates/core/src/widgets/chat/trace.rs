@@ -14,7 +14,9 @@ use crate::{TextExt, TextRole, Tokens, col, focus_outline, icons, ring, row, tok
 
 /// Words that breathe while what they say goes on.
 pub(super) fn breathing(id: impl Into<ElementId>, words: impl IntoElement) -> impl IntoElement {
-    let breath = Animation::new(Duration::from_secs(2)).repeat();
+    let breath = Animation::new(Duration::from_secs(2))
+        .repeat()
+        .with_max_fps(crate::parts::PULSE_FPS);
     div()
         .min_w_0()
         .truncate()

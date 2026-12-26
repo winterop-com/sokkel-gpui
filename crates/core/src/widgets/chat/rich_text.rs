@@ -459,7 +459,9 @@ impl RichText {
             }
         };
         let ink = t.color("foreground");
-        let pulse = gpui::Animation::new(std::time::Duration::from_secs(2)).repeat();
+        let pulse = gpui::Animation::new(std::time::Duration::from_secs(2))
+            .repeat()
+            .with_max_fps(crate::parts::PULSE_FPS);
         let mut element = div()
             .w(px(6.0))
             .h(px(16.0))

@@ -13,6 +13,7 @@
     almost zero.
   - The words for a computer without a GPU have no picture of their own. They are in the place where `failed` has its
     words.
+  - If the GPU has no memory for a picture, the canvas shows the same words. It tries again when its size changes.
 - viewport-overlay: built (`ViewportOverlay`, `ViewportPlacement`).
 - axis-gizmo: built (`AxisGizmo`).
 - transform-tools: built (`TransformTools`, `SceneTool`).

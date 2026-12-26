@@ -38,6 +38,9 @@ desktop::open_window("Tidevann", cx, |window, cx| cx.new(|cx| Console::new(windo
     than that. The answer is then `Awake::Computer`, or `Awake::Refused`. Set the screen's own sleep to off there. We
     have not tried either system.
 - `drags_window` makes a bar of the app move the window, and zoom it on a double click.
+- `window_strip` is for a page that fills a window and has no bar, such as a `PageState` while the app starts. Put it
+  first in a `relative` page. In a window without a title bar, a strip as high as a top bar then moves the window, and
+  a double click zooms it. `SignIn` has this strip across its full width, and `NoAccess` has a bar that does the same.
 - `buttons(false, child)` is for a frame inside the page of another frame. The storybook draws the stories of the shell
   this way.
 

@@ -178,6 +178,7 @@ impl<R: 'static> View<R> {
             .role(Role::Row)
             .aria_label(self.row_name(entry))
             .aria_selected(self.selected.contains(&self.keys[entry.row]))
+            .when(self.is_active(entry, cx), |el| el.aria_active_descendant())
             .relative()
             .w(if card {
                 layout.room - CARD_GAP * 2.0
@@ -638,6 +639,7 @@ impl<R: 'static> View<R> {
                 .role(Role::GridCell)
                 .aria_label(self.row_name(entry))
                 .aria_selected(self.selected.contains(&key))
+                .when(self.is_active(entry, cx), |el| el.aria_active_descendant())
                 .relative()
                 .flex_1()
                 .min_w_0()

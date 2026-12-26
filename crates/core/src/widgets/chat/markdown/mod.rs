@@ -431,13 +431,16 @@ impl MarkdownView {
     }
 
     /// Told of a press on a link, and answers whether the app followed it. One it did not goes to its
-    /// heading in the text where it starts with `#`, and else where [`open_link`] takes it.
+    /// heading in the text where it starts with `#`, and else where [`open_link`] takes it. Without
+    /// this and without [`crate::set_link_opener`], a link is live only when the system opens its
+    /// address: an `http`, `https`, `mailto` or `tel` one.
     pub fn on_link(mut self, link: impl Fn(&SharedString, &mut Window, &mut App) -> bool + 'static) -> Self {
         self.answers.link = Some(Rc::new(link));
         self
     }
 
-    /// The address a link or an image goes to, for one the text writes relative.
+    /// The address a link or an image goes to, for one the text writes relative. A relative link
+    /// that stays relative is live only when the app follows links itself.
     pub fn resolve_url(mut self, resolve: impl Fn(&str, MarkdownUrlUse) -> String + 'static) -> Self {
         self.answers.resolve = Some(Rc::new(resolve));
         self
@@ -616,6 +619,7 @@ impl MarkdownView {
         let body = t.role(TextRole::Body);
         let (goal, target) = seek;
         Draw {
+            follows: self.answers.link.is_some() || crate::links::has_opener(cx),
             relaxed: (body.size * 1.625).round(),
             body,
             marked: page.read(cx).marked > 0,
@@ -741,6 +745,8 @@ impl Ending {
 
 struct Draw {
     md: MarkdownView,
+    /// Whether the app follows links itself, so that an address the system does not open is live.
+    follows: bool,
     t: Rc<Tokens>,
     body: TextSpec,
     relaxed: f32,
@@ -1632,7 +1638,9 @@ impl Draw {
                 };
                 let schemes: Option<Vec<&str>> =
                     answers.schemes.as_ref().map(|s| s.iter().map(String::as_str).collect());
-                inline::link_allowed(&resolved, schemes.as_deref()).then_some(RunLink::Url(resolved))
+                // a link that a press does nothing with is not a link
+                let goes = self.follows || resolved.starts_with('#') || crate::links::system_opens(&resolved);
+                (goes && inline::link_allowed(&resolved, schemes.as_deref())).then_some(RunLink::Url(resolved))
             }
             _ => Some(link),
         }

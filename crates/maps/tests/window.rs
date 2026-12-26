@@ -13,9 +13,9 @@ use sokkel_gpui::{Button, TrackAffiliation, TrackKind};
 use sokkel_gpui_maps::{
     Basemap, BasemapItem, BoundaryLayer, Camera, ColorScale, CoverageLayer, CoverageSweep, Credit, DrawnArea,
     GridLayer, LayerOpacity, LayerShown, LinkLayer, MapArea, MapControls, MapCorner, MapEvent, MapFeature, MapFollow,
-    MapGrid, MapLayerItem, MapLayerList, MapLegend, MapLink, MapPopup, MapState, MapView, Period, PeriodSlider,
-    PointLayer, PointMoved, Position, RangeRings, SensorCone, TileError, TileId, TileSource, Track, TrackCluster,
-    TrackLayer, Zone, ZoneLayer, ZoomPitch,
+    MapGrid, MapLayerItem, MapLayerList, MapLegend, MapLink, MapMiddle, MapPopup, MapState, MapView, Period,
+    PeriodSlider, PointLayer, PointMoved, Position, RangeRings, SensorCone, TileError, TileId, TileSource, Track,
+    TrackCluster, TrackLayer, Zone, ZoneLayer, ZoomPitch,
 };
 use sokkel_gpui_testkit::{Held, Stage, Test, run, stage};
 
@@ -35,6 +35,10 @@ const TESTS: &[Test] = &[
     ("quick_turns_add_up", quick_turns_add_up),
     ("a_low_map_is_as_low_as_asked", a_low_map_is_as_low_as_asked),
     ("following_is_let_go_of_once", following_is_let_go_of_once),
+    (
+        "the_middle_is_taken_without_a_pointer",
+        the_middle_is_taken_without_a_pointer,
+    ),
     (
         "a_map_over_the_window_keeps_the_focus",
         a_map_over_the_window_keeps_the_focus,
@@ -682,6 +686,40 @@ fn a_low_map_is_as_low_as_asked() {
     let (mut stage, map, _) = map(MapState::at(HARBOR, 7.0), |map, _| map.height(px(200.0)));
     let tall: Pixels = stage.update(|_, cx| map.read(cx).projection().expect("a size").bounds.size.height);
     assert!(tall <= px(200.0), "{tall:?}");
+}
+
+fn the_middle_is_taken_without_a_pointer() {
+    let taken: Rc<RefCell<Vec<Position>>> = Rc::default();
+    let heard = taken.clone();
+    let (mut stage, state, _) = map(MapState::at(HARBOR, 9.0), move |map, _| {
+        let heard = heard.clone();
+        map.controls(MapControls::none())
+            .with(MapMiddle::new("Moor here").on_take(move |at, _, _| heard.borrow_mut().push(*at)))
+    });
+    let near = |a: Position, b: Position| (a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6;
+    // past the button before the map, to the map, moved under the cross, and on to its button
+    stage.keys("tab tab right right down");
+    settled(&mut stage);
+    let at = camera(&mut stage, &state).center;
+    assert!(at.1 > HARBOR.1 && at.0 < HARBOR.0, "the map was moved");
+    stage.keys("tab enter");
+    assert_eq!(taken.borrow().len(), 1);
+    assert!(near(taken.borrow()[0], at));
+    // a press on the cross itself is one on the map
+    let middle = middle(&mut stage, &state);
+    stage.press_at(middle, 1);
+    assert_eq!(taken.borrow().len(), 1);
+    // turned, and past the date line
+    stage.update(|_, cx| {
+        state.update(cx, |state, cx| {
+            state.turn_to(70.0, cx);
+            state.fly_to((10.0, 190.0), None, cx);
+        })
+    });
+    settled(&mut stage);
+    stage.click("Moor here");
+    let last = taken.borrow()[1];
+    assert!(near(last, (10.0, -170.0)), "{last:?}");
 }
 
 fn following_is_let_go_of_once() {

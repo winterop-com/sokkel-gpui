@@ -167,6 +167,8 @@ fn settings(_: &mut Window, cx: &mut App) -> AnyView {
 struct Refused {
     busy: bool,
     lights: bool,
+    /// In words of the app's own.
+    own: bool,
 }
 
 impl Render for Refused {
@@ -178,6 +180,14 @@ impl Render for Refused {
             .detail("Harbor team")
             .busy(self.busy)
             .action(Button::new("ask", "Ask for access").on_click(|_, _, _| {}));
+        let page = match self.own {
+            true => page
+                .title("Not on this watch")
+                .reason("Tonight the harbor is Ada's. Yours begins at six.")
+                .signed_in_as("Standing by as")
+                .sign_out_label("Leave the watch"),
+            false => page,
+        };
         desktop::buttons(self.lights, page)
     }
 }
@@ -253,6 +263,7 @@ pub fn stories() -> Vec<Story> {
             cx.new(|_| Refused {
                 busy: false,
                 lights: false,
+                own: false,
             })
             .into()
         }),
@@ -260,6 +271,16 @@ pub fn stories() -> Vec<Story> {
             cx.new(|_| Refused {
                 busy: false,
                 lights: true,
+                own: false,
+            })
+            .into()
+        })
+        .light_only(),
+        Story::new("no access", "own words", (720.0, 520.0), |_, cx| {
+            cx.new(|_| Refused {
+                busy: false,
+                lights: false,
+                own: true,
             })
             .into()
         })
@@ -268,6 +289,7 @@ pub fn stories() -> Vec<Story> {
             cx.new(|_| Refused {
                 busy: true,
                 lights: false,
+                own: false,
             })
             .into()
         })

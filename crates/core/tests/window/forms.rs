@@ -4,9 +4,9 @@ use gpui::{App, SharedString, Task, Window, div, prelude::*, px};
 use sokkel_gpui::{
     ApiParamHint, ApiPlayground, ApiPlaygroundState, ApiRequest, ApiSent, Button, ComponentSection, DateTimeField, Day,
     DayTime, Fielded, InputState, Issue, NumberField, PeriodPicker, PromptDialog, PropertyRow, QuickAdd, RepeatField,
-    RepeatFrequency, RepeatRule, RepeatedGroup, SelectField, SelectOption, SettingRow, SignIn, SignInServer,
-    SignInState, TimeRange, TimeRangePicker, TreeNode, TreeSelect, Typed, Unfoldable, col, now, periods::PeriodType,
-    probe, set_now, set_today, today,
+    RepeatFrequency, RepeatRule, RepeatedGroup, SelectField, SelectOption, SettingRow, SignIn, SignInIdentifier,
+    SignInServer, SignInState, SignInValues, TimeRange, TimeRangePicker, TreeNode, TreeSelect, Typed, Unfoldable, col,
+    now, periods::PeriodType, probe, set_now, set_today, today,
 };
 
 use crate::{
@@ -24,6 +24,7 @@ pub const TESTS: &[Test] = &[
     ("a tree select opens with a branch unfolded", unfolded_branch),
     ("a component is turned off by its tick", component_off),
     ("a server typed is told once typing pauses", server_asked),
+    ("an email to sign in with is checked as one", email_checked),
     ("a bare field's mark says its issue", bare_mark),
     ("a clock held stands still", held_clock),
     ("a name of two lines is a handle too", broken_name),
@@ -216,6 +217,32 @@ fn server_asked() {
     play.stage.advance(pause);
     play.stage.advance(pause);
     assert_eq!(play.held(), ["harbor.example"]);
+}
+
+fn email_checked() {
+    let mut play = Play::new((1000.0, 700.0), Vec::<String>::new(), |_, window, cx| {
+        let state = window.use_keyed_state("state", cx, SignInState::new);
+        let sent = put(cx, |held: &mut Vec<String>, values: &SignInValues| {
+            held.push(values.user.to_string())
+        });
+        let door = SignIn::new("door", "Harbor", &state).identifier(SignInIdentifier::Email);
+        div()
+            .absolute()
+            .inset_0()
+            .child(door.on_submit(sent))
+            .into_any_element()
+    });
+    assert!(play.stage.has("Email") && !play.stage.has("Username"));
+    play.stage.type_text("ada");
+    play.stage.click("Password");
+    play.stage.type_text("tide");
+    play.stage.keys("enter");
+    assert!(play.held().is_empty(), "a name is no address");
+    // the focus is back in the address, and typing on there mends it
+    play.stage.keys("end");
+    play.stage.type_text("@harbor.example ");
+    play.stage.keys("enter");
+    assert_eq!(play.held(), ["ada@harbor.example"], "without the space after it");
 }
 
 fn broken_name() {

@@ -208,6 +208,7 @@ pub fn draw(app: &Control, hand: &Hand, window: &mut Window, cx: &App) -> Kiosk 
         .on_click(hand.press(|app, _, _| app.frame.go("operator")));
     let wall = Kiosk::new("wall", "Control site")
         .label("Control wall")
+        .awake()
         .mark(MARK.size(px(16.0)))
         .clock(site.clock(site.at(), cx))
         .action(console)

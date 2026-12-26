@@ -79,6 +79,7 @@ pub fn wall(app: &Departures, station: &'static str, hand: &Hand, cx: &App) -> i
         .on_click(hand.press(move |app, _, _| app.go(&back)));
     Kiosk::new("wall", format!("{station} station"))
         .mark(MARK.size(px(16.0)))
+        .awake()
         .action(leave)
         .foot(AlertTicker::new("disruptions", "Disruptions", alerts))
         .child(board(app, station, cx).0.size(DepartureBoardSize::Lg))

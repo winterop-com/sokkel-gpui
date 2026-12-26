@@ -28,6 +28,13 @@ desktop::open_window("Tidevann", cx, |window, cx| cx.new(|cx| Console::new(windo
     may stand over the others and not be given the keys. On Wayland it is an ordinary window, placed by the compositor.
     None of the three has been tried.
   - It counts as a window: an app given `start` quits as its last one closes, a panel too.
+- `sokkel_gpui::keep_awake(id, reason, active, window, cx)`, called as a view is drawn, keeps the screen awake for a wall
+  nobody touches, as the web's `useWakeLock`; `Kiosk::awake()` calls it. It is let go of when the view is drawn no more,
+  when no part of the window is in sight, and when the window closes.
+  - On macOS the display stays on. `pmset -g assertions` lists it by its reason.
+  - On Windows and Linux only the computer is kept awake and its screen may still go dark: gpui (0.3) offers no more.
+    The answer is then `Awake::Computer`, or `Awake::Refused`. Turn the screen's own sleep off there. Neither has been
+    tried.
 - `drags_window` makes a bar of the app's own move the window, and zoom it on a double click.
 - `buttons(false, child)` is for a frame drawn inside another's page, as the storybook draws the shell's stories.
 

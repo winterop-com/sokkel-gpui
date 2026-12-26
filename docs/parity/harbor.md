@@ -1,12 +1,18 @@
 # Harbor: sokkel-ui's harbor watch
 
-`examples/harbor` is sokkel-ui's `examples/harbor/web`, ported one to one with the public parts of sokkel-gpui, its
-maps, its timeline and its trackers, on the ground every example stands on (`examples/shared`). The waters are the
-tracking crate's simulated coast: no receiver and no feed is listened to, and nothing here opens a socket. What is
-seen, what is logged and what is written of it is the web's, checked against the web's own code run from the same
-moments: every track with its place, its motion, its zones and what it says of itself, every line of the log and
-the zones' areas stand in the unit tests, for two seeds and three moments. The pictures in
-`examples/harbor/tests/snapshots` are taken as the feed's own evening starts, 2026-11-20 17:00 UTC.
+`examples/harbor` is a port of sokkel-ui's `examples/harbor/web`, one to one. It uses the public parts of sokkel-gpui,
+its maps, its timeline and its trackers, and the code that all examples share (`examples/shared`). The waters are the
+simulated coast of the tracking crate. The app uses no receiver and no feed, and opens no socket.
+
+What the app sees, logs and writes is the same as on the web. The unit tests compare it with the output of the web's own
+code from the same moments, for two seeds and three moments. They compare:
+
+- every track with its place, its motion, its zones and what it says about itself
+- every line of the log
+- the areas of the zones
+
+The pictures in `examples/harbor/tests/snapshots` are taken when the evening of the feed itself starts, 2026-11-20 17:00
+UTC.
 
 ```sh
 make app NAME=harbor      # the app in a window
@@ -17,9 +23,9 @@ make snap NAME=harbor     # its pictures
 
 | Where | What | Why |
 |:--|:--|:--|
-| Everywhere | The clock's moment, the settings, the tasks, the zones, the log's own lines, the affiliations set by hand, the look and the rail are kept in `sokkel-gpui-harbor/settings.json` under the person's config folder; the pictures and the tests never read or write it. | The web keeps them in the browser's storage. |
-| Everywhere | Nothing waits for the backend: no page shows its first load, and a change shows at once, so no dialog says Saving. | The web's waits are made up too, to show the parts' busy states; the storybook has those. |
-| Everywhere | No address bar: a page has an address, `tasks`, but it can only be gone to from inside. | A window has none. |
-| Everywhere | A track judged twice at one moment, as while the feed is paused, has the later affiliation. | On the web the first of the two holds and the second does nothing but write a line in the log: its rows come newest first, where its feed expects them oldest first. |
-| Maps | The countries are the library's own (`Basemap::world`), with no streets and no choice of basemap. | The web fetches its tiles; an example here never goes to the network. |
-| Settings | A seed that is none is marked with the words `A whole number from 1 to 999,999.` under it. | The web only turns the field red; a field here is wrong for a reason it says, which a reader without colors needs too. |
+| Everywhere | The app keeps its data in `sokkel-gpui-harbor/settings.json` in the config folder of the person. The data is the moment of the clock, the settings, the tasks, the zones and the log's own lines. It is also the affiliations that a person set, the look and the rail. The pictures and the tests never read or write this file. | The web keeps them in the storage of the browser. |
+| Everywhere | Nothing waits for the backend: no page shows its first load, and a change shows immediately, so no dialog says Saving. | The waits of the web are also simulated, to show the busy states of the parts. The storybook has those states. |
+| Everywhere | There is no address bar. A page has an address, `tasks`, but a person can go to it only from inside the app. | A window has no address bar. |
+| Everywhere | If a person sets the affiliation of a track twice at one moment, the track has the later affiliation. This occurs, for example, while the feed is paused. | On the web, the track has the first affiliation, and the second only writes a line in the log. The rows of the web come newest first, but its feed expects them oldest first. |
+| Maps | The countries are the library's own (`Basemap::world`), with no streets. A person cannot select a different basemap. | The web gets its tiles from the network. An example here never uses the network. |
+| Settings | If a seed is not a correct number, the field is marked, and the words `A whole number from 1 to 999,999.` are under it. | The web only makes the field red. A field here gives the reason why it is wrong, and a person who does not see colors also needs the reason. |

@@ -1,11 +1,17 @@
 # Dataviz: sokkel-ui's visualizer of datasets, charts and boards
 
-`examples/dataviz` is sokkel-ui's `examples/dataviz/web`, ported one to one with the public parts of sokkel-gpui, its
-charts and its maps, on the ground every example stands on (`examples/shared`). Its four datasets, eleven charts and two
-boards, the text it reads, the types it guesses, the figures of every view, the views it suggests, the filters and the
-links it makes are the web's to the value: `examples/dataviz/tests/web.rs` holds them against what the web's own code
-gave under bun for the same input (`tests/web/data.json`). The pictures in `examples/dataviz/tests/snapshots` are taken
-at 2026-11-18 09:00 UTC.
+`examples/dataviz` is a port of sokkel-ui's `examples/dataviz/web`, one to one. It uses the public parts of sokkel-gpui,
+its charts and its maps, and the code that all examples share (`examples/shared`).
+
+These have exactly the values of the web:
+
+- the four datasets, eleven charts and two boards
+- the text that the app reads, and the types that it guesses
+- the figures of every view, and the views that the app suggests
+- the filters, and the links that the app makes
+
+`examples/dataviz/tests/web.rs` compares them with the output of the web's own code under bun for the same input
+(`tests/web/data.json`). The pictures in `examples/dataviz/tests/snapshots` are taken at 2026-11-18 09:00 UTC.
 
 ```sh
 make app NAME=dataviz      # the app in a window
@@ -16,16 +22,16 @@ make snap NAME=dataviz     # its pictures
 
 | Where | What | Why |
 |:--|:--|:--|
-| Everywhere | The datasets, charts and boards (once one has changed), the preferences, the look and the rail are kept in `sokkel-gpui-dataviz/settings.json` under the person's config folder; the pictures and the tests never read or write it. | The web keeps them in the browser's storage. |
-| Everywhere | Nothing waits for the backend: no page shows its first load, and a change shows at once. | The web's waits are made up too, to show the parts' busy states; the storybook has those. |
-| Shared charts | A link is on `dataviz.tidevann.example.org` and ends as the web's does, so the web opens it under its own address. Open a shared link, in the palette, takes one pasted. | A window has no address bar to put a link in. |
-| Shared charts | A link of more than 8 MB, or whose data unpacks to more than 16 MB, is refused in words, as is one with more columns or cells than an import takes. | A link comes from anybody, and a small one can unpack to gigabytes. The web reads whatever fits in the tab. |
-| Shared charts | A link's field shows its first 1,000 letters; Copy link copies the whole. | A large dataset's link is millions of letters, which no line of text is meant to lay out. |
-| Importing | At most 5 MB, as the web, and at most 200 columns and 2,000,000 cells. The pasted text has the same limits. | A file is anybody's; a short one can make a table of any width. |
-| Importing | What is wrong with JSON is said in this app's words for it. | The web passes the browser's own on, which differ from one to the next. |
-| Dates | A day past its month's end, such as 2025-02-30, runs over into the next month where dates are grouped. | The web leaves it to the browser; bun, which the data is held against, reads it so. |
-| Downloads | A chart, a view's figures and a dataset are kept where the person says, in the system's dialog; one that cannot be written is said in a toast. | A window has no downloads. |
-| Changes not saved | The window asks before it closes or the app quits. | The web asks as its page is left. |
-| Boards | A chart taken off or added outside Edit is kept at once, without the web's list of changes on their way. | Nothing waits for the backend. |
-| Boards, presented | The app's window takes the whole screen while a board is presented, and gives it back. Leaving the full screen by the system's own button leaves the board open in the window. | The browser closes the presentation with its full screen; a window is not told why it left it. |
-| Settings | The demo's section is called Demo data, not Data; its question is the same for every example, it does not count what was imported, and the page is not loaded again. | One section serves every example; a window has no page to load. |
+| Everywhere | The app keeps the preferences, the look and the rail in `sokkel-gpui-dataviz/settings.json` in the config folder of the person. It also keeps the datasets, charts and boards there, after one of them changes. The pictures and the tests never read or write this file. | The web keeps them in the storage of the browser. |
+| Everywhere | Nothing waits for the backend: no page shows its first load, and a change shows immediately. | The waits of the web are also simulated, to show the busy states of the parts. The storybook has those states. |
+| Shared charts | A link is on `dataviz.tidevann.example.org` and has the same end as a link of the web, so the web opens it under its own address. To open a link here, a person pastes it into Open a shared link, in the palette. | A window has no address bar for a link. |
+| Shared charts | The app refuses a link of more than 8 MB, or with data that unpacks to more than 16 MB. It also refuses a link with more columns or cells than an import takes. It tells the person why. | A link can come from any person, and a small link can unpack to gigabytes. The web reads all that the tab has room for. |
+| Shared charts | The field of a link shows its first 1,000 letters. Copy link copies the full link. | The link of a large dataset has millions of letters, and a line of text is not made for that. |
+| Importing | An import takes a maximum of 5 MB, as on the web, and a maximum of 200 columns and 2,000,000 cells. Pasted text has the same limits. | A file can come from any person, and a short file can make a table of any width. |
+| Importing | If JSON has an error, the app describes it in its own words. | The web shows the words of the browser, and they are different in each browser. |
+| Dates | If a day is after the end of its month, such as 2025-02-30, it goes into the next month where the app groups dates. | On the web, the browser decides this. The app agrees with bun, because the tests compare its data with bun's. |
+| Downloads | The app saves a chart, the figures of a view and a dataset in the place that the person selects in the system's dialog. If it cannot write one, a toast says so. | A window has no downloads. |
+| Changes not saved | The window asks before it closes or the app quits. | The web asks when a person leaves its page. |
+| Boards | If a person adds or removes a chart outside Edit, the app saves this immediately. It does not have the web's list of changes in progress. | Nothing waits for the backend. |
+| Boards, presented | While the app presents a board, its window is in full screen. After that, the window goes back to its size. If a person leaves the full screen with the system's own button, the board stays open in the window. | The browser closes the presentation together with its full screen. A window does not get the reason why it left the full screen. |
+| Settings | The section of the demo has the name Demo data, not Data. Its question is the same for every example and does not count the imports. The app does not load the page again. | All examples share one section. A window has no page to load. |

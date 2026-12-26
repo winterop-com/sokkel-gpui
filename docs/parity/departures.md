@@ -1,10 +1,12 @@
 # Departures: sokkel-ui's boards of a station
 
-`examples/departures` is sokkel-ui's `examples/departures/web`, ported one to one with the public parts of sokkel-gpui
-and the ground every example stands on (`examples/shared`): a station's next departures, its board on a wall, the
-traffic notices, the lines and the settings. Its timetable, notices and trouble are the web's: a unit test holds every
-station's board at six moments, in UTC and in Oslo, against what the web's own `sim/network.ts` gives under bun. The
-pictures in `examples/departures/tests/snapshots` are taken at 2026-11-18 09:00 UTC.
+`examples/departures` is a port of sokkel-ui's `examples/departures/web`, one to one. It uses the public parts of
+sokkel-gpui and the code that all examples share (`examples/shared`). It shows the next departures of a station, its
+board on a wall, the traffic notices, the lines and the settings.
+
+Its timetable, notices and trouble are those of the web. A unit test takes the board of every station at six moments, in
+UTC and in Oslo. It compares them with the output of the web's own `sim/network.ts` under bun. The pictures in
+`examples/departures/tests/snapshots` are taken at 2026-11-18 09:00 UTC.
 
 ```sh
 make app NAME=departures     # the app in a window
@@ -15,14 +17,14 @@ make snap NAME=departures    # its pictures
 
 | Where | What | Why |
 |:--|:--|:--|
-| Everywhere | The settings, the look and the rail are kept in `sokkel-gpui-departures/settings.json` under the person's config folder; the pictures and the tests never read or write it. | The web keeps them in the browser's storage. |
-| Everywhere | No address bar: a page has an address, `stations/juniper/wall`, but it can only be gone to from inside. | A window has none. |
-| Everywhere | Times are those of the zone the machine is set to, as on the web, and of UTC in the pictures. | Pictures are the same everywhere. |
-| Clock | It moves on the window's tick, once a second, the shared ground's. | The ground has one clock for every app. |
-| Rail | It folds, by the button in its head. | Every example's rail does here. |
-| Wall | The head makes room for the window's own buttons and moves the window, until it is in full screen. | A native window has them over its page; the web's wall is a browser's page. |
-| Wall | PageUp, PageDown, Home and End scroll it as soon as it is opened. | The web hears them once the focus is inside the frame. |
-| Reset | Reset demo data puts the settings and the notices' search back and keeps the page shown; nothing is loaded again. | A window has no page to load. |
+| Everywhere | The app keeps the settings, the look and the rail in `sokkel-gpui-departures/settings.json` in the config folder of the person. The pictures and the tests never read or write this file. | The web keeps them in the storage of the browser. |
+| Everywhere | There is no address bar. A page has an address, `stations/juniper/wall`, but a person can go to it only from inside the app. | A window has no address bar. |
+| Everywhere | Times are in the time zone of the machine, as on the web, and in UTC in the pictures. | The pictures are then the same everywhere. |
+| Clock | It moves once a second, with the window's tick from the shared code. | The shared code has one clock for every app. |
+| Rail | It folds, with the button in its head. | The rail of every example does this here. |
+| Wall | The head makes space for the window buttons and moves the window, until the window is in full screen. | The buttons of a native window are on top of its page. The wall of the web is a page in a browser. |
+| Wall | PageUp, PageDown, Home and End scroll the wall immediately after it opens. | On the web, these keys operate after the focus goes into the frame. |
+| Reset | Reset demo data puts back the settings and the search of the notices, and the same page stays. The app loads nothing again. | A window has no page to load. |
 
-The wall is drawn at the page's scale, as the web's is: its board has its own large size. `Kiosk` sized to its room is in
-the storybook.
+The app draws the wall at the scale of the page, as the web does: its board has its own large size. The storybook has a
+`Kiosk` with the size of its room.

@@ -1,5 +1,5 @@
-//! Checkbox field (sokkel-design `parts/checkbox-field`): the box alone, the box with its label in
-//! one pressable row, and a titled list of them.
+//! Checkbox field (sokkel-design `parts/checkbox-field`): a box with its label in one row that the user can press. The
+//! box alone and a list of checkbox fields with a title are also here.
 
 use std::rc::Rc;
 
@@ -12,7 +12,7 @@ use crate::{
     row, tokens,
 };
 
-/// The box alone, named by `label`, for a row or a cell that says what it is.
+/// Only the box, with `label` as its name, for a row or a cell that already shows the words.
 #[derive(IntoElement)]
 pub struct Checkbox {
     id: ElementId,
@@ -50,7 +50,7 @@ impl Checkbox {
         self
     }
 
-    /// Some of what it stands for is ticked: a dash for its mark.
+    /// Some of the things that the box represents have a check. The mark is a dash.
     pub fn indeterminate(mut self, mixed: bool) -> Self {
         self.mixed = mixed;
         self
@@ -66,13 +66,13 @@ impl Checkbox {
         self
     }
 
-    /// Why it cannot be ticked now, said in a tooltip; it stays in the tab order.
+    /// Why the user cannot change the checkbox now, in a tooltip. Tab still reaches the checkbox.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
     }
 
-    /// Whether Tab reaches it; not in a table whose own keys tick its rows.
+    /// Whether Tab reaches the checkbox. Use false in a table whose own keys check its rows.
     pub fn tab_stop(mut self, stop: bool) -> Self {
         self.skip = !stop;
         self
@@ -176,16 +176,16 @@ impl RenderOnce for Checkbox {
     }
 }
 
-/// In which state a checkbox field's label is set in the muted ink.
+/// The state in which the label of a checkbox field has the muted color.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum QuietWhen {
-    /// While ticked, struck through: a step that is done.
+    /// While it has a check, and with a line through the label: a step that is complete.
     Checked,
-    /// While unticked: a calendar hidden while off.
+    /// While it has no check: a calendar that is hidden while off.
     Unchecked,
 }
 
-/// A checkbox with its label beside it, the whole row pressable.
+/// A checkbox with its label beside it. The user can press the full row.
 #[derive(IntoElement)]
 pub struct CheckboxField {
     square: Checkbox,
@@ -216,19 +216,19 @@ impl CheckboxField {
         self
     }
 
-    /// A line under the label.
+    /// A line below the label.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(words.into());
         self
     }
 
-    /// Frames the row as an acknowledgement a destructive step waits on.
+    /// Puts a frame around the row, for a confirmation that a destructive step needs.
     pub fn critical(mut self) -> Self {
         self.critical = true;
         self
     }
 
-    /// The color of the thing it stands for, such as a calendar's `kind-blue`.
+    /// A dot in the color of the thing that the checkbox represents, such as a calendar's `kind-blue`.
     pub fn dot(mut self, color: Hsla) -> Self {
         self.dot = Some(color);
         self
@@ -249,7 +249,7 @@ impl CheckboxField {
         self
     }
 
-    /// Why it cannot be ticked now, said in a tooltip; it stays in the tab order.
+    /// Why the user cannot change the checkbox now, in a tooltip. Tab still reaches the checkbox.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.square.reason = reason.into();
         self
@@ -348,7 +348,7 @@ impl RenderOnce for CheckboxField {
     }
 }
 
-/// Checkbox fields one under the other, under the title that names what they choose among.
+/// Checkbox fields one below the other, with a title above them that tells what they are.
 #[derive(IntoElement)]
 pub struct CheckboxList {
     id: ElementId,
@@ -371,8 +371,8 @@ impl CheckboxList {
         }
     }
 
-    /// Up to `most` side by side, and fewer where one would be narrower than `least`, for many short
-    /// names.
+    /// Shows a maximum of `most` fields side by side, for many short names. There are fewer if a field would be
+    /// narrower than `least`.
     pub fn columns(mut self, most: u16, least: impl Into<Pixels>) -> Self {
         self.columns = Some((most, least.into()));
         self

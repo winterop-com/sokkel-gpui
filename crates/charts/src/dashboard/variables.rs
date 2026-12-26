@@ -1,5 +1,5 @@
-//! Variables bar (sokkel-design `parts/variables-bar`): what filters every panel of a dashboard, as
-//! labeled dropdowns and switches, with the page's controls at its end.
+//! Variables bar (sokkel-design `parts/variables-bar`): the filters for all panels of a dashboard,
+//! as dropdowns and switches with labels. The controls of the page are at its end.
 
 use std::rc::Rc;
 
@@ -33,7 +33,7 @@ pub struct Variable {
 }
 
 impl Variable {
-    /// One of several choices.
+    /// A filter with one choice from a list.
     pub fn select(
         id: impl Into<SharedString>,
         label: impl Into<SharedString>,
@@ -174,8 +174,8 @@ impl Variable {
     }
 }
 
-/// The bar over a dashboard: its variables, then the controls at its end, on a line of their own
-/// where they do not fit.
+/// The bar at the top of a dashboard: its variables, then the controls at its end. The controls are
+/// on their own line when they do not fit.
 #[derive(IntoElement)]
 pub struct VariablesBar {
     id: ElementId,
@@ -192,7 +192,7 @@ impl VariablesBar {
         }
     }
 
-    /// A control at the bar's end, such as the time range.
+    /// A control at the end of the bar, such as the time range.
     pub fn end(mut self, control: impl IntoElement) -> Self {
         self.end.push(control.into_any_element());
         self

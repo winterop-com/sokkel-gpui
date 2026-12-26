@@ -1,4 +1,5 @@
-//! Saving a picture in as few bytes as PNG allows, since every version of it stays in the history.
+//! Saves a picture in as few bytes as PNG permits, because every version of it stays in the
+//! history.
 
 use std::path::Path;
 

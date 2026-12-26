@@ -1,5 +1,4 @@
-//! The headings of a long page or form, to go to one (after sokkel-ui's `TableOfContents`, which
-//! has no spec).
+//! The headings of a long page or form, as links to them (after sokkel-ui's `TableOfContents`, which has no spec).
 
 use std::rc::Rc;
 
@@ -10,7 +9,7 @@ use crate::{
     GroupLabel, Icon, TextExt, TextRole, Weight, col, focus, focus_outline, icons, probe, ring, row, tokens, word,
 };
 
-/// How far a form's section has come.
+/// The progress of a section in a form.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContentsState {
     Complete,
@@ -44,14 +43,14 @@ impl ContentsEntry {
         self
     }
 
-    /// A form section's state, as its mark.
+    /// The state of a form section, shown as its mark.
     pub fn state(mut self, state: impl Into<Option<ContentsState>>) -> Self {
         self.state = state.into();
         self
     }
 }
 
-/// It draws nothing without entries.
+/// The list of headings. It shows nothing if there are no entries.
 #[derive(IntoElement)]
 pub struct TableOfContents {
     id: ElementId,
@@ -72,19 +71,19 @@ impl TableOfContents {
         }
     }
 
-    /// Its heading, in place of "On this page".
+    /// The heading of the list, in place of "On this page".
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
         self
     }
 
-    /// The heading the reader is in.
+    /// The heading that the user reads now.
     pub fn active(mut self, id: impl Into<Option<SharedString>>) -> Self {
         self.active = id.into();
         self
     }
 
-    /// Hears the heading to bring into view.
+    /// Called with the heading to scroll into view.
     pub fn on_jump(mut self, jump: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.jump = Some(Rc::new(jump));
         self

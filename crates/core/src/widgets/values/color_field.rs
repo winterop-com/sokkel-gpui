@@ -1,5 +1,5 @@
-//! Color field (sokkel-design `parts/color-field`): a color typed, or picked by saturation and
-//! brightness, hue, alpha and swatches.
+//! Color field (sokkel-design `parts/color-field`): a color that the user types, or picks by saturation and brightness,
+//! hue, alpha and swatches.
 
 use std::rc::Rc;
 
@@ -25,7 +25,7 @@ use crate::{
 
 const BLACK: &str = "#000000";
 
-/// A color to pick with one press, with its name.
+/// A color to pick with one press, and its name.
 #[derive(Clone, Debug)]
 pub struct ColorSwatch {
     pub value: SharedString,
@@ -84,7 +84,7 @@ fn pure(hue: f32) -> Hsla {
     hsla(hue / 360.0, 1.0, 0.5, 1.0)
 }
 
-/// Picks a color: a plane of saturation across and brightness up, a hue strip, an alpha strip with
+/// A color picker. It has a plane with saturation across and brightness up, a hue strip, an alpha strip with
 /// [`ColorPicker::alpha`], and swatches.
 #[derive(IntoElement)]
 pub struct ColorPicker {
@@ -96,7 +96,7 @@ pub struct ColorPicker {
 }
 
 impl ColorPicker {
-    /// `value` is `#rrggbb`, or `#rrggbbaa` with [`ColorPicker::alpha`]; black when it is none.
+    /// `value` is `#rrggbb`, or `#rrggbbaa` with [`ColorPicker::alpha`]. If it is not a color, the picker uses black.
     pub fn new(id: impl Into<ElementId>, value: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -431,8 +431,8 @@ impl RenderOnce for AlphaPercent {
     }
 }
 
-/// A color typed as `#rrggbb`, `#rgb` or `rgb(r, g, b)`, or picked: its value is `#rrggbb`, or
-/// `#rrggbbaa` with [`ColorField::alpha`].
+/// A color that the user picks, or types as `#rrggbb`, `#rgb` or `rgb(r, g, b)`. Its value is `#rrggbb`, or `#rrggbbaa`
+/// with [`ColorField::alpha`].
 #[derive(IntoElement)]
 pub struct ColorField {
     inner: TypedField<SharedString>,
@@ -465,7 +465,7 @@ impl ColorField {
         }
     }
 
-    /// The color carries its alpha, typed as a percent beside the hex and picked on a strip.
+    /// Adds the alpha to the color. The user types it as a percent beside the hex, or picks it on a strip.
     pub fn alpha(mut self) -> Self {
         self.alpha = true;
         self
@@ -477,7 +477,7 @@ impl ColorField {
         self
     }
 
-    /// Whether the picker is open, held by the app; pair it with [`ColorField::on_open_change`].
+    /// Whether the picker is open, when the app controls it. Use it together with [`ColorField::on_open_change`].
     pub fn open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.open = open.into();
         self

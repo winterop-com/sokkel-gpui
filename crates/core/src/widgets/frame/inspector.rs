@@ -12,8 +12,8 @@ use crate::{
 
 type Close = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// A header that names the thing, with its code to copy, its state and its actions, over a body
-/// that scrolls. It is as tall as its room, and its left edge drags.
+/// The panel. Its header names the thing, with its code to copy, its state and its actions. Below the header is a body
+/// that scrolls. The panel is as high as its container, and the user can drag its left edge.
 #[derive(IntoElement)]
 pub struct Inspector {
     id: ElementId,
@@ -52,31 +52,32 @@ impl Inspector {
         }
     }
 
-    /// The thing's code under its title, with a button that copies it.
+    /// The code of the thing below its title, with a button that copies it.
     pub fn code(mut self, code: impl Into<SharedString>) -> Self {
         self.code = Some(code.into());
         self
     }
 
-    /// Under the title, such as a state's chip and the step it stopped at.
+    /// An element below the title, such as the chip of a state and the step where it stopped.
     pub fn status(mut self, status: impl IntoElement) -> Self {
         self.status.push(status.into_any_element());
         self
     }
 
-    /// A button for what can be done with the thing.
+    /// A button for an action on the thing.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
     }
 
-    /// Behind the header's more button.
+    /// The menu of the more button in the header.
     pub fn menu(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
         self.menu = items.into_iter().collect();
         self
     }
 
-    /// Its width, held by the app with [`Inspector::on_size`]; its own without it.
+    /// The width, when the app controls it with [`Inspector::on_size`]. Without it, the inspector controls its width
+    /// itself.
     pub fn size(mut self, size: impl Into<Pixels>) -> Self {
         self.size = Some(size.into());
         self
@@ -87,7 +88,7 @@ impl Inspector {
         self
     }
 
-    /// The width it opens at and goes back to.
+    /// The width at the start, and after a reset.
     pub fn default_size(mut self, size: impl Into<Pixels>) -> Self {
         self.default_size = size.into();
         self
@@ -98,13 +99,13 @@ impl Inspector {
         self
     }
 
-    /// As wide as its room with no edge to drag, where it stands under its list.
+    /// As wide as its container, without an edge to drag. Use it where the inspector is below its list.
     pub fn full(mut self, full: bool) -> Self {
         self.full = full;
         self
     }
 
-    /// Cuts a long title, where it wraps without this.
+    /// Cuts a long title to one line. Without it, the title wraps.
     pub fn single_line(mut self) -> Self {
         self.single_line = true;
         self
@@ -241,7 +242,7 @@ impl RenderOnce for Inspector {
     }
 }
 
-/// One titled section of an inspector: a small heading over its content.
+/// One section of an inspector: a small heading above its content.
 #[derive(IntoElement)]
 pub struct InspectorSection {
     title: SharedString,

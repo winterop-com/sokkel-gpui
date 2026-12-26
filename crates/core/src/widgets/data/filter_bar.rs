@@ -1,5 +1,5 @@
-//! Filter bar (sokkel-design `parts/filter-bar`): the filters on a listing, each a chip with its
-//! editor, a button that adds one and one that takes them all away.
+//! Filter bar (sokkel-design `parts/filter-bar`): the filters on a list, each as a chip with its editor. One button
+//! adds a filter, and one removes them all.
 
 use std::rc::Rc;
 
@@ -32,7 +32,7 @@ pub struct FilterBar<R: 'static> {
 }
 
 impl<R: 'static> FilterBar<R> {
-    /// The same fields go to [`super::filter_rows`], which matches the rows.
+    /// Use the same fields for [`super::filter_rows`], which finds the rows that match.
     pub fn new(id: impl Into<gpui::ElementId>, fields: Rc<Vec<FilterField<R>>>) -> Self {
         Self {
             id: id.into(),
@@ -46,14 +46,14 @@ impl<R: 'static> FilterBar<R> {
         }
     }
 
-    /// The filters, one to a field, held by the app; one still without a value is among them while
-    /// its editor is open. Pair it with [`FilterBar::on_change`].
+    /// The filters, one for each field, when the app controls them. A filter that has no value yet is also here while
+    /// its editor is open. Use it together with [`FilterBar::on_change`].
     pub fn filters(mut self, filters: impl IntoIterator<Item = Filter>) -> Self {
         self.filters = Some(filters.into_iter().collect());
         self
     }
 
-    /// The filters set at first, where the bar holds them.
+    /// The filters at the start, when the bar controls them itself.
     pub fn default_filters(mut self, filters: impl IntoIterator<Item = Filter>) -> Self {
         self.default_filters = filters.into_iter().collect();
         self
@@ -64,19 +64,19 @@ impl<R: 'static> FilterBar<R> {
         self
     }
 
-    /// The menu of fields open at first.
+    /// Opens the menu of fields at the start.
     pub fn default_menu_open(mut self, open: bool) -> Self {
         self.menu_open = open;
         self
     }
 
-    /// The field whose filter's editor is open at first.
+    /// The field whose filter has an open editor at the start.
     pub fn default_editing(mut self, field: impl Into<SharedString>) -> Self {
         self.editing = Some(field.into());
         self
     }
 
-    /// The day marked as today in a date's calendar; the clock's without it.
+    /// The day with the mark for today in the calendar of a date. The default is the day of the clock.
     pub fn today(mut self, today: Day) -> Self {
         self.today = Some(today);
         self

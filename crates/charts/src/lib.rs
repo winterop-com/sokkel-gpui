@@ -1,7 +1,6 @@
-//! sokkel-ui's charts and dashboard for gpui.
+//! The charts and dashboard of sokkel-ui for gpui.
 //!
-//! A [`Chart`] draws rows ([`data::Row`]) the way a [`ChartSpec`] reads them, in any of the
-//! [`ChartKind`]s.
+//! A [`Chart`] draws rows ([`data::Row`]) as set in a [`ChartSpec`], in any of the [`ChartKind`]s.
 
 mod axis;
 mod chart;

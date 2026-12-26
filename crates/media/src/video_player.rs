@@ -1,5 +1,5 @@
-//! A video with its controls over its foot, captions, and what the app draws on it. The app plays:
-//! it hands in the frame of the moment and hears what the viewer asks for.
+//! A video with its controls along the bottom, captions, and the layers of the app. The app plays
+//! the video: it gives the current frame and gets the requests of the viewer.
 
 use std::rc::Rc;
 
@@ -33,13 +33,13 @@ const ONE_LINE: Pixels = px(448.0);
 const ROOMY: Pixels = px(512.0);
 const WITH_VOLUME: Pixels = px(768.0);
 
-/// One rendition a viewer may pick, such as Auto or 720p.
+/// One quality that the viewer can choose, such as Auto or 720p.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VideoQuality {
     pub value: SharedString,
-    /// What the menu and its button say.
+    /// The text in the menu and on its button.
     pub label: SharedString,
-    /// Quiet words beside it in the menu, such as its bitrate or what Auto plays now.
+    /// Muted words beside it in the menu, such as its bitrate or the current quality of Auto.
     pub detail: Option<SharedString>,
 }
 
@@ -58,34 +58,34 @@ impl VideoQuality {
     }
 }
 
-/// What keeps a video from playing, said over its picture.
+/// The reason why a video does not play, shown on top of its picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VideoTrouble {
-    /// It stalled or failed, and is tried again.
+    /// The video stopped or failed, and the player tries again.
     Retrying,
-    /// The tries are spent; a button asks for another.
+    /// There are no more automatic tries. A button starts another try.
     Failed,
-    /// It cannot be played here at all.
+    /// The video cannot play here.
     Unsupported,
 }
 
-/// What a viewer asks a [`VideoPlayer`] for.
+/// A request of the viewer to a [`VideoPlayer`].
 #[derive(Clone, Debug, PartialEq)]
 pub enum VideoChange {
     Playing(bool),
-    /// Seconds from the start.
+    /// The number of seconds from the start.
     Seek(f64),
-    /// From 0 to 1.
+    /// The volume, from 0 to 1.
     Volume(f32),
     Muted(bool),
     Rate(f64),
-    /// A quality by its value.
+    /// The value of a quality.
     Quality(SharedString),
     Captions(CaptionChoice),
     CaptionStyle(CaptionStyle),
-    /// Over the whole window, or back in its place.
+    /// Whether the video fills the window, or goes back to its place.
     Fullscreen(bool),
-    /// Play it again after [`VideoTrouble::Failed`].
+    /// Play the video again after [`VideoTrouble::Failed`].
     Retry,
 }
 
@@ -94,9 +94,10 @@ pub enum VideoChange {
 #[derive(Clone, Copy)]
 pub(crate) struct PlayerControls(pub bool);
 
-/// A video at sixteen by nine: its picture on dark, the words said over it, and its controls along
-/// its foot while it is paused, pointed at or played by keys. A press on the picture plays or
-/// pauses, a double press fills the window.
+/// A video at sixteen by nine. It has its picture on a dark background, the captions on top of it,
+/// and its controls along the bottom. The controls show while the video is paused, while the
+/// pointer is on it, and while the viewer uses the keys. A press on the picture plays or pauses,
+/// and a double press fills the window.
 #[derive(IntoElement)]
 pub struct VideoPlayer {
     id: ElementId,
@@ -129,8 +130,8 @@ pub struct VideoPlayer {
 }
 
 impl VideoPlayer {
-    /// The picture is the frame of the moment, its poster until it plays, with the layers that move
-    /// with it.
+    /// A player. The picture is the current frame, or the poster until the video plays, with the
+    /// layers that move with it.
     pub fn new(id: impl Into<ElementId>, picture: VideoPicture) -> Self {
         Self {
             id: id.into(),
@@ -163,7 +164,7 @@ impl VideoPlayer {
         }
     }
 
-    /// What plays, at the start of the controls where they have room.
+    /// The title of the video, at the start of the controls when there is room.
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
         self
@@ -174,26 +175,26 @@ impl VideoPlayer {
         self
     }
 
-    /// Whether it has played at all: until then a large button stands over the picture in place of
-    /// the controls.
+    /// Whether the video has started. Before that, a large button is on top of the picture in place
+    /// of the controls.
     pub fn started(mut self, started: bool) -> Self {
         self.started = started;
         self
     }
 
-    /// Where it is and how long it is, in seconds. A length of zero is one not known yet.
+    /// The position and the length, in seconds. A length of zero is not known yet.
     pub fn position(mut self, position: f64, duration: f64) -> Self {
         (self.position, self.duration) = (position, duration);
         self
     }
 
-    /// The stretches that are loaded, in seconds.
+    /// The loaded ranges, in seconds.
     pub fn loaded(mut self, loaded: impl IntoIterator<Item = (f64, f64)>) -> Self {
         self.loaded = loaded.into_iter().collect();
         self
     }
 
-    /// From 0 to 1.
+    /// The volume, from 0 to 1.
     pub fn volume(mut self, volume: f32) -> Self {
         self.volume = volume;
         self
@@ -204,7 +205,7 @@ impl VideoPlayer {
         self
     }
 
-    /// The speed, as a multiple of normal, in a menu that changes it.
+    /// The speed, as a multiple of the normal speed. It adds a menu that changes it.
     pub fn rate(mut self, rate: f64) -> Self {
         self.rate = Some(rate);
         self
@@ -215,7 +216,7 @@ impl VideoPlayer {
         self
     }
 
-    /// The renditions to pick among and the value of the one that plays.
+    /// The qualities to choose from, and the value of the current one.
     pub fn qualities(
         mut self,
         qualities: impl IntoIterator<Item = VideoQuality>,
@@ -226,7 +227,7 @@ impl VideoPlayer {
         self
     }
 
-    /// The tracks of captions, what the viewer chose among them, and how the words look.
+    /// The caption tracks, the choice of the viewer, and the look of the captions.
     pub fn captions(
         mut self,
         tracks: impl IntoIterator<Item = CaptionTrack>,
@@ -238,21 +239,21 @@ impl VideoPlayer {
         self
     }
 
-    /// The words said now in the track that shows, by [`chosen_caption_track`].
+    /// The current words of the track that shows, from [`chosen_caption_track`].
     pub fn cue(mut self, words: impl Into<Option<SharedString>>) -> Self {
         self.cue = words.into().unwrap_or_default();
         self
     }
 
-    /// A feed with no length, such as a camera's: a mark stands where the position would, and once
-    /// it runs nothing pauses, skips or seeks it and its controls stay.
+    /// Makes this a feed without a length, such as that of a camera. A mark is in place of the
+    /// position. After the feed starts, there is no pause, skip or seek, and the controls stay.
     pub fn live(mut self) -> Self {
         self.live = true;
         self
     }
 
-    /// Whether it has its control bar, as it does. Without, a layer over the picture has all of it:
-    /// one that is drawn on down to its lower edge.
+    /// Whether the player has its control bar. The default is true. Without the bar, a layer can
+    /// use the full picture, down to its bottom edge.
     pub fn controls(mut self, controls: bool) -> Self {
         self.bare = !controls;
         self
@@ -263,40 +264,42 @@ impl VideoPlayer {
         self
     }
 
-    /// Stands in the picture's top corner over everything, such as [`crate::VideoStatsOverlay`].
+    /// Adds an element in the top corner of the picture, on top of everything, such as
+    /// [`crate::VideoStatsOverlay`].
     pub fn overlay<E: IntoElement>(mut self, overlay: impl Into<Option<E>>) -> Self {
         self.overlay = overlay.into().map(IntoElement::into_any_element);
         self
     }
 
-    /// In the middle of the picture, dimmed, such as [`crate::UpNext`]: the controls, the keys and
-    /// the press on the picture are out of reach while it stands.
+    /// Adds an element in the middle of the dim picture, such as [`crate::UpNext`]. While it shows,
+    /// the controls, the keys and the press on the picture do not work.
     pub fn cover<E: IntoElement>(mut self, cover: impl Into<Option<E>>) -> Self {
         self.cover = cover.into().map(IntoElement::into_any_element);
         self
     }
 
-    /// The app's own buttons before the last one, where there is room, such as theater mode: an
-    /// [`IconButton`] made [`IconButton::on_picture`].
+    /// The app's own buttons before the last one, when there is room, such as theater mode. Use an
+    /// [`IconButton`] with [`IconButton::on_picture`].
     pub fn actions(mut self, actions: impl IntoElement) -> Self {
         self.actions = Some(actions.into_any_element());
         self
     }
 
-    /// Whether it is over the whole window, held by the app; it holds this itself without.
+    /// Whether the video fills the window, when the app controls it. Without it, the player
+    /// controls this itself.
     pub fn fullscreen(mut self, open: bool) -> Self {
         self.fullscreen = Some(open);
         self
     }
 
-    /// Whether it answers keys itself while it has the focus: Space or K, the arrows, M and F. Off,
-    /// the app's own shortcuts drive it.
+    /// Whether the player uses the keys while it has the focus: Space or K, the arrows, M and F.
+    /// When it is off, use the app's own shortcuts.
     pub fn keys(mut self, keys: bool) -> Self {
         self.keys = keys;
         self
     }
 
-    /// Hears everything the viewer asks for.
+    /// Called with every request of the viewer.
     pub fn on_change(mut self, change: impl Fn(&VideoChange, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

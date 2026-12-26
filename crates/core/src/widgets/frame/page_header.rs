@@ -1,5 +1,5 @@
-//! Page header (sokkel-design `parts/page-header`): a page's title, what is known about it, and its
-//! actions with the primary one last. It lays itself out by its own box, never the window's.
+//! Page header (sokkel-design `parts/page-header`): the title of a page, facts about it, and its actions with the
+//! primary one last. Its layout depends on the width of its own container, never on the width of the window.
 
 use std::rc::Rc;
 
@@ -11,7 +11,7 @@ use crate::{
     widgets::button::Click, word,
 };
 
-/// One place above a page: a link up when it has somewhere to go.
+/// One place above a page. It is a link if it has an action.
 #[derive(Clone)]
 pub struct Crumb {
     pub(crate) label: SharedString,
@@ -28,7 +28,7 @@ impl Crumb {
         }
     }
 
-    /// An addressable code, in the code face.
+    /// A code, shown in the code face.
     pub fn code(mut self) -> Self {
         self.code = true;
         self
@@ -72,7 +72,7 @@ impl PageHeader {
         }
     }
 
-    /// The page of a thing with no name of its own: its code stands as the title.
+    /// The page of a thing that has no name of its own. Its code is the title.
     pub fn of_code(id: impl Into<ElementId>, code: impl Into<SharedString>) -> Self {
         Self {
             code: Some(code.into()),
@@ -105,91 +105,91 @@ impl PageHeader {
         }
     }
 
-    /// A part drawn in the title's place, such as one edited where it stands.
+    /// An element in place of the title, such as a title that the user edits in its place.
     pub fn title_element(mut self, title: impl IntoElement) -> Self {
         self.title_element = Some(title.into_any_element());
         self
     }
 
-    /// The addressable code, under the title.
+    /// The code of the thing, below the title.
     pub fn code(mut self, code: impl Into<SharedString>) -> Self {
         self.code = Some(code.into());
         self
     }
 
-    /// A short count beside the title, such as how many rows are loaded.
+    /// A short count beside the title, such as the number of loaded rows.
     pub fn count(mut self, count: impl Into<SharedString>) -> Self {
         self.count = Some(count.into());
         self
     }
 
-    /// A sentence under the title: what the page holds.
+    /// A sentence below the title: what the page contains.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(words.into());
         self
     }
 
-    /// A part drawn in the description's place, such as one edited where it stands.
+    /// An element in place of the description, such as a description that the user edits in its place.
     pub fn description_element(mut self, description: impl IntoElement) -> Self {
         self.description_element = Some(description.into_any_element());
         self
     }
 
-    /// One more small fact under the title.
+    /// Adds a small fact below the title.
     pub fn meta(mut self, fact: impl IntoElement) -> Self {
         self.meta.push(fact.into_any_element());
         self
     }
 
-    /// A picture before the title block, centered on it.
+    /// A picture before the block of the title, vertically centered on it.
     pub fn aside(mut self, picture: impl IntoElement) -> Self {
         self.aside = Some(picture.into_any_element());
         self
     }
 
-    /// A part before the actions that is not a verb and never folds, and the room to keep for it.
+    /// An element before the actions that is not an action and never folds, and the width to keep for it.
     pub fn lead(mut self, lead: impl IntoElement, width: impl Into<Pixels>) -> Self {
         self.lead = Some((lead.into_any_element(), width.into()));
         self
     }
 
-    /// A button at the row's end, the primary one last.
+    /// Adds a button at the end of the row. Add the primary one last.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
     }
 
-    /// Actions that move into More, from the last, as the header narrows.
+    /// Actions that move into More, with the last one first, when the header becomes narrower.
     pub fn items(mut self, items: impl IntoIterator<Item = ToolbarItem>) -> Self {
         self.items.extend(items);
         self
     }
 
-    /// The filled action after the items, which never folds.
+    /// The filled action after the items. It never folds.
     pub fn primary(mut self, item: ToolbarItem) -> Self {
         self.primary = Some(item);
         self
     }
 
-    /// The items by their words alone, their icons kept for More.
+    /// Shows the items with only their words. Their icons show only in More.
     pub fn words_only(mut self) -> Self {
         self.words_only = true;
         self
     }
 
-    /// The actions take the room the title leaves rather than their own width.
+    /// The actions fill the space beside the title. Without it, they have their own width.
     pub fn actions_fill(mut self) -> Self {
         self.actions_fill = true;
         self
     }
 
-    /// The places above the page, the nearest last. In a shell they stand in its top bar.
+    /// The places above the page, with the nearest last. In a shell, they show in its top bar.
     pub fn trail(mut self, trail: impl IntoIterator<Item = Crumb>) -> Self {
         self.trail = trail.into_iter().collect();
         self
     }
 
-    /// False draws the trail over the title in a shell too.
+    /// Whether the trail shows in the top bar of a shell. With false, it shows above the title there too.
     pub fn trail_in_top(mut self, in_top: bool) -> Self {
         self.trail_in_top = in_top;
         self
@@ -200,13 +200,13 @@ impl PageHeader {
         self
     }
 
-    /// Where the way back leads, in place of "Back".
+    /// The name of the place that the back link leads to, in place of "Back".
     pub fn back_label(mut self, words: impl Into<SharedString>) -> Self {
         self.back_label = Some(words.into());
         self
     }
 
-    /// One line, cut short with the whole of it on hover, as a code standing as the title is.
+    /// Shows the title on one line. A long title is cut, and the full title shows on hover, as for a code as the title.
     pub fn single_line(mut self, single: bool) -> Self {
         self.single_line = Some(single);
         self

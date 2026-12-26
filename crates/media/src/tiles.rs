@@ -1,5 +1,5 @@
-//! Tiles in equal columns, as many as fit with none narrower than the least (the web's `Columns`,
-//! `fill`), one of them taken large where there is the room.
+//! Tiles in equal columns, as many as fit with the minimum width (`Columns` with `fill` on the
+//! web). One of them can be large when there is room.
 
 use std::rc::Rc;
 

@@ -1,5 +1,5 @@
-//! sokkel-ui's tokens as sokkel-design resolves them (`tokens/tokens.resolved.json`, copied by
-//! `make tokens`), and the appearance an app picks from them.
+//! The tokens of sokkel-ui, as resolved by sokkel-design (`tokens/tokens.resolved.json`, which
+//! `make tokens` copies), and the appearance that an app chooses from them.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -64,7 +64,7 @@ struct Layer {
     color: String,
 }
 
-/// A text role as the tokens set it: size and line height in px, weight, tracking in em.
+/// The values of a text role in the tokens: size and line height in px, weight, and tracking in em.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TextSpec {
@@ -74,7 +74,7 @@ pub struct TextSpec {
     pub tracking: f32,
 }
 
-/// A theme as a picker offers it.
+/// A theme, as in a theme picker.
 #[derive(Clone, Debug)]
 pub struct ThemeInfo {
     pub name: String,
@@ -91,8 +91,8 @@ struct Catalog {
     paints: HashMap<String, HashMap<String, HashMap<String, Paint>>>,
 }
 
-/// The focus outline a part wears: its color, its width and how far off the box it stands
-/// (negative is drawn inside it).
+/// The focus outline of a part: its color, its width and its distance from the box. A negative
+/// distance puts it inside the box.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Outline {
     pub color: Hsla,
@@ -100,22 +100,22 @@ pub struct Outline {
     pub offset: Pixels,
 }
 
-/// A part's colors in one state, as sokkel-design resolves them. A field it leaves to the part's
-/// surroundings (`inherit`) is `None`.
+/// The colors of a part in one state, as resolved by sokkel-design. A field that comes from the
+/// area around the part (`inherit`) is `None`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Paint {
     pub ground: Option<Hsla>,
     pub edge: Option<Hsla>,
     pub ink: Option<Hsla>,
-    /// A rule the piece draws, such as the line under a panel's section.
+    /// The color of a line in the part, such as the line below the section of a panel.
     pub rule: Option<Hsla>,
-    /// A small mark the piece draws in a tone, such as an alert's dot.
+    /// The color of a small mark in the part, such as the dot of an alert.
     pub mark: Option<Hsla>,
     pub placeholder: Option<Hsla>,
-    /// A wash laid over the piece's ground.
+    /// The color of a light tint on top of the background.
     pub overlay: Option<Hsla>,
     pub outline: Option<Outline>,
-    /// The invalid ring: its color and width.
+    /// The ring of an invalid part: its color and width.
     pub ring: Option<(Hsla, Pixels)>,
     pub opacity: Option<f32>,
 }
@@ -195,25 +195,25 @@ fn catalog() -> &'static Catalog {
     })
 }
 
-/// Every theme, the base theme first, in the order the tokens define them.
+/// All themes, in the order of the tokens. The base theme is first.
 pub fn themes() -> impl Iterator<Item = &'static ThemeInfo> {
     catalog().themes.iter().map(|(info, _)| info)
 }
 
-/// Every density level, the default first.
+/// All density levels. The default is first.
 pub fn densities() -> Vec<&'static str> {
     let mut levels: Vec<&str> = catalog().density.keys().map(String::as_str).collect();
     levels.sort_by_key(|level| (*level != catalog().default.density, *level));
     levels
 }
 
-/// Every text size, smallest first: what a person may pick in Settings.
+/// All text sizes, with the smallest first. The user can choose one in Settings.
 pub fn text_sizes() -> Vec<&'static str> {
     catalog().text_sizes.iter().map(String::as_str).collect()
 }
 
-/// A theme's sample, drawn in that theme whatever the page wears: its background and border, and
-/// its text, accent and third chart color as dots on it.
+/// A sample of a theme in its own colors, with no effect from the theme of the page. It has the
+/// background and the border, with the text color, the accent and the third chart color as dots.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Swatch {
     pub ground: Hsla,
@@ -221,7 +221,8 @@ pub struct Swatch {
     pub dots: [Hsla; 3],
 }
 
-/// The sample of the theme named `name`; `None` for a theme the tokens lack.
+/// The sample of the theme with the name `name`. It is `None` for a theme that is not in the
+/// tokens.
 pub fn swatch(name: &str, dark: bool) -> Option<Swatch> {
     let (_, theme) = catalog().themes.iter().find(|(info, _)| info.name == name)?;
     let scheme = if dark { &theme.dark } else { &theme.light };
@@ -233,7 +234,7 @@ pub fn swatch(name: &str, dark: bool) -> Option<Swatch> {
     })
 }
 
-/// Light, dark, or whichever the system shows.
+/// Light, dark, or the scheme of the system.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Scheme {
     Light,
@@ -242,7 +243,7 @@ pub enum Scheme {
     System,
 }
 
-/// Whether parts move as they open and change: as the system asks, always, or never.
+/// Whether parts move when they open and change: as set in the system, always, or never.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Motion {
     #[default]
@@ -255,13 +256,13 @@ fn default_text_size() -> String {
     catalog().default.text_size.clone()
 }
 
-/// What an app picks, as sokkel-ui's `ThemeSettings` holds it.
+/// The choices of an app, as in `ThemeSettings` of sokkel-ui.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Appearance {
     pub theme: String,
     pub scheme: Scheme,
     pub density: String,
-    /// The text size from the md width up; a phone keeps the theme's own.
+    /// The text size from the md width up. A phone uses the sizes of the theme.
     #[serde(default = "default_text_size")]
     pub text_size: String,
     #[serde(default)]
@@ -280,16 +281,16 @@ impl Default for Appearance {
     }
 }
 
-/// One theme in one scheme at one density and text size, every value ready to draw with.
+/// One theme in one scheme, at one density and text size, with every value ready to draw.
 #[derive(Debug)]
 pub struct Tokens {
     pub theme: String,
     pub dark: bool,
-    /// The window is narrower than `breakpoint-md`: press targets grow to a finger's size, and
-    /// text keeps the theme's own sizes.
+    /// Whether the window is narrower than `breakpoint-md`. Press targets then grow to the height
+    /// of a touch target, and text keeps the sizes of the theme.
     pub phone: bool,
     pub density_level: String,
-    /// How much larger everything is drawn here than the tokens have it, as [`crate::zoomed`] sets it.
+    /// The scale of all parts here, relative to the tokens. [`crate::zoomed`] sets it.
     pub zoom: f32,
     colors: HashMap<String, Hsla>,
     lengths: HashMap<String, f32>,
@@ -306,8 +307,8 @@ pub struct Tokens {
 }
 
 impl Tokens {
-    /// The tokens an appearance wears, `phone` below the md width. An unknown theme, density or
-    /// text size falls back to the default one; `system_dark` answers `Scheme::System`.
+    /// The tokens of an appearance. Set `phone` below the md width. For an unknown theme, density
+    /// or text size, it uses the default. `system_dark` is the scheme for `Scheme::System`.
     pub fn resolve(appearance: &Appearance, system_dark: bool, phone: bool) -> Self {
         let catalog = catalog();
         let find = |name: &str| catalog.themes.iter().find(|(info, _)| info.name == name);
@@ -389,8 +390,8 @@ impl Tokens {
         self
     }
 
-    /// A length of a part's own, such as the space between two of its pieces, as large as the text
-    /// around it is drawn.
+    /// A length of a part itself, such as the space between two of its pieces. It has the same
+    /// scale as the text around it.
     pub fn px(&self, length: f32) -> Pixels {
         px(length * self.zoom)
     }
@@ -408,28 +409,29 @@ impl Tokens {
             .unwrap_or_else(|| panic!("no color token `{key}` in {}", self.theme))
     }
 
-    /// A color token, or `None` where the theme leaves it to what the part drew before.
+    /// A color token. It is `None` when the theme does not set it, and the part then keeps its
+    /// previous color.
     pub fn try_color(&self, key: &str) -> Option<Hsla> {
         self.colors.get(key).copied()
     }
 
-    /// A color token at a share of its alpha, as Tailwind's `bg-primary/15` paints it.
+    /// A color token at a share of its alpha, as `bg-primary/15` in Tailwind.
     #[track_caller]
     pub fn color_at(&self, key: &str, alpha: f32) -> Hsla {
         self.color(key).opacity(alpha)
     }
 
-    /// Every color token by name, in the order the tokens define them.
+    /// All color tokens by name, in the order of the tokens.
     pub fn colors(&self) -> impl Iterator<Item = (&str, Hsla)> {
         self.color_order.iter().map(|key| (key.as_str(), self.colors[key]))
     }
 
-    /// Every length token by name, in the order the tokens define them.
+    /// All length tokens by name, in the order of the tokens.
     pub fn lengths(&self) -> impl Iterator<Item = (&str, f32)> {
         self.length_order.iter().map(|key| (key.as_str(), self.lengths[key]))
     }
 
-    /// Every length the density level sets, smallest first.
+    /// All lengths that the density level sets, with the smallest first.
     pub fn density_lengths(&self) -> Vec<(&str, f32)> {
         let mut lengths: Vec<_> = self.density.iter().map(|(key, value)| (key.as_str(), *value)).collect();
         lengths.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(b.0)));
@@ -445,7 +447,7 @@ impl Tokens {
             .unwrap_or_else(|| panic!("no length token `{key}` in {}", self.theme)))
     }
 
-    /// A corner by role: `control`, `surface`, `chip`, `thumb` and the other `radius-*` tokens.
+    /// A corner by its role: `control`, `surface`, `chip`, `thumb` and the other `radius-*` tokens.
     #[track_caller]
     pub fn radius(&self, role: &str) -> Pixels {
         self.length(&format!("radius-{role}"))
@@ -460,7 +462,7 @@ impl Tokens {
             .unwrap_or_else(|| panic!("no density token `{key}`")))
     }
 
-    /// A press target's height: `height`, or a finger's below the md width.
+    /// The height of a press target: `height`, or the height of a touch target below the md width.
     pub fn target(&self, height: Pixels) -> Pixels {
         if self.phone {
             height.max(self.length("spacing-finger"))
@@ -469,7 +471,7 @@ impl Tokens {
         }
     }
 
-    /// A part's paint in a state: `button.outline.hover.container`.
+    /// The paint of a part in a state: `button.outline.hover.container`.
     #[track_caller]
     pub fn paint(&self, key: &str) -> Paint {
         self.try_paint(key)
@@ -494,7 +496,7 @@ impl Tokens {
         std::time::Duration::from_micros((ms * 1000.0) as u64)
     }
 
-    /// An easing token as a CSS `cubic-bezier`'s control points, such as `motion-ease`.
+    /// An easing token as the control points of a CSS `cubic-bezier`, such as `motion-ease`.
     pub fn easing(&self, key: &str) -> Option<[f32; 4]> {
         self.easings.get(key).copied()
     }
@@ -515,7 +517,8 @@ impl Tokens {
         self.words.get(key).map(String::as_str)
     }
 
-    /// A box shadow by token, such as `elevation-pop`; none for one the theme lacks.
+    /// A box shadow by its token, such as `elevation-pop`. It is empty when the theme does not have
+    /// the token.
     pub fn elevation(&self, key: &str) -> Vec<BoxShadow> {
         self.elevations
             .get(&format!("elevation-{key}"))
@@ -523,7 +526,7 @@ impl Tokens {
             .unwrap_or_default()
     }
 
-    /// A text role's own numbers, such as `body` or `page-title`.
+    /// The values of a text role, such as `body` or `page-title`.
     #[track_caller]
     pub fn text(&self, role: &str) -> TextSpec {
         *self
@@ -533,7 +536,7 @@ impl Tokens {
     }
 }
 
-/// `share` of `a` over `b`, mixed in oklab as `color-mix(in oklab, a share, b)`.
+/// Mixes `share` of `a` with `b` in oklab, as `color-mix(in oklab, a share, b)`.
 pub fn mix_oklab(a: Hsla, b: Hsla, share: f32) -> Hsla {
     fn lin(c: f32) -> f32 {
         if c <= 0.04045 {
@@ -588,8 +591,8 @@ pub fn hex(color: Hsla) -> String {
     out
 }
 
-/// A color from `#rrggbb` or `#rrggbbaa`; `None` for any other text. [`crate::read_color`] reads what
-/// a person types.
+/// A color from `#rrggbb` or `#rrggbbaa`. It is `None` for any other text. For text from a user,
+/// use [`crate::read_color`].
 pub fn parse_hex(value: &str) -> Option<Hsla> {
     let digits = value.strip_prefix('#')?;
     if !matches!(digits.len(), 6 | 8) || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {

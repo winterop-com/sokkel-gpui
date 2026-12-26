@@ -1,5 +1,5 @@
-//! The canvas a graph stands on: its boxes and edges laid out, fitted, panned and zoomed, and a
-//! node chosen by a press or from the keyboard.
+//! The canvas for a graph. It does the layout of the boxes and the edges, and the fit, the pan and
+//! the zoom. The user chooses a node with a press or with the keyboard.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -47,17 +47,17 @@ const SEEN_PAST: f32 = 48.0;
 /// The side of what the keyboard comes to an edge by.
 const EDGE_STOP: f32 = 12.0;
 
-/// Where a canvas stands.
+/// How a canvas fits in its place.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum GraphFrame {
-    /// Fills its box on a dotted ground; the wheel zooms.
+    /// Fills its box, on a background with dots. The wheel zooms.
     #[default]
     Stage,
-    /// As tall as its drawing at the width it has; the wheel scrolls the page past it, and zooms
-    /// with the control or command key held.
+    /// Is as tall as its drawing at the available width. The wheel scrolls the page past it, and
+    /// zooms with the Control or Command key.
     Fitted,
-    /// Fills its box on the panel's own ground, at least as tall as its drawing up to a floor;
-    /// each notch of the wheel zooms one step.
+    /// Fills its box on the background of the panel. It is at least as tall as its drawing, up to a
+    /// limit. Each notch of the wheel zooms one step.
     Filled,
 }
 
@@ -69,7 +69,7 @@ type Buttons = Rc<dyn Fn(&GraphControls, &mut Window, &mut App) -> Vec<GraphCont
 type NodeMenu = Rc<dyn Fn(&SharedString, Point<f32>, &mut Window, &mut App) -> Vec<MenuItem>>;
 type PaneMenu = Rc<dyn Fn(Point<f32>, &mut Window, &mut App) -> Vec<MenuItem>>;
 
-/// What every graph takes besides its data, set through [`GraphOptioned`].
+/// The options of every graph other than its data. Set them through [`GraphOptioned`].
 #[derive(Clone)]
 pub struct GraphOptions {
     label: Option<SharedString>,
@@ -188,17 +188,17 @@ pub(crate) fn bend(t: &Tokens) -> f32 {
     f32::from(t.length("radius")) * 4.0 / 3.0
 }
 
-/// How a graph is laid out, framed and pressed, the same on every one of them.
+/// The layout, the frame and the presses of a graph. They are the same for every graph.
 pub trait GraphOptioned: Sized {
     fn options_mut(&mut self) -> &mut GraphOptions;
 
-    /// Its accessible name; "Graph" on its own.
+    /// The accessible name. The default is "Graph".
     fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.options_mut().label = Some(label.into());
         self
     }
 
-    /// What it says with nothing on it.
+    /// The text of an empty canvas.
     fn empty_words(mut self, words: impl Into<SharedString>) -> Self {
         self.options_mut().empty = Some(words.into());
         self
@@ -209,8 +209,8 @@ pub trait GraphOptioned: Sized {
         self
     }
 
-    /// The way it runs at every width; without one it runs down on a narrow canvas and right on
-    /// others.
+    /// The direction of the graph at every width. Without it, the graph runs down on a narrow
+    /// canvas and right on others.
     fn direction(mut self, direction: GraphDirection) -> Self {
         self.options_mut().direction = Some(direction);
         self
@@ -226,72 +226,72 @@ pub trait GraphOptioned: Sized {
         self
     }
 
-    /// The narrowest and the widest a box is drawn, sized from its words between the two: 96 and
-    /// 280 on their own.
+    /// The minimum and the maximum width of a box, which comes from its words. The defaults are 96
+    /// and 280.
     fn node_widths(mut self, least: f32, most: f32) -> Self {
         self.options_mut().widths = (least, most);
         self
     }
 
-    /// The widest it is drawn, in its own points: a longer graph running right is cut into rows, one
-    /// under another, and one running down has its wide ranks cut.
+    /// The maximum width of the drawing, in its own points. A longer graph that runs right is cut
+    /// into rows, one below the other. In a graph that runs down, the wide ranks are cut.
     fn wrap_width(mut self, width: f32) -> Self {
         self.options_mut().wrap_width = Some(width);
         self
     }
 
-    /// Cuts it for the canvas's own room, where it is seen larger so than whole.
+    /// Cuts the graph for the room of the canvas, when it then shows larger than in one piece.
     fn wrap_to_canvas(mut self) -> Self {
         self.options_mut().wrap_to_canvas = true;
         self
     }
 
-    /// The least zoom a fit goes to, 0.75 on its own; a graph too large for it hangs off the far
-    /// edges.
+    /// The minimum zoom of a fit. The default is 0.75. A graph that is too large at this zoom
+    /// continues past the far edges.
     fn fit_least(mut self, zoom: f32) -> Self {
         self.options_mut().fit.least = zoom;
         self
     }
 
-    /// Keeps a narrow canvas's fit at the least zoom, rather than letting it go to 0.6 so the
-    /// width fits.
+    /// Keeps the fit of a narrow canvas at the minimum zoom. By default, it can go down to 0.6 so
+    /// that the width fits.
     fn no_narrow_fit(mut self) -> Self {
         self.options_mut().fit.narrow = false;
         self
     }
 
-    /// The least zoom for a drawing whose height alone does not fit.
+    /// The minimum zoom for a drawing when only its height does not fit.
     fn tall_fit(mut self, zoom: f32) -> Self {
         self.options_mut().fit.tall = Some(zoom);
         self
     }
 
-    /// The tallest a filled frame insists on for its drawing, 360 on its own.
+    /// The maximum height that a filled frame reserves for its drawing. The default is 360.
     fn fill_floor(mut self, height: f32) -> Self {
         self.options_mut().fill_floor = height;
         self
     }
 
-    /// Zoomed and fitted from elsewhere too, by the controls the app made.
+    /// Controls from the app that zoom and fit the canvas from another place.
     fn controls(mut self, controls: &GraphControls) -> Self {
         self.options_mut().controls = Some(controls.clone());
         self
     }
 
-    /// Without the canvas's own zoom buttons.
+    /// Hides the canvas's own zoom buttons.
     fn no_view_buttons(mut self) -> Self {
         self.options_mut().view_buttons = false;
         self
     }
 
-    /// Longer words for the zoom buttons' tooltips.
+    /// Longer words for the tooltips of the zoom buttons.
     fn view_hints(mut self, hints: GraphViewHints) -> Self {
         self.options_mut().view_hints = hints;
         self
     }
 
-    /// The app's own buttons after the zoom buttons, in their cluster; they stay while the canvas is
-    /// empty.
+    /// The app's own buttons after the zoom buttons, in the same group. They stay while the canvas
+    /// is empty.
     fn extra_buttons<I: IntoIterator<Item = GraphControlButton>>(
         mut self,
         draw: impl Fn(&GraphControls, &mut Window, &mut App) -> I + 'static,
@@ -301,42 +301,42 @@ pub trait GraphOptioned: Sized {
         self
     }
 
-    /// A double click zooms in a step about the pointer.
+    /// Makes a double click zoom in one step at the pointer.
     fn zoom_on_double_click(mut self) -> Self {
         self.options_mut().double_click = true;
         self
     }
 
-    /// Told the node pressed, or `None` for the ground.
+    /// Called with the node that the user presses, or with `None` for the background.
     fn on_select(mut self, select: impl Fn(&Option<SharedString>, &mut Window, &mut App) + 'static) -> Self {
         self.options_mut().select = Some(Rc::new(select));
         self
     }
 
-    /// Told every chosen node when the choice changes. Given this, several can be chosen at once:
-    /// Shift and a drag on the ground draws a box round them, and Shift, Command or Control with a
-    /// press adds one or takes it out.
+    /// Called with all chosen nodes when the choice changes. With this handler, the user can choose
+    /// more than one node. Shift with a drag on the background draws a box around them. A press
+    /// with Shift, Command or Control adds one node or removes it.
     fn on_selected_change(mut self, select: impl Fn(&[SharedString], &mut Window, &mut App) + 'static) -> Self {
         self.options_mut().select_several = Some(Rc::new(select));
         self
     }
 
-    /// Makes the canvas an editor: ports to connect, boxes to drag, Delete to remove.
+    /// Makes the canvas an editor: ports to connect, boxes to drag, and Delete to remove.
     fn editing(mut self, editing: GraphEditing) -> Self {
         self.options_mut().editing = Some(editing);
         self
     }
 
-    /// A bar over the canvas's top corner, such as a [`crate::GraphToolbar`]; a fit keeps its
-    /// room clear.
+    /// A bar on top of the canvas at its top corner, such as a [`crate::GraphToolbar`]. A fit keeps
+    /// its room free.
     fn toolbar<E: IntoElement>(mut self, draw: impl Fn(&GraphControls, &mut Window, &mut App) -> E + 'static) -> Self {
         self.options_mut().toolbar = Some(over(draw));
         self
     }
 
-    /// What is held over the drawing, such as a [`crate::GraphOverlay`] or a
-    /// [`crate::GraphNotice`]. Its keys are its own: Delete there removes no node. Each
-    /// fills the canvas and stands in it by itself.
+    /// The content on top of the drawing, such as a [`crate::GraphOverlay`] or a
+    /// [`crate::GraphNotice`]. It gets its own keys, so Delete in it removes no node. Each element
+    /// fills the canvas and sets its own position in it.
     fn over<I: IntoIterator<Item = AnyElement>>(
         mut self,
         draw: impl Fn(&GraphControls, &mut Window, &mut App) -> I + 'static,
@@ -346,7 +346,7 @@ pub trait GraphOptioned: Sized {
         self
     }
 
-    /// What an empty canvas offers under its words, such as a button that adds the first step.
+    /// The content below the words of an empty canvas, such as a button that adds the first step.
     fn empty_action<E: IntoElement>(
         mut self,
         draw: impl Fn(&GraphControls, &mut Window, &mut App) -> E + 'static,
@@ -355,8 +355,9 @@ pub trait GraphOptioned: Sized {
         self
     }
 
-    /// The menu of a node pressed with the right button, or with Shift and F10 while it has the
-    /// focus, asked for when it opens; none for no rows. The point is the graph's own.
+    /// The menu of a node, for a press with the right button, or for Shift and F10 while it has the
+    /// focus. The canvas asks for the rows when it opens the menu. Without rows, there is no menu.
+    /// The point is in the graph's own points.
     fn node_menu(
         mut self,
         menu: impl Fn(&SharedString, Point<f32>, &mut Window, &mut App) -> Vec<MenuItem> + 'static,
@@ -365,7 +366,7 @@ pub trait GraphOptioned: Sized {
         self
     }
 
-    /// The ground's menu, the same way.
+    /// The menu of the background, in the same way.
     fn pane_menu(mut self, menu: impl Fn(Point<f32>, &mut Window, &mut App) -> Vec<MenuItem> + 'static) -> Self {
         self.options_mut().pane_menu = Some(Rc::new(menu));
         self
@@ -376,8 +377,8 @@ fn over<E: IntoElement>(draw: impl Fn(&GraphControls, &mut Window, &mut App) -> 
     Rc::new(move |controls, window, cx| draw(controls, window, cx).into_any_element())
 }
 
-/// Any nodes and edges on a canvas, for an app with a graph of its own kind;
-/// [`crate::PipelineGraph`] and [`crate::RunGraph`] draw the usual ones.
+/// Any nodes and edges on a canvas, for an app with its own kind of graph. For the usual kinds, use
+/// [`crate::PipelineGraph`] and [`crate::RunGraph`].
 #[derive(Clone, IntoElement)]
 pub struct GraphCanvas {
     id: ElementId,
@@ -417,8 +418,8 @@ impl GraphCanvas {
         self
     }
 
-    /// Where nodes were moved to, by code, over where the layout put them. A place that is no
-    /// number, or lies ten million points off, is left out.
+    /// The new positions of moved nodes, by code, in place of those from the layout. A position
+    /// that is not a number, or is ten million points away, is ignored.
     pub fn positions(mut self, positions: impl IntoIterator<Item = (impl Into<SharedString>, Point<f32>)>) -> Self {
         let near = |at: &Point<f32>| at.x.abs() <= FARTHEST && at.y.abs() <= FARTHEST;
         let positions = positions.into_iter().filter(|(_, at)| near(at));

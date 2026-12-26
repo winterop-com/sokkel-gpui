@@ -1,5 +1,5 @@
-//! Filter chip (sokkel-design `parts/filter-chip`): one filter in a toolbar, an offer while unset,
-//! its value and a button that takes it away once set.
+//! Filter chip (sokkel-design `parts/filter-chip`): one filter in a toolbar. Without a value, the chip lets the user
+//! add one. With a value, it shows the value and a button that removes it.
 
 use std::rc::Rc;
 
@@ -18,13 +18,13 @@ use crate::{
 /// More options than this have a search over them.
 const SEARCH_PAST: usize = 8;
 
-/// The order of the chosen values, on the chip and as the app is told them.
+/// The order of the chosen values, on the chip and in the calls to the app.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChosenOrder {
-    /// The options' own.
+    /// The order of the options.
     #[default]
     Options,
-    /// As they were ticked.
+    /// The order in which the user chose them.
     Picked,
 }
 
@@ -111,43 +111,43 @@ impl FilterChip {
         self
     }
 
-    /// How it compares, between the facet and the value: is, at least.
+    /// The comparison, between the facet and the value: is, at least.
     pub fn operator(mut self, operator: impl Into<Option<SharedString>>) -> Self {
         self.operator = operator.into();
         self
     }
 
-    /// What it is set to, in place of the chosen labels; the chip is unset without either.
+    /// The value of the filter, in place of the labels of the chosen values. The chip is not set if it has neither.
     pub fn value(mut self, value: impl Into<Option<SharedString>>) -> Self {
         self.value = value.into();
         self
     }
 
-    /// The facet's values, which give the chip a menu of its own.
+    /// The values of the facet. They give the chip a menu of its own.
     pub fn options(mut self, options: impl IntoIterator<Item = impl Into<SelectOption>>) -> Self {
         self.options = Some(Rc::new(options.into_iter().map(Into::into).collect()));
         self
     }
 
-    /// Several values can be chosen at once.
+    /// The user can choose more than one value.
     pub fn multiple(mut self) -> Self {
         self.multiple = true;
         self
     }
 
-    /// Whether a search stands over the values; past eight of them without it.
+    /// Whether a search field shows above the values. Without it, the field shows for more than eight values.
     pub fn searchable(mut self, search: bool) -> Self {
         self.search = Some(search);
         self
     }
 
-    /// The chosen values, held by the app; pair it with [`FilterChip::on_select`].
+    /// The chosen values, when the app controls them. Use it together with [`FilterChip::on_select`].
     pub fn selected(mut self, values: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.selected = Some(values.into_iter().map(Into::into).collect());
         self
     }
 
-    /// The values chosen at first, where the chip holds them.
+    /// The values that are chosen at the start, when the chip controls them itself.
     pub fn default_selected(mut self, values: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.default_selected = values.into_iter().map(Into::into).collect();
         self
@@ -163,7 +163,7 @@ impl FilterChip {
         self
     }
 
-    /// The app's own editor of the filter, in a popover under the chip.
+    /// The app's own editor for the filter, in a popover below the chip.
     pub fn editor<E: IntoElement>(
         mut self,
         editor: impl FnOnce(&PopoverHandle, &Room, &mut Window, &mut App) -> E + 'static,
@@ -174,7 +174,7 @@ impl FilterChip {
         self
     }
 
-    /// The editor's name in place of the facet's.
+    /// The name of the editor, in place of the name of the facet.
     pub fn editor_name(mut self, name: impl Into<SharedString>) -> Self {
         self.editor_name = Some(name.into());
         self
@@ -185,7 +185,7 @@ impl FilterChip {
         self
     }
 
-    /// Opened and closed by a handle got elsewhere with [`crate::popover_state`].
+    /// Lets a handle from [`crate::popover_state`] open and close the chip from another place.
     pub fn held_by(mut self, handle: &PopoverHandle) -> Self {
         self.held = Some(handle.clone());
         self
@@ -197,25 +197,25 @@ impl FilterChip {
         self
     }
 
-    /// Hears its menu or its editor open and close.
+    /// Called when its menu or its editor opens or closes.
     pub fn on_open_change(mut self, heard: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.open_change = Some(Rc::new(heard));
         self
     }
 
-    /// What a press does on a chip with neither options nor an editor.
+    /// The action of a press on a chip that has no options and no editor.
     pub fn on_click(mut self, press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.press = Some(Rc::new(press));
         self
     }
 
-    /// Ends a set chip in a button that takes its value away.
+    /// Adds a button at the end of a chip with a value. The button removes the value.
     pub fn on_clear(mut self, clear: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.clear = Some(Rc::new(clear));
         self
     }
 
-    /// The remove button's name in place of `Clear {facet}`.
+    /// The name of the remove button, in place of `Clear {facet}`.
     pub fn clear_name(mut self, name: impl Into<SharedString>) -> Self {
         self.clear_name = Some(name.into());
         self

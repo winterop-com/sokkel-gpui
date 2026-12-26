@@ -1,4 +1,4 @@
-//! The palette as the page itself: what a launcher's window holds beside its commands.
+//! The palette as the page itself: the content of a launcher's window in addition to its commands.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -35,7 +35,7 @@ pub(super) struct Launcher {
     pub detail: Option<AnyElement>,
 }
 
-/// One step of a palette's trail: what was chosen before.
+/// One step in the trail of a palette: an earlier choice of the user.
 pub struct PaletteStep {
     label: SharedString,
     icon: Option<Icon>,

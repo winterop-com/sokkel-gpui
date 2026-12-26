@@ -1,5 +1,4 @@
-//! What the editor shows over its text: the words offered while typing, and what a place says on
-//! hover.
+//! The popups on top of the editor's text: the suggested words while the user types, and the text for a place on hover.
 
 use std::rc::Rc;
 

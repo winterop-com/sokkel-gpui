@@ -1,6 +1,6 @@
-//! Settings dialog (sokkel-design `parts/settings-dialog`): an app's preferences over the page they
-//! were opened from, in sections with a search over every setting. Draw it while it is open. What it
-//! holds is laid out by [`Panes`], as a settings page's is.
+//! Settings dialog (sokkel-design `parts/settings-dialog`): the preferences of an app, on top of the page where the
+//! user opened them. It has sections, with a search in all the settings. Draw it only while it is open. [`Panes`] does
+//! the layout of its content, as for a settings page.
 
 use std::rc::Rc;
 
@@ -19,8 +19,8 @@ use crate::{
     TextRole, Tokens, col, icons, over_window, phrase, probe, prose, ring, row, scroll_area, spoken, tokens, word,
 };
 
-/// One setting: its words, which the search reads, and its control. A section takes it, and it is
-/// drawn by itself too, as [`Setting::row`].
+/// One setting: its words, which the search reads, and its control. Put it in a section, or draw it alone with
+/// [`Setting::row`].
 #[derive(IntoElement)]
 pub struct Setting {
     title: SharedString,
@@ -50,19 +50,19 @@ impl Setting {
         self
     }
 
-    /// Under it all: what the setting needs, or what it changes elsewhere.
+    /// A note at the bottom: what the setting needs, or what it changes in other places.
     pub fn note(mut self, words: impl Into<SharedString>) -> Self {
         self.note = Some(prose(words.into()).into_any_element());
         self
     }
 
-    /// A note that is a part of its own, such as a sentence with links.
+    /// A note that is a component of its own, such as a sentence with links.
     pub fn note_element(mut self, note: impl IntoElement) -> Self {
         self.note = Some(note.into_any_element());
         self
     }
 
-    /// Other words the search finds it by, never drawn: "dark" for the scheme.
+    /// More words for the search, which never show: "dark" for the scheme.
     pub fn keywords(mut self, words: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.keywords = words.into_iter().map(Into::into).collect();
         self
@@ -73,13 +73,13 @@ impl Setting {
         self
     }
 
-    /// What stands in its way, under its words.
+    /// Why the setting does not work now, below its words.
     pub fn error(mut self, words: impl Into<Option<SharedString>>) -> Self {
         self.error = words.into();
         self
     }
 
-    /// Its row, to draw outside a section.
+    /// The row of the setting, to draw outside a section.
     pub fn row(self, id: impl Into<ElementId>) -> SettingRow {
         SettingRow::new(id, self.title)
             .description(self.description)
@@ -138,25 +138,25 @@ impl SettingsSection {
         self
     }
 
-    /// Over its rows, where the label is too short for it.
+    /// The heading above its rows, if the label is too short for this.
     pub fn heading(mut self, heading: impl Into<SharedString>) -> Self {
         self.heading = Some(heading.into());
         self
     }
 
-    /// Between the heading and the rows: what the section is for.
+    /// Content between the heading and the rows: the purpose of the section.
     pub fn lead(mut self, lead: impl IntoElement) -> Self {
         self.lead = Some(lead.into_any_element());
         self
     }
 
-    /// Under the rows: a refusal, where else these settings hold.
+    /// Content below the rows: a refusal, or the other places where these settings apply.
     pub fn foot(mut self, foot: impl IntoElement) -> Self {
         self.foot = Some(foot.into_any_element());
         self
     }
 
-    /// Nothing here goes back to a default.
+    /// Nothing in this section has a default to go back to.
     pub fn no_reset(mut self) -> Self {
         self.reset = false;
         self
@@ -208,10 +208,10 @@ fn narrowed(groups: Vec<SettingsGroup>, search: &str) -> Vec<SettingsGroup> {
         .collect()
 }
 
-/// What Reset to defaults puts back.
+/// The settings that Reset to defaults changes back.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ResetScope {
-    /// The section shown.
+    /// The section that shows now.
     #[default]
     Section,
     All,
@@ -316,7 +316,7 @@ impl SettingsDialog {
         }
     }
 
-    /// Asked to close; the app stops drawing it.
+    /// Called when the dialog asks to close. The app must then stop drawing it.
     pub fn on_close(mut self, close: impl Fn(&DialogClose, &mut Window, &mut App) + 'static) -> Self {
         self.close = Rc::new(close);
         self

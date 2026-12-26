@@ -1,5 +1,6 @@
-//! What a schema offers while a JSON or YAML document is written: where the caret stands in its
-//! structure, the keys and values the schema allows there, and what a key is on hover.
+//! The words that a schema gives while the user writes a JSON or YAML document. This file finds the place of the caret
+//! in the structure, and the keys and values that the schema allows there. It also finds the description of a key on
+//! hover.
 
 use std::borrow::Cow;
 

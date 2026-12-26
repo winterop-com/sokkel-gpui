@@ -1,5 +1,5 @@
-//! A Markdown text drawn as prose: GitHub's markdown with callouts, links between notes, tags and
-//! mentions, embeds, frontmatter and the app's own parts.
+//! A Markdown text shown as prose. It supports GitHub's markdown with callouts, links between notes, tags and mentions,
+//! embeds, frontmatter and the app's own parts.
 
 mod entities;
 mod html;
@@ -38,45 +38,45 @@ use crate::{
 
 pub use self::parse::{frontmatter_properties, heading_id, markdown_section, split_frontmatter};
 
-/// How large the headings stand.
+/// The size of the headings.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MarkdownScale {
-    /// A reply in a conversation: its largest heading a detail title.
+    /// A reply in a conversation: its largest heading has the size of a detail title.
     #[default]
     Message,
-    /// A document of its own: its largest heading a page title.
+    /// A document of its own: its largest heading has the size of a page title.
     Document,
 }
 
-/// How code in a sentence looks.
+/// The look of code in a sentence.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MarkdownInlineCode {
     #[default]
     Chip,
     Plain,
-    /// A lighter ground, and none in a table.
+    /// A lighter background, and no background in a table.
     Wash,
 }
 
-/// What a YAML block at the text's top becomes.
+/// What happens with a YAML block at the top of the text.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MarkdownFrontmatter {
     #[default]
     Hide,
-    /// Its YAML as code above the text.
+    /// Shows its YAML as code above the text.
     Show,
-    /// Read as any other markdown.
+    /// Reads it as any other markdown.
     Markdown,
 }
 
-/// What an address is for.
+/// The purpose of an address.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MarkdownUrlUse {
     Link,
     Image,
 }
 
-/// A heading of a text: its level, the id its link has and its words.
+/// A heading of a text: its level, the id for links to it, and its words.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MarkdownHeading {
     pub level: u8,
@@ -101,9 +101,9 @@ pub fn markdown_headings(text: &str) -> Vec<MarkdownHeading> {
         .collect()
 }
 
-/// The notes a markdown text draws in place, by the `![[Note#Heading]]` that stand alone, each once
-/// and in order: what [`MarkdownView::embed`] will be asked for, so an app can read them first. One
-/// inside a sentence is a link, and one in code is text.
+/// The notes that a markdown text shows in its place, each one time and in order. These come from each
+/// `![[Note#Heading]]` that is alone on its lines. [`MarkdownView::embed`] is called for these notes, so the app can
+/// read them first. An embed inside a sentence is a link, and one in code is text.
 pub fn markdown_embeds(text: &str) -> Vec<MarkdownNote> {
     fn gather(blocks: &[Block], notes: &mut Vec<MarkdownNote>) {
         for block in blocks {
@@ -125,7 +125,7 @@ pub fn markdown_embeds(text: &str) -> Vec<MarkdownNote> {
     notes
 }
 
-/// The note a `[[Note#Heading]]` names, and the heading after its `#`.
+/// The note that a `[[Note#Heading]]` names, and the heading after its `#`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MarkdownNote {
     pub note: SharedString,
@@ -251,8 +251,8 @@ impl MarkdownView {
         self
     }
 
-    /// Draws a tree read elsewhere (mdast, as sokkel-design's `markdown/README.md` has it) in
-    /// place of the text.
+    /// Shows a tree that was read in another place, instead of the text. The tree is mdast, as sokkel-design's
+    /// `markdown/README.md` describes it.
     pub fn tree(mut self, tree: Rc<serde_json::Value>) -> Self {
         self.tree = Some(tree);
         self
@@ -273,21 +273,20 @@ impl MarkdownView {
         self
     }
 
-    /// The text is still being written; `caret` shows a block after its last words.
+    /// The text is not complete yet. `caret` shows a block after its last words.
     pub fn streaming(mut self, streaming: bool, caret: bool) -> Self {
         self.streaming = streaming;
         self.caret = caret;
         self
     }
 
-    /// Reads raw HTML in markdown's own looks, scripts and styles dropped, in place of showing it
-    /// as typed.
+    /// Shows raw HTML in the looks of markdown, without scripts and styles. Without this, the HTML shows as typed.
     pub fn allow_html(mut self) -> Self {
         self.allow_html = true;
         self
     }
 
-    /// Whether images are fetched; else each is its alt text and address.
+    /// Whether images are fetched. If not, each image is its alt text and address.
     pub fn images(mut self, images: bool) -> Self {
         self.images = images;
         self
@@ -298,45 +297,46 @@ impl MarkdownView {
         self
     }
 
-    /// Whether links can be followed; else each is its words.
+    /// Whether the user can follow links. If not, each link is only its words.
     pub fn live(mut self, live: bool) -> Self {
         self.live = live;
         self
     }
 
-    /// Draws every heading this many levels lower, level 6 at most.
+    /// Lowers every heading by this number of levels, to level 6 at most.
     pub fn heading_offset(mut self, levels: u8) -> Self {
         self.heading_offset = levels;
         self
     }
 
-    /// Holds the prose to the reading measure; tables and code keep the pane's width.
+    /// Limits the prose to the reading measure. Tables and code keep the width of the pane.
     pub fn measure(mut self) -> Self {
         self.measure = true;
         self
     }
 
-    /// Holds everything to the reading measure, in the middle of the pane.
+    /// Limits all content to the reading measure, in the center of the pane.
     pub fn measure_center(mut self) -> Self {
         self.measure = true;
         self.center = true;
         self
     }
 
-    /// The whole text as one run of words in a role and an ink by token, for a row or a title.
+    /// Shows the full text as one run of words, for a row or a title. The text has the given role, and a color by its
+    /// token.
     pub fn inline(mut self, role: TextRole, ink: &'static str) -> Self {
         self.inline = Some((role, ink));
         self
     }
 
-    /// The people an `@handle` can name, and which of them is reading.
+    /// The people that an `@handle` can name, and which of them is the user.
     pub fn mentions(mut self, people: impl Into<Rc<[MentionPerson]>>, me: Option<SharedString>) -> Self {
         self.people = people.into();
         self.me = me;
         self
     }
 
-    /// The app's own part where the text says `<!-- part:ID -->`.
+    /// The app's own part, at the place where the text has `<!-- part:ID -->`.
     pub fn part<E: IntoElement>(
         mut self,
         id: impl Into<SharedString>,
@@ -347,43 +347,46 @@ impl MarkdownView {
         self
     }
 
-    /// The word a part's marker starts with in place of `part`.
+    /// The word at the start of the marker of a part, in place of `part`.
     pub fn part_marker(mut self, word: impl Into<SharedString>) -> Self {
         self.part_marker = word.into();
         self
     }
 
-    /// Marks these words where the text has them.
+    /// Marks these words everywhere in the text.
     pub fn highlight(mut self, words: impl Into<SharedString>) -> Self {
         self.highlight = words.into();
         self
     }
 
-    /// Opens the text at a line of its source: the block written there is brought into view, given
-    /// the focus and marked for two seconds.
+    /// Opens the text at a line of its source. The block from that line scrolls into view, gets the focus and has a
+    /// mark for two seconds.
     pub fn line(mut self, line: Option<usize>) -> Self {
         self.line = line;
         self
     }
 
-    /// Brings the heading with this id or these words into view, once each time it changes.
+    /// Scrolls the heading with this id or these words into view, one time for each change of the value.
     pub fn reveal(mut self, heading: Option<SharedString>) -> Self {
         self.reveal = heading;
         self
     }
 
-    /// The scroll position of the area the view stands in: what `line`, `reveal`, a link to a heading
-    /// and a footnote's links move. An area with the library's scrollbar tells it by itself to a long
-    /// text, which draws only what is in sight and keeps that in its place while the heights above
-    /// it settle; one of the app's own has to be given for that too.
+    /// The scroll position of the area that contains the view. `line`, `reveal`, a link to a heading and the links of a
+    /// footnote move it.
+    ///
+    /// An area with the library's scrollbar gives its position to a long text automatically. A long text needs the
+    /// position to draw only the visible part. It also keeps that part in its place while the heights above it change.
+    /// If the area is the app's own, always set the position here.
     pub fn scrolls(mut self, handle: &ScrollHandle) -> Self {
         self.scroll = Some(handle.clone());
         self
     }
 
-    /// Hears the id of the heading a reader is in, of those down to `level`, at first and each time
-    /// it is another as the area around scrolls: the last that has come within 96 pixels of its top,
-    /// or the first. For the entry a [`crate::TableOfContents`] marks as `active`.
+    /// Called with the id of the heading that the user reads, from the headings down to `level`. It is called at the
+    /// start and each time the heading changes while the area scrolls. The heading is the last one that came within 96
+    /// pixels of the top of the area, or else the first one. Use it for the entry that a [`crate::TableOfContents`]
+    /// marks as `active`.
     pub fn on_active_heading(
         mut self,
         level: u8,
@@ -393,67 +396,68 @@ impl MarkdownView {
         self
     }
 
-    /// Reads `[[links]]` between notes; `exists` says whether a note does, and one that does not
-    /// is drawn faint.
+    /// Reads `[[links]]` between notes. `exists` tells whether a note exists. A link to a note that does not exist is
+    /// faint.
     pub fn links(mut self, exists: impl Fn(&str) -> bool + 'static) -> Self {
         self.answers.exists = Some(Rc::new(exists));
         self
     }
 
-    /// The words of a `[[link]]` with none of its own, by its note and heading.
+    /// The words of a `[[link]]` that has no words of its own, from its note and heading.
     pub fn link_label(mut self, label: impl Fn(&MarkdownNote) -> Option<SharedString> + 'static) -> Self {
         self.answers.label = Some(Rc::new(label));
         self
     }
 
-    /// The text of a note that `![[Note]]` draws in place.
+    /// The text of the note that `![[Note]]` shows in its place.
     pub fn embed(mut self, embed: impl Fn(&MarkdownNote) -> Option<SharedString> + 'static) -> Self {
         self.answers.embed = Some(Rc::new(embed));
         self
     }
 
-    /// Told of a press on a `[[link]]`: its note and heading.
+    /// Called with the note and heading when the user presses a `[[link]]`.
     pub fn on_open(mut self, open: impl Fn(&MarkdownNote, &mut Window, &mut App) + 'static) -> Self {
         self.answers.open = Some(Rc::new(open));
         self
     }
 
-    /// Makes each `#tag` a chip to press.
+    /// Makes each `#tag` a chip that the user can press.
     pub fn on_tag(mut self, tag: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.answers.tag = Some(Rc::new(tag));
         self
     }
 
-    /// Makes each mention a press, told the person's id.
+    /// Makes each mention a button. Called with the person's id.
     pub fn on_mention(mut self, mention: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.answers.mention = Some(Rc::new(mention));
         self
     }
 
-    /// Told of a press on a link, and answers whether the app followed it. One it did not goes to its
-    /// heading in the text where it starts with `#`, and else where [`open_link`] takes it. Without
-    /// this and without [`crate::set_link_opener`], a link is live only when the system opens its
-    /// address: an `http`, `https`, `mailto` or `tel` one.
+    /// Called when the user presses a link. It returns whether the app followed the link. If it returns false, a link
+    /// that starts with `#` goes to its heading in the text, and any other link goes to [`open_link`].
+    ///
+    /// Without this and without [`crate::set_link_opener`], a link is live only when the system opens its address: an
+    /// `http`, `https`, `mailto` or `tel` one.
     pub fn on_link(mut self, link: impl Fn(&SharedString, &mut Window, &mut App) -> bool + 'static) -> Self {
         self.answers.link = Some(Rc::new(link));
         self
     }
 
-    /// The address a link or an image goes to, for one the text writes relative. A relative link
-    /// that stays relative is live only when the app follows links itself.
+    /// The address of a link or an image, for a relative address in the text. A link that stays relative is live only
+    /// if the app follows links itself.
     pub fn resolve_url(mut self, resolve: impl Fn(&str, MarkdownUrlUse) -> String + 'static) -> Self {
         self.answers.resolve = Some(Rc::new(resolve));
         self
     }
 
-    /// What the link back from a footnote is named, told the note's number, for an app in another
-    /// language: "Back to reference 1" without it, as there is no message for it.
+    /// The name of the link back from a footnote, from the number of the note. Use it for an app in another language,
+    /// because the library has no message for it. The default is "Back to reference 1".
     pub fn back_name(mut self, name: impl Fn(usize) -> SharedString + 'static) -> Self {
         self.answers.back = Some(Rc::new(name));
         self
     }
 
-    /// The only schemes a link may have.
+    /// The only schemes that a link can have.
     pub fn link_schemes(mut self, schemes: &[&str]) -> Self {
         self.answers.schemes = Some(schemes.iter().map(|s| (*s).to_owned()).collect());
         self

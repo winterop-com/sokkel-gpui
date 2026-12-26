@@ -12,7 +12,8 @@ use sokkel_gpui::{
 use crate::context::{OverlayContext, SceneContext, Tell, tell};
 use crate::handles::TransformSpaceValue;
 
-/// What a press in a viewport does: pick, move, rotate or scale the picked object, or draw a box.
+/// The action of a press in a viewport: select an object, move, rotate or scale the selected
+/// object, or draw a box.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum SceneTool {
     Select,
@@ -32,7 +33,7 @@ impl SceneTool {
         SceneTool::Rect,
     ];
 
-    /// The tool's name as the web writes it (`select`, `move`, ...).
+    /// The name of the tool, as on the web (`select`, `move`, ...).
     pub fn name(self) -> &'static str {
         match self {
             Self::Select => "select",
@@ -43,7 +44,7 @@ impl SceneTool {
         }
     }
 
-    /// The key that picks it while a viewport has focus, as editors share them; the box tool has
+    /// The key of the tool while a viewport has the focus, as in other editors. The box tool has
     /// none.
     pub fn key(self) -> Option<&'static str> {
         match self {
@@ -55,7 +56,7 @@ impl SceneTool {
         }
     }
 
-    /// The tool a key picks: the letter alone, in either case.
+    /// The tool of a key. The key is only the letter, in upper or lower case.
     pub fn of_key(key: &str) -> Option<SceneTool> {
         let upper = key.to_uppercase();
         Self::ALL.into_iter().find(|tool| tool.key() == Some(upper.as_str()))
@@ -106,9 +107,11 @@ fn toggle(
         )
 }
 
-/// The tools of a viewport as icon buttons, one pressed, each named in a tooltip with the key that
-/// picks it. Over a [`crate::SceneCanvas`] it shows and sets the canvas's own tool; elsewhere it
-/// holds the tool itself, or follows `value`.
+/// The tools of a viewport as icon buttons. One button is pressed. The tooltip of each shows its
+/// name and its key.
+///
+/// On top of a [`crate::SceneCanvas`], the bar shows and sets the tool of the canvas. In other
+/// places, it controls the tool itself, or follows `value`.
 #[derive(IntoElement)]
 pub struct TransformTools {
     id: ElementId,
@@ -133,7 +136,7 @@ impl TransformTools {
         }
     }
 
-    /// The tool in use, held by the app, which hears [`Self::on_change`].
+    /// The current tool, when the app controls it with [`Self::on_change`].
     pub fn value(mut self, tool: SceneTool) -> Self {
         self.value = Some(tool);
         self
@@ -144,19 +147,20 @@ impl TransformTools {
         self
     }
 
-    /// The tools offered, in this order; all five by default.
+    /// The tools in the bar, in this order. The default is all five.
     pub fn tools(mut self, tools: impl IntoIterator<Item = SceneTool>) -> Self {
         self.tools = tools.into_iter().collect();
         self
     }
 
-    /// The buttons run down, or across; the bar's way inside a [`crate::ViewportOverlay`], else down.
+    /// Makes the buttons go down, or across with false. In a [`crate::ViewportOverlay`], the
+    /// default is the direction of the bar. In other places, it is down.
     pub fn vertical(mut self, vertical: bool) -> Self {
         self.vertical = Some(vertical);
         self
     }
 
-    /// Small by default.
+    /// Sets the size. The default is small.
     pub fn size(mut self, size: ControlSize) -> Self {
         self.size = size;
         self
@@ -254,9 +258,11 @@ impl RenderOnce for TransformTools {
     }
 }
 
-/// The switch between world and local axes for a viewport's handles: one toggle that says which is
-/// in use, pressed while local. Over a [`crate::SceneCanvas`] it shows and sets the canvas's own;
-/// elsewhere it holds the space itself, or follows `value`.
+/// The switch between world and local axes for the handles of a viewport. It is one toggle that
+/// shows the current axes, and is pressed while they are local.
+///
+/// On top of a [`crate::SceneCanvas`], it shows and sets the space of the canvas. In other places,
+/// it controls the space itself, or follows `value`.
 #[derive(IntoElement)]
 pub struct TransformSpace {
     id: ElementId,
@@ -277,7 +283,7 @@ impl TransformSpace {
         }
     }
 
-    /// The space in use, held by the app, which hears [`Self::on_change`].
+    /// The current space, when the app controls it with [`Self::on_change`].
     pub fn value(mut self, space: TransformSpaceValue) -> Self {
         self.value = Some(space);
         self
@@ -288,7 +294,7 @@ impl TransformSpace {
         self
     }
 
-    /// Small by default.
+    /// Sets the size. The default is small.
     pub fn size(mut self, size: ControlSize) -> Self {
         self.size = size;
         self

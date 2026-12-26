@@ -1,5 +1,5 @@
-//! A dashboard's edit mode: the reader's changes in a draft behind the page's Edit button, kept
-//! with Done and thrown away with Cancel.
+//! The edit mode of a dashboard. The Edit button of the page starts a draft with the user's
+//! changes. Done keeps the draft, and Cancel removes it.
 
 use std::rc::Rc;
 
@@ -8,8 +8,8 @@ use sokkel_gpui::{Button, ControlSize, icons, row, word};
 
 use super::arrange::DashboardItem;
 
-/// Whether a dashboard is being arranged, and the layout as changed so far. `I` is what the app
-/// keeps for a panel: its place alone, or a widget of the app's own with what it is set to.
+/// Whether the user edits a dashboard, and the layout with the changes until now. `I` is the data
+/// of the app for a panel: only its place, or the app's own widget with its settings.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DashboardEdit<I = DashboardItem> {
     draft: Option<Vec<I>>,
@@ -26,7 +26,7 @@ impl<I: Clone + PartialEq> DashboardEdit<I> {
         self.draft.is_some()
     }
 
-    /// The layout to draw: the draft while editing, else the one kept.
+    /// The layout to draw: the draft in edit mode, or the kept layout.
     pub fn layout<'a>(&'a self, kept: &'a [I]) -> &'a [I] {
         self.draft.as_deref().unwrap_or(kept)
     }
@@ -35,12 +35,12 @@ impl<I: Clone + PartialEq> DashboardEdit<I> {
         self.draft = Some(kept.to_vec());
     }
 
-    /// Takes a change to the layout, as a `DashboardArrange` tells it.
+    /// Sets a changed layout from a `DashboardArrange`.
     pub fn change(&mut self, layout: &[I]) {
         self.draft = Some(layout.to_vec());
     }
 
-    /// Leaves edit mode; the layout to keep where it changed.
+    /// Stops edit mode. The result is the new layout to keep, or `None` when nothing changed.
     pub fn done(&mut self, kept: &[I]) -> Option<Vec<I>> {
         self.draft.take().filter(|draft| draft != kept)
     }
@@ -57,8 +57,8 @@ impl<I: Clone + PartialEq> DashboardEdit<I> {
 type Edits<I> = Rc<dyn Fn(&DashboardEdit<I>, &mut Window, &mut App)>;
 type Saves<I> = Rc<dyn Fn(&[I], &mut Window, &mut App)>;
 
-/// The buttons of a dashboard's edit mode for its page's head: Edit, and while editing Reset,
-/// Cancel and Done.
+/// The buttons for the edit mode of a dashboard, in the head of its page: Edit, and in edit mode
+/// Reset, Cancel and Done.
 #[derive(IntoElement)]
 pub struct DashboardEditActions<I: Clone + PartialEq + 'static = DashboardItem> {
     id: ElementId,
@@ -87,7 +87,7 @@ impl<I: Clone + PartialEq + 'static> DashboardEditActions<I> {
         }
     }
 
-    /// What Reset puts back; no Reset without it.
+    /// The layout that Reset sets. Without it, there is no Reset.
     pub fn default_layout(mut self, layout: &[I]) -> Self {
         self.default = Some(layout.to_vec());
         self
@@ -98,25 +98,25 @@ impl<I: Clone + PartialEq + 'static> DashboardEditActions<I> {
         self
     }
 
-    /// An action of the page's before Edit, gone while editing.
+    /// An action of the page before Edit. It does not show in edit mode.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.before.push(action.into_any_element());
         self
     }
 
-    /// The page's primary action after Edit, gone while editing.
+    /// The primary action of the page after Edit. It does not show in edit mode.
     pub fn primary(mut self, action: impl IntoElement) -> Self {
         self.primary = Some(action.into_any_element());
         self
     }
 
-    /// Hears the edit mode entered, left or reset.
+    /// Called when edit mode starts, stops or resets.
     pub fn on_change(mut self, change: impl Fn(&DashboardEdit<I>, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self
     }
 
-    /// Hears the layout to keep, once Done is pressed on one that changed.
+    /// Called with the layout to keep, on a press of Done when the layout changed.
     pub fn on_save(mut self, save: impl Fn(&[I], &mut Window, &mut App) + 'static) -> Self {
         self.save = Some(Rc::new(save));
         self

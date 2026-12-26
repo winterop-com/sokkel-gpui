@@ -1,5 +1,5 @@
-//! Account menu (sokkel-ui `AccountMenu`): who is signed in, at the foot of the rail, and the menu
-//! it opens: settings, appearance, the keyboard shortcuts and the way out.
+//! Account menu (sokkel-ui `AccountMenu`): who is signed in, at the foot of the rail. It opens a menu with the
+//! settings, the appearance, the keyboard shortcuts and sign-out.
 
 use std::rc::Rc;
 
@@ -91,7 +91,7 @@ impl Who {
     }
 }
 
-/// Stands in [`crate::Rail::foot`], which says how much `room` it has.
+/// Its place is [`crate::Rail::foot`], which gives the `room` for it.
 #[derive(IntoElement)]
 pub struct AccountMenu {
     id: ElementId,
@@ -134,19 +134,19 @@ impl AccountMenu {
         self
     }
 
-    /// Where they are signed in, such as a host, in the menu's head.
+    /// Where the person is signed in, such as a host. It shows in the head of the menu.
     pub fn location(mut self, location: impl Into<SharedString>) -> Self {
         self.who.location = Some(location.into());
         self
     }
 
-    /// The person's picture, over the initial once it has loaded.
+    /// The person's picture. It replaces the initial after it loads.
     pub fn image(mut self, image: impl Into<Option<ImageSource>>) -> Self {
         self.who.image = image.into();
         self
     }
 
-    /// No one is signed in: a figure for the initial, and no way out.
+    /// No one is signed in. A neutral figure replaces the initial, and there is no sign-out.
     pub fn local(mut self) -> Self {
         self.who.local = true;
         self
@@ -162,7 +162,7 @@ impl AccountMenu {
         self
     }
 
-    /// Opens the keyboard shortcuts, which `?` does too.
+    /// Opens the keyboard shortcuts. The `?` key does the same.
     pub fn on_shortcuts(mut self, act: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.shortcuts = Some(Rc::new(act));
         self
@@ -173,13 +173,13 @@ impl AccountMenu {
         self
     }
 
-    /// Offered in the way out's place where no one is signed in.
+    /// Adds sign-in in the place of sign-out, where no one is signed in.
     pub fn on_sign_in(mut self, act: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.sign_in = Some(Rc::new(act));
         self
     }
 
-    /// The app's own rows, over the way out.
+    /// The app's own rows, above sign-out.
     pub fn items(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
         self.items.extend(items);
         self

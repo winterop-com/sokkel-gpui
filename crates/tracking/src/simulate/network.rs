@@ -1,5 +1,6 @@
-//! A machine whose hosts are addresses on the documentation networks (203.0.113.0/24,
-//! 198.51.100.0/24, 192.0.2.0/24 and 2001:db8::/32), which name no real host, each in a plain city.
+//! A simulated machine with network connections. Its hosts are addresses on the documentation
+//! networks (203.0.113.0/24, 198.51.100.0/24, 192.0.2.0/24 and 2001:db8::/32). These addresses are
+//! not of real hosts. Each has a location in a city.
 
 use std::net::IpAddr;
 
@@ -8,7 +9,7 @@ use gpui::SharedString;
 use super::draw::{Run, whole};
 use crate::{ConnectionRecord, Location, Traffic, normalize_address};
 
-/// The processes the machine runs from the start, each with its process id.
+/// The processes that the machine runs from the start, each with its process id.
 pub const NETWORK_PROCESSES: [(&str, u32); 6] = [BROWSER, MAIL, SYNC, UPDATER, BACKUP, SHELL];
 
 const BROWSER: (&str, u32) = ("browser", 4211);
@@ -18,10 +19,10 @@ const UPDATER: (&str, u32) = ("updater", 1877);
 const BACKUP: (&str, u32) = ("backup", 5120);
 const SHELL: (&str, u32) = ("shell", 6034);
 
-/// The process that turns up later, unknown to the machine.
+/// The process that starts later. The machine does not know it.
 pub const NETWORK_NEWCOMER: (&str, u32) = ("nightly-export", 7408);
 
-/// Where a simulated host is, and its country.
+/// The location of a simulated host, and its country.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NetworkPlace {
     pub location: Location,
@@ -68,7 +69,7 @@ const RARE: [City; 4] = [
     ("Auckland", "New Zealand", -36.85, 174.76),
 ];
 
-/// Where a documentation address is placed; none for any other address.
+/// The location of a documentation address. It is `None` for any other address.
 pub fn network_place(address: &str) -> Option<NetworkPlace> {
     let (city, country, lat, lon) = match normalize_address(address).parse::<IpAddr>().ok()? {
         IpAddr::V4(four) => match four.octets().map(usize::from) {
@@ -91,7 +92,7 @@ pub fn network_place(address: &str) -> Option<NetworkPlace> {
     })
 }
 
-/// The remote hosts a simulated machine reaches: those of every day, and those only the newcomer reaches.
+/// The remote hosts of a simulated machine: the usual hosts, and the hosts to which only the newcomer connects.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NetworkHosts {
     pub common: Vec<SharedString>,
@@ -136,11 +137,13 @@ struct Connection {
     bursty: bool,
 }
 
-/// A simulated machine: six processes opening and closing connections at their own paces, read once
-/// a second as a host's connection table with running byte totals. The updater downloads and the
-/// backup uploads in bursts, and a process the machine has not run before starts at a second of its
-/// own and every ten minutes after, each time to a host in another far place. A second machine made
-/// from the same options does the same from its start.
+/// A simulated machine. Six processes open and close connections, each at its own rate. Each second
+/// gives the connection table of a host, with the total bytes of each connection. The updater
+/// downloads in bursts, and the backup uploads in bursts.
+///
+/// A process that the machine has not run before starts at a set second, and then every ten
+/// minutes. Each time, it connects to a host in another place far away. A second machine with the
+/// same options does the same from its start.
 pub struct NetworkSimulation {
     hosts: NetworkHosts,
     newcomer_at: i64,
@@ -162,24 +165,26 @@ impl NetworkSimulation {
         }
     }
 
-    /// The remote hosts it reaches.
+    /// Sets the remote hosts of the machine.
     pub fn hosts(mut self, hosts: NetworkHosts) -> Self {
         self.hosts = hosts;
         self
     }
 
-    /// The second, counted from its first, the newcomer first starts at; 60 unless told.
+    /// Sets the second at which the newcomer first starts, counted from the first second of the
+    /// machine. The default is 60.
     pub fn newcomer_at(mut self, second: u32) -> Self {
         self.newcomer_at = second.into();
         self
     }
 
-    /// The seconds it has run.
+    /// The number of seconds that the machine has run.
     pub fn ticks(&self) -> i64 {
         self.tick
     }
 
-    /// Moves the machine on by a second and reads its connection table, each record stamped `at`.
+    /// Moves the machine one second forward, and reads its connection table. Each record has the
+    /// time `at`.
     pub fn tick(&mut self, at: i64) -> Vec<ConnectionRecord> {
         self.tick += 1;
         self.step();
@@ -406,8 +411,8 @@ impl Connection {
     }
 }
 
-/// The machine's connection table at each of its first `seconds` seconds, the first read at `start`
-/// and each a second after the last.
+/// The connection table of the machine at each of its first `seconds` seconds. The first is at
+/// `start`, and each of the others is one second later.
 pub fn simulate_network(seed: u32, start: i64, seconds: usize) -> Vec<Vec<ConnectionRecord>> {
     let mut machine = NetworkSimulation::new(seed);
     (0..seconds as i64)

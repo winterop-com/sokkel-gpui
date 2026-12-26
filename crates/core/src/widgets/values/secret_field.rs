@@ -1,5 +1,5 @@
-//! Secret field (sokkel-design `parts/secret-field`): a secret a form sets and never reads back,
-//! masked, or sealed when one is set already.
+//! Secret field (sokkel-design `parts/secret-field`): a secret that a form sets and never reads back. The field hides
+//! the typed text, or is sealed if there is already a secret.
 
 use std::rc::Rc;
 
@@ -51,25 +51,26 @@ impl SecretField {
         }
     }
 
-    /// The new secret typed, or none: never the one already set.
+    /// The new typed secret, or `None`. Never give the secret that is already set.
     pub fn value(mut self, value: impl Into<Option<SharedString>>) -> Self {
         self.value = value.into();
         self
     }
 
-    /// One is set already where the app keeps it: it is said, not shown, until Replace.
+    /// The app already has a secret. The field tells this, but does not show the secret, until the user presses
+    /// Replace.
     pub fn sealed(mut self, sealed: bool) -> Self {
         self.sealed = sealed;
         self
     }
 
-    /// When it was set, in milliseconds since the epoch: it says how long ago that is.
+    /// The time when the secret was set, in milliseconds since the epoch. The field shows how long ago that is.
     pub fn set_at(mut self, at: impl Into<Option<i64>>) -> Self {
         self.set_at = at.into();
         self
     }
 
-    /// Starts open for a new secret, as if Replace was pressed.
+    /// Starts open for a new secret, as after a press on Replace.
     pub fn replacing(mut self) -> Self {
         self.replacing = true;
         self
@@ -80,7 +81,8 @@ impl SecretField {
         self
     }
 
-    /// In the text's own face, for a password; keys and tokens are set in the code face.
+    /// Shows the text in the normal face, for a password. Without it, the field uses the code face, for keys and
+    /// tokens.
     pub fn plain(mut self) -> Self {
         self.mono = false;
         self
@@ -91,13 +93,13 @@ impl SecretField {
         self
     }
 
-    /// The control alone, for a form that draws its own label; its issues stand behind its mark.
+    /// Only the control, for a form that draws its own label. Its issues are behind its mark.
     pub fn bare(mut self) -> Self {
         self.bare = true;
         self
     }
 
-    /// Told the new secret as it is typed, and none when it is emptied or sealed again.
+    /// Called with the new secret while the user types it, and with `None` when it becomes empty or sealed again.
     pub fn on_change(mut self, change: impl Fn(&Option<SharedString>, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

@@ -1,5 +1,5 @@
-//! Top bar (sokkel-design `parts/top-bar`): the thin bar over the content, with a search field, the
-//! trail to the page shown, the button that opens the command palette, and the page's actions.
+//! Top bar (sokkel-design `parts/top-bar`): the thin bar above the content. It has a search field, the trail to the
+//! current page, the button that opens the command palette, and the actions of the page.
 
 use std::rc::Rc;
 
@@ -11,13 +11,13 @@ use crate::{
     widgets::button::Click, word,
 };
 
-/// What a trail ends with.
+/// The last item of a trail.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TrailEnds {
-    /// The page shown, and on a phone it alone.
+    /// The current page. On a phone, only this item shows.
     #[default]
     Current,
-    /// The page above it: every crumb leads up, and on a phone the last is the way back.
+    /// The page above the current one. Every item is a link up, and on a phone, the last one is the back link.
     Ancestor,
 }
 
@@ -65,7 +65,7 @@ impl TopBar {
         }
     }
 
-    /// The places down to the page shown; in a shell a page states its own.
+    /// The places down to the current page. In a shell, a page sets its own trail.
     pub fn trail(mut self, trail: impl IntoIterator<Item = Crumb>) -> Self {
         self.trail = trail.into_iter().collect();
         self
@@ -76,7 +76,7 @@ impl TopBar {
         self
     }
 
-    /// The app's mark, where no rail shows it.
+    /// The mark of the app, where no rail shows it.
     pub fn mark(mut self, mark: impl IntoElement) -> Self {
         self.mark = Some(mark.into_any_element());
         self
@@ -88,31 +88,31 @@ impl TopBar {
         self
     }
 
-    /// One of the page's actions, at the very end.
+    /// Adds one of the page's actions, at the end of the bar.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
     }
 
-    /// A control in the bar's middle; on a phone a row of its own under the rest.
+    /// A control in the center of the bar. On a phone, it has a row of its own below the other content.
     pub fn center(mut self, control: impl IntoElement) -> Self {
         self.center.push(control.into_any_element());
         self
     }
 
-    /// False leaves out the button that opens the command palette.
+    /// Whether the button that opens the command palette shows.
     pub fn palette(mut self, palette: bool) -> Self {
         self.palette = palette;
         self
     }
 
-    /// Opens the app's own palette; a shell opens its own.
+    /// Opens the app's own palette. A shell opens its own palette without this.
     pub fn on_search(mut self, open: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.open = Some(Rc::new(open));
         self
     }
 
-    /// The keys that open it, shown in its button.
+    /// The keys that open the palette, shown in its button.
     pub fn shortcut(mut self, keys: impl Into<SharedString>) -> Self {
         self.keys = Some(keys.into());
         self

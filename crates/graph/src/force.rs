@@ -1,12 +1,14 @@
-//! A network's force layout, after sokkel-ui-graph's `force.ts` on d3-force 3.0.1: links pull
-//! linked bodies to `FORCE_LINK` apart, every body pushes the others away (Barnes-Hut over a
-//! quadtree, as d3-quadtree 3.0.2 builds it), none overlaps another, and a weak pull toward the
-//! middle keeps parts with no link between them in view.
+//! The force layout of a network, after `force.ts` of sokkel-ui-graph on d3-force 3.0.1.
 //!
-//! The arithmetic is d3's, step for step and in its order, so the same bodies and links settle at
-//! the same places as on the web, to the last bit: bodies with no place start on d3's phyllotaxis
-//! spiral, and coincident bodies are jiggled apart from d3's seeded linear congruential source
-//! (seed 1), one source shared by every force as d3 shares it.
+//! - Links pull linked bodies to a distance of `FORCE_LINK`.
+//! - Every body pushes the others away (Barnes-Hut with a quadtree, built as in d3-quadtree 3.0.2).
+//! - No body overlaps another.
+//! - A weak pull to the center keeps parts without a link between them in view.
+//!
+//! The arithmetic is that of d3, with the same steps in the same order. Thus the same bodies and
+//! links stop at the same positions as on the web, to the last bit. Bodies without a position start
+//! on the phyllotaxis spiral of d3. Bodies at the same position are moved apart with the seeded
+//! linear congruential source of d3 (seed 1). All forces share one source, as in d3.
 
 use std::collections::HashMap;
 

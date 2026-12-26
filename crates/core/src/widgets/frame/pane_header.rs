@@ -1,5 +1,5 @@
-//! The strip across the top of a pane (after sokkel-ui's `PaneHeader`, which has no spec): its
-//! title, controls before it and actions at its end, with a rule under it.
+//! The strip at the top of a pane (after sokkel-ui's `PaneHeader`, which has no spec). It has a title, controls before
+//! it and actions at its end, with a line below it.
 
 use gpui::{AnyElement, App, Role, SharedString, Window, div, prelude::*, px};
 
@@ -33,7 +33,7 @@ impl PaneHeader {
         self
     }
 
-    /// A title of the app's own, such as a name edited in place.
+    /// A title of the app's own, such as a name that the user edits in its place.
     pub fn title_element(mut self, title: impl IntoElement) -> Self {
         self.title = Some(title.into_any_element());
         self
@@ -45,19 +45,19 @@ impl PaneHeader {
         self
     }
 
-    /// A chip beside the title, such as how the pane's run stands.
+    /// A chip beside the title, such as the state of the pane's run.
     pub fn chip(mut self, chip: impl Into<Option<AnyElement>>) -> Self {
         self.chip = chip.into();
         self
     }
 
-    /// A sentence under the title: what the pane holds.
+    /// A sentence below the title: what the pane contains.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(words.into());
         self
     }
 
-    /// A code over the title.
+    /// A code above the title.
     pub fn code(mut self, code: impl Into<SharedString>) -> Self {
         self.code = Some(code.into());
         self
@@ -75,19 +75,19 @@ impl PaneHeader {
         self
     }
 
-    /// The head of a boxed section, on the section heads' ground.
+    /// The head of a section in a box, on the background of the section heads.
     pub fn panel(mut self) -> Self {
         self.panel = true;
         self
     }
 
-    /// The head of one thing's detail: a larger title, which wraps.
+    /// The head of one thing's detail: a larger title that wraps.
     pub fn large(mut self) -> Self {
         self.large = true;
         self
     }
 
-    /// Without its padding at the sides, on the page's own edge.
+    /// Removes the padding at the sides, so that the header aligns with the edge of the page.
     pub fn flush(mut self) -> Self {
         self.flush = true;
         self

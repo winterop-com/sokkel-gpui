@@ -1,4 +1,4 @@
-//! What a chart draws, read from rows: its kind and its [`ChartSpec`].
+//! The content of a chart, from rows: its kind and its [`ChartSpec`].
 
 use std::rc::Rc;
 use std::sync::LazyLock;
@@ -19,8 +19,8 @@ use crate::ticks::compact_written;
 /// How a chart writes a figure, such as money.
 pub type Format = Rc<dyn Fn(f64) -> String>;
 
-/// How the areas under a line chart's series are filled: not at all, fading from each line toward
-/// the axis (40% of its color to 4%), or evenly (15%).
+/// The fill of the areas below the series of a line chart. It is none, a fade from each line to the
+/// axis (from 40% of its color to 4%), or an even fill (15%).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Fill {
     #[default]
@@ -29,71 +29,78 @@ pub enum Fill {
     Solid,
 }
 
-/// The kinds of chart, by sokkel-ui's names for them.
+/// The kinds of chart, with their names in sokkel-ui.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ChartKind {
-    /// Bars per category, the series side by side, stacked, or lying down with `horizontal`.
+    /// Bars for each category. The bars of the series are side by side or stacked, and they are
+    /// horizontal with `horizontal`.
     Bar,
-    /// A line per series across the categories.
+    /// A line for each series across the categories.
     Line,
-    /// A line per series with the area under it filled, stacked with `stack`.
+    /// A line for each series with a fill below it, stacked with `stack`.
     Area,
-    /// A full circle of slices, one per category.
+    /// A full circle of slices, one for each category.
     Pie,
-    /// A ring of slices, one per category, with the total in its middle where `total` names it.
+    /// A ring of slices, one for each category. The total is in its center when `total` gives it a
+    /// name.
     Donut,
-    /// A grid of cells, `x` along and `series` down, each shaded by its figure.
+    /// A grid of cells, with `x` across and `series` down. Each cell has a shade for its figure.
     Heatmap,
-    /// A point per row, `x` against `y`, colored by `series` and sized by `value`.
+    /// A point for each row, `x` against `y`. `series` sets its color, and `value` sets its size.
     Scatter,
-    /// The spread of one number: `x` cut into bins on round edges, each bar the rows in it.
+    /// The distribution of one number. `x` is cut into bins with round edges, and each bar is the
+    /// number of rows in the bin.
     Histogram,
-    /// Each category's spread of `y`: the quartiles' box, the median, whiskers and outliers.
+    /// The distribution of `y` in each category: the box of the quartiles, the median, the whiskers
+    /// and the outliers.
     Boxplot,
-    /// A running total: each category's change from where the one before ended, then the total.
+    /// A running total: the change of each category from the end of the previous one, then the
+    /// total.
     Waterfall,
-    /// Stages narrowing by their figure, each with its share of the first.
+    /// Stages that become narrower with their figure, each with its share of the first.
     Funnel,
-    /// A figure against its target and the bands of `steps` it falls in, a bar per category.
+    /// A figure against its target and the bands of `steps`, with one bar for each category.
     Bullet,
-    /// A line that holds each figure until the next category, then steps.
+    /// A line that keeps each figure until the next category, and then steps to the next figure.
     Step,
-    /// A band from low to high with a line through its middle, per category.
+    /// A band from low to high for each category, with a line through its middle.
     Range,
-    /// A forecast's nested bands and median against the truth.
+    /// The nested bands and the median of a forecast, against the actual values.
     Fan,
-    /// Each series a band flowing along `x`, stacked about a middle line.
+    /// A band for each series that flows along `x`, stacked around a middle line.
     Stream,
-    /// Bars and lines over the same categories, on a value axis each side.
+    /// Bars and lines for the same categories, with a value axis on each side.
     Dual,
-    /// Panels stacked on one shared axis of `x`, one per `y` field or label of `series`, pointed
-    /// at and zoomed together.
+    /// Stacked panels with one shared `x` axis, one for each `y` field or label of `series`. The
+    /// pointer and the zoom are the same in all of them.
     Linked,
-    /// A candle per category of `x` from the fields `ohlc` names, with moving averages and a
+    /// A candle for each category of `x`, from the fields of `ohlc`, with moving averages and a
     /// panel of volume.
     Candlestick,
-    /// A polygon per series over a spoke per category.
+    /// A polygon for each series, with a spoke for each category.
     Radar,
-    /// A wedge per category round a circle, as long as its figure, the series stacked outward.
+    /// A wedge for each category in a circle. The length of a wedge is its figure, and the series
+    /// are stacked outward.
     Rose,
-    /// One figure on a dial, in the shape `dial` names, colored by its step.
+    /// One figure on a dial. `dial` sets the shape, and the step of the figure sets the color.
     Gauge,
-    /// A ring per figure, from the outermost in, each filling toward its share of the scale.
+    /// A ring for each figure, with the outermost first. Each fills to its share of the scale.
     Rings,
-    /// Boxes nested field by field along `path`, each as large as its figure.
+    /// Nested boxes, one level for each field of `path`. The size of a box is its figure.
     Treemap,
-    /// Rings nested field by field along `path` from the middle out, each slice its share.
+    /// Nested rings from the center out, one for each field of `path`. The size of a slice is its
+    /// share.
     Sunburst,
-    /// The rows flowing from stage to stage along `path`, each band as wide as its weight.
+    /// The rows as flows from stage to stage along `path`. The width of a band is its weight.
     Sankey,
-    /// The days of the months the rows fall in, each shaded by its figure.
+    /// The days of the months that contain the rows, each with a shade for its figure.
     Calendar,
-    /// An upright axis per `y` field and a line per row through its values.
+    /// A vertical axis for each `y` field, and a line for each row through its values.
     Parallel,
 }
 
 impl ChartKind {
-    /// The kind by the web's name for it: `bar`, `line`, `area`, `pie`, `donut`, `heatmap`,
+    /// The kind by its name on the web: `bar`, `line`, `area`, `pie`, `donut`, `heatmap`,
     /// `scatter`, `histogram`, `boxplot`, `waterfall`, `funnel`, `bullet`, `step`, `range`, `fan`,
     /// `stream`, `dual`, `linked`, `candlestick`, `radar`, `rose`, `gauge`, `rings`, `treemap`,
     /// `sunburst`, `sankey`, `calendar`, `parallel`.
@@ -165,14 +172,15 @@ impl ChartKind {
     }
 }
 
-/// How bars and areas stack: on each other, or as shares of each category's total.
+/// How bars and areas stack: on top of each other, or as shares of the total of each category.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stack {
     Stacked,
     Percent,
 }
 
-/// The words a chart writes itself, beside the names its rows give, from the catalog's `chart.*`.
+/// The words of a chart itself, in addition to the names from its rows. They come from `chart.*` in
+/// the catalog.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChartWords {
     pub count: String,
@@ -194,9 +202,9 @@ pub struct ChartWords {
     pub open: String,
     pub close: String,
     pub average: String,
-    /// The months, short.
+    /// The short names of the months.
     pub months: [String; 12],
-    /// The weekdays by a letter, Monday first.
+    /// The weekdays as one letter each, with Monday first.
     pub weekdays: [String; 7],
 }
 
@@ -207,7 +215,7 @@ impl Default for ChartWords {
 }
 
 impl ChartWords {
-    /// The words in the app's catalog.
+    /// The words from the catalog of the app.
     pub fn read(cx: &App) -> Self {
         Self::of(|id| word(cx, id))
     }
@@ -245,13 +253,13 @@ impl ChartWords {
     }
 }
 
-/// How a histogram cuts its numbers into bins, as the web's `bins`.
+/// How a histogram cuts its numbers into bins, as `bins` on the web.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HistogramBins {
-    /// About this many bins on round edges.
+    /// Approximately this number of bins, with round edges.
     Count(usize),
-    /// Bins this wide; from `start`, `count` of them, where both are given, as a grid of charts
-    /// gives each so they bin alike.
+    /// Bins with this width. When `start` and `count` are given, there are `count` bins from
+    /// `start`. A grid of charts gives both to each chart, so that all have the same bins.
     Width {
         width: f64,
         start: Option<f64>,
@@ -259,13 +267,13 @@ pub enum HistogramBins {
     },
 }
 
-/// One band of a fan, from its `low` field to its `high` field, as the web's `ChartBand`.
+/// One band of a fan, from its `low` field to its `high` field, as `ChartBand` on the web.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChartBand {
     pub low: String,
     pub high: String,
-    /// What the band is called in the legend and the tooltip; the fields' figures by default,
-    /// `10-90` for `q10` and `q90`.
+    /// The name of the band in the legend and the tooltip. The default is the numbers in the
+    /// fields, `10-90` for `q10` and `q90`.
     pub label: Option<String>,
 }
 
@@ -284,36 +292,36 @@ impl ChartBand {
     }
 }
 
-/// How a two-axis chart draws one series: bars or a line.
+/// The mark of one series in a two-axis chart: bars or a line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LayerMark {
     Bar,
     Line,
 }
 
-/// A two-axis chart's value axis.
+/// The side of a value axis in a two-axis chart.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AxisSide {
     Left,
     Right,
 }
 
-/// How a two-axis chart draws one series, as the web's `ChartLayer`: the first series is bars on
-/// the left axis and the rest lines on the right by default.
+/// How a two-axis chart draws one series, as `ChartLayer` on the web. By default, the first series
+/// is bars on the left axis, and the others are lines on the right axis.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ChartLayer {
     pub mark: Option<LayerMark>,
     pub axis: Option<AxisSide>,
 }
 
-/// One value axis of a two-axis chart, as the web's `ChartAxis`: its name written over it, a unit,
-/// a format and a least step in place of the spec's, and its range.
+/// One value axis of a two-axis chart, as `ChartAxis` on the web. It has a name above it and a
+/// range. It also has a unit, a format and a minimum step, which replace those of the spec.
 #[derive(Clone, Default)]
 pub struct ChartAxis {
     pub name: Option<String>,
     pub unit: Option<String>,
     pub format: Option<Format>,
-    /// The least step between its ticks, in place of the spec's `min_step`.
+    /// The minimum step between its ticks, in place of `min_step` of the spec.
     pub min_step: Option<f64>,
     pub min: Option<f64>,
     pub max: Option<f64>,
@@ -337,7 +345,7 @@ impl ChartAxis {
         self
     }
 
-    /// The least step between its ticks, in place of the spec's: 1 for counts.
+    /// The minimum step between its ticks, in place of that of the spec: 1 for counts.
     pub fn min_step(mut self, step: f64) -> Self {
         self.min_step = Some(step);
         self
@@ -350,162 +358,175 @@ impl ChartAxis {
     }
 }
 
-/// What a chart draws, read from rows, as the web's `ChartSpec` as far as these kinds read it.
-/// Each kind says which fields it reads: most put `x`'s labels along an axis, combine `y` by
-/// `aggregate` and split the rows into series by `series`.
+/// The content of a chart, from rows. It is the part of `ChartSpec` on the web that these kinds
+/// use.
+///
+/// Each kind uses its own fields. Most kinds put the labels of `x` along an axis, combine `y` by
+/// `aggregate`, and divide the rows into series by `series`.
 #[derive(Clone, Default)]
 pub struct ChartSpec {
-    /// What the chart shows, for a screen reader: the chart is one image node named by it, as the
-    /// web's `label` names its `role="img"`.
+    /// The description of the chart for a screen reader. The chart is one image node with this
+    /// name, as `label` on the web names its `role="img"`.
     pub label: String,
     pub rows: Rc<[Row]>,
     /// The field along the category axis, or the first number of a scatter.
     pub x: Option<String>,
-    /// The fields whose numbers are drawn, one series each; without one the rows are counted.
+    /// The fields whose numbers are drawn, with one series for each. Without a field, the rows are
+    /// counted.
     pub y: Vec<String>,
-    /// The field that splits the rows into series.
+    /// The field that divides the rows into series.
     pub series: Option<String>,
-    /// A third field: a scatter's point size.
+    /// A third field: the size of a point in a scatter.
     pub value: Option<String>,
-    /// How the values that fall in one place are combined, one way for all or one per `y` field;
-    /// the sum when none is given.
+    /// How to combine the values in one place: one way for all, or one for each `y` field. The
+    /// default is the sum.
     pub aggregate: Vec<Aggregate>,
     pub stack: Option<Stack>,
-    /// The stack a series joins, by its name, apart from the one `stack` draws.
+    /// The stack of a series, by the name of the series, separate from the stack of `stack`.
     pub stacks: Vec<(String, String)>,
-    /// Bars nearly touching, as a history of runs shows them.
+    /// Whether the bars almost touch, as in a history of runs.
     pub tight: bool,
-    /// No value axis and no lines across, the categories in the code face.
+    /// Whether the chart has no value axis and no lines across, with the categories in the code
+    /// font.
     pub quiet: bool,
-    /// A bar of zero as a line one pixel high.
+    /// Whether a bar of zero is a line of one pixel.
     pub baseline: bool,
-    /// Bars running sideways, the categories down the side; a bullet runs sideways unless this
-    /// is `Some(false)`.
+    /// Whether the bars are horizontal, with the categories down the side. A bullet is horizontal
+    /// unless this is `Some(false)`.
     pub horizontal: Option<bool>,
-    /// Categories in this order first.
+    /// The first categories, in this order.
     pub order: Option<Vec<String>>,
-    /// Series in this order first.
+    /// The first series, in this order.
     pub series_order: Option<Vec<String>>,
-    /// A color token for a series or a category by its name; `name/45` draws it that opaque.
+    /// A color token for a series or a category, by its name. `name/45` also sets the opacity.
     pub colors: Vec<(String, String)>,
-    /// The color tokens series and categories take in turn where `colors` names none; the theme's
-    /// order ([`SERIES_ORDER`]) by default. The first is also a heatmap's scale.
+    /// The color tokens for the series and categories without a color in `colors`, in turn. The
+    /// default is the order of the theme ([`SERIES_ORDER`]). The first is also the scale of a
+    /// heatmap.
     pub palette: Option<Vec<String>>,
-    /// How a figure is written in tooltips, and short on the value axis' ticks.
+    /// The format of a figure in tooltips, and in short form on the ticks of the value axis.
     pub format: Option<Format>,
-    /// A unit written after each figure, on the value axis too.
+    /// The unit after each figure, also on the value axis.
     pub unit: String,
-    /// What a field is called where the chart names it: a scatter's axes and tooltip, a heatmap's
-    /// tooltip.
+    /// The name of a field in the chart: on the axes and in the tooltip of a scatter, and in the
+    /// tooltip of a heatmap.
     pub field_names: Vec<(String, String)>,
-    /// A heatmap's color scale shown beside the grid.
+    /// Whether the color scale of a heatmap shows beside the grid.
     pub show_scale: bool,
-    /// A heatmap's labels along its category axis, every `n`th; as many as fit when left out, as
-    /// the web's `labelEvery`.
+    /// Shows every `n`th label along the category axis of a heatmap, as `labelEvery` on the web.
+    /// The default is as many labels as fit.
     pub label_every: Option<usize>,
-    /// A scatter's axes, or a line's value axis, fitted to the values rather than starting at zero.
+    /// Whether the axes of a scatter, or the value axis of a line, fit the values and do not start
+    /// at zero.
     pub fit: bool,
-    /// The least step between the value axis' ticks and grid lines (a scatter's y axis), as the
-    /// web's `minStep` (ECharts' `minInterval`): 1 for counts, so whole figures from 0 to 1 tick at
-    /// 0 and 1, never at 0.2 and 0.4. A two-axis chart's axes each take their own in `left_axis`
-    /// and `right_axis`, this where they set none; left out, the round steps however fine.
+    /// The minimum step between the ticks and grid lines of the value axis (the y axis of a
+    /// scatter). It is `minStep` on the web, and `minInterval` of ECharts.
+    ///
+    /// It is 1 for counts, so that full figures from 0 to 1 have ticks at 0 and 1, and never at 0.2
+    /// and 0.4. The axes of a two-axis chart have their own in `left_axis` and `right_axis`, and
+    /// use this one when they have none. Without it, the axis uses round steps of any size.
     pub min_step: Option<f64>,
-    /// A ring's total written in its middle, with this word under it.
+    /// Shows the total of a ring in its center, with this word below it.
     pub total: Option<String>,
-    /// The color tokens a heatmap's scale runs through: one shades from the card to it, several
-    /// are stepped through. The palette's first by default.
+    /// The color tokens of the scale of a heatmap. One token is a shade from the card color to that
+    /// token, and several tokens are steps. The default is the first color of the palette.
     pub scale: Vec<String>,
-    /// Where a heatmap's scale starts and ends; the smallest and largest figure by default.
+    /// The ends of the scale of a heatmap. The default is the smallest and the largest figure.
     pub min: Option<f64>,
     pub max: Option<f64>,
-    /// A gauge's dial.
+    /// The shape of the dial of a gauge.
     pub dial: GaugeDial,
-    /// A gauge's figure at the small figure size.
+    /// Whether the figure of a gauge has the small figure size.
     pub small: bool,
-    /// A radar's rings, 4 by default.
+    /// The number of rings of a radar. The default is 4.
     pub levels: Option<usize>,
-    /// A radar's rings as circles, not polygons.
+    /// Whether the rings of a radar are circles and not polygons.
     pub round: bool,
-    /// A radar's spokes that end elsewhere than `max`, by category.
+    /// The spokes of a radar, by category, that have an end other than `max`.
     pub rims: Vec<(String, f64)>,
-    /// The fields a treemap, a sunburst or a sankey nests or flows along, outermost or first first.
+    /// The fields for the levels of a treemap or a sunburst, or for the stages of a sankey. The
+    /// outermost level or the first stage is first.
     pub path: Vec<String>,
-    /// The app's own words for what the chart names itself; the catalog's without them. To change
-    /// one: `ChartWords { total: "Sum".into(), ..ChartWords::read(cx) }`.
+    /// The app's own words for the names from the chart itself. The default is the words of the
+    /// catalog. To change one: `ChartWords { total: "Sum".into(), ..ChartWords::read(cx) }`.
     pub words: Option<ChartWords>,
-    /// The locale figures are written in without a `format`, `nb-NO`; the app's without one.
+    /// The locale of the figures without a `format`, `nb-NO`. The default is that of the app.
     pub locale: Option<String>,
-    /// How a histogram cuts its numbers; about one more bin than the base-2 log of how many there
-    /// are, from 5 to 30, by default.
+    /// How a histogram cuts its numbers. The default is approximately one bin more than the base-2
+    /// logarithm of their count, from 5 to 30.
     pub bins: Option<HistogramBins>,
-    /// The area under a step chart's line (none by default) or an area chart's (even by default),
-    /// evenly or fading; a radar's polygons' fill, none leaving them outlines.
+    /// The fill below the line of a step chart (the default is none) or an area chart (the default
+    /// is even). It is also the fill of the polygons of a radar, where none shows only their
+    /// outlines.
     pub fill: Option<Fill>,
-    /// A range's, a fan's or a two-axis chart's lines drawn smooth rather than straight between
-    /// points; a parallel chart's lines curved between its axes.
+    /// Whether the lines of a range, a fan or a two-axis chart are smooth, and not straight between
+    /// points. In a parallel chart, the lines are curves between its axes.
     pub smooth: bool,
-    /// A fan's bands from the outermost in.
+    /// The bands of a fan, with the outermost first.
     pub bands: Vec<ChartBand>,
-    /// The field drawn as dots against a fan: the truth.
+    /// The field drawn as dots against a fan: the actual values.
     pub points: Option<String>,
-    /// The field drawn as a solid line on the rows before a fan's forecast starts.
+    /// The field drawn as a solid line on the rows before the forecast of a fan starts.
     pub history: Option<String>,
-    /// Whether a fan's median is drawn from the last `history` figure before the forecast; true
-    /// when not given.
+    /// Whether the median of a fan starts at the last `history` figure before the forecast. The
+    /// default is true.
     pub bridge: Option<bool>,
     /// How a two-axis chart draws each series or `y` field, by its name.
     pub layers: Vec<(String, ChartLayer)>,
-    /// A two-axis chart's value axes: each one's name, unit, format and range.
+    /// The value axes of a two-axis chart. Each has a name, a unit, a format and a range.
     pub left_axis: Option<ChartAxis>,
     pub right_axis: Option<ChartAxis>,
-    /// Series and categories named for a state drawn in its status color, as the web's
-    /// `statuses`: `Some` knows the run states ([`RUN_STATUSES`]), and the app's own states
-    /// it lists, each with the color it is drawn in (`good`, `critical`, `warning`, `info`,
-    /// `neutral` or a run state's). A name in `colors` keeps its own token.
+    /// Draws the series and categories with the name of a state in its status color, as `statuses`
+    /// on the web. `Some` includes the known run states ([`RUN_STATUSES`]) and the app's own states
+    /// in the list.
+    ///
+    /// Each state in the list has its color (`good`, `critical`, `warning`, `info`, `neutral` or
+    /// that of a run state). A name in `colors` keeps its own token.
     pub statuses: Option<Vec<(String, String)>>,
-    /// A threshold scale: the steps after the first drawn as dashed lines across, each with its
-    /// figure at its end; a bullet's bands, and a gauge's band and the step its figure takes its
-    /// color from.
+    /// A threshold scale. The steps after the first are dashed lines across, each with its figure
+    /// at its end. For a bullet they are its bands. For a gauge they are its band, and the step of
+    /// the figure sets its color.
     pub steps: Vec<ChartStep>,
-    /// Dashed lines down at categories of `x`, each labeled at its top.
+    /// Dashed lines down at categories of `x`, each with its label at its top.
     pub marks: Vec<ChartMark>,
-    /// Dashed lines across at values, each with its label and figure at its end; the value axis
-    /// reaches each.
+    /// Dashed lines across at values, each with its label and figure at its end. The value axis
+    /// includes all of them.
     pub targets: Vec<ChartTarget>,
-    /// Series drawn as a thin dashed line with no area or points: a reference (a radar's outline
-    /// alone).
+    /// Series drawn as a reference: a thin dashed line without an area or points (in a radar, only
+    /// an outline).
     pub dashed: Vec<String>,
-    /// The series (or a pie's slices, or a scatter's groups) left out, as a legend hides them.
+    /// The hidden series (or slices of a pie, or groups of a scatter), as set by a legend.
     pub hidden: Vec<String>,
-    /// The series emphasized, as a legend's hovered entry: the others are blurred.
+    /// The emphasized series, as the entry of a legend with the pointer. The others are blurred.
     pub hovered: Option<String>,
-    /// How each of a linked chart's panels is drawn, by its series' name.
+    /// The look of each panel of a linked chart, by the name of its series.
     pub panels: Vec<(String, crate::LinkedPanel)>,
-    /// Whether a linked chart's panels share one value scale: by default where `series` splits
-    /// one measure into panels.
+    /// Whether the panels of a linked chart share one value scale. By default, they do when
+    /// `series` divides one measure into panels.
     pub scales: Option<crate::Scales>,
-    /// The part of the axis a linked or candlestick chart opens on; a candlestick draws its
-    /// slider only with one.
+    /// The part of the axis that a linked or candlestick chart shows at the start. A candlestick
+    /// chart has a slider only with a zoom.
     pub zoom: Option<crate::Zoom>,
-    /// The fields a candlestick chart reads each category's figures from.
+    /// The fields with the figures of each category in a candlestick chart.
     pub ohlc: Option<crate::Ohlc>,
-    /// Moving averages a candlestick chart draws over its closes, each over this many categories.
+    /// The moving averages of the closes in a candlestick chart. Each number is the number of
+    /// categories in the average.
     pub averages: Vec<usize>,
 }
 
-/// The shape of a gauge's dial, as the web's `GaugeDial`.
+/// The shape of the dial of a gauge, as `GaugeDial` on the web.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum GaugeDial {
-    /// A thick arc from 215 degrees round to -35, filled to the figure.
+    /// A thick arc from 215 degrees to -35, filled up to the figure.
     #[default]
     Arc,
-    /// A whole ring from the top, filled clockwise.
+    /// A full ring that fills clockwise from the top.
     Ring,
-    /// A half circle across the room's foot.
+    /// A half circle across the bottom of the room.
     Half,
-    /// The steps' colors as the arc, a pointer at the figure.
+    /// An arc in the colors of the steps, with a pointer at the figure.
     Bands,
-    /// A needle over ticks and round figures.
+    /// A needle above ticks and round figures.
     Needle,
 }
 
@@ -522,7 +543,7 @@ impl ChartSpec {
         self
     }
 
-    /// A field whose numbers are drawn; called again, a series for each.
+    /// Adds a field whose numbers are drawn. Each more call adds a series.
     pub fn y(mut self, field: impl Into<String>) -> Self {
         self.y.push(field.into());
         self
@@ -543,7 +564,7 @@ impl ChartSpec {
         self
     }
 
-    /// Each `y` field combined its own way, in order.
+    /// Combines each `y` field in its own way, in order.
     pub fn aggregates(mut self, how: impl IntoIterator<Item = Aggregate>) -> Self {
         self.aggregate = how.into_iter().collect();
         self
@@ -554,7 +575,7 @@ impl ChartSpec {
         self
     }
 
-    /// `name` stacked with the other series of `stack`.
+    /// Stacks the series `name` with the other series of `stack`.
     pub fn stacked_in(mut self, name: impl Into<String>, stack: impl Into<String>) -> Self {
         self.stacks.push((name.into(), stack.into()));
         self
@@ -590,7 +611,7 @@ impl ChartSpec {
         self
     }
 
-    /// `name` drawn in the color `token`.
+    /// Draws `name` in the color token `token`.
     pub fn color(mut self, name: impl Into<String>, token: impl Into<String>) -> Self {
         self.colors.push((name.into(), token.into()));
         self
@@ -611,7 +632,7 @@ impl ChartSpec {
         self
     }
 
-    /// `field` called `name` where the chart names it.
+    /// Sets the name `name` for `field` in the chart.
     pub fn field_name(mut self, field: impl Into<String>, name: impl Into<String>) -> Self {
         self.field_names.push((field.into(), name.into()));
         self
@@ -622,7 +643,8 @@ impl ChartSpec {
         self
     }
 
-    /// A heatmap's labels along its category axis, every `every`th, as the web's `labelEvery`.
+    /// Shows every `every`th label along the category axis of a heatmap, as `labelEvery` on the
+    /// web.
     pub fn label_every(mut self, every: usize) -> Self {
         self.label_every = Some(every.max(1));
         self
@@ -633,7 +655,8 @@ impl ChartSpec {
         self
     }
 
-    /// The least step between the value axis' ticks: 1 for counts, so 0 to 1 ticks at 0 and 1.
+    /// The minimum step between the ticks of the value axis: 1 for counts, so that 0 to 1 has ticks
+    /// at 0 and 1.
     pub fn min_step(mut self, step: f64) -> Self {
         self.min_step = Some(step);
         self
@@ -649,13 +672,13 @@ impl ChartSpec {
         self
     }
 
-    /// The value axis' start, for a kind that fixes it, such as a bullet's scale.
+    /// The start of the value axis, for a kind with a fixed one, such as the scale of a bullet.
     pub fn min(mut self, min: f64) -> Self {
         self.min = Some(min);
         self
     }
 
-    /// The value axis' end, for a kind that fixes it.
+    /// The end of the value axis, for a kind with a fixed one.
     pub fn max(mut self, max: f64) -> Self {
         self.max = Some(max);
         self
@@ -666,7 +689,7 @@ impl ChartSpec {
         self
     }
 
-    /// A step chart's area under its line, or a radar's polygons' fill.
+    /// The fill below the line of a step chart, or of the polygons of a radar.
     pub fn fill(mut self, fill: Fill) -> Self {
         self.fill = Some(fill);
         self
@@ -677,7 +700,7 @@ impl ChartSpec {
         self
     }
 
-    /// A fan's band; called again, the next one in.
+    /// Adds a band of a fan. Each more call adds the next band inward.
     pub fn band(mut self, band: ChartBand) -> Self {
         self.bands.push(band);
         self
@@ -698,7 +721,7 @@ impl ChartSpec {
         self
     }
 
-    /// How a two-axis chart draws `name`.
+    /// Sets how a two-axis chart draws `name`.
     pub fn layer(mut self, name: impl Into<String>, layer: ChartLayer) -> Self {
         self.layers.push((name.into(), layer));
         self
@@ -739,15 +762,16 @@ impl ChartSpec {
         self
     }
 
-    /// Every series or category named for a run state in its status color, as the web's
-    /// `statuses: true`.
+    /// Whether every series or category with the name of a run state has its status color, as
+    /// `statuses: true` on the web.
     pub fn statuses(mut self, on: bool) -> Self {
         self.statuses = on.then(|| self.statuses.take().unwrap_or_default());
         self
     }
 
-    /// The app's own state `name` drawn in `color` (`good`, `critical`, `warning`, `info`,
-    /// `neutral` or a run state), as an entry of the web's `StatusMap`; turns `statuses` on.
+    /// Draws the app's own state `name` in `color` (`good`, `critical`, `warning`, `info`,
+    /// `neutral` or a run state), as an entry of `StatusMap` on the web. It also turns on
+    /// `statuses`.
     pub fn status(mut self, name: impl Into<String>, color: impl Into<String>) -> Self {
         self.statuses
             .get_or_insert_with(Vec::new)
@@ -755,43 +779,44 @@ impl ChartSpec {
         self
     }
 
-    /// A threshold scale, its steps from the axis' start up; a bullet's bands or a gauge's band.
+    /// A threshold scale, with its steps from the start of the axis up. For a bullet they are its
+    /// bands, and for a gauge its band.
     pub fn steps(mut self, steps: impl IntoIterator<Item = ChartStep>) -> Self {
         self.steps = steps.into_iter().collect();
         self
     }
 
-    /// A dashed line down at a category, labeled at its top.
+    /// Adds a dashed line down at a category, with its label at its top.
     pub fn mark(mut self, mark: ChartMark) -> Self {
         self.marks.push(mark);
         self
     }
 
-    /// A dashed line across at a value, the value axis reaching it.
+    /// Adds a dashed line across at a value. The value axis includes the value.
     pub fn target(mut self, target: ChartTarget) -> Self {
         self.targets.push(target);
         self
     }
 
-    /// `name` drawn as a reference: thin and dashed, with no area or points.
+    /// Draws `name` as a reference: thin and dashed, without an area or points.
     pub fn dashed(mut self, name: impl Into<String>) -> Self {
         self.dashed.push(name.into());
         self
     }
 
-    /// These series left out, as a legend hides them.
+    /// Hides these series, as a legend does.
     pub fn hidden(mut self, names: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.hidden = names.into_iter().map(Into::into).collect();
         self
     }
 
-    /// This series emphasized and the others blurred, as a legend's hovered entry.
+    /// Emphasizes this series and blurs the others, as the entry of a legend with the pointer.
     pub fn hovered(mut self, name: Option<impl Into<String>>) -> Self {
         self.hovered = name.map(Into::into);
         self
     }
 
-    /// What the chart shows, for a screen reader, as the web's `label`.
+    /// The description of the chart for a screen reader, as `label` on the web.
     pub fn label(mut self, label: impl Into<String>) -> Self {
         self.label = label.into();
         self
@@ -802,7 +827,7 @@ impl ChartSpec {
         self
     }
 
-    /// How a linked chart draws the panel of series `name`.
+    /// Sets how a linked chart draws the panel of the series `name`.
     pub fn panel(mut self, name: impl Into<String>, panel: crate::LinkedPanel) -> Self {
         self.panels.push((name.into(), panel));
         self
@@ -833,7 +858,7 @@ impl ChartSpec {
         self
     }
 
-    /// The locale its figures are written in, in place of the app's.
+    /// The locale of the figures, in place of that of the app.
     pub fn locale(mut self, tag: impl Into<String>) -> Self {
         self.locale = Some(tag.into());
         self
@@ -858,7 +883,7 @@ impl ChartSpec {
         self.words.as_ref().unwrap_or(&ENGLISH)
     }
 
-    /// Whether `name` is drawn: not hidden by a legend.
+    /// Whether `name` is drawn, because a legend does not hide it.
     pub fn shown(&self, name: &str) -> bool {
         !self.hidden.iter().any(|one| one == name)
     }
@@ -938,7 +963,7 @@ impl ChartSpec {
         ordered(labels(&self.rows, field).names.clone(), order)
     }
 
-    /// The rows as categories and series, as shares where the spec stacks them to 100%.
+    /// The rows as categories and series. They are shares when the spec stacks them to 100%.
     pub fn pivot(&self) -> Option<Pivot> {
         let x = self.x.as_deref()?;
         let by = PivotSpec {
@@ -962,7 +987,7 @@ impl ChartSpec {
         })
     }
 
-    /// What a field is called: its name in `field_names`, or the field itself.
+    /// The name of a field in `field_names`, or the field itself.
     pub fn named<'a>(&'a self, field: &'a str) -> &'a str {
         self.field_names
             .iter()
@@ -976,9 +1001,12 @@ impl ChartSpec {
         Some(palette[index % palette.len()].as_str())
     }
 
-    /// A series' or a category's color: the token `colors` names for it, its state's status color
-    /// where `statuses` knows it, or the next in the palette or the theme's order, as the web's
-    /// `colorOf` over `withStatuses`.
+    /// The color of a series or a category, as `colorOf` with `withStatuses` on the web. It is the
+    /// first of these:
+    ///
+    /// - the token in `colors`
+    /// - the status color of its state, when `statuses` knows it
+    /// - the next color in the palette, or in the order of the theme
     pub fn color_of(&self, t: &Tokens, name: &str, index: usize) -> Hsla {
         let named = self
             .colors
@@ -992,8 +1020,8 @@ impl ChartSpec {
         }
     }
 
-    /// A figure as a tooltip writes it: by `format`, or grouped with at most two decimals, then the
-    /// unit; a dash for none.
+    /// A figure as text for a tooltip, with its unit. It uses `format`, or groups with a maximum of
+    /// two decimals. A missing figure is a dash.
     pub fn written(&self, value: Option<f64>) -> String {
         match value {
             None => "\u{2014}".to_owned(),

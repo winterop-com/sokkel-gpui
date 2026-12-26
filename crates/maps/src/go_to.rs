@@ -1,4 +1,4 @@
-//! A field that takes a position and flies there (sokkel-design `parts/map-go-to`).
+//! A field for a position, to which the map flies (sokkel-design `parts/map-go-to`).
 
 use std::rc::Rc;
 
@@ -13,7 +13,8 @@ use crate::{Drawn, MapCorner, MapFrame, MapPart, MapState, Position, parse_coord
 
 type Parse = Rc<dyn Fn(&str) -> Option<Position>>;
 
-/// Latitude and longitude typed into a corner of the map; Enter flies there, and the map stays.
+/// A field in a corner of the map for a latitude and a longitude. On Enter, the map flies to the
+/// position and stays there.
 #[derive(Clone)]
 pub struct MapGoTo {
     corner: MapCorner,
@@ -47,31 +48,31 @@ impl MapGoTo {
         self
     }
 
-    /// The zoom it flies to, unless the map is in closer already.
+    /// The zoom at the position, unless the map is already zoomed in more.
     pub fn zoom(mut self, zoom: f64) -> Self {
         self.zoom = zoom;
         self
     }
 
-    /// Reads what is typed in place of latitude and longitude, for another reference system.
+    /// Reads the typed text in place of latitude and longitude, for another reference system.
     pub fn parse(mut self, parse: impl Fn(&str) -> Option<Position> + 'static) -> Self {
         self.parse = Rc::new(parse);
         self
     }
 
-    /// What the empty field says it takes, where that is not latitude and longitude alone.
+    /// The text in the empty field, when it accepts other text than latitude and longitude.
     pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
         self.placeholder = Some(words.into());
         self
     }
 
-    /// What it says of a text it cannot read.
+    /// The text for an input that the field cannot read.
     pub fn invalid(mut self, words: impl Into<SharedString>) -> Self {
         self.invalid = Some(words.into());
         self
     }
 
-    /// Hears each position it goes to.
+    /// Called with each position to which the map goes.
     pub fn on_go(mut self, go: impl Fn(&Position, &mut Window, &mut App) + 'static) -> Self {
         self.go = Some(Rc::new(go));
         self

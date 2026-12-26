@@ -1,5 +1,5 @@
-//! What a search finds, in groups by kind, and how its results are narrowed and counted by facet:
-//! the shapes [`crate::Search`] and [`crate::SearchResults`] draw.
+//! The results of a search, in groups by kind, and the functions that filter and count them by
+//! facet. [`crate::Search`] and [`crate::SearchResults`] draw these types.
 
 use std::rc::Rc;
 
@@ -9,17 +9,17 @@ use crate::Icon;
 
 type Artwork = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
-/// One thing a search found: a job, a person, a file.
+/// One result of a search: a job, a person, a file.
 #[derive(Clone)]
 pub struct SearchResult {
     pub id: SharedString,
     pub title: SharedString,
-    /// The line under the title: where it lives, what it is.
+    /// The line below the title: the place or the kind of the thing.
     pub detail: Option<SharedString>,
-    /// A quiet fact at the row's end, such as a state or a time.
+    /// A muted text at the end of the row, such as a state or a time.
     pub meta: Option<SharedString>,
     pub icon: Option<Icon>,
-    /// Its value for each of the app's facets, by the facet's id.
+    /// The value of the result for each facet of the app, by the id of the facet.
     pub facets: Vec<(SharedString, SharedString)>,
     pub(crate) artwork: Option<Artwork>,
     pub(crate) round: bool,
@@ -54,19 +54,19 @@ impl SearchResult {
         self
     }
 
-    /// A picture in the icon's place, which fills the tile it is given.
+    /// A picture in place of the icon. It fills its tile.
     pub fn artwork<E: IntoElement>(mut self, draw: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
         self.artwork = Some(Rc::new(move |window, cx| draw(window, cx).into_any_element()));
         self
     }
 
-    /// Its picture is round, as a person's is.
+    /// Makes the picture round, as for a person.
     pub fn round(mut self) -> Self {
         self.round = true;
         self
     }
 
-    /// Its value for one of the app's facets.
+    /// Sets the value of the result for one facet of the app.
     pub fn facet(mut self, facet: impl Into<SharedString>, value: impl Into<SharedString>) -> Self {
         self.facets.push((facet.into(), value.into()));
         self
@@ -77,14 +77,14 @@ impl SearchResult {
     }
 }
 
-/// The results of one kind, under that kind's heading.
+/// The results of one kind, below the heading of that kind.
 #[derive(Clone)]
 pub struct SearchGroup {
-    /// The kind's key, which the kind facet filters by.
+    /// The key of the kind. The kind facet filters by it.
     pub kind: SharedString,
     pub title: SharedString,
     pub results: Vec<SearchResult>,
-    /// How many of this kind match in all, when more match than are listed.
+    /// The total number of matches of this kind, when the list does not show all of them.
     pub total: Option<usize>,
 }
 
@@ -112,14 +112,14 @@ impl SearchGroup {
     }
 }
 
-/// A result somebody chose, and the kind it was listed under.
+/// A result that the user chose, and the kind of its group.
 #[derive(Clone)]
 pub struct SearchHit {
     pub kind: SharedString,
     pub result: SearchResult,
 }
 
-/// One value of a facet and how many results carry it.
+/// One value of a facet, and the number of results that have it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SearchFacetValue {
     pub value: SharedString,
@@ -127,7 +127,7 @@ pub struct SearchFacetValue {
     pub count: usize,
 }
 
-/// What results are filtered by: their kind, or one of the app's facets.
+/// A filter for the results: their kind, or one of the facets of the app.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SearchFacet {
     pub id: SharedString,
@@ -136,7 +136,7 @@ pub struct SearchFacet {
 }
 
 impl SearchFacet {
-    /// A facet of the app's before anything is counted; [`count_facets`] fills it.
+    /// A facet of the app without counts. [`count_facets`] fills it.
     pub fn new(id: impl Into<SharedString>, title: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -146,10 +146,10 @@ impl SearchFacet {
     }
 }
 
-/// The facet made of the groups themselves, a value for each kind.
+/// The facet of the groups themselves, with one value for each kind.
 pub const KIND_FACET: &str = "kind";
 
-/// The values chosen in each facet. A facet with none chosen keeps every result.
+/// The chosen values in each facet. A facet without a chosen value keeps every result.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SearchChosen(Vec<(SharedString, SharedString)>);
 
@@ -162,7 +162,7 @@ impl SearchChosen {
         self.0.iter().any(|(f, v)| f == facet && v == value)
     }
 
-    /// With one value of one facet turned on, or off.
+    /// Adds or removes one value of one facet.
     pub fn toggled(mut self, facet: impl Into<SharedString>, value: impl Into<SharedString>) -> Self {
         let pair = (facet.into(), value.into());
         match self.0.iter().position(|held| *held == pair) {
@@ -189,7 +189,7 @@ impl SearchChosen {
     }
 }
 
-/// The groups narrowed to the results the chosen values keep, without those left empty.
+/// The groups with only the results that agree with the chosen values. Empty groups are removed.
 pub fn filter_groups(groups: &[SearchGroup], chosen: &SearchChosen) -> Vec<SearchGroup> {
     let mut kept: Vec<SearchGroup> = groups.to_vec();
     if !chosen.is_empty() {
@@ -203,9 +203,11 @@ pub fn filter_groups(groups: &[SearchGroup], chosen: &SearchChosen) -> Vec<Searc
     kept
 }
 
-/// The facets with their values counted over results held here: the kind, called `kind_title`,
-/// then each of `facets`. A value is counted under what is chosen in the other facets, so its count
-/// says what choosing it would show.
+/// The facets with the counts of their values in the given results: first the kind, with the title
+/// `kind_title`, then each of `facets`.
+///
+/// The count of a value uses the choices in the other facets. Thus it is the number of results that
+/// a choice of this value would show.
 pub fn count_facets(
     groups: &[SearchGroup],
     facets: impl IntoIterator<Item = SearchFacet>,
@@ -253,7 +255,8 @@ pub fn count_facets(
     out
 }
 
-/// The words of a query in lower case, each once; a word inside another is left out.
+/// The words of a query in lower case, each one time. A word that is a part of another word is
+/// removed.
 pub fn query_words(query: &str) -> Vec<String> {
     let mut words: Vec<String> = Vec::new();
     for word in query.to_lowercase().split_whitespace() {

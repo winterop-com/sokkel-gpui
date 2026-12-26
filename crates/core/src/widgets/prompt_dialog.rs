@@ -14,9 +14,9 @@ use crate::{
 type Check = Rc<dyn Fn(&str) -> Option<SharedString>>;
 type Submit = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
-/// A title, an optional line under it, one field, and Cancel and Submit. Draw it while it is open:
-/// the field starts anew each time. Enter submits. The app closes it from `on_submit`, or once what
-/// it asked for is done, `busy` until then.
+/// The dialog has a title, an optional line below it, one field, and Cancel and Submit. Draw it only while it is open,
+/// because the field starts again each time. Enter submits. The app closes it from `on_submit`. If the work takes time,
+/// set `busy` until the work is done, and close it then.
 #[derive(IntoElement)]
 pub struct PromptDialog {
     id: ElementId,
@@ -48,7 +48,7 @@ struct Asked {
 }
 
 impl PromptDialog {
-    /// `title` is what is asked, `label` the field's.
+    /// `title` is the question, and `label` is the label of the field.
     pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -71,19 +71,19 @@ impl PromptDialog {
         }
     }
 
-    /// One line under the title on what the value is for.
+    /// One line below the title about the purpose of the value.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(words.into());
         self
     }
 
-    /// A short note beside the label: a unit, a format.
+    /// A short note beside the label: a unit or a format.
     pub fn hint(mut self, words: impl Into<SharedString>) -> Self {
         self.hint = Some(words.into());
         self
     }
 
-    /// A sentence under the field.
+    /// A sentence below the field.
     pub fn help(mut self, words: impl Into<SharedString>) -> Self {
         self.help = Some(words.into());
         self
@@ -94,61 +94,62 @@ impl PromptDialog {
         self
     }
 
-    /// What the field holds as it opens.
+    /// The text in the field at the start.
     pub fn default_value(mut self, value: impl Into<SharedString>) -> Self {
         self.value = value.into();
         self
     }
 
-    /// The value in the code face, for codes, keys and addresses.
+    /// Shows the value in the code face, for codes, keys and addresses.
     pub fn mono(mut self) -> Self {
         self.mono = true;
         self
     }
 
-    /// The value is a secret: masked, with a button that shows it.
+    /// The value is a secret. The field hides it and has a button that shows it.
     pub fn secret(mut self) -> Self {
         self.secret = true;
         self
     }
 
-    /// An empty value may be submitted; by default Submit is shut while the field is empty.
+    /// Lets the user submit an empty value. By default, Submit is disabled while the field is empty.
     pub fn allow_empty(mut self) -> Self {
         self.allow_empty = true;
         self
     }
 
-    /// Why a value is refused: the field's issue once something is typed, and Submit shut with it.
+    /// Why a value is refused. After the user types something, the field shows this as its issue, and Submit is
+    /// disabled.
     pub fn check<W: Into<SharedString>>(mut self, check: impl Fn(&str) -> Option<W> + 'static) -> Self {
         self.check = Some(Rc::new(move |value| check(value).map(Into::into)));
         self
     }
 
-    /// The app's own work for the value is under way.
+    /// The app's own work for the value is in progress.
     pub fn busy(mut self, busy: bool) -> Self {
         self.busy = busy;
         self
     }
 
-    /// Why the last submit failed, over the verbs; empty words say only that it did.
+    /// Why the last submit failed, above the buttons. An empty text shows only that it failed.
     pub fn failed(mut self, why: impl Into<Option<SharedString>>) -> Self {
         self.failed = why.into();
         self
     }
 
-    /// The verb of the button that submits; "Submit" by default.
+    /// The words of the button that submits. The default is "Submit".
     pub fn submit_label(mut self, label: impl Into<SharedString>) -> Self {
         self.submit_label = Some(label.into());
         self
     }
 
-    /// Takes the value.
+    /// Called with the value on a submit.
     pub fn on_submit(mut self, submit: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.submit = Some(Rc::new(submit));
         self
     }
 
-    /// It asks to close; the app stops drawing it.
+    /// Called when the dialog asks to close. The app must then stop drawing it.
     pub fn on_close(mut self, close: impl Fn(&DialogClose, &mut Window, &mut App) + 'static) -> Self {
         self.close = Some(Rc::new(close));
         self

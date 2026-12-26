@@ -1,5 +1,5 @@
-//! Slider field (sokkel-design `parts/slider-field`): the slider alone, and a setting chosen on
-//! one with its value written out or in a box to type in.
+//! Slider field (sokkel-design `parts/slider-field`): only the slider, and a setting on a slider. The setting shows its
+//! value as text, or in a box where the user types.
 
 use std::rc::Rc;
 
@@ -17,7 +17,7 @@ use super::{
 use crate::widgets::field::explain;
 use crate::{ControlSize, PaintExt, TextExt, TextRole, col, focus, focus_outline, probe, ring, row, tokens};
 
-/// The slider alone, named by `label`.
+/// Only the slider, with `label` as its name.
 #[derive(IntoElement)]
 pub struct Slider {
     id: ElementId,
@@ -34,7 +34,7 @@ pub struct Slider {
 }
 
 impl Slider {
-    /// From 0 to 100 by ones.
+    /// A slider from 0 to 100 with a step of 1.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -76,7 +76,7 @@ impl Slider {
         self
     }
 
-    /// The color up to the thumb, in place of the primary.
+    /// The color of the part before the thumb, in place of the primary color.
     pub fn fill(mut self, color: Hsla) -> Self {
         self.fill = Some(color);
         self
@@ -88,7 +88,7 @@ impl Slider {
         self
     }
 
-    /// How a screen reader says the value, such as `1.5 times`.
+    /// The value for a screen reader, such as `1.5 times`.
     pub fn written(mut self, words: impl Into<SharedString>) -> Self {
         self.written = Some(words.into());
         self
@@ -241,7 +241,7 @@ impl RenderOnce for Slider {
     }
 }
 
-/// A number chosen on a slider, its value beside it.
+/// A number that the user sets on a slider, with its value beside it.
 #[derive(IntoElement)]
 pub struct SliderField {
     slider: Slider,
@@ -255,7 +255,7 @@ pub struct SliderField {
 }
 
 impl SliderField {
-    /// From 0 to 100 by ones.
+    /// A slider from 0 to 100 with a step of 1.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
             slider: Slider::new(id, label),
@@ -289,38 +289,38 @@ impl SliderField {
         self
     }
 
-    /// Written after the value: `ms`, `px`.
+    /// The unit after the value: `ms`, `px`.
     pub fn unit(mut self, unit: impl Into<SharedString>) -> Self {
         self.unit = Some(unit.into());
         self
     }
 
-    /// How the value is written, such as to one decimal. With [`SliderField::editable`] it writes a
-    /// plain number, which the box reads back.
+    /// The text of the value, such as with one decimal. With [`SliderField::editable`], it must be a plain number,
+    /// because the box reads it back.
     pub fn format(mut self, write: impl Fn(f64) -> String + 'static) -> Self {
         self.write = Rc::new(write);
         self
     }
 
-    /// A sentence under the slider, when it is stacked.
+    /// A sentence below the slider. It does not show with [`SliderField::inline`].
     pub fn help(mut self, words: impl Into<SharedString>) -> Self {
         self.help = Some(words.into());
         self
     }
 
-    /// The value beside the slider and no name, which the row around it already says.
+    /// Puts the value beside the slider and shows no label, for a row that already shows the label.
     pub fn inline(mut self) -> Self {
         self.inline = true;
         self
     }
 
-    /// The value in a number box that can be typed in.
+    /// Shows the value in a number box where the user can type.
     pub fn editable(mut self) -> Self {
         self.editable = true;
         self
     }
 
-    /// The number box's size.
+    /// The size of the number box.
     pub fn size(mut self, size: ControlSize) -> Self {
         self.size = size;
         self
@@ -331,7 +331,7 @@ impl SliderField {
         self
     }
 
-    /// Why it cannot be moved now, said in a tooltip; it stays in the tab order.
+    /// Why the user cannot move the slider now, in a tooltip. Tab still reaches the slider.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self

@@ -1,5 +1,5 @@
-//! Badge (sokkel-design `parts/badge`): a short value as a chip that says how loud it is, or one
-//! of the kind colors.
+//! Badge (sokkel-design `parts/badge`): a short value as a chip. Its variant shows its importance, or it has one of the
+//! kind colors.
 
 use std::rc::Rc;
 
@@ -8,7 +8,7 @@ use gpui::{App, ElementId, Hsla, Role, SharedString, Window, prelude::*, px};
 use super::press;
 use crate::{Icon, PaintExt, TextExt, TextRole, dot, focus, focus_outline, open_link, ring, row, tokens};
 
-/// The colors a label, a calendar or a person can wear, each one of the theme's own.
+/// The colors for a label, a calendar or a person. Each one comes from the theme.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum KindColor {
     Blue,
@@ -40,18 +40,18 @@ impl KindColor {
         }
     }
 
-    /// The color as a solid fill: a dot, a swatch, an event's edge.
+    /// The color as a solid fill: a dot, a swatch or the edge of an event.
     pub fn fill(self, t: &crate::Tokens) -> gpui::Hsla {
         t.color(&format!("kind-{}", self.key()))
     }
 
-    /// Words in the color on a neutral ground.
+    /// The color for words on a neutral background.
     pub fn ink(self, t: &crate::Tokens) -> gpui::Hsla {
         t.color(&format!("kind-{}-ink", self.key()))
     }
 }
 
-/// A color picked steadily from a name, so the same person or label always wears the same one.
+/// A color that comes from a name. The same person or label always gets the same color.
 pub fn kind_of(name: &str) -> KindColor {
     let mut units = [0; 2];
     let hash = name.chars().fold(0u32, |hash, c| {
@@ -112,7 +112,7 @@ impl Badge {
         }
     }
 
-    /// In the code face, for a key such as a format's.
+    /// Shows the text in the code face, for a key such as the key of a format.
     pub fn mono(mut self) -> Self {
         self.mono = true;
         self
@@ -123,7 +123,7 @@ impl Badge {
         self
     }
 
-    /// A category's color in place of the variant's: [`kind_of`] picks one from a name.
+    /// The color of a category, in place of the color of the variant. [`kind_of`] gives one from a name.
     pub fn kind(mut self, kind: KindColor) -> Self {
         self.kind = Some(kind);
         self
@@ -139,13 +139,13 @@ impl Badge {
         self
     }
 
-    /// A small dot before the words, such as a label's own color.
+    /// A small dot before the words, such as the label's own color.
     pub fn dot(mut self, color: Hsla) -> Self {
         self.dot = Some(color);
         self
     }
 
-    /// Makes it a link, a stop in the tab order.
+    /// Makes the badge a link that Tab reaches.
     pub fn href(mut self, href: impl Into<SharedString>) -> Self {
         self.href = Some(href.into());
         self

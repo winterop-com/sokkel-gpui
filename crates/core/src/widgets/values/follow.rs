@@ -1,4 +1,4 @@
-//! A value the app holds, followed by a part that keeps something of its own beside it.
+//! A value that the app controls, for a part that also keeps a value of its own.
 
 /// Tells a value changed from outside from one the part told the app itself.
 pub(crate) struct Follow<V> {

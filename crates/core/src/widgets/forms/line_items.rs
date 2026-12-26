@@ -1,11 +1,10 @@
-//! Line items (sokkel-design `parts/line-items`): lines of money with their total, as a bill lists
-//! them.
+//! Line items (sokkel-design `parts/line-items`): lines of money with their total, as on a bill.
 
 use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
 use crate::{MoneyFormat, PaintExt, TextExt, TextRole, Weight, col, text_width, tokens, word};
 
-/// One line: what it is for, and its sum in whole minor units, a credit under nothing.
+/// One line: its label, and its sum in full minor units. A credit is less than zero.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LineItem {
     label: SharedString,
@@ -22,7 +21,7 @@ impl LineItem {
         }
     }
 
-    /// A quiet line under the label.
+    /// A muted line below the label.
     pub fn detail(mut self, words: impl Into<SharedString>) -> Self {
         self.detail = Some(words.into());
         self
@@ -41,7 +40,7 @@ pub struct LineItems {
 }
 
 impl LineItems {
-    /// `items` in the currency and locale `format` writes, their sum the total.
+    /// The `items`, in the currency and locale of `format`. Their sum is the total.
     pub fn new(id: impl Into<ElementId>, format: MoneyFormat, items: impl IntoIterator<Item = LineItem>) -> Self {
         let items: Vec<_> = items.into_iter().collect();
         Self {
@@ -55,7 +54,7 @@ impl LineItems {
         }
     }
 
-    /// A total other than the lines' sum.
+    /// A total that is different from the sum of the lines.
     pub fn total(mut self, total: i64) -> Self {
         self.total = Some(total);
         self
@@ -71,13 +70,13 @@ impl LineItems {
         self
     }
 
-    /// A line under the list: what the total holds.
+    /// A line below the list: what the total includes.
     pub fn note(mut self, words: impl Into<SharedString>) -> Self {
         self.note = Some(words.into());
         self
     }
 
-    /// What a screen reader calls the list.
+    /// The name of the list for a screen reader.
     pub fn label(mut self, words: impl Into<SharedString>) -> Self {
         self.label = Some(words.into());
         self

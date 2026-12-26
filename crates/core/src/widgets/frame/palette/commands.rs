@@ -1,4 +1,5 @@
-//! What the palette lists: commands in groups, merged by title and kept by how well they answer.
+//! The commands of the palette, in groups. The palette merges groups with the same title, and filters the commands by
+//! their match with the query.
 
 use std::rc::Rc;
 
@@ -18,7 +19,7 @@ pub(super) enum Run {
     Later(Runs),
 }
 
-/// One thing the palette can do: go somewhere, run an action, open a record.
+/// One command in the palette: go to a place, run an action or open a record.
 #[derive(Clone)]
 pub struct PaletteCommand {
     pub(super) id: SharedString,
@@ -73,7 +74,7 @@ impl PaletteCommand {
         }
     }
 
-    /// The palette closes as it runs.
+    /// The palette closes when the command runs.
     pub fn new(
         id: impl Into<SharedString>,
         label: impl Into<SharedString>,
@@ -82,9 +83,11 @@ impl PaletteCommand {
         Self::with(id, label, Run::Now(Rc::new(run)))
     }
 
-    /// One that answers later: the palette holds open until the task is done, and says why when it
-    /// is refused, in its own words or, for empty ones, the palette's. Let go before then, the task
-    /// is dropped, which stops it; work that must go on is a detached task of its own.
+    /// A command that gives its result later. The palette stays open until the task is done. If the task fails, the
+    /// palette shows the reason, in the words of the task or, if they are empty, in its own words.
+    ///
+    /// If the palette closes before the end, it drops the task, which stops it. For work that must continue, start a
+    /// detached task.
     pub fn later(
         id: impl Into<SharedString>,
         label: impl Into<SharedString>,
@@ -98,79 +101,79 @@ impl PaletteCommand {
         self
     }
 
-    /// A quiet fact after the label: what the place holds, where it leads.
+    /// A muted fact after the label: what the place contains, or where the command leads.
     pub fn hint(mut self, hint: impl Into<SharedString>) -> Self {
         self.hint = Some(hint.into());
         self
     }
 
-    /// An addressable code after the label, such as a record's id.
+    /// A code after the label, such as the id of a record.
     pub fn code(mut self, code: impl Into<SharedString>) -> Self {
         self.code = Some(code.into());
         self
     }
 
-    /// A quiet summary at the row's end: a count, a size, when it last ran.
+    /// A muted summary at the end of the row: a count, a size, or the time of the last run.
     pub fn meta(mut self, meta: impl Into<SharedString>) -> Self {
         self.meta = Some(meta.into());
         self
     }
 
-    /// The summary in a status ink.
+    /// Shows the summary in the color of a status.
     pub fn meta_tone(mut self, tone: StatusColor) -> Self {
         self.meta_tone = Some(tone);
         self
     }
 
-    /// The label is a code.
+    /// The label is a code, so it shows in the code face.
     pub fn mono(mut self) -> Self {
         self.mono = true;
         self
     }
 
-    /// The keys that run it outside the palette, as a `Shortcut` is written.
+    /// The keys that run the command outside the palette, in the form of a `Shortcut`.
     pub fn keys(mut self, keys: impl Into<SharedString>) -> Self {
         self.keys = Some(keys.into());
         self
     }
 
-    /// More words it is found by, never drawn.
+    /// More words for the search. They never show.
     pub fn keywords<S: Into<SharedString>>(mut self, words: impl IntoIterator<Item = S>) -> Self {
         self.keywords = words.into_iter().map(Into::into).collect();
         self
     }
 
-    /// A second line under the label.
+    /// A second line below the label.
     pub fn detail(mut self, words: impl Into<SharedString>) -> Self {
         self.detail = Some(words.into());
         self
     }
 
-    /// The second line, or a one-line row's hint, in a status ink.
+    /// Shows the second line in the color of a status. For a row of one line, this is the hint.
     pub fn tone(mut self, tone: StatusColor) -> Self {
         self.tone = Some(tone);
         self
     }
 
-    /// A picture that fills the tile at the row's start.
+    /// A picture that fills the tile at the start of the row.
     pub fn artwork<E: IntoElement>(mut self, draw: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
         self.artwork = Some(Rc::new(move |window, cx| draw(window, cx).into_any_element()));
         self
     }
 
-    /// The picture is round, as a person's is.
+    /// Makes the picture round, as for a person.
     pub fn round(mut self) -> Self {
         self.round = true;
         self
     }
 
-    /// Listed dimmed and never run.
+    /// Shows the command faint. It never runs.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
-    /// Shuts it, and says why in the hint's place.
+    /// Disables the command, and shows the reason in place of the hint.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
@@ -180,20 +183,20 @@ impl PaletteCommand {
         self.disabled || self.reason.is_some()
     }
 
-    /// The foot's word for what choosing it does: Open, Switch, Run.
+    /// The word at the bottom of the palette for the action of the row: Open, Switch or Run.
     pub fn verb(mut self, verb: impl Into<SharedString>) -> Self {
         self.verb = Some(verb.into());
         self
     }
 
-    /// What Tab does on it beside its Enter, such as going on with what it found, and the foot's word
-    /// for it. The palette stays open. On a row without one Tab moves the focus, as anywhere.
+    /// The action of Tab on the row, in addition to Enter, such as to continue with the result. `verb` is the word for
+    /// it at the bottom. The palette stays open. On a row without it, Tab moves the focus, as in other places.
     pub fn tab(mut self, verb: impl Into<SharedString>, act: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.tab = Some((verb.into(), Rc::new(act)));
         self
     }
 
-    /// What it is, said at its end where its group does not say it: Page, Form, Receipt.
+    /// The kind of the command, shown at the end of the row where the group does not show it: Page, Form, Receipt.
     pub fn kind(mut self, kind: impl Into<SharedString>) -> Self {
         self.kind = Some(kind.into());
         self
@@ -209,7 +212,7 @@ impl PaletteCommand {
     }
 }
 
-/// Commands under a heading.
+/// Commands below a heading.
 #[derive(Clone)]
 pub struct PaletteGroup {
     pub(super) title: SharedString,
@@ -230,25 +233,26 @@ impl PaletteGroup {
         }
     }
 
-    /// Another heading, or none where it is empty, as over a launcher's one list; such as "Lists" over the places [`place_commands`] gives.
+    /// Another heading, or no heading for an empty text, as above the one list of a launcher. An example is "Lists"
+    /// above the places that [`place_commands`] gives.
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = title.into();
         self
     }
 
-    /// Where it stands among the others, lower first.
+    /// The position among the other groups, with the lowest first.
     pub fn rank(mut self, rank: i32) -> Self {
         self.rank = rank;
         self
     }
 
-    /// The foot's word for each row that names none.
+    /// The word at the bottom of the palette for each row that has no word of its own.
     pub fn verb(mut self, verb: impl Into<SharedString>) -> Self {
         self.verb = Some(verb.into());
         self
     }
 
-    /// What every row of it is.
+    /// The kind of every row in the group.
     pub fn kind(mut self, kind: impl Into<SharedString>) -> Self {
         self.kind = Some(kind.into());
         self
@@ -257,17 +261,17 @@ impl PaletteGroup {
 
 type Score = Rc<dyn Fn(&PaletteCommand, &str, &str) -> f64>;
 
-/// How commands are matched to what is typed.
+/// How the palette matches the commands with the typed text.
 #[derive(Clone, Default)]
 pub enum PaletteFilter {
-    /// By the letters typed in their order, the best match first.
+    /// By the typed letters in their order, with the best match first.
     #[default]
     Fuzzy,
-    /// Every word typed found in what the command says.
+    /// Every typed word must be in the text of the command.
     Terms,
-    /// The app's own score of a command, the query and its group's title: 0 leaves it out.
+    /// The app's own score, from a command, the query and the title of its group. With 0, the command does not show.
     Score(Score),
-    /// None: the app has already matched and sorted what it gives, by habit or by its own search.
+    /// No filter. The app has already matched and sorted the commands, from earlier use or with its own search.
     AsGiven,
 }
 
@@ -376,7 +380,7 @@ pub(super) fn narrow(groups: Vec<PaletteGroup>, query: &str, filter: &PaletteFil
     kept.into_iter().map(|(_, group)| group).collect()
 }
 
-/// The rail's places as the palette's "Go to" group.
+/// The places of the rail as the "Go to" group of the palette.
 pub fn place_commands(groups: &[RailGroup], cx: &App) -> Vec<PaletteGroup> {
     fn add(entry: &RailEntry, above: &str, parent: Option<&RailEntry>, commands: &mut Vec<PaletteCommand>) {
         let own = format!("{above}/{}", entry.id);
@@ -414,8 +418,8 @@ pub fn place_commands(groups: &[RailGroup], cx: &App) -> Vec<PaletteGroup> {
     vec![PaletteGroup::new(word(cx, "placeCommand.title"), commands)]
 }
 
-/// The app's look as commands: its scheme, density, text size and theme, among `offered` themes by
-/// name or every one where none is named.
+/// The look of the app as commands: its scheme, density, text size and theme. `offered` gives the themes by name. If it
+/// is empty, every theme is there.
 pub fn appearance_commands(offered: &[&str], cx: &App) -> Vec<PaletteGroup> {
     let now = appearance(cx).clone();
     let say = |name: &str| word(cx, &format!("appearanceCommand.{name}"));

@@ -1,4 +1,5 @@
-//! Comparison slide (sokkel-design `parts/comparison-slide`): before and after, side by side.
+//! Comparison slide (sokkel-design `parts/comparison-slide`): the states before and after a change,
+//! side by side.
 
 use gpui::{App, Hsla, Role, SharedString, Window, div, prelude::*};
 use sokkel_gpui::{PaintExt, TextRole, Weight, col, icons, row, tokens, word};
@@ -43,7 +44,7 @@ impl ComparisonSlide {
         self
     }
 
-    /// Whether the after side shows, in place of the deck slide's second step.
+    /// Whether the side after the change shows. It replaces the second step of the deck slide.
     pub fn revealed(mut self, revealed: bool) -> Self {
         self.revealed = Some(revealed);
         self

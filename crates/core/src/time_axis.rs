@@ -1,6 +1,6 @@
-//! A time axis, after sokkel-ui's `time-axis`: the ticks that fit a width on a zone's clock, their
-//! lines down a lane, and their labels with a marked time's word on a chip. The run timeline and
-//! the playback timeline both draw their axis with it.
+//! A time axis, after sokkel-ui's `time-axis`. It has the ticks that fit a width on the clock of a
+//! zone, their lines down a lane, and their labels. A marked time shows its word on a chip. The run
+//! timeline and the playback timeline draw their axis with it.
 
 use gpui::{
     App, Bounds, Canvas, Hsla, Pixels, ShapedLine, SharedString, TextAlign, Window, canvas, fill, point, prelude::*,
@@ -34,13 +34,13 @@ const TICK_ROOM: f32 = 64.0;
 /// How far a tick's label stays from the mark's, so the two never overlap.
 const MARK_ROOM: f32 = 40.0;
 
-/// An axis's span, in milliseconds since the epoch, on a zone's clock.
+/// The time range of an axis, in milliseconds since the epoch, on the clock of a zone.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TimeAxis {
     pub from: i64,
     pub to: i64,
     pub zone: Zone,
-    /// A time marked on it, such as now or the live edge, and its word.
+    /// A marked time on the axis, such as now or the live edge, and its word.
     pub mark: Option<(i64, SharedString)>,
 }
 
@@ -64,7 +64,7 @@ impl TimeAxis {
         self
     }
 
-    /// The share of the axis a time stands at, from 0 to 1, held to it.
+    /// The position of a time on the axis as a share, limited to 0 to 1.
     pub fn share(&self, at: i64) -> f32 {
         ((at as f64 - self.from as f64) / self.span()).clamp(0.0, 1.0) as f32
     }
@@ -73,8 +73,8 @@ impl TimeAxis {
         (self.to as f64 - self.from as f64).max(1.0)
     }
 
-    /// The step between ticks that fit `width`, and each tick's time. A step of a day or more lands
-    /// on the clock's midnight even across a change of its offset.
+    /// The step between the ticks that fit `width`, and the time of each tick. A step of a day or
+    /// more is always at midnight on the clock, also across a change of its offset.
     pub fn ticks(&self, width: Pixels) -> (i64, Vec<i64>) {
         let most = ((width / px(TICK_ROOM)).floor() as i64).max(2);
         let fits = self.span() / most as f64;
@@ -99,13 +99,13 @@ impl TimeAxis {
         (step, ticks)
     }
 
-    /// The day a time falls on.
+    /// The day of a time.
     pub fn day(&self, at: i64) -> Day {
         on_clock(at, &self.zone).0
     }
 
-    /// A tick's label: the day (`Nov 17`) at midnight or for a step of a day or more, else the time
-    /// (`14:00`), as `locale` writes it.
+    /// The label of a tick in `locale`. It is the day (`Nov 17`) at midnight or for a step of a day
+    /// or more, and the time (`14:00`) otherwise.
     pub fn label(&self, at: i64, step: i64, locale: &str) -> String {
         let (day, minutes) = on_clock(at, &self.zone);
         if minutes == 0 || step >= DAY {
@@ -120,7 +120,8 @@ impl TimeAxis {
         (*at >= self.from && *at <= self.to).then(|| self.share(*at))
     }
 
-    /// The ticks' lines over the `relative()` lane it is put in, and the marked time's over them.
+    /// The lines of the ticks, for the `relative()` lane that contains them, with the line of the
+    /// marked time on top.
     pub fn grid(&self) -> Canvas<()> {
         let axis = self.clone();
         canvas(
@@ -146,9 +147,9 @@ impl TimeAxis {
         .inset_0()
     }
 
-    /// The row of labels, 32 tall, each centered on its tick, and the marked time's word on a chip.
-    /// A label too near either end or the mark is left out; a mark at either end keeps its chip
-    /// inside the axis.
+    /// The row of labels, with a height of 32. Each label is centered on its tick, and the word of
+    /// the marked time is on a chip. A label too near an end or the mark does not show. A mark at
+    /// an end keeps its chip inside the axis.
     pub fn labels(&self) -> Canvas<()> {
         let axis = self.clone();
         canvas(
@@ -212,8 +213,8 @@ fn clear_of(share: f32, mark: f32, width: Pixels) -> bool {
     apart.abs() > if same_side { MARK_ROOM * 1.5 } else { MARK_ROOM }
 }
 
-/// One line in the code face, set by hand for what is painted on a canvas; `weight` in place of the
-/// role's own.
+/// One line in the code font, for text that is painted on a canvas. `weight` replaces the weight of
+/// the role.
 pub fn code_line(
     t: &Tokens,
     text: impl Into<SharedString>,
@@ -232,7 +233,7 @@ pub fn code_line(
         .shape_line(text, px(spec.size * t.mono_scale(spec.size)), &[run], None)
 }
 
-/// Paints a line from `left`, centered on `middle`.
+/// Paints a line that starts at `left` and is centered on `middle`.
 pub fn paint_line(line: &ShapedLine, left: Pixels, middle: Pixels, window: &mut Window, cx: &mut App) {
     let height = line.ascent + line.descent;
     let origin = point(left, middle - height / 2.0);

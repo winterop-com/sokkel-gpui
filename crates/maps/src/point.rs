@@ -1,4 +1,4 @@
-//! Places on the map, as sokkel-ui's `PointLayer` draws them.
+//! Points on the map, as `PointLayer` of sokkel-ui.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -19,12 +19,13 @@ use crate::{
     PressPhase, Projection, TrackCluster, TrackMark,
 };
 
-/// Sizes points by what their features' `size` says: its square root, so a point's area grows with it.
+/// Sets the size of points from the `size` of their features. The radius uses the square root, so
+/// that the area of a point grows with the value.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PointSize {
-    /// The sizes the least and the largest point stand for.
+    /// The values for the smallest and the largest point.
     pub domain: (f64, f64),
-    /// The radii those two are drawn at.
+    /// The radii of the smallest and the largest point.
     pub range: (f32, f32),
 }
 
@@ -56,7 +57,7 @@ const NAME_ROOM: (f32, f32) = (8.0, 2.5);
 /// How far an arrow key moves a point, and with Shift, on the screen.
 const NUDGE: (f32, f32) = (4.0, 24.0);
 
-/// Where a point was moved to.
+/// The new position of a moved point.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PointMoved {
     pub id: SharedString,
@@ -112,8 +113,9 @@ impl Moves {
 
 type Movable = Rc<dyn Fn(&MapFeature) -> bool>;
 
-/// Points on the map, in one color or their values' under a scale, ringed in the card so neighbors
-/// stay apart; the largest are drawn first. A press on one selects it.
+/// Points on the map, in one color or in the colors of their values in a scale. Each has a ring in
+/// the card color, so that points near each other stay separate. The largest are drawn first. A
+/// press on a point selects it.
 #[derive(Clone)]
 pub struct PointLayer {
     points: Rc<[MapFeature]>,
@@ -154,19 +156,19 @@ impl PointLayer {
         }
     }
 
-    /// The color of each point's value.
+    /// The color scale for the value of each point.
     pub fn scale(mut self, scale: ColorScale) -> Self {
         self.scale = Some(scale);
         self
     }
 
-    /// The points' color without a scale.
+    /// The color of the points without a scale.
     pub fn color(mut self, color: impl Into<MapColor>) -> Self {
         self.color = color.into();
         self
     }
 
-    /// The radius without a size.
+    /// The radius of the points without a size.
     pub fn radius(mut self, radius: f32) -> Self {
         self.radius = radius;
         self
@@ -177,26 +179,26 @@ impl PointLayer {
         self
     }
 
-    /// Drawn as squares or diamonds, as large to the eye as the circles.
+    /// Draws the points as squares or diamonds that look as large as the circles.
     pub fn shape(mut self, shape: TrackMark) -> Self {
         self.shape = shape;
         self
     }
 
-    /// Gathers nearby points into counts, which a press comes in on.
+    /// Combines points near each other into counts. A press on a count zooms in.
     pub fn cluster(mut self, cluster: impl Into<Option<TrackCluster>>) -> Self {
         self.cluster = cluster.into();
         self
     }
 
-    /// Draws each as a light, for a dark ground.
+    /// Draws each point as a light, for a dark background.
     pub fn glow(mut self, glow: bool) -> Self {
         self.glow = glow;
         self
     }
 
-    /// Writes each point's name beside it where it has room; the selected one's always, and the one's
-    /// under the pointer.
+    /// Shows the name of each point beside it when there is room. The names of the selected point
+    /// and of the point below the pointer always show.
     pub fn labels(mut self, labels: bool) -> Self {
         self.labels = labels;
         self
@@ -212,33 +214,36 @@ impl PointLayer {
         self
     }
 
-    /// Whether points answer the pointer.
+    /// Whether the points react to the pointer.
     pub fn interactive(mut self, interactive: bool) -> Self {
         self.interactive = interactive;
         self
     }
 
-    /// The points to draw between the selected one and the rest, such as those of a chosen area.
+    /// The points with the middle emphasis, between the selected point and the others, such as the
+    /// points of a chosen area.
     pub fn highlighted(mut self, ids: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.highlighted = ids.into_iter().map(Into::into).collect();
         self
     }
 
-    /// Lets the reader move every point, unless they are gathered: with the pointer, where Escape puts
-    /// it back, and the selected one with the arrow keys, further with Shift. It stays where it was
-    /// put until the layer is given other points.
+    /// Lets the user move every point, unless the points are combined into counts.
+    ///
+    /// The user moves a point with the pointer, and Escape puts it back. The arrow keys move the
+    /// selected point, and with Shift they move it farther. A point stays in its new position until
+    /// the layer gets other points.
     pub fn draggable(mut self, draggable: bool) -> Self {
         self.movable = draggable.then(|| Rc::new(|_: &MapFeature| true) as Movable);
         self
     }
 
-    /// [`Self::draggable`] for those this is true of.
+    /// [`Self::draggable`] for the points for which the function returns true.
     pub fn draggable_where(mut self, movable: impl Fn(&MapFeature) -> bool + 'static) -> Self {
         self.movable = Some(Rc::new(movable));
         self
     }
 
-    /// Hears which point was moved, and where to, once it is let go of.
+    /// Called with a moved point and its new position, when the user releases it.
     pub fn on_position_change(mut self, moved: impl Fn(&PointMoved, &mut Window, &mut App) + 'static) -> Self {
         self.moved = Some(Rc::new(moved));
         self

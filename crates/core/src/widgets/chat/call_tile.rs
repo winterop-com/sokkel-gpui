@@ -6,7 +6,7 @@ use gpui::{
 
 use crate::{Icon, KindColor, PaintExt, PersonAvatar, TextExt, TextRole, icons, row, tokens, word};
 
-/// As wide as its room, at 16:9. Their video is an image the app passes anew for each frame.
+/// A tile as wide as its container, at 16:9. The person's video is an image that the app passes again for each frame.
 #[derive(IntoElement)]
 pub struct CallTile {
     name: SharedString,
@@ -31,13 +31,13 @@ impl CallTile {
         }
     }
 
-    /// Their picture, shown while there is no video; their initials without it.
+    /// The person's picture, which shows while there is no video. Without it, their initials show.
     pub fn image(mut self, image: impl Into<ImageSource>) -> Self {
         self.image = Some(image.into());
         self
     }
 
-    /// Their color: a wash of it is the tile's ground.
+    /// The person's color. The background of the tile is a light tint of it.
     pub fn color(mut self, color: impl Into<Option<KindColor>>) -> Self {
         self.color = color.into();
         self
@@ -58,7 +58,7 @@ impl CallTile {
         self
     }
 
-    /// Their video's frame, filling the tile in place of the picture.
+    /// The current frame of the person's video. It fills the tile in place of the picture.
     pub fn video(mut self, frame: impl Into<ImageSource>) -> Self {
         self.video = Some(frame.into());
         self

@@ -1,5 +1,5 @@
-//! A page's one search (after sokkel-ui's `Search`, which has no spec): what is typed goes to the
-//! app, and what it finds is listed under the field, grouped by kind.
+//! The one search of a page (after sokkel-ui's `Search`, which has no spec). The typed text goes to the app, and the
+//! results show in a list below the field, in groups by kind.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -39,8 +39,7 @@ pub struct Search {
 }
 
 impl Search {
-    /// `ask` answers a query with its results by kind. An older query's task is dropped, which
-    /// stops it.
+    /// `ask` returns the results for a query, by kind. The search drops the task of an older query, which stops it.
     pub fn new(
         id: impl Into<ElementId>,
         ask: impl Fn(&SharedString, &mut App) -> Task<gpui::Result<Vec<SearchGroup>>> + 'static,
@@ -60,19 +59,19 @@ impl Search {
         }
     }
 
-    /// Hears the result chosen, as the list closes.
+    /// Called with the chosen result, when the list closes.
     pub fn on_open(mut self, open: impl Fn(&SearchHit, &mut Window, &mut App) + 'static) -> Self {
         self.open = Some(Rc::new(open));
         self
     }
 
-    /// Ends the list in a row that takes the query to the app's page of results.
+    /// Adds a row at the end of the list that opens the app's page of results for the query.
     pub fn on_see_all(mut self, see_all: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.see_all = Some(Rc::new(see_all));
         self
     }
 
-    /// What stands beside the list for the highlighted result, where there is room.
+    /// The content beside the list for the highlighted result, if there is sufficient space.
     pub fn preview<E: IntoElement>(
         mut self,
         preview: impl Fn(&SearchHit, &mut Window, &mut App) -> Option<E> + 'static,
@@ -88,31 +87,31 @@ impl Search {
         self
     }
 
-    /// What is typed from the start.
+    /// The text in the field at the start.
     pub fn default_query(mut self, query: impl Into<SharedString>) -> Self {
         self.query = query.into();
         self
     }
 
-    /// Focused with its list open from the start.
+    /// Starts with the focus and with an open list.
     pub fn default_open(mut self, open: bool) -> Self {
         self.default_open = open;
         self
     }
 
-    /// The rest in typing before a changed query is asked, 150 ms without it.
+    /// The time without typing before the search asks for a changed query. The default is 150 ms.
     pub fn pause(mut self, pause: Duration) -> Self {
         self.pause = pause;
         self
     }
 
-    /// The fewest characters the app is asked with, 1 without it.
+    /// The minimum number of characters before the search asks the app. The default is 1.
     pub fn least(mut self, characters: usize) -> Self {
         self.least = characters;
         self
     }
 
-    /// Whether `/` goes to it from anywhere in the window.
+    /// Whether `/` moves the focus here from any place in the window.
     pub fn shortcut(mut self, shortcut: bool) -> Self {
         self.shortcut = shortcut;
         self

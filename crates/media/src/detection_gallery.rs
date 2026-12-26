@@ -1,5 +1,6 @@
-//! Detection gallery (sokkel-design `parts/detection-gallery`): each time something was seen, as a
-//! tile: a square crop of its frame, how sure the finder was, and what it is, where and when.
+//! Detection gallery (sokkel-design `parts/detection-gallery`): a tile for each time that something
+//! was seen. A tile has a square part of the frame, the confidence of the detector, and what it is,
+//! where and when.
 
 use std::rc::Rc;
 
@@ -14,25 +15,25 @@ use crate::detection_overlay::{Percent, sureness};
 use crate::picture::{aspect_of, frame, loaded};
 use crate::tiles::{Tiling, tiles};
 
-/// One time something was seen.
+/// One time that something was seen.
 #[derive(Clone)]
 pub struct Sighting {
     pub id: SharedString,
-    /// What it is; its id is said without one.
+    /// The name of the thing. Without it, the tile shows the id.
     pub label: Option<SharedString>,
     pub affiliation: Option<TrackAffiliation>,
     pub place: Option<SharedString>,
-    /// When, as the app writes it.
+    /// The time, as the app's own text.
     pub when: SharedString,
-    /// The frame it was seen in.
+    /// The frame in which it was seen.
     pub frame: ImageSource,
-    /// Where in the frame; the whole of it is shown without.
+    /// The position in the frame. Without it, the tile shows the full frame.
     pub found: Option<DetectionBox>,
-    /// How sure the finder was, from 0 to 1.
+    /// The confidence of the detector, from 0 to 1.
     pub confidence: Option<f32>,
-    /// The frame a short clip of it shows now, drawn while the pointer rests on the tile.
+    /// The current frame of a short clip of it. It shows while the pointer rests on the tile.
     pub preview: Option<ImageSource>,
-    /// It calls for a look.
+    /// Whether it needs attention.
     pub alert: bool,
 }
 
@@ -67,7 +68,7 @@ impl Sighting {
         self
     }
 
-    /// Where in the frame it was found, and how sure the finder was.
+    /// The position in the frame, and the confidence of the detector.
     pub fn found(mut self, found: DetectionBox) -> Self {
         self.found = Some(found);
         self.confidence = found.confidence;
@@ -85,7 +86,7 @@ impl Sighting {
     }
 }
 
-/// The narrowest a tile of a gallery or a wall gets before a column goes.
+/// The minimum width of a tile in a gallery or a wall. Below it, there is one column less.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TileMin {
     Xs,
@@ -134,7 +135,7 @@ impl DetectionGallery {
         self
     }
 
-    /// Writes a confidence, in place of a whole percent.
+    /// Writes a confidence, in place of a full percentage.
     pub fn format(mut self, write: impl Fn(f32) -> String + 'static) -> Self {
         self.format = Some(Rc::new(write));
         self
@@ -145,7 +146,7 @@ impl DetectionGallery {
         self
     }
 
-    /// Makes each tile a button that picks its sighting.
+    /// Makes each tile a button that chooses its sighting.
     pub fn on_select(mut self, select: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.select = Some(Rc::new(select));
         self

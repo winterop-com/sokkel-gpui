@@ -1,4 +1,4 @@
-//! The tools of a graph editor in one bar, and how a graph is laid out as one of them.
+//! The tools of a graph editor in one bar, with a menu for the layout of the graph.
 
 use std::rc::Rc;
 
@@ -20,8 +20,8 @@ const GLYPH: f32 = 14.0;
 
 type Act = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// A button drawn as a [`GraphToolbar`]'s own: a glyph, whose tooltip says its label or, given
-/// one, a longer sentence, and the key that does the same.
+/// A button with the look of a [`GraphToolbar`]: an icon with a tooltip. The tooltip shows its
+/// label, or a longer sentence if there is one, and the key with the same function.
 #[derive(IntoElement)]
 pub struct GraphToolbarButton {
     id: ElementId,
@@ -55,25 +55,25 @@ impl GraphToolbarButton {
         self
     }
 
-    /// The keys that do the same, written `mod-z`.
+    /// The keys with the same function, such as `mod-z`.
     pub fn shortcut(mut self, keys: impl Into<SharedString>) -> Self {
         self.shortcut = Some(keys.into());
         self
     }
 
-    /// Cannot be pressed. Prefer [`Self::reason`] where the bar does not show why.
+    /// Whether the button is disabled. Use [`Self::reason`] when the bar does not show the reason.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
-    /// Why it cannot be pressed now, said in its tooltip.
+    /// The reason why the button is disabled now. Its tooltip shows it.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
     }
 
-    /// Opens a menu in place of a press.
+    /// Opens a menu in place of an action on a press.
     pub fn menu(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
         self.menu = Some(items.into_iter().collect());
         self
@@ -159,9 +159,9 @@ fn tool(id: ElementId, name: SharedString, t: &Tokens, window: &mut Window, cx: 
     (el, focus.visible)
 }
 
-/// Undo and redo, a tidy layout, the view's zoom and fit, and how many steps have a problem, with
-/// the app's own buttons after them. Each group is there only when it is given something to do;
-/// zoom, fit and the tidy layout step aside while the canvas is empty.
+/// A bar with undo and redo, a tidy layout, the zoom and the fit of the view, and the number of
+/// steps with a problem. The app's own buttons are after them. Each group shows only when it has a
+/// handler or data. The zoom, the fit and the tidy layout do not show while the canvas is empty.
 #[derive(IntoElement)]
 pub struct GraphToolbar {
     id: ElementId,
@@ -184,13 +184,14 @@ impl GraphToolbar {
         }
     }
 
-    /// Zooms and fits the canvas these move; leave it out where the canvas keeps its own buttons.
+    /// The controls that zoom and fit the canvas. Do not set them when the canvas has its own
+    /// buttons.
     pub fn controls(mut self, controls: &GraphControls) -> Self {
         self.controls = Some(controls.clone());
         self
     }
 
-    /// Undo and redo, each with whether there is something to take back or bring back.
+    /// Undo and redo, each with whether there is a step to undo or redo.
     pub fn history(
         mut self,
         (can_undo, can_redo): (bool, bool),
@@ -201,19 +202,19 @@ impl GraphToolbar {
         self
     }
 
-    /// Lays the graph out again.
+    /// Called to do the layout of the graph again.
     pub fn on_layout(mut self, act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.layout = Some(Rc::new(act));
         self
     }
 
-    /// How many things have a problem.
+    /// The number of things with a problem.
     pub fn issues(mut self, count: usize) -> Self {
         self.issues = Some((count, self.issues.and_then(|(_, act)| act)));
         self
     }
 
-    /// The count was pressed, to go to the first problem.
+    /// Called on a press on the count, to go to the first problem.
     pub fn on_issues(mut self, act: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.issues = Some((self.issues.map_or(0, |(count, _)| count), Some(Rc::new(act))));
         self
@@ -323,7 +324,7 @@ fn problems(count: usize, act: Option<Act>, t: &Tokens, window: &mut Window, cx:
     }
 }
 
-/// How a reader has chosen to lay a graph out.
+/// The layout of a graph, as the user chose it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct GraphLayoutChoice {
     pub direction: GraphDirection,
@@ -331,8 +332,8 @@ pub struct GraphLayoutChoice {
     pub spacing: GraphSpacing,
 }
 
-/// A toolbar button that opens how the graph is laid out: its direction, how its edges run and how
-/// much room it keeps, each a choice of one. The menu closes as one is made.
+/// A toolbar button that opens a menu for the layout of the graph. The user chooses its direction,
+/// the path of its edges and its spacing. The menu closes after a choice.
 #[derive(IntoElement)]
 pub struct GraphLayoutMenu {
     id: ElementId,
@@ -342,7 +343,7 @@ pub struct GraphLayoutMenu {
 }
 
 impl GraphLayoutMenu {
-    /// Opens on the choice now, `value`.
+    /// A menu with `value` as the current choice.
     pub fn new(id: impl Into<ElementId>, value: GraphLayoutChoice) -> Self {
         Self {
             id: id.into(),
@@ -357,7 +358,7 @@ impl GraphLayoutMenu {
         self
     }
 
-    /// Leaves the direction out, where the app decides it.
+    /// Removes the direction from the menu, for an app that sets it itself.
     pub fn no_direction(mut self) -> Self {
         self.direction = false;
         self

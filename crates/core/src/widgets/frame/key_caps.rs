@@ -1,4 +1,4 @@
-//! Key caps (sokkel-design `parts/key-caps`): the keys to press, each as a small cap.
+//! Key caps (sokkel-design `parts/key-caps`): the keys to press, each shown as a small cap.
 
 use gpui::{App, SharedString, Window, prelude::*};
 
@@ -14,13 +14,13 @@ enum Keys {
 pub struct KeyCaps(Keys);
 
 impl KeyCaps {
-    /// The keys of one press by any names, one cap each: `["\u{2325}", "Space"]`.
+    /// The keys of one press by any names, with one cap for each: `["\u{2325}", "Space"]`.
     pub fn new(names: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         Self(Keys::Names(names.into_iter().map(Into::into).collect()))
     }
 
-    /// A shortcut as a [`crate::Shortcut`] is written, its keys named as this platform's keyboard
-    /// writes them.
+    /// A shortcut in the form of a [`crate::Shortcut`]. The caps show the names of the keys as the keyboard of this
+    /// platform writes them.
     pub fn shortcut(keys: impl Into<SharedString>) -> Self {
         Self(Keys::Shortcut(keys.into()))
     }

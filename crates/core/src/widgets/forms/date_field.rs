@@ -1,5 +1,4 @@
-//! Date field (sokkel-design `parts/date-field`): a day typed in one format, with a calendar to
-//! pick from.
+//! Date field (sokkel-design `parts/date-field`): a day that the user types in one format, or chooses in a calendar.
 
 use std::rc::Rc;
 
@@ -38,7 +37,7 @@ impl DateField {
         }
     }
 
-    /// How the day is read and written, `YYYY-MM-DD` without it: `DD.MM.YYYY`, `MM/DD/YYYY`.
+    /// The format to read and write the day: `DD.MM.YYYY`, `MM/DD/YYYY`. The default is `YYYY-MM-DD`.
     pub fn format(mut self, format: impl Into<SharedString>) -> Self {
         self.format = format.into();
         self.inner = self.inner.placeholder(self.format.to_lowercase());
@@ -59,7 +58,7 @@ impl DateField {
         })
     }
 
-    /// The day marked as today; the clock's without it.
+    /// The day with the mark for today. The default is the day of the clock.
     pub fn today(mut self, today: Day) -> Self {
         self.today = Some(today);
         self
@@ -70,7 +69,7 @@ impl DateField {
         self
     }
 
-    /// Whether the calendar is open, held by the app; pair it with [`DateField::on_open_change`].
+    /// Whether the calendar is open, when the app controls it. Use it together with [`DateField::on_open_change`].
     pub fn open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.open = open.into();
         self

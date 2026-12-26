@@ -1,4 +1,4 @@
-//! Group label (sokkel-design `parts/group-label`): the small heading over a group of entries.
+//! Group label (sokkel-design `parts/group-label`): the small heading above a group of entries.
 
 use gpui::{App, Role, SharedString, Window, div, prelude::*};
 
@@ -11,7 +11,7 @@ pub struct GroupLabel {
 }
 
 impl GroupLabel {
-    /// `words` are drawn in capitals; a screen reader hears them as written.
+    /// `words` show in capitals. A screen reader reads them as written.
     pub fn new(words: impl Into<SharedString>) -> Self {
         Self {
             words: words.into(),
@@ -19,7 +19,7 @@ impl GroupLabel {
         }
     }
 
-    /// A heading of that level in the page's outline.
+    /// Makes the label a heading of that level in the outline of the page.
     pub fn heading(mut self, level: usize) -> Self {
         self.level = Some(level);
         self

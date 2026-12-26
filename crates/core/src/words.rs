@@ -1,5 +1,5 @@
-//! The words the parts say, by their id in sokkel-design's `messages/en.json` (`filterBar.add`):
-//! the app's own catalog first, then English. A part never writes its English itself.
+//! The words of the parts, by their id in `messages/en.json` of sokkel-design (`filterBar.add`).
+//! The catalog of the app is first, then English. The code of a part never contains English text.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -19,8 +19,7 @@ fn read(json: &str) -> Result<HashMap<String, SharedString>, serde_json::Error> 
     Ok(messages.into_iter().map(|(id, text)| (id, text.into())).collect())
 }
 
-/// An app's own messages by id, and the locale its numbers, days, moments, sums and plurals are
-/// written in.
+/// The app's own messages by id, and the locale for its numbers, days, moments, sums and plurals.
 #[derive(Clone, Debug, Default)]
 pub struct Catalog {
     messages: HashMap<String, SharedString>,
@@ -38,8 +37,8 @@ impl Catalog {
         Self { messages, locale: None }
     }
 
-    /// A catalog from JSON: one object with the message of each id. sokkel-design's
-    /// `messages/en.json` has this form, and so do the catalogs of sokkel-ui (`messages/nb.json`).
+    /// A catalog from JSON: one object with the message of each id. The file `messages/en.json` of
+    /// sokkel-design has this form, and so do the catalogs of sokkel-ui (`messages/nb.json`).
     pub fn from_json(json: &str) -> Result<Self, serde_json::Error> {
         Ok(Self {
             messages: read(json)?,
@@ -47,27 +46,27 @@ impl Catalog {
         })
     }
 
-    /// The locale as BCP 47 writes it, `nb-NO`; `en-US` without one.
+    /// Sets the locale as a BCP 47 tag, `nb-NO`. The default is `en-US`.
     pub fn locale(mut self, tag: impl Into<String>) -> Self {
         self.locale = Some(tag.into());
         self
     }
 
-    /// Makes this the catalog every part reads.
+    /// Makes this the catalog for every part.
     pub fn install(self, cx: &mut App) {
         cx.set_global(self);
         cx.refresh_windows();
     }
 }
 
-/// The app's locale, `en-US` until a catalog names one.
+/// The locale of the app. It is `en-US` until a catalog sets one.
 pub fn locale(cx: &App) -> &str {
     cx.try_global::<Catalog>()
         .and_then(|c| c.locale.as_deref())
         .unwrap_or("en-US")
 }
 
-/// The message under `id`, as it stands.
+/// The message with the id `id`, without changes.
 #[track_caller]
 pub fn word(cx: &App, id: &str) -> SharedString {
     let own = cx.try_global::<Catalog>().and_then(|c| c.messages.get(id));
@@ -77,7 +76,8 @@ pub fn word(cx: &App, id: &str) -> SharedString {
     }
 }
 
-/// The English message under `id`, for what has words before an app's catalog is at hand.
+/// The English message with the id `id`, for code that needs words before the catalog of the app is
+/// available.
 #[track_caller]
 pub fn english_word(id: &str) -> SharedString {
     match english().get(id) {
@@ -86,13 +86,13 @@ pub fn english_word(id: &str) -> SharedString {
     }
 }
 
-/// What a message's `{name}` is filled with.
+/// The value for a `{name}` in a message.
 #[derive(Clone, Debug)]
 pub enum Arg {
     Text(String),
     Number(f64),
     Day(Day),
-    /// A moment on the wall clock: its day, and the minutes since midnight.
+    /// A moment on the wall clock: its day, and the number of minutes since midnight.
     Clock(Day, i64),
 }
 
@@ -155,7 +155,8 @@ impl Arg {
     }
 }
 
-/// The message under `id` with its arguments filled in: `phrase(cx, "issueCount.errors", &[("count", 2.into())])`.
+/// The message with the id `id`, filled with its arguments:
+/// `phrase(cx, "issueCount.errors", &[("count", 2.into())])`.
 #[track_caller]
 pub fn phrase(cx: &App, id: &str, args: &[(&str, Arg)]) -> SharedString {
     // the English a catalog has no message for is written as English is
@@ -163,14 +164,14 @@ pub fn phrase(cx: &App, id: &str, args: &[(&str, Arg)]) -> SharedString {
     fill_in(&word(cx, id), args, if own { locale(cx) } else { "en-US" }).into()
 }
 
-/// Fills a message as ICU writes one: `{name}`, `{count, plural, one {..} other {.. # ..}}`,
-/// `{kind, select, a {..} other {..}}`, `{n, number}`, `{day, date, ::MMMd}` and `{at, time, ::HHmm}`; its numbers, days
-/// and plurals in American English.
+/// Fills a message in the ICU format: `{name}`, `{count, plural, one {..} other {.. # ..}}`,
+/// `{kind, select, a {..} other {..}}`, `{n, number}`, `{day, date, ::MMMd}` and `{at, time, ::HHmm}`. Its numbers,
+/// days and plurals are in American English.
 pub fn fill(message: &str, args: &[(&str, Arg)]) -> String {
     fill_in(message, args, "en-US")
 }
 
-/// [`fill`] in the locale a BCP 47 tag names.
+/// [`fill`] in the locale of a BCP 47 tag.
 pub fn fill_in(message: &str, args: &[(&str, Arg)], locale: &str) -> String {
     filled(message, args, None, locale)
 }
@@ -258,7 +259,7 @@ fn closing(text: &str, start: usize) -> usize {
     text.len()
 }
 
-/// A phrase given as it stands, each `{name}` by its value.
+/// Fills a phrase without a catalog. The value of each argument replaces its `{name}`.
 pub fn say(message: &str, args: &[(&str, &str)]) -> String {
     let mut out = String::with_capacity(message.len());
     let mut rest = message;

@@ -1,7 +1,10 @@
-//! The handles on the selected object, after three.js's `TransformControls` as the web's canvas
-//! sets them up (size 0.9): arrows and planes to move, rings to rotate, boxes to scale, an arrow or a
-//! box at both ends of an axis; X, Y and Z in the axis colors, the one under the pointer or in a drag
-//! in `warning`. They stand at a fixed size on the screen, drawn over the scene by the window.
+//! The handles on the selected object, after `TransformControls` of three.js with the settings of
+//! the web canvas (size 0.9).
+//!
+//! - They are arrows and planes for move, rings for rotate, and boxes for scale. An axis has an
+//!   arrow or a box at both ends.
+//! - X, Y and Z are in the axis colors. The handle below the pointer or in a drag is in `warning`.
+//! - They have a fixed size on the screen, and the window draws them on top of the scene.
 
 use glam::{Quat, Vec2, Vec3};
 use gpui::Hsla;
@@ -11,7 +14,8 @@ use crate::scene::SceneTransform;
 use crate::tools::SceneTool;
 use crate::view::{Camera, Room};
 
-/// The axes the handles use: the world's, or the object's own, turned with it.
+/// The axes along which a handle moves: those of the world, or those of the object, which turn with
+/// it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum TransformSpaceValue {
     #[default]
@@ -28,8 +32,8 @@ impl TransformSpaceValue {
     }
 }
 
-/// The steps the handles snap to with snapping on: units for move, degrees for rotate and a share
-/// for scale; half a unit, 15 degrees and a tenth by default, as the web's `SNAP_STEPS`.
+/// The steps of the handles with snap on: units for move, degrees for rotate, and a share for
+/// scale. The defaults are half a unit, 15 degrees and a tenth, as the `SNAP_STEPS` of the web.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SceneSnap {
     pub move_by: f32,

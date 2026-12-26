@@ -1,4 +1,4 @@
-//! Rows drawn only where they are in view, whatever scrolls around them.
+//! Rows that are drawn only where they are visible, in any container that scrolls.
 
 use std::ops::Range;
 
@@ -10,12 +10,12 @@ use gpui::{
 /// Drawn beyond what is in view, so a quick scroll meets rows and not the ground.
 const BEYOND: Pixels = px(160.0);
 
-/// How tall each row of a column is.
+/// The heights of the rows of a column.
 #[derive(Clone, Debug)]
 pub enum RowHeights {
-    /// So many, each this tall.
+    /// The number of rows, and the height of each one.
     Even(usize, Pixels),
-    /// Where each row starts, and at last where they end.
+    /// The start of each row, and last the end of all the rows.
     Starts(Vec<Pixels>),
 }
 
@@ -50,7 +50,7 @@ impl RowHeights {
         self.start(self.count())
     }
 
-    /// The row that holds `y`; the nearest one beyond the ends, `None` without rows.
+    /// The row at `y`. Beyond the ends, it is the nearest row, and `None` if there are no rows.
     pub fn at(&self, y: Pixels) -> Option<usize> {
         let last = self.count().checked_sub(1)?;
         Some(match self {
@@ -77,8 +77,8 @@ struct Steady {
     scroll: Option<ScrollHandle>,
 }
 
-/// A column as wide as its room and as tall as `heights` says, which asks `draw` for the rows in
-/// view alone, given the width they have.
+/// A column as wide as its container and as high as `heights` tells. It calls `draw` for only the visible rows, with
+/// their width.
 pub fn rows_in_view(
     heights: RowHeights,
     draw: impl FnOnce(Range<usize>, Pixels, &mut Window, &mut App) -> Vec<AnyElement> + 'static,
@@ -105,16 +105,17 @@ pub struct RowsInView {
 }
 
 impl RowsInView {
-    /// Rows stand at their own heights, and `told` hears of each that is not as tall as `heights`
-    /// says, for the next frame to place the others by.
+    /// Lets the rows have their own heights. `told` is called for each row whose height is different from the one in
+    /// `heights`. The next frame can then put the others in the correct positions.
     pub fn measured(mut self, told: impl Fn(usize, Pixels, &mut Window, &mut App) + 'static) -> Self {
         self.measured = Some(Box::new(told));
         self
     }
 
-    /// For heights that are guesses until their row was drawn, beside [`Self::measured`]: `sure`
-    /// says whether a row's was drawn at the width given. What stands in view stays where it is
-    /// while those above it settle, `scroll` going along; `told` hears of every row not sure yet.
+    /// For heights that are estimates until the row is drawn, together with [`Self::measured`]. `sure` tells whether
+    /// the height of a row comes from a draw at the given width. The visible rows stay in their place while the heights
+    /// above them change, and the code adjusts `scroll` for this. `told` is called for every row whose height is not
+    /// certain yet.
     pub fn steady(
         mut self,
         sure: impl Fn(usize, Pixels, &App) -> bool + 'static,
@@ -125,7 +126,7 @@ impl RowsInView {
         self
     }
 
-    /// These rows are drawn wherever they stand, such as the one that has the focus.
+    /// The rows that are always drawn, at any position, such as the row that has the focus.
     pub fn keeping(
         mut self,
         mut rows: Vec<usize>,
@@ -138,14 +139,14 @@ impl RowsInView {
         self
     }
 
-    /// An element for each stretch of rows left out, which takes no room and is drawn in their
-    /// place among the others.
+    /// An element for each group of rows that is not drawn. It uses no space, and is drawn among the other rows at the
+    /// place of its group.
     pub fn unseen(mut self, draw: impl FnMut(Range<usize>, &mut Window, &mut App) -> AnyElement + 'static) -> Self {
         self.unseen = Some(Box::new(draw));
         self
     }
 
-    /// Scrolls until `row` is in view.
+    /// Scrolls until `row` is visible.
     pub fn reveal(mut self, row: Option<usize>, scroll: &ScrollHandle) -> Self {
         self.reveal = row.map(|row| (row, scroll.clone()));
         self

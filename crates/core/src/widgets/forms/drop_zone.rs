@@ -1,5 +1,5 @@
-//! Drop zone (sokkel-ui `DropZone`): an area, such as a whole page, that takes files dragged onto it
-//! from the desktop.
+//! Drop zone (sokkel-ui `DropZone`): an area, such as a full page, that accepts files that the user drags from the
+//! desktop.
 
 use std::rc::Rc;
 
@@ -8,16 +8,16 @@ use gpui::{AnyElement, App, ElementId, ExternalPaths, SharedString, Window, div,
 use super::{FileLimits, FileRefusal};
 use crate::{BroughtFile, TextExt, TextRole, Weight, col, icons, tokens, widgets::values::Change, word};
 
-/// Files as a [`FileLimits`] sorted them.
+/// Files after the check of a [`FileLimits`].
 #[derive(Clone, Debug, Default)]
 pub struct DroppedFiles {
     pub taken: Vec<BroughtFile>,
-    /// Those that break a limit, each with why.
+    /// The files that break a limit, each with the reason.
     pub refused: Vec<(BroughtFile, FileRefusal)>,
 }
 
-/// While files are over it, a dashed frame and a line on where they go cover it; a drop hands them
-/// to the app. A list inside it goes on working as it did.
+/// The area. While files are above it, a dashed frame covers it, with a line that tells where the files go. A drop
+/// gives the files to the app. A list inside the area works as before.
 #[derive(IntoElement)]
 pub struct DropZone {
     id: ElementId,
@@ -44,25 +44,25 @@ impl DropZone {
         }
     }
 
-    /// What it takes; every file without it.
+    /// The files that it accepts. The default is every file.
     pub fn limits(mut self, limits: FileLimits) -> Self {
         self.limits = limits;
         self
     }
 
-    /// How many files are held already, counted against the most there may be.
+    /// The number of files that the app has already. The maximum number of files includes them.
     pub fn held(mut self, count: usize) -> Self {
         self.held = count;
         self
     }
 
-    /// Shows the frame with nothing dragged, as for a drag over another window of the app's.
+    /// Shows the frame when there is no drag, as for a drag above another window of the app.
     pub fn open(mut self, open: bool) -> Self {
         self.open = open;
         self
     }
 
-    /// The words over it while files are: "Drop to upload" without them.
+    /// The words on the area while files are above it. The default is "Drop to upload".
     pub fn title(mut self, words: impl Into<SharedString>) -> Self {
         self.title = Some(words.into());
         self

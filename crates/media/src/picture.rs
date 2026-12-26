@@ -1,5 +1,5 @@
-//! A video's picture: the frame the app decoded, whole in its box, with what is drawn over it
-//! (detections, zones) moving with it, and a view that comes in on a part of it.
+//! The picture of a video: the frame that the app decoded, complete in its box. The layers on top
+//! of it (detections, zones) move with it. A view can show only a part of it.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -123,8 +123,8 @@ struct Glide {
     since: Instant,
 }
 
-/// A video's picture: its frame of the moment in a dark box of its own shape. Playing is the app's;
-/// it hands in each frame as an image.
+/// The picture of a video: its current frame in a dark box with the shape of the frame. The app
+/// plays the video and gives each frame as an image.
 #[derive(IntoElement)]
 pub struct VideoPicture {
     id: ElementId,
@@ -151,33 +151,34 @@ impl VideoPicture {
         }
     }
 
-    /// Drawn over the picture itself, inside any bars, and moving with its view: a
-    /// [`crate::DetectionOverlay`].
+    /// Adds a layer on top of the picture itself, inside any bars. It moves with the view. An
+    /// example is a [`crate::DetectionOverlay`].
     pub fn layer(mut self, layer: impl IntoElement) -> Self {
         self.layers.push(layer.into_any_element());
         self
     }
 
-    /// Stands over the picture's top corner, whatever part of it is shown.
+    /// Adds an element in the top corner of the picture, for any view of the picture.
     pub fn overlay(mut self, overlay: impl IntoElement) -> Self {
         self.overlay = Some(overlay.into_any_element());
         self
     }
 
-    /// The part of the picture that fills the box, eased there; all of it without one.
+    /// The part of the picture that fills the box. The view moves to it smoothly. Without a part,
+    /// the full picture shows.
     pub fn view(mut self, region: impl Into<Option<PictureRegion>>) -> Self {
         self.view = region.into();
         self
     }
 
-    /// Keeps the view on a detection, its banner in the corner.
+    /// Keeps the view on a detection, with its banner in the corner.
     pub fn follow(mut self, follow: impl Into<Option<VideoFollow>>) -> Self {
         self.follow = follow.into();
         self
     }
 
-    /// As large as the box it is put in, which is `relative()` or has a size, in place of its own
-    /// shape as wide as its room.
+    /// Makes the picture as large as its box, which must be `relative()` or have a size. Without
+    /// it, the picture is as wide as its container, with the shape of the frame.
     pub fn fill(mut self) -> Self {
         self.fills = true;
         self

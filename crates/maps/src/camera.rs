@@ -1,4 +1,4 @@
-//! Where a map looks from, and the Web Mercator projection between the earth and the screen.
+//! The view of a map, and the Web Mercator projection between the earth and the screen.
 
 use std::f64::consts::PI;
 
@@ -13,7 +13,7 @@ pub(crate) const MAX_ZOOM: f64 = 22.0;
 /// Where Mercator's square world ends.
 const EDGE: f64 = 85.051_129;
 
-/// What the middle of the map shows, how far in, and which way is up.
+/// The center of the map, its zoom, and the direction that is up.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Camera {
     pub center: Position,
@@ -43,8 +43,8 @@ impl Camera {
             .all(|one| one.is_finite())
     }
 
-    /// The view that frames `bounds` with `pad` around them, north up and no deeper than `most`. An
-    /// east less than the west lies across the date line.
+    /// The view that fits `bounds` with a space of `pad` around them, with north up and a maximum
+    /// zoom of `most`. If the east is less than the west, the bounds go across the date line.
     pub fn framing(bounds: MapBounds, size: Size<Pixels>, pad: f32, most: f64) -> Self {
         Self::framing_in(bounds, size, Edges::all(px(pad)), most)
     }
@@ -216,13 +216,13 @@ fn height_of(north: f64) -> f64 {
     0.5 - north.atanh() / (2.0 * PI)
 }
 
-/// How far the map leans toward the horizon by its zoom: seen from straight above up to `from`, by
-/// `pitch` degrees from `to` on, easing in and out between.
+/// The pitch of the map at each zoom. Up to `from`, the view is from directly above. From `to`, the
+/// pitch is `pitch` degrees. Between them, it changes smoothly.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ZoomPitch {
     pub from: f64,
     pub to: f64,
-    /// At most 60, so the horizon stays out of the map.
+    /// The maximum is 60, so that the horizon does not show on the map.
     pub pitch: f64,
 }
 
@@ -237,7 +237,7 @@ impl Default for ZoomPitch {
 }
 
 impl ZoomPitch {
-    /// The degrees it leans by at a zoom.
+    /// The pitch at a zoom, in degrees.
     pub fn at(self, zoom: f64) -> f64 {
         let share = if self.to > self.from {
             ((zoom - self.from) / (self.to - self.from)).clamp(0.0, 1.0)
@@ -284,11 +284,11 @@ impl Lean {
     }
 }
 
-/// A view laid on a place on the screen.
+/// A view at a place on the screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Projection {
     pub camera: Camera,
-    /// The map's box on the screen.
+    /// The box of the map on the screen.
     pub bounds: Bounds<Pixels>,
     scale: f64,
     middle: (f64, f64),
@@ -313,8 +313,8 @@ impl Projection {
         }
     }
 
-    /// The same view of the earth as a globe, `share` of the way there from the flat map. Close in it
-    /// is flat all the same.
+    /// The same view of the earth as a globe. `share` is how much of the change from the flat map
+    /// is complete. At a high zoom, the map is always flat.
     pub fn round(mut self, share: f64) -> Self {
         let share = share.clamp(0.0, 1.0) * (FLAT_FROM - self.camera.zoom).clamp(0.0, 1.0);
         let (sin, cos) = self.camera.center.0.clamp(-EDGE, EDGE).to_radians().sin_cos();
@@ -331,7 +331,8 @@ impl Projection {
         self
     }
 
-    /// The same view leaning by `pitch` degrees; a globe is seen from straight above.
+    /// The same view with a pitch of `pitch` degrees. A globe has no pitch: its view is from
+    /// directly above.
     pub fn leaning(mut self, pitch: f64) -> Self {
         let pitch = pitch * (1.0 - self.roundness());
         let (sin, cos) = pitch.to_radians().sin_cos();
@@ -350,7 +351,7 @@ impl Projection {
         Self { bounds, ..self }
     }
 
-    /// How far the map is rolled up into a globe, from 0 to 1.
+    /// How much the map is a globe, from 0 to 1.
     pub fn roundness(&self) -> f64 {
         self.ball.map_or(0.0, |ball| ball.share)
     }
@@ -371,20 +372,20 @@ impl Projection {
         self.laid(at).1
     }
 
-    /// Whether a position shows; the far side of a globe does not.
+    /// Whether a position shows. A position on the far side of a globe does not show.
     pub fn sees(&self, (lat, lon): Position) -> bool {
         (self.ball.is_none() && self.lean.is_none()) || {
             self.laid(mercator((lat, run_on(self.camera.center.1, lon)))).1
         }
     }
 
-    /// Where a position stands on the screen, on the turn of the world nearest the middle.
+    /// The point of a position on the screen, on the copy of the world nearest to the center.
     pub fn at(&self, (lat, lon): Position) -> Point<Pixels> {
         self.world(mercator((lat, run_on(self.camera.center.1, lon))))
     }
 
-    /// Where the points of one shape stand, on the turn of the world that holds `near`, so a shape
-    /// across the date line stays whole.
+    /// The point of a position of one shape, on the copy of the world that contains the longitude
+    /// `near`. Thus a shape across the date line is not cut.
     pub fn at_near(&self, (lat, lon): Position, near: f64) -> Point<Pixels> {
         let near = run_on(self.camera.center.1, near);
         self.world(mercator((lat, run_on(near, lon))))
@@ -612,14 +613,14 @@ impl Projection {
         points
     }
 
-    /// The position under a point on the screen.
+    /// The position at a point on the screen.
     pub fn position(&self, at: Point<Pixels>) -> Position {
         let (x, y) = self.unworld(at);
         let (lat, lon) = unmercator((x, y.clamp(0.0, 1.0)));
         (lat, run_on(0.0, lon))
     }
 
-    /// Whether a point on the screen lies on the map.
+    /// Whether a point on the screen is on the map.
     pub fn shows(&self, at: Point<Pixels>) -> bool {
         self.bounds.contains(&at)
     }
@@ -629,7 +630,7 @@ impl Projection {
         360.0 / self.scale
     }
 
-    /// Meters a pixel spans in the middle of the map.
+    /// The number of meters in one pixel at the center of the map.
     pub fn meters_per_pixel(&self) -> f64 {
         2.0 * PI * EARTH_RADIUS * self.camera.center.0.to_radians().cos() / self.scale
     }
@@ -677,7 +678,7 @@ impl Projection {
         [left, top, right, bottom]
     }
 
-    /// The bounds the view shows.
+    /// The bounds of the view.
     pub fn view(&self) -> MapBounds {
         let [left, top, right, bottom] = self.world_box();
         let (north, west) = unmercator((left, top.max(0.0)));

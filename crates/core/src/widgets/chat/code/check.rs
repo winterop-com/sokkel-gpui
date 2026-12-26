@@ -1,6 +1,8 @@
-//! A value checked against a JSON Schema (2020-12), after sokkel-ui's ajv check: every issue at its
-//! place, narrowed to the branch of a choice that fits. A schema comes from outside, so a check has
-//! an end whatever it holds, and what it cannot tell it says, rather than pass the value.
+//! The check of a value against a JSON Schema (2020-12), after sokkel-ui's ajv check. It gives every issue at its
+//! place, and for a choice only the issues of the branch that fits.
+//!
+//! A schema comes from outside, so a check always has an end, for any schema. If the check cannot decide about a value,
+//! it reports that and does not accept the value.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -16,7 +18,7 @@ use super::regex::Regex;
 use super::schema::{get, has_type, reference, resolve_ref, same, subschemas, value_at};
 use crate::{Arg, IssueTone};
 
-/// What is wrong with a value, by rule; the form and the editor say it in words.
+/// The rule that a value breaks. The form and the editor put it in words.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SchemaIssueKind {
     Required,
@@ -48,7 +50,7 @@ pub enum SchemaIssueKind {
     },
     Format {
         format: String,
-        /// What its [`SchemaFormat`] says, when it was given words.
+        /// The words of the [`SchemaFormat`], if it has any.
         words: Option<SharedString>,
     },
     MinItems {
@@ -59,28 +61,28 @@ pub enum SchemaIssueKind {
     },
     UniqueItems,
     Deprecated,
-    /// The object has a property the schema does not allow; the issue sits at the object.
+    /// The object has a property that the schema does not allow. The issue is at the object.
     Additional {
         property: String,
     },
-    /// The value cannot be checked, such as by a pattern the engine cannot read (a look-around or a
-    /// back-reference) or a reference that leads nowhere. A form then has this one issue, at its
-    /// root, so it is not sent.
+    /// The check cannot decide about the value. Examples are a pattern that the engine cannot read (a look-around or a
+    /// back-reference), and a reference to nothing. A form then has this one issue, at its root, so that the user
+    /// cannot send it.
     Unchecked {
         reason: String,
     },
-    /// A rule without words of its own, said as the checker says it.
+    /// A rule that has no words of its own. The words are those of the checker.
     Other {
         message: String,
     },
 }
 
-/// One thing a schema says about a value: where, how bad, which rule, and a value that satisfies
-/// it when one is plain.
+/// One issue that a schema finds in a value: its place, its severity and its rule. If there is a clear value that
+/// satisfies the rule, the issue also has that value.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SchemaIssue {
     pub kind: SchemaIssueKind,
-    /// Its place in the value, a JSON Pointer; the root is the empty string.
+    /// The place in the value, as a JSON Pointer. The root is the empty string.
     pub at: String,
     pub tone: IssueTone,
     pub fix: Option<Value>,
@@ -97,7 +99,7 @@ impl SchemaIssue {
     }
 }
 
-/// A string format of the app's own, by the name a schema's `format` gives it.
+/// A string format of the app's own. Its name is the value of `format` in a schema.
 #[derive(Clone)]
 pub struct SchemaFormat {
     test: Rc<dyn Fn(&str) -> bool>,
@@ -112,7 +114,7 @@ impl SchemaFormat {
         }
     }
 
-    /// What an issue with it reads, such as "Expected a duration such as 30s or 5m".
+    /// The text of an issue with this format, such as "Expected a duration such as 30s or 5m".
     pub fn words(mut self, words: impl Into<SharedString>) -> Self {
         self.words = Some(words.into());
         self
@@ -124,9 +126,9 @@ struct Formats(HashMap<SharedString, SchemaFormat>);
 
 impl Global for Formats {}
 
-/// Adds string formats to every schema check, the form's and the code editor's alike; a name given
-/// again takes the place of the one before, a standard one included. A format neither standard nor
-/// given here is not checked.
+/// Adds string formats to every schema check, in the form and in the code editor. A format with a name that exists
+/// already replaces the old one, also if the old one is a standard format. A format that is not standard and not given
+/// here is not checked.
 pub fn set_schema_formats(cx: &mut App, formats: impl IntoIterator<Item = (impl Into<SharedString>, SchemaFormat)>) {
     let all = formats.into_iter().map(|(name, format)| (name.into(), format));
     cx.default_global::<Formats>().0.extend(all);

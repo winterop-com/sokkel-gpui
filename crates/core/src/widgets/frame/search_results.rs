@@ -1,5 +1,5 @@
-//! The page of a search's results (after sokkel-ui's `SearchResults`, which has no spec): the
-//! query over everything that matches, grouped by kind, with the facets beside it.
+//! The page with the results of a search (after sokkel-ui's `SearchResults`, which has no spec). The query is above all
+//! the matches, which are in groups by kind, with the facets beside them.
 
 use std::rc::Rc;
 
@@ -18,7 +18,7 @@ const BESIDE: f32 = 768.0;
 
 type Actions = Rc<dyn Fn(&SearchHit, &mut Window, &mut App) -> AnyElement>;
 
-/// Where the search stands.
+/// The state of the search.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SearchAnswer {
     Loading,
@@ -27,8 +27,8 @@ pub enum SearchAnswer {
     Failed,
 }
 
-/// It draws what it is given: the app holds the query in an [`InputState`], asks its own search, and
-/// gives the results already narrowed, such as by [`crate::filter_groups`].
+/// The page of results. The app keeps the query in an [`InputState`], does the search, and gives the results after the
+/// facets apply, such as with [`crate::filter_groups`].
 #[derive(IntoElement)]
 pub struct SearchResults {
     id: ElementId,
@@ -73,13 +73,13 @@ impl SearchResults {
         }
     }
 
-    /// The facets with their values counted, such as by [`crate::count_facets`].
+    /// The facets, with a count for each value, such as from [`crate::count_facets`].
     pub fn facets(mut self, facets: impl IntoIterator<Item = SearchFacet>) -> Self {
         self.facets = facets.into_iter().collect();
         self
     }
 
-    /// The facets' values chosen, held by the app.
+    /// The chosen values of the facets. The app controls them.
     pub fn chosen(mut self, chosen: SearchChosen) -> Self {
         self.chosen = chosen;
         self
@@ -90,7 +90,7 @@ impl SearchResults {
         self
     }
 
-    /// How many match in all, where not all are listed.
+    /// The number of all matches, if the list does not show them all.
     pub fn total(mut self, total: impl Into<Option<usize>>) -> Self {
         self.total = total.into();
         self
@@ -101,7 +101,7 @@ impl SearchResults {
         self
     }
 
-    /// Asks for more of them, from a button under the list.
+    /// Asks for more results, from a button below the list.
     pub fn on_more(mut self, more: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.more = Some(Rc::new(more));
         self
@@ -112,7 +112,7 @@ impl SearchResults {
         self
     }
 
-    /// Controls at a result's end, such as a menu.
+    /// Controls at the end of a result, such as a menu.
     pub fn actions<E: IntoElement>(
         mut self,
         actions: impl Fn(&SearchHit, &mut Window, &mut App) -> E + 'static,
@@ -128,19 +128,19 @@ impl SearchResults {
         self
     }
 
-    /// What it says where nothing is found, in place of the library's own words.
+    /// The text when there are no results, in place of the library's own words.
     pub fn empty(mut self, words: impl Into<SharedString>) -> Self {
         self.empty = Some(words.into());
         self
     }
 
-    /// Whether the results are those of the query yet.
+    /// Whether the results are already those of the query.
     pub fn answer(mut self, answer: SearchAnswer) -> Self {
         self.answer = answer;
         self
     }
 
-    /// Whether `/` goes to its field from anywhere in the window.
+    /// Whether `/` moves the focus to its field from any place in the window.
     pub fn shortcut(mut self, shortcut: bool) -> Self {
         self.shortcut = shortcut;
         self

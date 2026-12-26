@@ -1,5 +1,6 @@
-//! A sound on its way to a voice: read from where it is, stretched to the speed asked for with its
-//! pitch kept, and brought to the output's rate, each frame with the second it is from.
+//! A sound on its way to a voice. The feed reads it from its position, and stretches it to the
+//! requested speed at the same pitch. It then changes it to the rate of the output. Each frame has
+//! its second in the sound.
 
 use std::num::{NonZeroU16, NonZeroU32};
 use std::sync::Arc;

@@ -1,5 +1,6 @@
-//! A live or still picture of sound: a spectrum of bars, an area, a wave or a ring, in one color or
-//! along a ramp of them. The app gives what is heard, most simply through a [`SoundMeter`].
+//! A live or still picture of sound. It is a spectrum of bars, an area, a wave or a ring, in one
+//! color or in a ramp of colors. The app gives the sound data. The simplest way is a
+//! [`SoundMeter`].
 
 use std::collections::VecDeque;
 use std::f32::consts::PI;
@@ -15,28 +16,28 @@ use sokkel_gpui::{mix_oklab, probe, row, tokens, word};
 
 use crate::sound::{FRAME_MS, SoundKind, SoundMeter, auto_bands, bar_layout, mirror_base, resample, ring_radii};
 
-/// What places a bar on its ramp. An area and a wave are colored by height either way.
+/// How the ramp sets the color of a bar. An area and a wave always have colors by height.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum SoundRampBy {
-    /// The ramp runs up the box, so a tall bar passes through every color on its way up.
+    /// The ramp goes up the box, so a tall bar has every color from the bottom to its top.
     #[default]
     Height,
-    /// Each bar is in the one color its loudness reaches.
+    /// Each bar has one color, for its loudness.
     Level,
 }
 
-/// What is drawn round the picture; nothing while motion is reduced.
+/// The effect around the picture. There is no effect with reduced motion.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum SoundEffect {
     #[default]
     None,
-    /// What is lit blooms in its own colors.
+    /// A glow around the bright parts, in their own colors.
     Glow,
-    /// The frames before leave a short fading afterimage.
+    /// The previous frames stay for a short time and fade.
     Trails,
 }
 
-/// The colors a picture runs through from quiet to loud, as the theme's tokens by name.
+/// The colors of a picture from quiet to loud, as the names of theme tokens.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SoundRamp(Rc<[SharedString]>);
 
@@ -45,7 +46,7 @@ impl SoundRamp {
         Self(stops.into_iter().map(Into::into).collect())
     }
 
-    /// From the warning color to the critical one.
+    /// From the warning color to the critical color.
     pub fn heat() -> Self {
         Self::new(["warning", "critical"])
     }
@@ -60,12 +61,12 @@ impl SoundRamp {
         Self::new(["kind-green", "kind-teal", "kind-violet"])
     }
 
-    /// From the quiet ink to the text's.
+    /// From the muted text color to the text color.
     pub fn ink() -> Self {
         Self::new(["muted-foreground", "foreground"])
     }
 
-    /// From the quiet ink into the theme's own color.
+    /// From the muted text color to the primary color of the theme.
     pub fn primary() -> Self {
         Self::new(["muted-foreground", "primary"])
     }
@@ -93,8 +94,8 @@ const TRAIL_LASTS: Duration = Duration::from_millis(180);
 
 type Middle = Rc<dyn Fn(Pixels, &mut Window, &mut App) -> AnyElement>;
 
-/// A picture of sound, filling the box it is put in. With nothing to hear it draws at rest: a row
-/// of ticks, a floor, a flat line or a circle. Children are drawn over it.
+/// A picture of sound that fills its box. Without sound, it draws its rest state: a row of ticks, a
+/// base line, a flat line or a circle. Its children are drawn on top of it.
 #[derive(IntoElement)]
 pub struct SoundVisualizer {
     levels: Rc<[f32]>,
@@ -152,19 +153,19 @@ impl SoundVisualizer {
         }
     }
 
-    /// Draws what a meter hears now.
+    /// Draws the current sound of a meter.
     pub fn meter(self, meter: &SoundMeter) -> Self {
         self.levels(meter.levels()).wave(meter.wave())
     }
 
-    /// Loudness per band from low to high, each from 0 to 1, for every kind but a wave; stretched to
-    /// the bands drawn.
+    /// The loudness of each band from low to high, each from 0 to 1, for every kind but a wave. The
+    /// values are stretched to the number of drawn bands.
     pub fn levels(mut self, levels: impl Into<Rc<[f32]>>) -> Self {
         self.levels = levels.into();
         self
     }
 
-    /// The waveform, each sample from -1 to 1, for a wave.
+    /// The waveform for a wave, with each sample from -1 to 1.
     pub fn wave(mut self, samples: impl Into<Rc<[f32]>>) -> Self {
         self.wave = samples.into();
         self
@@ -175,37 +176,38 @@ impl SoundVisualizer {
         self
     }
 
-    /// Stands a spectrum's bars or an area's curve about the middle rather than on the floor.
+    /// Centers the bars of a spectrum or the curve of an area on the middle line, and not on the
+    /// bottom.
     pub fn centered(mut self) -> Self {
         self.look.centered = true;
         self
     }
 
-    /// How many bands; as many as the box holds without it.
+    /// The number of bands. The default is as many as fit in the box.
     pub fn bands(mut self, bands: usize) -> Self {
         self.look.bands = Some(bands.max(1));
         self
     }
 
-    /// The least and the most a band stands, as shares of its reach.
+    /// The minimum and the maximum height of a band, as shares of its full height.
     pub fn reach(mut self, floor: f32, ceiling: f32) -> Self {
         (self.look.floor, self.look.ceiling) = (floor, ceiling);
         self
     }
 
-    /// The widest a bar is drawn; a row of narrower bars is centered.
+    /// The maximum width of a bar. A row of narrower bars is centered.
     pub fn bar_width(mut self, width: impl Into<Pixels>) -> Self {
         self.look.bar_width = width.into().into();
         self
     }
 
-    /// The token it is drawn in, by name: `primary`, `chart-3`, `kind-teal`.
+    /// The color token of the picture, by name: `primary`, `chart-3`, `kind-teal`.
     pub fn color(mut self, token: impl Into<SharedString>) -> Self {
         self.color = token.into();
         self
     }
 
-    /// Draws it along a ramp in place of the one color.
+    /// Draws the picture with a ramp in place of the one color.
     pub fn ramp(mut self, ramp: SoundRamp) -> Self {
         self.ramp = Some(ramp);
         self
@@ -216,7 +218,7 @@ impl SoundVisualizer {
         self
     }
 
-    /// Stands a spectrum or an area over its faded reflection.
+    /// Adds a faded reflection below a spectrum or an area.
     pub fn mirror(mut self) -> Self {
         self.look.mirror = true;
         self
@@ -227,13 +229,13 @@ impl SoundVisualizer {
         self
     }
 
-    /// Draws it faint, to stand behind words such as a player's title.
+    /// Draws the picture faint, for a place behind words such as the title of a player.
     pub fn backdrop(mut self) -> Self {
         self.look.strength = BACKDROP;
         self
     }
 
-    /// What the picture is called.
+    /// The accessible name of the picture.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
@@ -243,8 +245,9 @@ impl SoundVisualizer {
         self.look.kind == SoundKind::Ring
     }
 
-    /// What stands inside a ring, given how wide the room for it is: a cover, a play button. gpui
-    /// clips to a rectangle, so it rounds itself, as [`Artwork::rounded`](crate::Artwork::rounded) does.
+    /// The content inside a ring, such as a cover or a play button. The function gets the width of the room for it.
+    /// The content must round itself, as [`Artwork::rounded`](crate::Artwork::rounded) does, because gpui clips to a
+    /// rectangle.
     pub fn middle<E: IntoElement>(mut self, middle: impl Fn(Pixels, &mut Window, &mut App) -> E + 'static) -> Self {
         self.middle = Some(Rc::new(move |side, window, cx| {
             middle(side, window, cx).into_any_element()

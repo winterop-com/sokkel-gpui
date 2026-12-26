@@ -1,6 +1,8 @@
-//! A street map drawn from vector tiles: a small fixed look in the theme's colors. Each square of it
-//! is drawn to a picture off the UI thread, which the map then holds and lays as it does any other
-//! tile; the names of places are left out of the pictures and written upright over the map.
+//! A street map from vector tiles, with a small fixed look in the colors of the theme.
+//!
+//! Each square of the map is drawn to a picture outside the UI thread. The map then keeps this
+//! picture and uses it as any other tile. The pictures do not contain the names of places, which
+//! are drawn upright on top of the map.
 
 use std::cell::RefCell;
 use std::cmp::Reverse;
@@ -26,26 +28,29 @@ use crate::street_plan::StreetPlan;
 use crate::tiles::wanted;
 use crate::{Credit, Projection, TileError, TileId, TileSource};
 
-/// Where a street map's vector tiles come from: Mapbox Vector Tiles in the OpenMapTiles schema, as
-/// they are or packed with gzip. The web, a file of tiles, the app's own.
+/// The source of the vector tiles of a street map: Mapbox Vector Tiles in the OpenMapTiles schema,
+/// plain or compressed with gzip. It can be the web, a file of tiles, or the app itself.
 pub trait VectorSource: 'static {
-    /// The bytes of a tile, or why there are none: a [`TileError`] when that is known.
+    /// The bytes of a tile, or the reason why there are none: a [`TileError`] when the reason is
+    /// known.
     fn vector_tile(&self, id: TileId, cx: &mut App) -> Task<Result<Vec<u8>>>;
 
-    /// Who made the tiles. The map always writes it.
+    /// The makers of the tiles. The map always shows them.
     fn credits(&self) -> Vec<Credit>;
 
-    /// The deepest tiles there are; closer in, the map is drawn anew from these, as sharp.
+    /// The maximum zoom of the tiles. At a higher zoom, the map is drawn again from these tiles,
+    /// with the same sharpness.
     fn max_zoom(&self) -> u8 {
         14
     }
 
-    /// How many are asked for at a time, the middle of the view first.
+    /// The number of tiles that the map requests at a time. The middle of the view is first.
     fn at_once(&self) -> usize {
         usize::MAX
     }
 
-    /// What tells it from another source given under the same basemap's id, such as its address.
+    /// A key that is different from that of another source with the same basemap id, such as its
+    /// address.
     fn key(&self) -> SharedString {
         SharedString::default()
     }

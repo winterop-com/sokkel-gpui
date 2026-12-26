@@ -1,5 +1,5 @@
-//! Rail (sokkel-design `parts/rail`): the app's places down the window's start, wide, as icons
-//! alone, or as a strip of icons over short labels.
+//! Rail (sokkel-design `parts/rail`): the places of the app, at the start edge of the window. It is wide, or has only
+//! icons, or is a strip of icons above short labels.
 
 mod rows;
 mod strip;
@@ -30,7 +30,7 @@ enum Go {
     Press(Click),
 }
 
-/// One line of the rail: a place, a press, or a parent that folds its own entries.
+/// One line of the rail: a place, a button, or a parent that folds its own entries.
 #[derive(Clone)]
 pub struct RailEntry {
     pub(crate) id: SharedString,
@@ -76,19 +76,19 @@ impl RailEntry {
         }
     }
 
-    /// A place to go.
+    /// Makes the entry a place that the user can go to.
     pub fn on_go(mut self, go: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.go = Some(Go::Place(Rc::new(go)));
         self
     }
 
-    /// A press that stays on this page, such as one that shows a column; on while it is active.
+    /// Makes the entry a button that stays on this page, such as one that shows a column. It is on while it is active.
     pub fn on_press(mut self, press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.go = Some(Go::Press(Rc::new(press)));
         self
     }
 
-    /// What it leads to, on a quieter line under the label.
+    /// What the entry leads to, on a muted line below the label.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(words.into());
         self
@@ -99,13 +99,13 @@ impl RailEntry {
         self
     }
 
-    /// A parent's icon while it is unfolded, such as an open folder, in place of its chevron.
+    /// The icon of a parent while it is open, such as an open folder, in place of its chevron.
     pub fn open_icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
         self.open_icon = icon.into();
         self
     }
 
-    /// A color for its mark, in an icon's place.
+    /// A color for the mark of the entry, in place of an icon.
     pub fn dot(mut self, color: Hsla) -> Self {
         self.dot = Some(color);
         self
@@ -116,37 +116,37 @@ impl RailEntry {
         self
     }
 
-    /// Something new there, with no count.
+    /// Marks that there is something new, without a count.
     pub fn unread(mut self, unread: bool) -> Self {
         self.unread = unread;
         self
     }
 
-    /// The place shown, or a press that is on.
+    /// The entry is the current place, or a button that is on.
     pub fn active(mut self, active: bool) -> Self {
         self.active = active;
         self
     }
 
-    /// More words the command palette finds it by.
+    /// More words for the search in the command palette.
     pub fn keywords<S: Into<SharedString>>(mut self, words: impl IntoIterator<Item = S>) -> Self {
         self.keywords = words.into_iter().map(Into::into).collect();
         self
     }
 
-    /// The name a [`crate::Tour`]'s step points at it by, as [`crate::tour_target`] gives one.
+    /// The name that a step of a [`crate::Tour`] uses to point at the entry, as with [`crate::tour_target`].
     pub fn tour_target(mut self, name: impl Into<SharedString>) -> Self {
         self.tour = Some(name.into());
         self
     }
 
-    /// Its own entries, folded under it.
+    /// The entry's own entries, folded below it.
     pub fn entries(mut self, entries: impl IntoIterator<Item = RailEntry>) -> Self {
         self.entries = entries.into_iter().collect();
         self
     }
 
-    /// Takes things dragged from the page that it `accepts`, such as a job onto a project.
+    /// Lets the entry be a drop place for things from the page that it `accepts`, such as a job for a project.
     pub fn on_drop(
         mut self,
         accepts: impl Fn(&DragData) -> bool + 'static,
@@ -196,7 +196,7 @@ pub struct RailGroup {
 }
 
 impl RailGroup {
-    /// Entries with no title, as at the rail's top.
+    /// Entries without a title, as at the top of the rail.
     pub fn new(id: impl Into<SharedString>, entries: impl IntoIterator<Item = RailEntry>) -> Self {
         Self {
             id: id.into(),
@@ -212,7 +212,7 @@ impl RailGroup {
         self
     }
 
-    /// The title as written rather than in capitals, for the reader's own things.
+    /// Shows the title as written, not in capitals, for the user's own things.
     pub fn sentence(mut self) -> Self {
         self.sentence = true;
         self
@@ -222,14 +222,14 @@ impl RailGroup {
         &self.id
     }
 
-    /// The reader puts the entries in order, by dragging or with Alt and an arrow.
+    /// Lets the user put the entries in order, with a drag or with Alt and an arrow.
     pub fn on_move(mut self, moves: impl Fn(&Moved, &mut Window, &mut App) + 'static) -> Self {
         self.moves = Some(Rc::new(moves));
         self
     }
 }
 
-/// App content in the places' room, such as a tree with its search.
+/// The app's own content in the area of the places, such as a tree with its search.
 pub struct RailBody {
     title: Option<SharedString>,
     search: Option<AnyElement>,
@@ -257,21 +257,21 @@ impl RailBody {
         self
     }
 
-    /// The places stay in view over it, rather than behind a row back to them.
+    /// The places stay visible above the content. Without it, a row leads back to them.
     pub fn under_places(mut self) -> Self {
         self.above = true;
         self
     }
 }
 
-/// How much room the foot has: the whole cell, or an icon's.
+/// The space for the foot: the full cell, or the width of an icon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RailFoot {
     Full,
     /// Collapsed: a cell as narrow as the icons.
     Icon,
-    /// In a strip, one of what stands stacked at its bottom; `labels` where the places over it have
-    /// their words under them.
+    /// In a strip, one of the elements in the stack at its bottom. `labels` is true if the places above it have their
+    /// words below them.
     Strip {
         labels: bool,
     },
@@ -386,31 +386,32 @@ impl Rail {
         }
     }
 
-    /// The app's mark, on a tile in the accent.
+    /// The mark of the app, on a tile in the accent color.
     pub fn mark(mut self, mark: impl IntoElement) -> Self {
         self.mark = Some(mark.into_any_element());
         self
     }
 
-    /// Where the mark and the name lead.
+    /// The action of a press on the mark and the name.
     pub fn on_home(mut self, home: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.home = Some(Rc::new(home));
         self
     }
 
-    /// A narrow column of icons over short labels, which neither collapses nor resizes.
+    /// A narrow column of icons above short labels. The user cannot collapse or resize it.
     pub fn strip(mut self) -> Self {
         self.strip = Some(true);
         self
     }
 
-    /// A strip of icons alone, for beside a sidebar of the app's own.
+    /// A strip with only icons, for a place beside a sidebar of the app's own.
     pub fn icon_strip(mut self) -> Self {
         self.strip = Some(false);
         self
     }
 
-    /// Its icons alone, each named in a tooltip, held by the app; without it the rail holds its own.
+    /// Whether the rail shows only its icons, each with its name in a tooltip, when the app controls this. Without it,
+    /// the rail controls this itself.
     pub fn collapsed(mut self, collapsed: impl Into<Option<bool>>) -> Self {
         self.collapsed = collapsed.into();
         self
@@ -421,25 +422,25 @@ impl Rail {
         self
     }
 
-    /// Gives it a control that collapses and expands it.
+    /// Adds a control that collapses and expands the rail.
     pub fn on_collapsed_change(mut self, collapse: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.collapse = Some(Rc::new(collapse));
         self
     }
 
-    /// The mark's tile collapses it too, in place of the control at the head's end.
+    /// The tile of the mark also collapses the rail, in place of the control at the end of the head.
     pub fn collapse_with_mark(mut self) -> Self {
         self.by_mark = true;
         self
     }
 
-    /// The account, or what else stands at the bottom, told the room it has.
+    /// The content at the bottom, such as the account. The function gets the space for it.
     pub fn foot<E: IntoElement>(mut self, foot: impl FnOnce(RailFoot, &mut Window, &mut App) -> E + 'static) -> Self {
         self.foot = Some(Box::new(|room, window, cx| foot(room, window, cx).into_any_element()));
         self
     }
 
-    /// Its width, held by the app; without it the rail holds its own.
+    /// The width, when the app controls it. Without it, the rail controls its width itself.
     pub fn size(mut self, size: impl Into<Option<Pixels>>) -> Self {
         self.size = size.into();
         self
@@ -465,7 +466,7 @@ impl Rail {
         self
     }
 
-    /// The unfolded parents by their ids, held by the app; without it the rail holds its own.
+    /// The ids of the open parents, when the app controls them. Without it, the rail controls them itself.
     pub fn unfolded(mut self, ids: impl IntoIterator<Item = SharedString>) -> Self {
         self.unfolded = Some(ids.into_iter().collect());
         self
@@ -492,8 +493,8 @@ impl Rail {
         self
     }
 
-    /// Whether the places stand in the body's room, held by the app; without it the row back to them
-    /// shows them until one is gone to.
+    /// Whether the places show in the area of the body, when the app controls this. Without it, the row that leads back
+    /// to the places shows them until the user goes to one.
     pub fn places_shown(mut self, shown: impl Into<Option<bool>>) -> Self {
         self.places = shown.into();
         self
@@ -504,19 +505,19 @@ impl Rail {
         self
     }
 
-    /// The place shown on its wash alone, with no bar.
+    /// Marks the current place with only its light tint, without a bar.
     pub fn wash(mut self) -> Self {
         self.wash = true;
         self
     }
 
-    /// An editor's ribbon: the presses carry the selection and no place is marked.
+    /// Makes the rail the ribbon of an editor. The buttons show the selection, and no place has a mark.
     pub fn ribbon(mut self) -> Self {
         self.ribbon = true;
         self
     }
 
-    /// An entry's menu, from its more button and a right click.
+    /// The menu of an entry, from its more button and a right-click.
     pub fn actions(mut self, actions: impl Fn(&RailEntry) -> Vec<MenuItem> + 'static) -> Self {
         self.actions = Some(Rc::new(actions));
         self

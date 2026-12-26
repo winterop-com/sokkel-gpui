@@ -1,4 +1,4 @@
-//! Keeps a map on one moving thing (sokkel-design `parts/map-follow`).
+//! Keeps a map on one thing that moves (sokkel-design `parts/map-follow`).
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -9,9 +9,11 @@ use sokkel_gpui::{ControlSize, IconButton, TextExt, TextRole, Weight, icons, phr
 use crate::control::{Heard, plate};
 use crate::{Drawn, MapCorner, MapFrame, MapPart, Position};
 
-/// Keeps the map centered on something for as long as it is given: each new place is eased to, and a
-/// banner says what is followed, with a button that lets it go. Dragging the map lets it go too.
-/// Once it is no longer given the map goes back to what it frames, unless the reader moved it.
+/// Keeps the map centered on a thing while the app gives this part.
+///
+/// The map moves smoothly to each new position. A banner shows the name of the thing, with a button
+/// that stops the follow. A drag of the map also stops it. When the app does not give this part
+/// anymore, the map goes back to the area that it fits, unless the user moved it.
 #[derive(Clone)]
 pub struct MapFollow {
     at: Position,
@@ -22,17 +24,17 @@ pub struct MapFollow {
     release: Option<Heard<MapFollowRelease>>,
 }
 
-/// How the reader let go of what the map follows.
+/// How the user stopped the follow.
 #[derive(Clone, Debug)]
 pub enum MapFollowRelease {
-    /// By dragging the map.
+    /// With a drag of the map.
     Dragged,
-    /// By the banner's button.
+    /// With the button of the banner.
     Pressed(ClickEvent),
 }
 
 impl MapFollow {
-    /// Where the thing is now, and what it is called.
+    /// The current position of the thing, and its name.
     pub fn new(at: Position, name: impl Into<SharedString>) -> Self {
         Self {
             at,
@@ -44,13 +46,13 @@ impl MapFollow {
         }
     }
 
-    /// The zoom it goes to when it starts, unless the map is in closer already.
+    /// The zoom of the map when the follow starts, unless the map is already zoomed in more.
     pub fn zoom(mut self, zoom: f64) -> Self {
         self.zoom = zoom;
         self
     }
 
-    /// How long each step after the thing takes.
+    /// The time of each step after the thing.
     pub fn duration(mut self, duration: Duration) -> Self {
         self.duration = duration;
         self
@@ -61,7 +63,8 @@ impl MapFollow {
         self
     }
 
-    /// Told once when the reader lets it go: the app stops giving it to the map.
+    /// Called one time when the user stops the follow. The app must then not give this part to the
+    /// map anymore.
     pub fn on_release(mut self, release: impl Fn(&MapFollowRelease, &mut Window, &mut App) + 'static) -> Self {
         self.release = Some(Rc::new(release));
         self

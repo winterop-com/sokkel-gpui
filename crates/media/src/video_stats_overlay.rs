@@ -1,4 +1,4 @@
-//! How a video is playing, in a few lines over its picture.
+//! The state of the playback of a video, in a few lines on top of its picture.
 
 use std::rc::Rc;
 
@@ -6,24 +6,24 @@ use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::numbers::{number, number_to};
 use sokkel_gpui::{IconButton, PaintExt, TextExt, TextRole, Weight, col, icons, locale, row, tokens, word};
 
-/// A reading of what plays. What nobody can tell is `None`, and is written as a dash, never a zero.
+/// The values of the playback. An unknown value is `None`, and shows as a dash and never as zero.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct VideoStats {
-    /// The picture's size, in its own pixels.
+    /// The size of the picture, in its own pixels.
     pub resolution: Option<(u32, u32)>,
-    /// Bits a second of the rendition that plays.
+    /// The bits per second of the current quality.
     pub bitrate: Option<f64>,
-    /// Bits a second of the link, as the engine measures it.
+    /// The bits per second of the connection, as measured by the engine.
     pub bandwidth: Option<f64>,
-    /// Seconds loaded past the position.
+    /// The number of seconds loaded after the position.
     pub buffer_ahead: f64,
     pub dropped_frames: Option<u64>,
     pub total_frames: Option<u64>,
-    /// Which rendition plays, counted from 0, and how many there are.
+    /// The current quality, counted from 0, and the number of qualities.
     pub level: Option<(usize, usize)>,
 }
 
-/// How a headline reads.
+/// The tone of a headline.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum VideoStatsTone {
     #[default]
@@ -44,13 +44,13 @@ impl VideoStatsTone {
     }
 }
 
-/// [`format_bitrate_in`] American English.
+/// [`format_bitrate_in`] in American English.
 pub fn format_bitrate(bits: Option<f64>, none: &str) -> String {
     format_bitrate_in(bits, none, "en-US")
 }
 
-/// A rate of bits a second as `locale` writes its figure: `4.2 Mbit/s`, `850 kbit/s`; `none` when
-/// nobody can tell.
+/// A rate in bits per second, with the figure in `locale`: `4.2 Mbit/s`, `850 kbit/s`. It is `none`
+/// when the rate is not known.
 pub fn format_bitrate_in(bits: Option<f64>, none: &str, locale: &str) -> String {
     match bits.filter(|bits| bits.is_finite()) {
         None => none.to_owned(),
@@ -59,14 +59,15 @@ pub fn format_bitrate_in(bits: Option<f64>, none: &str, locale: &str) -> String 
     }
 }
 
-/// A picture's size as `1920\u{d7}1080`; `none` before the first frame.
+/// The size of a picture as `1920\u{d7}1080`. It is `none` before the first frame.
 pub fn format_resolution(resolution: Option<(u32, u32)>, none: &str) -> String {
     resolution.map_or(none.to_owned(), |(width, height)| format!("{width}\u{d7}{height}"))
 }
 
 type Close = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// The player's own facts, then the app's: a verdict in the title's place, and rows under it.
+/// The values of the player, then those of the app: a headline in place of the title, and rows
+/// below it.
 #[derive(IntoElement)]
 pub struct VideoStatsOverlay {
     id: ElementId,
@@ -77,7 +78,7 @@ pub struct VideoStatsOverlay {
 }
 
 impl VideoStatsOverlay {
-    /// `None` before the first reading.
+    /// An overlay with the values. They are `None` before the first measurement.
     pub fn new(id: impl Into<ElementId>, stats: impl Into<Option<VideoStats>>) -> Self {
         Self {
             id: id.into(),
@@ -88,19 +89,20 @@ impl VideoStatsOverlay {
         }
     }
 
-    /// A verdict in one sentence in the title's place, the rows under it as its evidence.
+    /// A conclusion in one sentence, in place of the title. The rows below it show the reasons.
     pub fn headline(mut self, headline: impl Into<SharedString>, tone: VideoStatsTone) -> Self {
         self.headline = Some((headline.into(), tone));
         self
     }
 
-    /// A fact the app knows, after the player's own. It shows before the first reading too.
+    /// Adds a value from the app, after those of the player. It also shows before the first
+    /// measurement.
     pub fn fact(mut self, label: impl Into<SharedString>, value: impl Into<SharedString>) -> Self {
         self.rows.push((label.into(), value.into()));
         self
     }
 
-    /// Draws the button that closes it.
+    /// Adds the button that closes the overlay.
     pub fn on_close(mut self, close: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.close = Some(Rc::new(close));
         self

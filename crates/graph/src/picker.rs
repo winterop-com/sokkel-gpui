@@ -1,5 +1,5 @@
-//! Choosing a block for a step: a searchable list held over a canvas, and the blocks listed beside
-//! it to drag on or press.
+//! The choice of a block for a step. It is a searchable list on top of a canvas, or the list of
+//! blocks beside it, for a drag or a press.
 
 use std::rc::Rc;
 
@@ -121,10 +121,12 @@ impl Search {
     }
 }
 
-/// A searchable list of blocks to choose one from, for a step about to be added: after a step,
-/// between two, or at the end of a connection. The search takes the focus; the arrows move through
-/// the list, Enter picks, and Escape clears the search, or closes once it is empty. Hand it only
-/// the blocks that fit where the step would go, and hold it with a [`crate::GraphOverlay`].
+/// A searchable list of blocks, from which the user chooses one for a new step. The step can go
+/// after a step, between two steps, or at the end of a connection.
+///
+/// The search gets the focus. The arrow keys move through the list, and Enter chooses a block.
+/// Escape clears the search, or closes the picker when the search is empty. Give it only the blocks
+/// that fit in the place of the new step, and put it in a [`crate::GraphOverlay`].
 #[derive(IntoElement)]
 pub struct BlockPicker {
     id: ElementId,
@@ -161,50 +163,50 @@ impl BlockPicker {
         }
     }
 
-    /// Where the step would go, said over the search: "After validate".
+    /// The place of the new step, as text above the search: "After validate".
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
         self
     }
 
-    /// What the empty search shows, "Find a block" on its own.
+    /// The text in the empty search field. The default is "Find a block".
     pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
         self.placeholder = Some(words.into());
         self
     }
 
-    /// The blocks are still being read: it says so, and Enter picks nothing.
+    /// Whether the blocks still load. The picker then shows this, and Enter chooses nothing.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
         self
     }
 
-    /// Each block's description on a line of its own under its title.
+    /// Shows the description of each block on its own line below the title.
     pub fn show_descriptions(mut self) -> Self {
         self.described = true;
         self
     }
 
-    /// How wide it is, 256 on its own.
+    /// The width of the picker. The default is 256.
     pub fn width(mut self, width: impl Into<Pixels>) -> Self {
         self.width = width.into();
         self
     }
 
-    /// The most room it has, as an overlay tells it.
+    /// The maximum room of the picker, as given by an overlay.
     pub fn room(mut self, room: Size<f32>) -> Self {
         self.width = self.width.min(px(room.width));
         self.height = px(HEIGHT.min(room.height));
         self
     }
 
-    /// A block was chosen, by Enter or by a press.
+    /// Called when the user chooses a block, with Enter or a press.
     pub fn on_select(mut self, pick: impl Fn(&PipelineBlock, &mut Window, &mut App) + 'static) -> Self {
         self.pick = Some(Rc::new(pick));
         self
     }
 
-    /// Escape was pressed on an empty search.
+    /// Called on a press of Escape in an empty search.
     pub fn on_close(mut self, close: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static) -> Self {
         self.close = Some(Rc::new(close));
         self
@@ -349,9 +351,9 @@ impl RenderOnce for BlockPicker {
     }
 }
 
-/// The blocks a pipeline is built from, listed under their groups with a search over them. A block
-/// drags onto a canvas whose editing takes dropped items; a press picks it. It fills its column and
-/// its list scrolls. The app holds the search in an [`InputState`].
+/// The blocks for a pipeline, listed in their groups below a search. The user can drag a block to a
+/// canvas whose editing accepts dropped items. A press chooses the block. The palette fills its
+/// column, and its list scrolls. The app holds the search in an [`InputState`].
 #[derive(IntoElement)]
 pub struct BlockPalette {
     id: ElementId,
@@ -377,7 +379,7 @@ impl BlockPalette {
         }
     }
 
-    /// A block was pressed, such as to add it after the chosen step.
+    /// Called on a press on a block, for example to add it after the chosen step.
     pub fn on_select(mut self, pick: impl Fn(&PipelineBlock, &mut Window, &mut App) + 'static) -> Self {
         self.pick = Some(Rc::new(pick));
         self

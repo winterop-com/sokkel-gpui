@@ -1,5 +1,4 @@
-//! A table's columns: what they hold, how wide they are, how they are sorted, and where they go on
-//! a stacked card.
+//! The columns of a table: their content, their width, their sort, and their place on a stacked card.
 
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -9,7 +8,7 @@ use gpui::{AnyElement, App, Hsla, Pixels, SharedString, Window, prelude::*, px};
 use crate::dates::ISO_DATE;
 use crate::{Day, Icon, WeekStart};
 
-/// What one cell holds.
+/// The content of one cell.
 pub struct Cell {
     pub(super) inside: Inside,
     pub(super) ink: Option<&'static str>,
@@ -44,7 +43,7 @@ impl Cell {
         Self::new(Inside::Text(text.into()))
     }
 
-    /// Text in the code face: an id, a path.
+    /// Text in the code face: an id or a path.
     pub fn code(text: impl Into<SharedString>) -> Self {
         Self {
             mono: true,
@@ -52,12 +51,12 @@ impl Cell {
         }
     }
 
-    /// A part of its own, such as a chip.
+    /// A component of its own, such as a chip.
     pub fn element(element: impl IntoElement) -> Self {
         Self::new(Inside::Element(element.into_any_element()))
     }
 
-    /// Its ink by token.
+    /// The color of the text, by its token.
     pub fn ink(mut self, ink: &'static str) -> Self {
         self.ink = Some(ink);
         self
@@ -72,8 +71,8 @@ impl Cell {
         self
     }
 
-    /// A quiet icon before its text, such as what kind of thing a title names; the text is cut
-    /// where the column has no room.
+    /// A muted icon before the text, such as one for the kind of thing that a title names. The text is cut if the
+    /// column does not have sufficient space.
     pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
         self.lead = icon.into();
         self
@@ -86,12 +85,12 @@ impl<T: Into<SharedString>> From<T> for Cell {
     }
 }
 
-/// What a column is sorted by.
+/// The value that a column sorts by.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SortValue {
     Number(f64),
     Text(SharedString),
-    /// Last, whichever way the column is sorted.
+    /// Always last, in both directions of the sort.
     Missing,
 }
 
@@ -224,72 +223,72 @@ pub enum ColumnAlign {
     End,
 }
 
-/// Where a column goes on a stacked card. The first that is neither a lead nor an end value is its
-/// title.
+/// The place of a column on a stacked card. The title of the card is the first column that is not a lead or an end
+/// value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StackPlace {
-    /// Before the title, at its own height: a mark, a cover.
+    /// Before the title, at its own height: a mark or a cover.
     Lead,
-    /// At the end of the title's line: a state, an amount.
+    /// At the end of the title's line: a state or an amount.
     End,
-    /// A line of its own, after the column's name.
+    /// On a line of its own, after the name of the column.
     Line,
-    /// Right under the title, over a line or two.
+    /// Directly below the title, on one or two lines.
     Primary,
-    /// One of the facts on the card's last line.
+    /// One of the facts on the last line of the card.
     Secondary,
-    /// Left out.
+    /// Not on the card.
     None,
 }
 
-/// How a column's value is named on a stacked card.
+/// The name of a column's value on a stacked card.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum StackLabel {
-    /// By the column's name on a line of its own, not at all among the facts.
+    /// The name of the column on a line of its own. A fact shows no name.
     #[default]
     Own,
     Unnamed,
-    /// By the column's name, after a fact as a unit stands: "3 runs".
+    /// The name of the column after a fact, as for a unit: "3 runs".
     After,
-    /// By this word: before a line's value, after a fact's, as a unit stands.
+    /// This word. It is before the value of a line, and after the value of a fact, as for a unit.
     Word(SharedString),
 }
 
-/// A cell's own ground.
+/// The background of a cell.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CellFill {
     pub color: Hsla,
-    /// The color itself, not a tint of it.
+    /// Uses the color itself, not a tint of it.
     pub solid: bool,
 }
 
-/// How a cell is edited.
+/// The editor of a cell.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CellEditor {
     Text,
-    /// Several lines, saved with Cmd or Ctrl and Enter.
+    /// More than one line. Cmd or Ctrl and Enter saves the text.
     Multiline,
     Number,
-    /// A day, `YYYY-MM-DD`, with a calendar whose weeks start then.
+    /// A day, `YYYY-MM-DD`, with a calendar. The value is the first day of its weeks.
     Date(WeekStart),
     /// A time of day, `HH:mm`.
     Time,
-    /// One of these: the value and its label.
+    /// One of these options: the value and its label.
     Choice(Vec<(SharedString, SharedString)>),
 }
 
-/// How saving a cell stands.
+/// The state of the save of a cell.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum CellSave {
     #[default]
     Saved,
-    /// On its way: this value, with a spinner.
+    /// The save is in progress. This value shows, with a spinner.
     Saving(SharedString),
-    /// Refused, and why.
+    /// The value was refused, for this reason.
     Refused(SharedString),
 }
 
-/// A cell given a new value: its row by key, its column by id.
+/// A cell with a new value: its row by key, and its column by id.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SavedCell {
     pub row: SharedString,
@@ -331,7 +330,7 @@ impl<R> CellEdit<R> {
     }
 }
 
-/// One column over rows of `R`.
+/// One column for rows of the type `R`.
 pub struct Column<R> {
     pub(super) id: SharedString,
     pub(super) header: SharedString,
@@ -354,7 +353,7 @@ pub struct Column<R> {
 }
 
 impl<R> Column<R> {
-    /// A column that shares the room, at least 96 wide.
+    /// A column that shares the available width, and is at least 96 wide.
     pub fn new<C: Into<Cell>>(
         id: impl Into<SharedString>,
         header: impl Into<SharedString>,
@@ -363,7 +362,7 @@ impl<R> Column<R> {
         Self::drawn(id, header, move |row, _, _| cell(row).into())
     }
 
-    /// One whose cells need the window or the app, as a status chip does.
+    /// A column whose cells need the window or the app, as the chip of a status does.
     pub fn drawn(
         id: impl Into<SharedString>,
         header: impl Into<SharedString>,
@@ -423,7 +422,7 @@ impl<R> Column<R> {
         self
     }
 
-    /// As wide as its widest cell and its head, up to 320, and never narrower than this.
+    /// As wide as its widest cell and its head, up to 320, and never narrower than `least`.
     pub fn content_from(mut self, least: impl Into<Pixels>) -> Self {
         let most = match self.width {
             ColumnWidth::Content { most, .. } => most,
@@ -439,7 +438,7 @@ impl<R> Column<R> {
         self
     }
 
-    /// At the end, for figures.
+    /// Aligns the content at the end, for numbers.
     pub fn end(self) -> Self {
         self.align(ColumnAlign::End)
     }
@@ -449,13 +448,13 @@ impl<R> Column<R> {
         self
     }
 
-    /// Kept out of the columns menu.
+    /// Leaves the column out of the columns menu, so that the user cannot hide it.
     pub fn always(mut self) -> Self {
         self.hideable = false;
         self
     }
 
-    /// Hidden from the start.
+    /// Hides the column at the start.
     pub fn hidden(mut self) -> Self {
         self.hidden = true;
         self
@@ -466,13 +465,13 @@ impl<R> Column<R> {
         self
     }
 
-    /// The head it stands under with the neighbors that share it.
+    /// A head above this column and the columns beside it that have the same band.
     pub fn band(mut self, band: impl Into<SharedString>) -> Self {
         self.band = Some(band.into());
         self
     }
 
-    /// What it says of a group in the group's head.
+    /// The value of a group in the head of the group.
     pub fn aggregate<C: Into<Cell>>(mut self, aggregate: impl Fn(&[&R]) -> C + 'static) -> Self {
         self.aggregate = Some(Rc::new(move |rows| aggregate(rows).into()));
         self
@@ -493,27 +492,27 @@ impl<R> Column<R> {
         self
     }
 
-    /// Says a stacked card's whole line or fact, the value and its name, so that the name can
-    /// follow the value: "1 run", "3 runs", "No runs". A fact it says nothing for is left out.
+    /// The full text of a line or a fact on a stacked card, with the value and its name. The name can thus change with
+    /// the value: "1 run", "3 runs", "No runs". If it returns `None` for a fact, the card leaves the fact out.
     pub fn stack_says<S: Into<SharedString>>(mut self, says: impl Fn(&R) -> Option<S> + 'static) -> Self {
         self.stack_says = Some(Rc::new(move |row| says(row).map(Into::into)));
         self
     }
 
-    /// The most lines a [`StackPlace::Primary`] value takes on a stacked card, 2 without it.
+    /// The maximum number of lines for a [`StackPlace::Primary`] value on a stacked card. The default is 2.
     pub fn stack_lines(mut self, lines: usize) -> Self {
         self.stack_lines = lines.max(1);
         self
     }
 
-    /// As a stacked card's title it is drawn as it is, as tall as it needs, in place of one line cut
-    /// short: a name over its code.
+    /// As the title of a stacked card, the cell keeps its own form, such as a name above its code. It is as high as it
+    /// needs. Without this, the title is one line, and longer text is cut.
     pub fn free_title(mut self) -> Self {
         self.free_title = true;
         self
     }
 
-    /// Lets its cells be edited in place, from this value; [`Column::on_save`] hears a new one.
+    /// Lets the user edit the cells in their place, from this value. [`Column::on_save`] is called with the new value.
     pub fn edit(mut self, editor: CellEditor, value: impl Fn(&R) -> SharedString + 'static) -> Self {
         self.edit = Some(CellEdit {
             editor,
@@ -529,8 +528,8 @@ impl<R> Column<R> {
         self
     }
 
-    /// Which rows' cells may be edited; all of them without it. After [`Column::edit`], as those
-    /// under it.
+    /// The rows whose cells the user can edit. The default is all of them. Call this after [`Column::edit`], as for the
+    /// methods below it.
     pub fn editable(mut self, enabled: impl Fn(&R) -> bool + 'static) -> Self {
         if let Some(edit) = &mut self.edit {
             edit.enabled = Some(Rc::new(enabled));
@@ -538,7 +537,7 @@ impl<R> Column<R> {
         self
     }
 
-    /// A row's own choices, in place of those of its [`CellEditor::Choice`].
+    /// The options of a row, in place of those of its [`CellEditor::Choice`].
     pub fn choices(mut self, choices: impl Fn(&R) -> Vec<(SharedString, SharedString)> + 'static) -> Self {
         if let Some(edit) = &mut self.edit {
             edit.choices = Some(Rc::new(choices));
@@ -546,7 +545,7 @@ impl<R> Column<R> {
         self
     }
 
-    /// How a day is written and read in its editor, `DD.MM.YYYY`; the value stays `YYYY-MM-DD`.
+    /// The format of a day in its editor, `DD.MM.YYYY`. The value stays `YYYY-MM-DD`.
     pub fn date_format(mut self, format: impl Into<SharedString>) -> Self {
         if let Some(edit) = &mut self.edit {
             edit.date = format.into();
@@ -554,7 +553,7 @@ impl<R> Column<R> {
         self
     }
 
-    /// Writes a time on the 12-hour clock in its editor; the value stays `HH:mm`.
+    /// Shows a time on the 12-hour clock in its editor. The value stays `HH:mm`.
     pub fn twelve_hour(mut self) -> Self {
         if let Some(edit) = &mut self.edit {
             edit.twelve = true;
@@ -562,7 +561,7 @@ impl<R> Column<R> {
         self
     }
 
-    /// Hears a cell's new value.
+    /// Called with the new value of a cell.
     pub fn on_save(mut self, save: impl Fn(&SavedCell, &mut Window, &mut App) + 'static) -> Self {
         if let Some(edit) = &mut self.edit {
             edit.save = Some(Rc::new(save));
@@ -570,7 +569,7 @@ impl<R> Column<R> {
         self
     }
 
-    /// Refuses a typed value with a reason before it is saved; the editor stays open.
+    /// Refuses a typed value with a reason before the save. The editor stays open.
     pub fn check(mut self, check: impl Fn(&R, &str) -> Option<SharedString> + 'static) -> Self {
         if let Some(edit) = &mut self.edit {
             edit.check = Some(Rc::new(check));
@@ -578,7 +577,7 @@ impl<R> Column<R> {
         self
     }
 
-    /// How the save of a row's cell stands.
+    /// The state of the save of a row's cell.
     pub fn save_state(mut self, state: impl Fn(&R) -> CellSave + 'static) -> Self {
         if let Some(edit) = &mut self.edit {
             edit.state = Some(Rc::new(state));

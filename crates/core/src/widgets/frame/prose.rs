@@ -1,4 +1,4 @@
-//! A sentence whose parts between backticks are drawn as code, as a problem's detail is.
+//! A sentence that shows its parts between backticks as code, as in the detail of a problem.
 
 use std::ops::Range;
 
@@ -9,7 +9,7 @@ use crate::tokens;
 /// Room on each side of the code inside its chip, near the web's 4: a space no line breaks at.
 const PAD: &str = "\u{a0}";
 
-/// `text` in the ink and role around it, its backticked parts in the code face on a chip.
+/// `text` in the color and role of the text around it. The parts between backticks are in the code face on a chip.
 pub fn prose(text: impl Into<SharedString>) -> Prose {
     Prose { text: text.into() }
 }

@@ -1,6 +1,6 @@
-//! What a list is searched in: options held here and narrowed as the search is typed, or asked of
-//! the app a page at a time, with the search over the rows and a line under them that says what is
-//! waited for (after sokkel-ui's `AsyncSelect`, which has no spec).
+//! The list with a search (after sokkel-ui's `AsyncSelect`, which has no spec). The options are all here, and the
+//! search filters them, or the app gives them one page at a time. The search field is above the rows. A line below the
+//! rows tells what the list waits for.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -24,7 +24,7 @@ const PAUSE: Duration = Duration::from_millis(250);
 /// How near its end a list is scrolled when its next page is asked for.
 const NEAR: f32 = 48.0;
 
-/// What can stand in a searched list.
+/// A type for the items of a list with a search.
 pub trait Searched: Clone + 'static {
     fn option(&self) -> SelectOption;
 }
@@ -35,14 +35,14 @@ impl Searched for SelectOption {
     }
 }
 
-/// What the app is asked: the text typed, and where the page before ended (its `next`).
+/// The request to the app: the typed text, and the end of the page before (its `next`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SearchAsk {
     pub query: SharedString,
     pub from: Option<SharedString>,
 }
 
-/// A page of what matches, and where the next starts when there is one.
+/// One page of matches, and the start of the next page if there is one.
 #[derive(Clone, Debug)]
 pub struct SearchPage<T> {
     pub items: Vec<T>,
@@ -67,12 +67,12 @@ impl<T> Clone for SearchSource<T> {
 }
 
 impl<T: Searched> SearchSource<T> {
-    /// Every item, narrowed to those whose label or detail holds every word typed.
+    /// Every item. The list shows those whose label or detail contains every typed word.
     pub fn held(items: impl IntoIterator<Item = T>) -> Self {
         Self::Held(Rc::new(items.into_iter().collect()))
     }
 
-    /// The app answers each search. An answer to an older one is dropped with its task.
+    /// The app answers each search. The list drops the task of an older search, and its answer with it.
     pub fn asked(load: impl Fn(SearchAsk, &mut App) -> Task<gpui::Result<SearchPage<T>>> + 'static) -> Self {
         Self::Asked(Rc::new(load))
     }
@@ -350,8 +350,8 @@ impl<T: Searched> Search<T> {
 
 type Pick<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
 
-/// The search in a popover: it takes the focus as it appears, the arrows move over the rows, Enter
-/// or a press picks.
+/// The search in a popover. It gets the focus when it appears. The arrows move between the rows, and Enter or a press
+/// picks one.
 #[derive(IntoElement)]
 pub struct SearchList<T: Searched> {
     id: ElementId,
@@ -389,21 +389,22 @@ impl<T: Searched> SearchList<T> {
         self
     }
 
-    /// Rows to tick, several at once: those ticked lead as the list opens, and keep their places
-    /// while it stays open.
+    /// The rows with a check, for a list where the user picks more than one. They are first when the list opens, and
+    /// keep their places while it stays open.
     pub fn ticked(mut self, values: impl IntoIterator<Item = SharedString>) -> Self {
         self.chosen = values.into_iter().collect();
         self.look.ticks = true;
         self
     }
 
-    /// The search's own words, and what is said when nothing matches.
+    /// The words of the search field, and the text when nothing matches.
     pub fn words(mut self, search: impl Into<SharedString>, empty: impl Into<SharedString>) -> Self {
         self.words = Some((search.into(), empty.into()));
         self
     }
 
-    /// Offers to make what is typed where no option is called that; the option made is picked.
+    /// Adds a row that creates an option from the typed text, if no option has that name. The list then picks the new
+    /// option.
     pub fn on_create(mut self, make: impl Fn(&SharedString, &mut App) -> Task<gpui::Result<T>> + 'static) -> Self {
         self.make = Some(Rc::new(make));
         self
@@ -414,20 +415,20 @@ impl<T: Searched> SearchList<T> {
         self
     }
 
-    /// The fewest characters the app is asked with.
+    /// The minimum number of characters before the list asks the app.
     pub fn least(mut self, characters: usize) -> Self {
         self.least = characters;
         self
     }
 
-    /// The tallest the whole grows, its search and line with it.
+    /// The maximum height of all of it, with the search field and the line included.
     pub fn max_height(mut self, height: Pixels) -> Self {
         self.height = height;
         self
     }
 }
 
-/// The bar a popover's search is typed in.
+/// The bar with the search field of a popover.
 pub fn search_bar(input: &Entity<InputState>, t: &Tokens, cx: &mut App) -> Div {
     style_input(input, t.paint("tree-select.base.rest.search"), t, cx);
     row()

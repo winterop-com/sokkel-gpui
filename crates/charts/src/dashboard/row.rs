@@ -1,5 +1,5 @@
-//! Dashboard row (sokkel-design `parts/dashboard-row`): a group of panels under a heading that
-//! folds them away.
+//! Dashboard row (sokkel-design `parts/dashboard-row`): a group of panels below a heading that
+//! collapses them.
 
 use std::rc::Rc;
 
@@ -43,19 +43,20 @@ impl DashboardRow {
         self
     }
 
-    /// A dial, which stands two to a row on a phone.
+    /// Adds a dial. On a phone, there are two dials in a row.
     pub fn gauge(mut self, span: PanelSpan, panel: impl IntoElement) -> Self {
         self.grid = self.grid.gauge(span, panel);
         self
     }
 
-    /// How many panels it says it holds while folded, where they are not given until it opens.
+    /// The number of panels that a collapsed row shows. Use it when the app gives the panels only
+    /// after the row opens.
     pub fn count(mut self, count: usize) -> Self {
         self.count = Some(count);
         self
     }
 
-    /// Whether it is open, held by the app.
+    /// Whether the row is open, when the app controls it.
     pub fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
         self
@@ -71,13 +72,13 @@ impl DashboardRow {
         self
     }
 
-    /// The panels 6 apart, as they are without this.
+    /// Whether the space between the panels is 6. This is the default.
     pub fn dense(mut self, dense: bool) -> Self {
         self.grid = self.grid.dense(dense);
         self
     }
 
-    /// A control at the head's end.
+    /// A control at the end of the head.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self

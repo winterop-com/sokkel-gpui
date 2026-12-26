@@ -1,5 +1,5 @@
-//! Pane tabs (sokkel-design `parts/pane-tabs`): a pane's own tab strip, with an add button, the
-//! pane's menu and the app's controls at its end, and the shown tab's content under it.
+//! Pane tabs (sokkel-design `parts/pane-tabs`): the tab strip of a pane. At its end are an add button, the menu of the
+//! pane and the app's controls. Below it is the content of the current tab.
 
 use std::rc::Rc;
 
@@ -44,25 +44,26 @@ impl PaneTab {
         }
     }
 
-    /// Stands for the label when the labels do not fit and every tab has one.
+    /// Replaces the label when the labels do not fit and every tab has an icon.
     pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
         self.icon = icon.into();
         self
     }
 
-    /// Closed by its button, a middle click, Delete or Backspace, through [`PaneTabs::on_remove`].
+    /// Lets the user close the tab with its button, a middle click, Delete or Backspace, through
+    /// [`PaneTabs::on_remove`].
     pub fn closable(mut self) -> Self {
         self.closable = true;
         self
     }
 
-    /// How many it holds, after its label.
+    /// The number of items in the tab, after its label.
     pub fn count(mut self, count: impl Into<Option<usize>>) -> Self {
         self.count = count.into();
         self
     }
 
-    /// Seen but not to be shown now; `hint` says why.
+    /// The tab is visible, but the user cannot open it now. `hint` gives the reason.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
@@ -73,13 +74,13 @@ impl PaneTab {
         self
     }
 
-    /// What it shows, drawn under the strip while it is the shown one.
+    /// The content of the tab. It shows below the strip while the tab is the current one.
     pub fn content(mut self, content: impl IntoElement) -> Self {
         self.content = Some(content.into_any_element());
         self
     }
 
-    /// A button that acts on what the tab shows, at the strip's end while it is shown.
+    /// A button for the content of the tab, at the end of the strip while the tab is the current one.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
@@ -185,13 +186,13 @@ impl PaneTabs {
         }
     }
 
-    /// The shown tab, held by the app; without it the strip holds its own.
+    /// The current tab, when the app controls it. Without it, the strip controls it itself.
     pub fn value(mut self, id: impl Into<Option<SharedString>>) -> Self {
         self.value = id.into();
         self
     }
 
-    /// The tab shown at the start, else the first.
+    /// The current tab at the start. The default is the first one.
     pub fn default_value(mut self, id: impl Into<SharedString>) -> Self {
         self.default_value = Some(id.into());
         self
@@ -202,26 +203,26 @@ impl PaneTabs {
         self
     }
 
-    /// Gives it an add button.
+    /// Adds an add button.
     pub fn on_add(mut self, add: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.add = Some(Rc::new(add));
         self
     }
 
-    /// Gives it an add button that opens these.
+    /// Adds an add button that opens this menu.
     pub fn add_menu(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
         self.add_menu = items.into_iter().collect();
         self
     }
 
-    /// What the add button is called, where it does more than add a tab.
+    /// The name of the add button, if it does more than add a tab.
     pub fn add_words(mut self, words: impl Into<SharedString>) -> Self {
         self.add_words = Some(words.into());
         self
     }
 
-    /// Adds to each tab as it is drawn, given its id and its focus: what drags it, what is dropped
-    /// on it, a mark on it.
+    /// Adds to each tab when it is drawn, from its id and its focus handle. Use it for a drag, for a drop on the tab,
+    /// or for a mark on it.
     pub fn each_tab(
         mut self,
         dress: impl Fn(&SharedString, &FocusHandle, Stateful<Div>, &mut Window, &mut App) -> Stateful<Div> + 'static,
@@ -235,7 +236,7 @@ impl PaneTabs {
         self
     }
 
-    /// The pane's own menu, behind a more button.
+    /// The pane's own menu, on a more button.
     pub fn menu(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
         self.menu = items.into_iter().collect();
         self
@@ -247,8 +248,7 @@ impl PaneTabs {
         self
     }
 
-    /// The side of the workspace the pane stands on: `Left`, `Right` or `Bottom`. What it opens
-    /// opens toward the middle.
+    /// The side of the workspace where the pane is: `Left`, `Right` or `Bottom`. Its menus open toward the center.
     pub fn side(mut self, side: Side) -> Self {
         self.side = side;
         self
@@ -259,7 +259,7 @@ impl PaneTabs {
         self
     }
 
-    /// The strip's name to a screen reader.
+    /// The name of the strip for a screen reader.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self

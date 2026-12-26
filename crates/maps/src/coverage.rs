@@ -1,5 +1,5 @@
-//! What sensors cover (sokkel-design `parts/coverage-layer`): cones fading out with distance, range
-//! rings written with their distances, and a radar's beam turning round each cone.
+//! The areas that sensors cover (sokkel-design `parts/coverage-layer`). They are cones that fade
+//! with distance, range rings with their distances, and a radar beam that turns around each cone.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -13,24 +13,25 @@ use crate::paint::{Sketch, Stroke, Tag, around, closed, lines, over, shape};
 use crate::tone::{ToneColors, mix_white};
 use crate::{DistanceUnit, Drawn, MapBounds, MapFrame, MapPart, MapTone, Position, destination};
 
-/// What a sensor covers: a wedge from where it stands, turned to its bearing, as wide as its width
-/// and as long as its range.
+/// The area that a sensor covers. It is a wedge from the position of the sensor, with a bearing, a
+/// width and a range.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SensorCone {
-    /// Unique among the layer's cones; where its beam starts in the turn is drawn from it.
+    /// The id of the cone. It is unique among the cones of the layer. The id also sets the start of
+    /// the beam in the turn.
     pub id: SharedString,
     pub position: Position,
-    /// How far it reaches, in meters.
+    /// The range of the sensor, in meters.
     pub range: f64,
-    /// Which way the wedge's middle points, in degrees clockwise from north.
+    /// The direction of the middle of the wedge, in degrees clockwise from north.
     pub bearing: f64,
-    /// How wide the wedge opens, in degrees; 360 is the whole circle.
+    /// The width of the wedge, in degrees. 360 is the full circle.
     pub width: f64,
     pub tone: MapTone,
 }
 
 impl SensorCone {
-    /// A whole disc `range` meters round a sensor, plain.
+    /// A full disc of `range` meters around a sensor, in the plain tone.
     pub fn new(id: impl Into<SharedString>, position: Position, range: f64) -> Self {
         Self {
             id: id.into(),
@@ -42,7 +43,7 @@ impl SensorCone {
         }
     }
 
-    /// A wedge `width` degrees wide, its middle on `bearing`.
+    /// Sets a wedge that is `width` degrees wide, with its middle on `bearing`.
     pub fn wedge(mut self, bearing: f64, width: f64) -> Self {
         self.bearing = bearing;
         self.width = width;
@@ -102,7 +103,7 @@ impl SensorCone {
     }
 }
 
-/// Circles at given distances round a position, each written with its distance.
+/// Circles at given distances around a position, each with its distance as text.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RangeRings {
     pub id: SharedString,
@@ -110,12 +111,12 @@ pub struct RangeRings {
     /// The distances, in meters.
     pub distances: Vec<f64>,
     pub tone: MapTone,
-    /// The bearing each ring's distance is written at, in degrees clockwise from north.
+    /// The bearing on each ring at which its distance shows, in degrees clockwise from north.
     pub label_bearing: f64,
 }
 
 impl RangeRings {
-    /// Plain rings, written at north.
+    /// Rings in the plain tone, with the distances at north.
     pub fn new(id: impl Into<SharedString>, position: Position, distances: impl IntoIterator<Item = f64>) -> Self {
         Self {
             id: id.into(),
@@ -156,12 +157,13 @@ pub(crate) fn readable((lat, lon): Position) -> bool {
     lat.is_finite() && lon.is_finite() && lat.abs() <= 90.0
 }
 
-/// A radar's beam turning round each cone.
+/// A radar beam that turns around each cone.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CoverageSweep {
-    /// How long one turn takes.
+    /// The time of one turn.
     pub period: Duration,
-    /// How wide the fading glow behind the beam's edge is, in degrees.
+    /// The width of the glow behind the edge of the beam, in degrees. The glow fades along this
+    /// width.
     pub trail: f64,
 }
 
@@ -185,8 +187,9 @@ const STILL_PHASE: f64 = 0.3;
 const BEAM_STEP: f64 = 3.0;
 const BEAM_RINGS: usize = 4;
 
-/// What sensors cover, under the tracks: each cone a wedge fading out to its range inside a faint
-/// edge, range rings, and with a sweep a beam turning round each cone. It answers no pointer.
+/// The areas that sensors cover, below the tracks. Each cone is a wedge with a faint edge that
+/// fades until its range. The layer also has range rings, and with a sweep a beam turns around each
+/// cone. It does not react to the pointer.
 #[derive(Clone, Debug)]
 pub struct CoverageLayer {
     cones: Rc<[SensorCone]>,
@@ -220,25 +223,25 @@ impl CoverageLayer {
         self
     }
 
-    /// How many bands a cone fades out over.
+    /// The number of bands over which a cone fades.
     pub fn bands(mut self, bands: usize) -> Self {
         self.bands = bands.max(1);
         self
     }
 
-    /// The unit the rings' distances are written in.
+    /// The unit of the distances on the rings.
     pub fn unit(mut self, unit: DistanceUnit) -> Self {
         self.unit = unit;
         self
     }
 
-    /// Whether each ring's distance is written on it.
+    /// Whether each ring shows its distance.
     pub fn labels(mut self, labels: bool) -> Self {
         self.labels = labels;
         self
     }
 
-    /// `tone` drawn in `color` in place of its own.
+    /// Draws `tone` in `color` in place of its own color.
     pub fn color(mut self, tone: MapTone, color: Hsla) -> Self {
         self.colors.set(tone, color);
         self

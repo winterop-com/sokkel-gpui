@@ -1,5 +1,5 @@
-//! Over the rows: the search, the tools, how many rows there are, how they are sorted and drawn,
-//! and which columns show. Under them: the pager.
+//! The bars of a table. Above the rows are the search, the tools, the number of rows, their sort and their view, and
+//! the choice of columns. Below the rows is the pager.
 
 use std::rc::Rc;
 

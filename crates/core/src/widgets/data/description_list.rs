@@ -1,11 +1,10 @@
-//! Description list (sokkel-design `parts/description-list`): facts about one thing as terms and
-//! values.
+//! Description list (sokkel-design `parts/description-list`): facts about one thing, as terms and values.
 
 use gpui::{AnyElement, App, Div, Pixels, SharedString, Window, div, prelude::*, px, relative};
 
 use crate::{PaintExt, TextExt, TextRole, Tokens, code_width, col, row, text_width, tokens};
 
-/// One fact: its term and what is known.
+/// One fact: its term and its value.
 pub struct Fact {
     term: SharedString,
     value: Option<FactValue>,
@@ -26,18 +25,18 @@ impl Fact {
         Self::with(term, Some(FactValue::Text(value.into())))
     }
 
-    /// One not known: a quiet dash.
+    /// A fact without a value: a muted dash.
     pub fn missing(term: impl Into<SharedString>) -> Self {
         Self::with(term, None)
     }
 
-    /// A part of its own for the value, such as a chip.
+    /// A component of its own for the value, such as a chip.
     pub fn element(term: impl Into<SharedString>, value: impl IntoElement) -> Self {
         Self::with(term, Some(FactValue::Element(value.into_any_element())))
     }
 
-    /// An [`crate::InlineEdit`], or an [`crate::InlineValue`] beside some: its box reaches into the
-    /// gap, so its words start where a plain value's do.
+    /// An [`crate::InlineEdit`], or an [`crate::InlineValue`] beside others. Its box extends into the gap, so its words
+    /// start at the same place as those of a plain value.
     pub fn edit(term: impl Into<SharedString>, value: impl IntoElement) -> Self {
         Self::with(term, Some(FactValue::Edit(value.into_any_element())))
     }
@@ -58,7 +57,7 @@ impl Fact {
         self
     }
 
-    /// Its term in the code face, as a parameter's name is.
+    /// Shows the term in the code face, as for the name of a parameter.
     pub fn code_term(mut self) -> Self {
         self.code_term = true;
         self
@@ -69,7 +68,7 @@ impl Fact {
         self
     }
 
-    /// Across the list's full width, its value under its term.
+    /// Uses the full width of the list, with the value below the term.
     pub fn wide(mut self) -> Self {
         self.wide = true;
         self
@@ -81,13 +80,13 @@ pub enum FactLayout {
     /// Each term in a column beside its value.
     #[default]
     Side,
-    /// Each term over its value.
+    /// Each term above its value.
     Stacked,
-    /// The pairs one after another, in a line that wraps.
+    /// The pairs one after the other, in a line that wraps.
     Row,
 }
 
-/// How wide the terms' column is.
+/// The width of the column of terms.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TermWidth {
     Fixed(Pixels),
@@ -120,7 +119,7 @@ impl DescriptionList {
         self
     }
 
-    /// The pairs two to a row, one below 768.
+    /// Shows two pairs in each row, and one below 768.
     pub fn two_columns(mut self) -> Self {
         self.columns = 2;
         self

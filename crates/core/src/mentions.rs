@@ -1,15 +1,15 @@
-//! Mentions in a message's text, after sokkel-ui's `lib/mentions`: a person is mentioned as `@` and
-//! their handle (`@ada`), read alike wherever a text shows them.
+//! Mentions in the text of a message, after sokkel-ui's `lib/mentions`. A mention of a person is
+//! `@` and their handle (`@ada`). All parts that show a text read mentions in the same way.
 
 use gpui::SharedString;
 
-/// A person a text can mention.
+/// A person that a text can mention.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MentionPerson {
     pub id: SharedString,
-    /// The name shown on hover and in suggestions: "Ada Berg".
+    /// The name on hover and in the suggestions: "Ada Berg".
     pub name: SharedString,
-    /// What follows the `@` in the text: letters, digits, `.`, `_` and `-`; the id without one.
+    /// The text after the `@`: letters, digits, `.`, `_` and `-`. Without a handle, it is the id.
     pub handle: Option<SharedString>,
     /// A second line in the suggestions, such as their role.
     pub detail: Option<SharedString>,
@@ -36,7 +36,7 @@ impl MentionPerson {
         self
     }
 
-    /// The handle the person is mentioned by: their own, or their id.
+    /// The handle for a mention of the person: their own handle, or their id.
     pub fn handle_of(&self) -> &str {
         self.handle.as_ref().unwrap_or(&self.id)
     }
@@ -59,8 +59,8 @@ pub(crate) fn opens(before: Option<char>) -> bool {
     before.is_none_or(|c| c.is_whitespace() || "([{\"'\u{201c}\u{2018}".contains(c))
 }
 
-/// One mention in a text: where its `@` starts and its handle ends, in characters, and the id of
-/// the person it names.
+/// One mention in a text: the start of its `@` and the end of its handle, in characters, and the id
+/// of the person.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MentionSpan {
     pub start: usize,
@@ -90,7 +90,7 @@ pub(crate) fn mention_at(chars: &[char], at: usize, people: &[MentionPerson]) ->
     })
 }
 
-/// Every mention of one of `people` in the text, in order.
+/// All mentions of `people` in the text, in order.
 pub fn mention_spans(text: &str, people: &[MentionPerson]) -> Vec<MentionSpan> {
     let chars: Vec<char> = text.chars().collect();
     let mut spans = Vec::new();
@@ -107,7 +107,8 @@ pub fn mention_spans(text: &str, people: &[MentionPerson]) -> Vec<MentionSpan> {
     spans
 }
 
-/// The ids of the people the text mentions, each once, in the order first mentioned.
+/// The ids of the people that the text mentions, each one time, in the order of their first
+/// mention.
 pub fn mentions_in(text: &str, people: &[MentionPerson]) -> Vec<SharedString> {
     let mut ids: Vec<SharedString> = Vec::new();
     for span in mention_spans(text, people) {
@@ -121,8 +122,9 @@ pub fn mentions_in(text: &str, people: &[MentionPerson]) -> Vec<SharedString> {
 /// The longest handle a query reads before it gives up on the `@`.
 const LONGEST: usize = 48;
 
-/// The mention being typed at `caret` (in characters), if any: where its `@` is and what follows it
-/// up to the caret. An `@` inside a word (an address) starts none.
+/// The mention that the user types at `caret` (in characters), if there is one. The result is the
+/// position of its `@` and the text between it and the caret. An `@` inside a word (an address)
+/// does not start a mention.
 pub fn mention_query(text: &str, caret: usize) -> Option<(usize, String)> {
     let chars: Vec<char> = text.chars().collect();
     let caret = caret.min(chars.len());
@@ -141,9 +143,9 @@ pub fn mention_query(text: &str, caret: usize) -> Option<(usize, String)> {
     None
 }
 
-/// The text with the mention typed from `start` to `caret` made into `@handle` and a space after it
-/// (unless one follows already), and the caret after that space, in characters. A handle the caret
-/// stands inside is replaced whole.
+/// Replaces the mention from `start` to `caret` with `@handle` and a space, and gives the new text
+/// and caret. The caret is after the space, in characters. There is no second space if one follows
+/// already. If the caret is inside a handle, the full handle is replaced.
 pub fn insert_mention(text: &str, start: usize, caret: usize, handle: &str) -> (String, usize) {
     let chars: Vec<char> = text.chars().collect();
     let start = start.min(chars.len());
@@ -163,8 +165,9 @@ pub fn insert_mention(text: &str, start: usize, caret: usize, handle: &str) -> (
     (format!("{before}{token}{space}{after}"), caret)
 }
 
-/// The people whose handle or name `query` matches, at most `limit`: a start of the handle or the
-/// name first, then a later word's start, then a part; everyone, up to the limit, for no query.
+/// The people whose handle or name matches `query`, with a maximum of `limit`. A match at the start
+/// of the handle or the name is first, then at the start of a later word, then in any place. An
+/// empty query gives all people, up to the limit.
 pub fn match_people(people: &[MentionPerson], query: &str, limit: usize) -> Vec<MentionPerson> {
     let wanted = query.trim().to_lowercase();
     let rank = |person: &MentionPerson| -> Option<usize> {

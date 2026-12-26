@@ -1,4 +1,4 @@
-//! What every arrangement of the player draws from: what plays, where it is, and each control.
+//! The data for every layout of the player: the current item, its position, and each control.
 
 use std::rc::Rc;
 

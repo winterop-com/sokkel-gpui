@@ -1,8 +1,10 @@
-//! Server health checks as data. A check says which path to ask, what to expect of the answer and
-//! how to judge how long it took. The app asks, or has a [`FeedRequest`](crate::FeedRequest) ask, and
-//! [`Check::evaluate`] says whether the server is up, degraded or down, and why. A [`StatusMonitor`]
-//! then holds a status steady over a run of results, so an app raises an alert when the status
-//! changes and not at every slow answer.
+//! Health checks of a server as data. A check gives the path of the request, the necessary answer,
+//! and the limits for the latency. The app sends the request, or uses a
+//! [`FeedRequest`](crate::FeedRequest). Then [`Check::evaluate`] gives whether the server is up,
+//! degraded or down, and the reason.
+//!
+//! A [`StatusMonitor`] keeps the status stable during a sequence of results. Thus an app raises an
+//! alert when the status changes, and not at every slow answer.
 
 use std::iter::once;
 use std::ops::RangeInclusive;
@@ -13,35 +15,37 @@ use regex::Regex;
 use serde_json::Value;
 use sokkel_gpui::word;
 
-/// What a value in the JSON body must be.
+/// The necessary value at a path in the JSON body.
 #[derive(Clone, Debug, PartialEq)]
 pub enum JsonRule {
-    /// There, whatever it is.
+    /// The value must only be present.
     Present,
     Equals(Value),
-    /// The value written as text matches a regular expression.
+    /// The value, written as text, must match a regular expression.
     Matches(SharedString),
 }
 
-/// One request to a server and what its answer must be: a status from 200 to 299 unless told.
+/// One request to a server, and the necessary answer. By default, the status must be from 200 to
+/// 299.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Check {
-    /// Unique among a server's checks.
+    /// The id of the check. It is unique among the checks of a server.
     pub id: SharedString,
-    /// What a list writes for it.
+    /// The text for the check in a list.
     pub label: SharedString,
-    /// The path to ask under the server's base address; empty for the base address itself.
+    /// The path of the request, below the server's base address. An empty path is the base address
+    /// itself.
     pub path: SharedString,
-    /// Asks for the head alone.
+    /// Whether the check requests only the head.
     pub head: bool,
     pub headers: Vec<(SharedString, SharedString)>,
-    /// Whether it is asked with the credentials the app holds for the server.
+    /// Whether the request includes the credentials that the app has for the server.
     pub credentials: bool,
     statuses: Vec<RangeInclusive<u16>>,
     body: Option<SharedString>,
     json: Vec<(SharedString, JsonRule)>,
     slow: Option<Duration>,
-    /// An answer slower than this counts as none; an app stops waiting here.
+    /// The time after which an answer counts as no answer. An app stops the request at this time.
     pub patience: Option<Duration>,
     capture: Vec<(SharedString, SharedString)>,
 }
@@ -64,8 +68,8 @@ impl Check {
         }
     }
 
-    /// A check of any server that answers over HTTP: its base address answers with a status from 200
-    /// to 399, slow past a second and down past ten.
+    /// A check for any server that answers through HTTP. The base address must answer with a status
+    /// from 200 to 399. The server is slow after one second, and down after ten seconds.
     pub fn http(cx: &App) -> Self {
         Self::new("http", word(cx, "check.answers"), "")
             .statuses(once(200..=399))
@@ -88,48 +92,49 @@ impl Check {
         self
     }
 
-    /// The one status that passes.
+    /// Sets the one status that passes.
     pub fn status(self, status: u16) -> Self {
         self.statuses(once(status..=status))
     }
 
-    /// The statuses that pass.
+    /// Sets the statuses that pass.
     pub fn statuses(mut self, statuses: impl IntoIterator<Item = RangeInclusive<u16>>) -> Self {
         self.statuses = statuses.into_iter().collect();
         self
     }
 
-    /// Text the body must hold.
+    /// Adds text that must be in the body.
     pub fn body(mut self, text: impl Into<SharedString>) -> Self {
         self.body = Some(text.into());
         self
     }
 
-    /// A value the JSON body must hold, at a path as [`read_path`] takes one.
+    /// Adds a value that must be in the JSON body, at a path in the form for [`read_path`].
     pub fn json(mut self, path: impl Into<SharedString>, rule: JsonRule) -> Self {
         self.json.push((path.into(), rule));
         self
     }
 
-    /// An answer slower than this leaves the server degraded.
+    /// Sets the time after which an answer gives a degraded server.
     pub fn slow_after(mut self, latency: Duration) -> Self {
         self.slow = Some(latency);
         self
     }
 
-    /// An answer slower than this counts as none: the server is down.
+    /// Sets the time after which an answer counts as no answer. The server is then down.
     pub fn patience(mut self, latency: Duration) -> Self {
         self.patience = Some(latency);
         self
     }
 
-    /// Reads a value from the JSON body to show beside the result.
+    /// Reads a value from the JSON body, to show beside the result.
     pub fn capture(mut self, name: impl Into<SharedString>, path: impl Into<SharedString>) -> Self {
         self.capture.push((name.into(), path.into()));
         self
     }
 
-    /// The address it asks: its path under the server's base address, whatever slashes either has.
+    /// The address of the request: its path below the base address of the server. The slashes at
+    /// the end of the base address and the start of the path do not matter.
     pub fn address(&self, base: &str) -> String {
         let path = self.path.as_ref();
         if path.contains("://") {
@@ -143,8 +148,13 @@ impl Check {
         }
     }
 
-    /// What the check finds in the answer to its request. No answer, a wrong status, body or value,
-    /// and an answer past its patience leave the server down; a slow one leaves it degraded.
+    /// The result of the check for the answer to its request. The server is down in these cases:
+    ///
+    /// - there is no answer
+    /// - the status, the body or a value is wrong
+    /// - the answer takes longer than the patience of the check
+    ///
+    /// A slow answer gives a degraded server.
     pub fn evaluate(&self, response: &CheckResponse) -> CheckResult {
         let read = match &response.json {
             Some(json) => json.clone(),
@@ -248,8 +258,9 @@ fn written(value: &Value) -> String {
     }
 }
 
-/// The value at a path in a JSON value: keys apart by dots, a place in a list in brackets or as a
-/// key (`database.name`, `services[0].id`, `services.0.id`), a leading `$` allowed.
+/// The value at a path in a JSON value. The path has dots between the keys. A position in a list is
+/// in brackets or is a key (`database.name`, `services[0].id`, `services.0.id`). The path can start
+/// with `$`.
 pub fn read_path<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
     let path = path.strip_prefix('$').unwrap_or(path);
     let mut keys = path.split(['.', '[', ']']).filter(|key| !key.is_empty());
@@ -260,28 +271,33 @@ pub fn read_path<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
     })
 }
 
-/// What came back from a check's request.
+/// The answer to the request of a check.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CheckResponse {
-    /// When the request was made.
+    /// The time of the request.
     pub at: i64,
-    /// The HTTP status; none when no answer came.
+    /// The HTTP status. It is `None` when there was no answer.
     pub status: Option<u16>,
     pub body: Option<String>,
-    /// The body as JSON, where it has been read already.
+    /// The body as JSON, if it has already been read.
     pub json: Option<Value>,
     pub latency: Option<Duration>,
-    /// Why no answer came: a refused connection, a name that did not resolve, a timeout.
+    /// The reason that there was no answer: a refused connection, a name that did not resolve, a
+    /// timeout.
     pub error: Option<SharedString>,
-    /// How many more requests the server takes for now, where its `X-RateLimit-Remaining` says.
+    /// The number of requests that the server still accepts for now, from its
+    /// `X-RateLimit-Remaining`.
     pub remaining: Option<u32>,
-    /// Until when the answer holds, where its `Expires` says: it is not asked for again before then.
+    /// The time until which the answer is valid, from its `Expires`. Do not send the request again
+    /// before that time.
     pub expires: Option<i64>,
-    /// Its `Last-Modified` as the server wrote it, to send back as `If-Modified-Since`.
+    /// The `Last-Modified` of the answer, as the server wrote it. Send it back as
+    /// `If-Modified-Since`.
     pub modified: Option<SharedString>,
 }
 
-/// How a server stands, from the best to the worst; what is not known yet stands between.
+/// The status of a server, from the best to the worst. A status that is not known yet is between
+/// them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CheckStatus {
     Up,
@@ -292,7 +308,7 @@ pub enum CheckStatus {
 }
 
 impl CheckStatus {
-    /// Every status, in the order a filter lists them.
+    /// Every status, in the order of a list in a filter.
     pub const ALL: [Self; 4] = [Self::Up, Self::Degraded, Self::Down, Self::Unknown];
 
     pub fn name(self, cx: &App) -> SharedString {
@@ -306,7 +322,7 @@ impl CheckStatus {
     }
 }
 
-/// Which part of a check an answer failed.
+/// The part of a check that an answer failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CheckReason {
     Unreachable,
@@ -329,17 +345,17 @@ impl CheckReason {
     }
 }
 
-/// Why a check did not pass, with what it expected and what came in its place.
+/// The reason that a check did not pass, with the expected value and the value in the answer.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CheckFailure {
     pub reason: CheckReason,
     pub expected: Option<SharedString>,
     pub actual: Option<SharedString>,
-    /// The path of a JSON value that was wrong.
+    /// The path of the JSON value that was wrong.
     pub path: Option<SharedString>,
 }
 
-/// How a server stood at a time, and how long its answer took.
+/// One observation of a server: its status at a time, and the latency of its answer.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Observation {
     pub status: CheckStatus,
@@ -347,21 +363,21 @@ pub struct Observation {
     pub latency: Option<Duration>,
 }
 
-/// What a check found in one answer.
+/// The result of a check for one answer.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CheckResult {
-    /// The check's id.
+    /// The id of the check.
     pub check: SharedString,
     pub seen: Observation,
     pub http_status: Option<u16>,
-    /// Why it is not up.
+    /// The reason that the server is not up.
     pub failure: Option<CheckFailure>,
-    /// The values the check captured from the body, by name.
+    /// The values that the check captured from the body, by name.
     pub values: Vec<(SharedString, Value)>,
 }
 
-/// Several observations made together as one: the worst status, the latest time and the slowest
-/// answer. None for none.
+/// Combines observations that were made together into one, with the worst status, the latest time
+/// and the highest latency. The result is `None` when there are none.
 pub fn combine(seen: impl IntoIterator<Item = Observation>) -> Option<Observation> {
     seen.into_iter().reduce(|a, b| Observation {
         status: a.status.max(b.status),
@@ -370,45 +386,48 @@ pub fn combine(seen: impl IntoIterator<Item = Observation>) -> Option<Observatio
     })
 }
 
-/// A change of status, to raise an alert on.
+/// A change of status, for an alert.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StatusChange {
     pub from: CheckStatus,
     pub to: CheckStatus,
-    /// When the observation that settled it was made.
+    /// The time of the observation that caused the change.
     pub at: i64,
 }
 
-/// How long answers took over a window.
+/// The latency of the answers in a window.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LatencySummary {
     pub mean: Duration,
     pub median: Duration,
-    /// The latency 95 answers in a hundred were as fast as.
+    /// The latency that 95 of 100 answers do not exceed.
     pub p95: Duration,
     pub min: Duration,
     pub max: Duration,
 }
 
-/// How a server has stood over a window.
+/// The status of a server in a window.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct StatusSummary {
     pub status: CheckStatus,
-    /// When the status was taken.
+    /// The time when the status started.
     pub since: Option<i64>,
     pub last: Option<Observation>,
-    /// How many observations the window holds.
+    /// The number of observations in the window.
     pub count: usize,
-    /// The share of them that were not down, from 0 to 1; none for an empty window.
+    /// The share of the observations that were not down, from 0 to 1. It is `None` for an empty
+    /// window.
     pub uptime: Option<f64>,
-    /// None when no observation of the window carries a latency.
+    /// The latency of the observations in the window. It is `None` when none of them has a latency.
     pub latency: Option<LatencySummary>,
 }
 
-/// Watches one server, or one of its checks, and holds a status steady across its observations. The
-/// status turns down after three observations in a row that were down, degraded after as many that
-/// were not up, and improves at the first that is better, so one slow or lost answer raises no alert
-/// and one good answer ends one.
+/// Monitors one server, or one of its checks, and keeps the status stable between its observations.
+/// Thus one slow or lost answer causes no alert, and one good answer ends an alert.
+///
+/// - The status becomes down after three observations in sequence that were down.
+/// - It becomes degraded after three observations in sequence that were not up.
+/// - It gets better at the first observation that is better.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StatusMonitor {
     failures: usize,
@@ -438,19 +457,21 @@ impl StatusMonitor {
         }
     }
 
-    /// How many observations in a row must be worse than the status before it worsens; 3 unless told.
+    /// Sets the number of observations in sequence that must be worse than the status before it
+    /// gets worse. The default is 3.
     pub fn failures(mut self, failures: usize) -> Self {
         self.failures = failures.max(1);
         self
     }
 
-    /// How many observations in a row must be better before it improves; 1 unless told.
+    /// Sets the number of observations in sequence that must be better than the status before it
+    /// gets better. The default is 1.
     pub fn recoveries(mut self, recoveries: usize) -> Self {
         self.recoveries = recoveries.max(1);
         self
     }
 
-    /// The window the uptime and the latency are worked out over; an hour unless told.
+    /// Sets the length of the window for the uptime and the latency. The default is one hour.
     pub fn window(mut self, window: Duration) -> Self {
         self.window = window;
         self
@@ -460,8 +481,8 @@ impl StatusMonitor {
         self.status
     }
 
-    /// Takes one observation, in the order they were made, and gives the change when it settles a
-    /// new status.
+    /// Adds one observation. Add them in the order in which they were made. The result is the
+    /// change, when the observation causes a new status.
     pub fn push(&mut self, observation: Observation) -> Option<StatusChange> {
         self.seen.push(observation);
         // the runs are counted over the latest, which are kept even when the window has passed them
@@ -499,7 +520,7 @@ impl StatusMonitor {
         }
     }
 
-    /// How the server has stood over the window that ends at `now`, or at the latest observation.
+    /// The status of the server in the window that ends at `now`, or at the latest observation.
     pub fn summary(&self, now: impl Into<Option<i64>>) -> StatusSummary {
         let last = self.seen.last().copied();
         let mut summary = StatusSummary {
@@ -536,7 +557,7 @@ impl StatusMonitor {
         summary
     }
 
-    /// Forgets every observation; the status is not known again.
+    /// Removes all observations. The status is unknown again.
     pub fn clear(&mut self) {
         self.seen.clear();
         (self.status, self.since) = (CheckStatus::Unknown, None);

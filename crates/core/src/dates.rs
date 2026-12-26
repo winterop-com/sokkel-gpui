@@ -1,6 +1,6 @@
-//! Days and times as the fields write and read them, after sokkel-ui's `lib/dates`: a day in a
-//! format such as `DD.MM.YYYY`, a time on a 24 or a 12-hour clock, and an instant read as the day
-//! it falls on in a zone.
+//! Days and times as the fields write and read them, after sokkel-ui's `lib/dates`. A day has a
+//! format such as `DD.MM.YYYY`, and a time is on a 24-hour or 12-hour clock. An instant is read as
+//! its day in a zone.
 
 use std::fmt;
 use std::sync::Arc;
@@ -8,7 +8,7 @@ use std::sync::Arc;
 use crate::Day;
 use crate::tongue::tongue;
 
-/// The way a field writes a day unless told otherwise.
+/// The default format of a day in a field.
 pub const ISO_DATE: &str = "YYYY-MM-DD";
 
 /// The format's parts in their order: `Y`, `M` and `D`, each with its width as written (`MM` 2,
@@ -40,8 +40,8 @@ fn tokens(format: &str) -> Vec<(char, usize, usize)> {
     out
 }
 
-/// A day written for a reader in `format`: `2026-11-09` as `09.11.2026` in `DD.MM.YYYY`. `M` and
-/// `D` write the month and the day without a leading zero.
+/// Writes a day for a reader in `format`: `2026-11-09` is `09.11.2026` in `DD.MM.YYYY`. `M` and `D`
+/// write the month and the day without a leading zero.
 pub fn format_date(day: Day, format: &str) -> String {
     let (year, month, date) = day.ymd();
     let mut written = String::new();
@@ -61,10 +61,13 @@ pub fn format_date(day: Day, format: &str) -> String {
     written
 }
 
-/// The day typed in `text`, or `None` when it is not one: the year, month and day read in the
-/// format's order, split by any of `- . /` or spaces, or as eight digits in a row; a year written
-/// first is read as year, month, day in any format, so a pasted ISO day always reads. The year takes
-/// four digits, and the day must be in its month.
+/// Reads the day in `text`, or gives `None` when the text is not a day.
+///
+/// - The year, month and day are in the order of the format. The separator is one of `- . /` or
+///   spaces, or there are eight digits in a row.
+/// - A text that starts with the year is read as year, month, day in any format. Thus a pasted ISO
+///   day is always correct.
+/// - The year must have four digits, and the day must exist in its month.
 pub fn read_date(text: &str, format: &str) -> Option<Day> {
     let typed = text.trim();
     let order: Vec<char> = tokens(format).into_iter().map(|(part, _, _)| part).collect();
@@ -122,8 +125,8 @@ pub fn read_date(text: &str, format: &str) -> Option<Day> {
     Some(Day::from_ymd(year, month, date))
 }
 
-/// How a time is written: on a 24 or a 12-hour clock, with or without seconds, and the 12-hour
-/// clock's words for before and after noon.
+/// The format of a time. It is on a 24-hour or 12-hour clock, with or without seconds. The 12-hour
+/// clock has words for before and after noon.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TimeFormat {
     pub twelve: bool,
@@ -141,7 +144,7 @@ impl Default for TimeFormat {
     }
 }
 
-/// A time (`HH:mm` or `HH:mm:ss`) written for a reader: `14:30`, or `2:30 PM` on a 12-hour clock.
+/// Writes a time (`HH:mm` or `HH:mm:ss`) for a reader: `14:30`, or `2:30 PM` on a 12-hour clock.
 pub fn format_time(value: &str, format: &TimeFormat) -> String {
     let mut parts = value.split(':');
     let hours = parts.next().unwrap_or("00");
@@ -160,11 +163,14 @@ pub fn format_time(value: &str, format: &TimeFormat) -> String {
     format!("{shown}:{minutes}{tail} {}", format.periods[usize::from(hour >= 12)])
 }
 
-/// The time typed in `text`, as `HH:mm` (`HH:mm:ss` with seconds), or `None` when it is not one.
-/// Hours, minutes and seconds are split by `:` or `.`, or typed as digits in a row (`930`, `0930`);
-/// minutes and seconds take two digits. A period word at the end (`pm`, or its first letter) reads
-/// the hour on a 12-hour clock, whichever clock the field writes; without one the hour is read from
-/// 0 to 23. Seconds are read only when the time takes them.
+/// Reads the time in `text` as `HH:mm` (`HH:mm:ss` with seconds), or gives `None` when the text is
+/// not a time.
+///
+/// - The separator of hours, minutes and seconds is `:` or `.`, or there are digits in a row
+///   (`930`, `0930`). Minutes and seconds must have two digits.
+/// - With a period word at the end (`pm`, or its first letter), the hour is on a 12-hour clock,
+///   with either clock in the format. Without one, the hour is from 0 to 23.
+/// - Seconds are read only when the format has seconds.
 pub fn read_time_in(text: &str, format: &TimeFormat) -> Option<String> {
     let plain = |word: &str| word.to_lowercase().replace('.', "");
     let typed = text.trim().to_lowercase();
@@ -235,7 +241,8 @@ pub fn read_time_in(text: &str, format: &TimeFormat) -> Option<String> {
     })
 }
 
-/// A time with seconds when `seconds` and without them when not: `08:00` as `08:00:00`.
+/// A time with seconds when `seconds` is true, and without them when it is false: `08:00` becomes
+/// `08:00:00`.
 pub fn fit_seconds(value: &str, seconds: bool) -> String {
     let short = value.len() == 5;
     match (seconds, short) {
@@ -245,21 +252,22 @@ pub fn fit_seconds(value: &str, seconds: bool) -> String {
     }
 }
 
-/// Whether time `a` comes before time `b`, each `HH:mm` or `HH:mm:ss`.
+/// Whether time `a` is before time `b`. Each is `HH:mm` or `HH:mm:ss`.
 pub fn time_before(a: &str, b: &str) -> bool {
     fit_seconds(a, true) < fit_seconds(b, true)
 }
 
-/// A date and a time (`YYYY-MM-DDTHH:mm`, `:ss` optional) written for a reader, a space between
-/// them, each as its format says.
+/// Writes a date and a time (`YYYY-MM-DDTHH:mm`, `:ss` optional) for a reader. Each has its own
+/// format, with a space between them.
 pub fn format_date_time(value: &str, date: &str, time: &TimeFormat) -> String {
     let (day, clock) = value.split_once('T').unwrap_or((value, "00:00"));
     let day = Day::parse(day).map_or_else(|| day.to_owned(), |day| format_date(day, date));
     format!("{day} {}", format_time(clock, time))
 }
 
-/// The date and the time typed in `text`, as `YYYY-MM-DDTHH:mm`, or `None` when it is not both: a
-/// date as [`read_date`] reads it, a space, a comma or a `T`, then a time as [`read_time_in`] does.
+/// Reads the date and the time in `text` as `YYYY-MM-DDTHH:mm`, or gives `None` when one of them is
+/// not correct. The text is a date for [`read_date`], a space, a comma or a `T`, then a time for
+/// [`read_time_in`].
 pub fn read_date_time(text: &str, date: &str, time: &TimeFormat) -> Option<String> {
     let text = text.trim();
     // no date holds one of these, so the first ends it
@@ -270,7 +278,7 @@ pub fn read_date_time(text: &str, date: &str, time: &TimeFormat) -> Option<Strin
     Some(format!("{day}T{clock}"))
 }
 
-/// The times of a day every `step` minutes from midnight, as `HH:mm`.
+/// The times of a day at each `step` minutes from midnight, as `HH:mm`.
 pub fn times_of_day(step: u32) -> Vec<String> {
     let step = step.max(1);
     (0..24 * 60)
@@ -281,8 +289,8 @@ pub fn times_of_day(step: u32) -> Vec<String> {
 
 const DAY_MS: i64 = 86_400_000;
 
-/// A zone a moment is read in: its name and how far its wall clock runs ahead of UTC at each
-/// moment. The parts read the app's ([`crate::set_zone`]) unless given one of their own.
+/// A time zone: its name, and the offset of its wall clock from UTC at each moment. The parts use
+/// the zone of the app ([`crate::set_zone`]), unless they get their own zone.
 #[derive(Clone)]
 pub struct Zone {
     name: String,
@@ -302,17 +310,18 @@ impl PartialEq for Zone {
 }
 
 impl Zone {
-    /// UTC, whose wall clock is UTC's.
+    /// The UTC zone. Its wall clock is UTC.
     pub fn utc() -> Self {
         Self::fixed("UTC", 0)
     }
 
-    /// The zone this machine is set to; UTC where that cannot be told.
+    /// The zone of this computer. It is UTC when the zone is not known.
     pub fn system() -> Self {
         Self::of(jiff::tz::TimeZone::system())
     }
 
-    /// A zone by its IANA name, such as `Europe/Oslo`; `None` for one the machine does not know.
+    /// A zone by its IANA name, such as `Europe/Oslo`. It is `None` for a name that the computer
+    /// does not know.
     pub fn named(name: &str) -> Option<Self> {
         jiff::tz::TimeZone::get(name).ok().map(Self::of)
     }
@@ -325,7 +334,7 @@ impl Zone {
         })
     }
 
-    /// A zone whose clock runs `minutes` ahead of UTC all year.
+    /// A zone whose clock is `minutes` ahead of UTC all year.
     pub fn fixed(name: impl Into<String>, minutes: i64) -> Self {
         Self {
             name: name.into(),
@@ -333,8 +342,8 @@ impl Zone {
         }
     }
 
-    /// A zone by a name and rules of the app's own: how far its wall clock runs ahead of UTC,
-    /// in milliseconds, at a moment given as milliseconds since the epoch.
+    /// A zone with a name and rules from the app. The rule gives the offset of the wall clock ahead
+    /// of UTC, in milliseconds, for a moment in milliseconds since the epoch.
     pub fn with_rules(name: impl Into<String>, offset: impl Fn(i64) -> i64 + Send + Sync + 'static) -> Self {
         Self {
             name: name.into(),
@@ -346,19 +355,20 @@ impl Zone {
         &self.name
     }
 
-    /// The day `ms` falls on, on its wall clock.
+    /// The day of the moment `ms` on the wall clock of the zone.
     pub fn day_at(&self, ms: i64) -> Day {
         Day((ms + self.offset_at(ms)).div_euclid(DAY_MS) as i32)
     }
 
-    /// How far the wall clock runs ahead of UTC at `ms`, in milliseconds.
+    /// The offset of the wall clock ahead of UTC at `ms`, in milliseconds.
     pub fn offset_at(&self, ms: i64) -> i64 {
         (self.offset)(ms)
     }
 }
 
-/// A moment, as milliseconds since the epoch, read from an ISO 8601 instant: `2026-11-08T23:00:00Z`
-/// or with an offset, `2026-11-09T00:00:00+01:00`; seconds and their fraction may be left out.
+/// Reads an ISO 8601 instant as milliseconds since the epoch. The instant is
+/// `2026-11-08T23:00:00Z`, or has an offset, `2026-11-09T00:00:00+01:00`. Seconds and their
+/// fraction are optional.
 pub fn instant_ms(instant: &str) -> Option<i64> {
     let text = instant.trim();
     let day = read_date(text.get(..10)?, ISO_DATE).filter(|_| text.as_bytes().get(4) == Some(&b'-'))?;
@@ -393,27 +403,29 @@ pub fn instant_ms(instant: &str) -> Option<i64> {
     Some(i64::from(day.0) * DAY_MS + ((hour * 60 + minute) * 60 + second) * 1000 + millis - offset_ms)
 }
 
-/// An instant written in UTC, as `2026-11-08T23:00:00Z`.
+/// Writes an instant in UTC, as `2026-11-08T23:00:00Z`.
 pub fn write_instant(ms: i64) -> String {
     let day = Day(ms.div_euclid(DAY_MS) as i32);
     let rest = ms.rem_euclid(DAY_MS) / 1000;
     format!("{day}T{:02}:{:02}:{:02}Z", rest / 3600, rest / 60 % 60, rest % 60)
 }
 
-/// The day an instant falls on, on `zone`'s wall clock.
+/// The day of an instant on the wall clock of `zone`.
 pub fn day_of_instant(instant: &str, zone: &Zone) -> Option<Day> {
     Some(zone.day_at(instant_ms(instant)?))
 }
 
-/// The instant a day's first moment on `zone`'s wall clock stands for, written in UTC: 9 November
-/// in Oslo is `2026-11-08T23:00:00Z`. A first moment the clock skips when it springs forward is
-/// moved on by the gap; one it shows twice is its first, as the web's `instantOf` reads it.
+/// The instant of the first moment of a day on the wall clock of `zone`, in UTC: 9 November in Oslo
+/// is `2026-11-08T23:00:00Z`.
+///
+/// If the clock skips this moment in spring, the result moves forward by the gap. If the clock
+/// shows it twice, the result is the first one, as with `instantOf` on the web.
 pub fn instant_of_day(day: Day, zone: &Zone) -> String {
     write_instant(at_clock(day, 0, zone))
 }
 
-/// The moment `zone`'s wall clock shows `minutes` past midnight on a day, as [`on_clock`] reads it
-/// back; a time the clock skips or shows twice as [`instant_of_day`] says.
+/// The moment when the wall clock of `zone` shows `minutes` after midnight on a day. [`on_clock`]
+/// is the opposite. For a time that the clock skips or shows twice, see [`instant_of_day`].
 pub fn at_clock(day: Day, minutes: i64, zone: &Zone) -> i64 {
     let local = i64::from(day.0) * DAY_MS + minutes * 60_000;
     let before = zone.offset_at(local - DAY_MS);
@@ -430,46 +442,48 @@ pub fn at_clock(day: Day, minutes: i64, zone: &Zone) -> i64 {
     }
 }
 
-/// A moment on `zone`'s wall clock: its day, and the minutes since that day's midnight.
+/// The day of a moment on the wall clock of `zone`, and the number of minutes since the midnight of
+/// that day.
 pub fn on_clock(at: i64, zone: &Zone) -> (Day, i64) {
     let at = at + zone.offset_at(at);
     (Day(at.div_euclid(DAY_MS) as i32), at.rem_euclid(DAY_MS) / 60_000)
 }
 
-/// The time a moment has on `zone`'s wall clock: `14:05`.
+/// The time of a moment on the wall clock of `zone`: `14:05`.
 pub fn clock_time(at: i64, zone: &Zone) -> String {
     let (_, minutes) = on_clock(at, zone);
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
-/// A day of this year as `Intl.DateTimeFormat`'s short month and day in `locale`: `Nov 20`,
+/// A day of this year in `locale`, as the short month and day of `Intl.DateTimeFormat`: `Nov 20`,
 /// `20 Nov` in en-GB, `20. nov.` in nb-NO.
 pub fn short_day(day: Day, locale: &str) -> String {
     tongue(locale).day(day, "MMMd")
 }
 
-/// A day as `Intl.DateTimeFormat`'s medium date in `locale`: `Nov 20, 2026`, `20. nov. 2026` in nb-NO.
+/// A day in `locale`, as the medium date of `Intl.DateTimeFormat`: `Nov 20, 2026`, `20. nov. 2026`
+/// in nb-NO.
 pub fn medium_day(day: Day, locale: &str) -> String {
     tongue(locale).day(day, "MMMdyyyy")
 }
 
-/// A day with the parts ICU's `skeleton` names, in the order and the words of `locale`: `EEEMMMd` is
-/// `Thu, Dec 3` in en-US and `tor. 3. des.` in nb-NO, `MMMMyyyy` is `December 2026`.
+/// A day with the parts of an ICU `skeleton`, in the order and the words of `locale`. `EEEMMMd` is
+/// `Thu, Dec 3` in en-US and `tor. 3. des.` in nb-NO. `MMMMyyyy` is `December 2026`.
 pub fn day_words(day: Day, skeleton: &str, locale: &str) -> String {
     tongue(locale).day(day, skeleton)
 }
 
-/// A moment in milliseconds since the epoch as `Intl.DateTimeFormat`'s medium time in `locale` on
-/// `zone`'s wall clock, and its medium date before it with `date`: `Nov 20, 2026, 2:29:59 PM` in
-/// en-US, `20. nov. 2026, 14:29:59` in nb-NO.
+/// A moment on the wall clock of `zone`, as the medium time of `Intl.DateTimeFormat` in `locale`.
+/// The moment is in milliseconds since the epoch. With `date`, the medium date comes before the
+/// time: `Nov 20, 2026, 2:29:59 PM` in en-US, `20. nov. 2026, 14:29:59` in nb-NO.
 pub fn moment(at: i64, date: bool, locale: &str, zone: &Zone) -> String {
     let seconds = (at + zone.offset_at(at)).div_euclid(1000);
     let day = Day(seconds.div_euclid(86_400) as i32);
     tongue(locale).moment(day, seconds.rem_euclid(86_400) as u32, date)
 }
 
-/// A moment as `Intl.DateTimeFormat`'s hour and minute in `locale` on `zone`'s wall clock:
-/// `2:29 PM` in en-US, `14:29` in nb-NO.
+/// A moment on the wall clock of `zone`, as the hour and minute of `Intl.DateTimeFormat` in
+/// `locale`: `2:29 PM` in en-US, `14:29` in nb-NO.
 pub fn hour_minute(at: i64, locale: &str, zone: &Zone) -> String {
     let (_, minutes) = on_clock(at, zone);
     tongue(locale).minute(minutes as u32 * 60)

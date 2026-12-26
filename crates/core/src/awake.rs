@@ -1,29 +1,32 @@
-//! Keeping the screen awake (sokkel-ui `useWakeLock`), as a wall nobody touches needs.
+//! Keeps the screen awake (sokkel-ui `useWakeLock`), for example for a wall display that nobody
+//! touches.
 
 use std::any::Any;
 
 use gpui::{App, Context, ElementId, SharedString, Subscription, Task, Window};
 
-/// How far the system goes for [`keep_awake`].
+/// The result of [`keep_awake`]: what the system keeps awake.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Awake {
-    /// Nothing is kept awake: it was not asked for, or the window is out of sight.
+    /// Nothing stays awake, because the app did not ask for it or the window is not in view.
     #[default]
     Off,
-    /// The screen stays on, and the computer with it.
+    /// The screen stays on, and the computer stays awake.
     Screen,
-    /// The computer stays awake and its screen may still go dark.
+    /// The computer stays awake, but its screen can still go dark.
     Computer,
-    /// The system refused.
+    /// The system refused the request.
     Refused,
 }
 
-/// Keeps the screen awake while `active` and for as long as it is called each time the view is drawn.
-/// It is let go of while no part of the window is in sight, and when the window closes. `reason` is
-/// what the system lists it by, such as the wall's title.
+/// Keeps the screen awake while `active` is true. Call it each time the view is drawn.
 ///
-/// The screen itself is held on macOS alone. Elsewhere gpui offers to keep the computer awake and
-/// not its screen, and the answer says so: a wall there needs the screen's own sleep turned off.
+/// The lock stops while no part of the window is in view, and when the window closes. `reason` is
+/// the text that the system shows for the lock, such as the title of the wall display.
+///
+/// Only macOS can keep the screen on. On other systems, gpui can keep the computer awake but not
+/// its screen, and the result shows this. For a wall display on such a system, turn off the sleep
+/// of the screen in the system.
 pub fn keep_awake(
     id: impl Into<ElementId>,
     reason: impl Into<SharedString>,

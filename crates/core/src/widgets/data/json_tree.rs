@@ -33,13 +33,14 @@ impl JsonTree {
         }
     }
 
-    /// How many levels are open at the start.
+    /// The number of levels that are open at the start.
     pub fn open(mut self, levels: usize) -> Self {
         self.open = levels;
         self
     }
 
-    /// How many entries of a list or an object are drawn before the step that draws as many more.
+    /// The number of entries of a list or an object that show at first. A button then shows the same number of entries
+    /// more.
     pub fn limit(mut self, entries: usize) -> Self {
         self.limit = entries.max(1);
         self

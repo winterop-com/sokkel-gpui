@@ -1,4 +1,4 @@
-//! Sets a place without a pointer (sokkel-design `parts/map-middle`).
+//! Sets a position without a pointer (sokkel-design `parts/map-middle`).
 
 use std::rc::Rc;
 
@@ -12,8 +12,9 @@ use crate::{Drawn, MapCorner, MapFrame, MapPart, Position};
 /// Where an arm of the cross begins and ends, from the middle.
 const ARM: [f32; 2] = [4.0, 14.0];
 
-/// A cross in the middle of the map, which the reader moves the map under, and a button that takes
-/// the place it stands on. It keeps nothing: the app draws what it is told, as a point of its own.
+/// A cross in the middle of the map, and a button that takes the position below the cross. The user
+/// moves the map below the cross. The part keeps no position: the app gets it and draws its own
+/// point.
 pub struct MapMiddle {
     label: SharedString,
     corner: MapCorner,
@@ -21,7 +22,7 @@ pub struct MapMiddle {
 }
 
 impl MapMiddle {
-    /// `label` is what taking the place does, such as "Moor here".
+    /// A part with a button. `label` tells what the button does, such as "Moor here".
     pub fn new(label: impl Into<SharedString>) -> Self {
         Self {
             label: label.into(),
@@ -30,13 +31,13 @@ impl MapMiddle {
         }
     }
 
-    /// Where the button stands.
+    /// The corner of the map for the button.
     pub fn corner(mut self, corner: MapCorner) -> Self {
         self.corner = corner;
         self
     }
 
-    /// Hears the position under the cross as the button is pressed.
+    /// Called with the position below the cross on a press of the button.
     pub fn on_take(mut self, take: impl Fn(&Position, &mut Window, &mut App) + 'static) -> Self {
         self.take = Some(Rc::new(take));
         self

@@ -1,5 +1,5 @@
-//! What both composers write in: the text the app keeps, the people suggested at an `@`, and the
-//! files that come by a drop or a paste.
+//! The input that both composers use: the text that the app keeps, the people that it suggests at an `@`, and the
+//! files. The files come from a drop or a paste.
 
 use std::ops::Range;
 use std::rc::Rc;
@@ -24,7 +24,7 @@ pub(super) type Press = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 pub(super) type Take = Rc<dyn Fn(Vec<BroughtFile>, &mut Window, &mut App)>;
 pub(super) type Hear<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
 
-/// The people a composer suggests as an `@` is typed, matched by name and handle.
+/// The people that a composer suggests when the user types an `@`. The match uses the name and the handle.
 #[derive(Clone)]
 pub struct ComposerMentions {
     people: Vec<MentionPerson>,
@@ -43,8 +43,9 @@ impl ComposerMentions {
         }
     }
 
-    /// The people come from the app's own search: `ask` hears each query typed, and `answered` is
-    /// the query the people given now answer. Until it is the one typed, no one can be picked.
+    /// The people come from the app's own search. `ask` is called with each query that the user types. `answered` is
+    /// the query that the given people are the answer to. While it is different from the typed query, the user cannot
+    /// pick a person.
     pub fn search(
         mut self,
         answered: Option<SharedString>,
@@ -54,21 +55,21 @@ impl ComposerMentions {
         self
     }
 
-    /// How many show at once; 8 by default.
+    /// The number of people that show at the same time. The default is 8.
     pub fn limit(mut self, limit: usize) -> Self {
         self.limit = limit;
         self
     }
 
-    /// Hears the ids of the people the text mentions, each once, as they change.
+    /// Called with the ids of the people in the text, each one time, when they change.
     pub fn on_mentioned_change(mut self, hear: impl Fn(&[SharedString], &mut Window, &mut App) + 'static) -> Self {
         self.hear = Some(Rc::new(hear));
         self
     }
 }
 
-/// The text of a [`Composer`](crate::Composer) or a [`MessageComposer`](crate::MessageComposer),
-/// kept by the app.
+/// The text of a [`Composer`](crate::Composer) or a [`MessageComposer`](crate::MessageComposer). The app keeps this
+/// state.
 pub struct ComposerState {
     area: Entity<TextareaState>,
     /// Around the whole box, to tell whether the focus is within it.
@@ -120,8 +121,7 @@ impl ComposerState {
         self.area.read(cx).value()
     }
 
-    /// Puts another text in its place, the caret at its end; the change is the app's own and is
-    /// not heard.
+    /// Replaces the text and puts the caret at its end. The app makes this change itself, so there is no change event.
     pub fn set_text(&mut self, text: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>) {
         let text = text.into();
         self.area.update(cx, |area, cx| {
@@ -132,32 +132,31 @@ impl ComposerState {
         cx.notify();
     }
 
-    /// Empties the text and lets the files held go, as after a send.
+    /// Empties the text and removes the files, as after a send.
     pub fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.files.clear();
         self.set_text("", window, cx);
     }
 
-    /// The files a message composer holds to send.
+    /// The files that a message composer has for the next send.
     pub fn files(&self) -> &[BroughtFile] {
         &self.files
     }
 
-    /// Gives a message composer files to hold, as for a draft opened again; the change is the app's
-    /// own and is not heard.
+    /// Gives a message composer its files, as for a draft that opens again. The app makes this change itself, so there
+    /// is no change event.
     pub fn set_files(&mut self, files: impl IntoIterator<Item = BroughtFile>, cx: &mut Context<Self>) {
         self.files = files.into_iter().collect();
         cx.notify();
     }
 
-    /// Puts `text` where the caret is, in place of what is selected.
+    /// Inserts `text` at the caret, in place of the selected text.
     pub fn insert(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.area
             .update(cx, |area, cx| area.replace(text.to_owned(), window, cx));
     }
 
-    /// Puts what a dictation heard where the caret is, a space kept between it and a word on
-    /// either side.
+    /// Inserts the text of a dictation at the caret, with a space between it and a word on each side.
     pub fn insert_transcript(&mut self, heard: &str, window: &mut Window, cx: &mut Context<Self>) {
         let area = self.area.read(cx);
         let text = area.value();

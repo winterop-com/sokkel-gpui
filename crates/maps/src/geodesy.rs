@@ -1,6 +1,5 @@
-//! Distances, bearings and the lines between positions over the earth: the great circle on a
-//! sphere of the earth's mean radius, and the rhumb line, which a straight stroke on a Mercator
-//! map is.
+//! Distances, bearings and lines between positions on the earth. The great circle is on a sphere
+//! with the mean radius of the earth. The rhumb line is a straight line on a Mercator map.
 
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::numbers::number_to;
@@ -14,8 +13,8 @@ pub type Position = (f64, f64);
 /// West, south, east and north, in degrees.
 pub type MapBounds = [f64; 4];
 
-/// The least bounds around some positions, the shorter way round the earth: when that is across the
-/// date line, their east is past 180.
+/// The smallest bounds around some positions, in the shorter direction around the earth. If the
+/// bounds go across the date line, their east is more than 180.
 pub fn bounds_of(positions: impl IntoIterator<Item = Position>) -> Option<MapBounds> {
     joined_bounds(positions.into_iter().map(|(lat, lon)| [lon, lat, lon, lat]))
 }
@@ -81,10 +80,11 @@ pub(crate) fn unbroken(ring: &mut [Position], near: Option<f64>) {
     }
 }
 
-/// The earth's mean radius in meters, which the great-circle formulas take as a sphere's.
+/// The mean radius of the earth in meters. The great-circle formulas use it as the radius of a
+/// sphere.
 pub const EARTH_RADIUS: f64 = 6_371_008.8;
 
-/// A unit distances are written in: kilometers, statute miles or nautical miles.
+/// A unit for distances: kilometers, statute miles or nautical miles.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DistanceUnit {
@@ -95,7 +95,7 @@ pub enum DistanceUnit {
 }
 
 impl DistanceUnit {
-    /// How many meters one of the unit is.
+    /// The number of meters in one unit.
     pub fn meters(self) -> f64 {
         match self {
             Self::Km => 1000.0,
@@ -104,7 +104,7 @@ impl DistanceUnit {
         }
     }
 
-    /// How the unit is written after a number.
+    /// The symbol of the unit after a number.
     pub fn symbol(self) -> &'static str {
         match self {
             Self::Km => "km",
@@ -114,7 +114,7 @@ impl DistanceUnit {
     }
 }
 
-/// A bearing brought into 0 up to but not including 360 degrees.
+/// Changes a bearing to a value from 0 up to, but not including, 360 degrees.
 pub fn normalize_bearing(bearing: f64) -> f64 {
     let turned = bearing.rem_euclid(360.0);
     if turned >= 360.0 { 0.0 } else { turned }
@@ -125,7 +125,7 @@ pub(crate) fn wrap_longitude(lon: f64) -> f64 {
     (lon + 180.0).rem_euclid(360.0) - 180.0
 }
 
-/// The great-circle distance between two positions, in meters, by the haversine formula.
+/// The great-circle distance between two positions, in meters, from the haversine formula.
 pub fn distance(from: Position, to: Position) -> f64 {
     let (lat1, lon1) = (from.0.to_radians(), from.1.to_radians());
     let (lat2, lon2) = (to.0.to_radians(), to.1.to_radians());
@@ -133,8 +133,8 @@ pub fn distance(from: Position, to: Position) -> f64 {
     2.0 * EARTH_RADIUS * h.sqrt().min(1.0).asin()
 }
 
-/// The initial bearing from one position toward another along the great circle, in degrees from
-/// north, 0 to 360.
+/// The initial bearing from one position to another along the great circle, in degrees from north,
+/// 0 to 360.
 pub fn bearing(from: Position, to: Position) -> f64 {
     let (lat1, lon1) = (from.0.to_radians(), from.1.to_radians());
     let (lat2, lon2) = (to.0.to_radians(), to.1.to_radians());
@@ -143,7 +143,7 @@ pub fn bearing(from: Position, to: Position) -> f64 {
     normalize_bearing(y.atan2(x).to_degrees())
 }
 
-/// The position reached by going `meters` from a position on a bearing in degrees, along the great
+/// The position at a distance of `meters` from a position on a bearing in degrees, along the great
 /// circle.
 pub fn destination(from: Position, heading: f64, meters: f64) -> Position {
     let (lat1, lon1) = (from.0.to_radians(), from.1.to_radians());
@@ -154,8 +154,8 @@ pub fn destination(from: Position, heading: f64, meters: f64) -> Position {
     (lat2.to_degrees(), wrap_longitude(lon2.to_degrees()))
 }
 
-/// The great circle between two positions as `steps` + 1 positions, both ends included; its
-/// longitudes run on past 180 rather than jump back, so a line across the antimeridian stays whole.
+/// The great circle between two positions as `steps` + 1 positions, with both ends. The longitudes
+/// continue above 180 and do not jump back, so a line across the antimeridian is not cut.
 pub fn great_circle(from: Position, to: Position, steps: usize) -> Vec<Position> {
     let meters = distance(from, to);
     if meters == 0.0 || steps < 1 {
@@ -195,8 +195,8 @@ fn mercator_y(lat: f64) -> f64 {
     (std::f64::consts::FRAC_PI_4 + lat.to_radians() / 2.0).tan().ln()
 }
 
-/// The constant bearing from one position to another along the rhumb line, in degrees from north,
-/// 0 to 360.
+/// The constant bearing from one position to another along the rhumb line, in degrees from north, 0
+/// to 360.
 pub fn rhumb_bearing(from: Position, to: Position) -> f64 {
     let dy = mercator_y(to.0) - mercator_y(from.0);
     normalize_bearing(wrap_longitude(to.1 - from.1).to_radians().atan2(dy).to_degrees())
@@ -216,8 +216,8 @@ pub fn rhumb_distance(from: Position, to: Position) -> f64 {
     (d_lat * d_lat + q * q * d_lon * d_lon).sqrt() * EARTH_RADIUS
 }
 
-/// The position halfway along the rhumb line between two positions: the middle of a straight
-/// stroke on a Mercator map.
+/// The position at the middle of the rhumb line between two positions. It is the middle of a
+/// straight line on a Mercator map.
 pub fn rhumb_middle(from: Position, to: Position) -> Position {
     let lon = from.1 + wrap_longitude(to.1 - from.1) / 2.0;
     let y = (mercator_y(from.0) + mercator_y(to.0)) / 2.0;
@@ -227,9 +227,9 @@ pub fn rhumb_middle(from: Position, to: Position) -> Position {
     )
 }
 
-/// The arc of a circle `meters` round a position, from one bearing clockwise to another, as
-/// `steps` + 1 positions along it; from 0 to 360 it is the whole circle, closed. Its longitudes run
-/// on from the middle's, so a circle across the antimeridian stays whole.
+/// The arc of a circle at `meters` around a position, clockwise from one bearing to another, as
+/// `steps` + 1 positions. From 0 to 360 it is the full closed circle. The longitudes continue from
+/// that of the center, so a circle across the antimeridian is not cut.
 pub fn arc(center: Position, meters: f64, from: f64, to: f64, steps: usize) -> Vec<Position> {
     let sweep = to - from;
     (0..=steps)
@@ -240,13 +240,13 @@ pub fn arc(center: Position, meters: f64, from: f64, to: f64, steps: usize) -> V
         .collect()
 }
 
-/// A distance written in a unit: three significant figures below 100, whole above (`4.27 km`,
-/// `38.1 km`, `412 km`), and whole meters for less than a kilometer.
+/// Writes a distance in a unit: three significant figures below 100, and a full number above
+/// (`4.27 km`, `38.1 km`, `412 km`). Below one kilometer, it is in full meters.
 pub fn format_distance(meters: f64, unit: DistanceUnit) -> String {
     format_distance_in(meters, unit, ENGLISH)
 }
 
-/// [`format_distance`] with its figures as a locale writes them: `4,27 km` in nb-NO.
+/// [`format_distance`] with the figures of a locale: `4,27 km` in nb-NO.
 pub fn format_distance_in(meters: f64, unit: DistanceUnit, locale: &str) -> String {
     if unit == DistanceUnit::Km && meters < 1000.0 {
         return format!("{} m", number_to(meters, 0..=0, locale));
@@ -262,18 +262,18 @@ pub fn format_distance_in(meters: f64, unit: DistanceUnit, locale: &str) -> Stri
     format!("{} {}", number_to(value, places..=places, locale), unit.symbol())
 }
 
-/// A bearing written as whole degrees, three digits wide: `047°`.
+/// Writes a bearing as full degrees with three digits: `047°`.
 pub fn format_bearing(value: f64) -> String {
     format!("{:03}°", (normalize_bearing(value).round() as i64) % 360)
 }
 
-/// A ring's distance as it is written on the ring: in the unit with no more figures than it has
-/// (`20 km`, `2.5 NM`), and whole meters under a kilometer.
+/// The text of a ring's distance on the ring. It is in the unit, with only the figures that the
+/// distance has (`20 km`, `2.5 NM`). Below one kilometer, it is in full meters.
 pub fn ring_distance(meters: f64, unit: DistanceUnit) -> String {
     ring_distance_in(meters, unit, ENGLISH)
 }
 
-/// [`ring_distance`] with its figures as a locale writes them: `2,5 NM` in nb-NO.
+/// [`ring_distance`] with the figures of a locale: `2,5 NM` in nb-NO.
 pub fn ring_distance_in(meters: f64, unit: DistanceUnit, locale: &str) -> String {
     if unit == DistanceUnit::Km && meters < 1000.0 {
         return format!("{} m", number_to(meters, 0..=0, locale));

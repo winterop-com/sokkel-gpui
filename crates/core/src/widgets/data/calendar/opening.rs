@@ -1,4 +1,4 @@
-//! What a press on an event does: it opens its details beside it, and the app hears of it.
+//! A press on an event: it opens the details beside the event, and calls the app.
 
 use std::rc::Rc;
 

@@ -1,4 +1,4 @@
-//! Quote slide (sokkel-design `parts/quote-slide`): what someone said, and who.
+//! Quote slide (sokkel-design `parts/quote-slide`): a quotation and its speaker.
 
 use gpui::{App, Role, SharedString, Window, div, prelude::*};
 use sokkel_gpui::{Kicker, TextRole, Weight, tokens};
@@ -16,7 +16,7 @@ pub struct QuoteSlide {
 }
 
 impl QuoteSlide {
-    /// The words without quotation marks: the slide draws its own.
+    /// A quotation, without quotation marks. The slide draws its own marks.
     pub fn new(quote: impl Into<SharedString>) -> Self {
         Self {
             quote: quote.into(),
@@ -31,7 +31,7 @@ impl QuoteSlide {
         self
     }
 
-    /// What they are, or where they said it.
+    /// Sets the role of the speaker, or the place of the quotation.
     pub fn role(mut self, role: impl Into<SharedString>) -> Self {
         self.role = Some(role.into());
         self

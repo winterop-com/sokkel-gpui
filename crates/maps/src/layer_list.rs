@@ -1,5 +1,5 @@
-//! A map's layers in a panel beside it, as sokkel-ui's `MapLayerList`, and its basemaps laid out as
-//! tiles, as its `BasemapGallery`.
+//! The layers of a map in a panel beside it, as `MapLayerList` of sokkel-ui, and its basemaps as
+//! tiles, as `BasemapGallery`.
 
 use std::rc::Rc;
 
@@ -13,7 +13,7 @@ use sokkel_gpui::{
 use crate::Basemap;
 use crate::control::Heard;
 
-/// A layer as the panel lists it.
+/// One layer in the panel.
 pub struct MapLayerItem {
     id: SharedString,
     name: SharedString,
@@ -24,7 +24,7 @@ pub struct MapLayerItem {
 }
 
 impl MapLayerItem {
-    /// Shown, and all of its color.
+    /// A layer that shows, with full opacity.
     pub fn new(id: impl Into<SharedString>, name: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -36,7 +36,7 @@ impl MapLayerItem {
         }
     }
 
-    /// A line under the name, such as the period or the source.
+    /// A line below the name, such as the period or the source.
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
@@ -47,34 +47,35 @@ impl MapLayerItem {
         self
     }
 
-    /// From 0 to 1.
+    /// The opacity of the layer, from 0 to 1.
     pub fn opacity(mut self, opacity: f32) -> Self {
         self.opacity = opacity;
         self
     }
 
-    /// The layer's key while it is shown, usually a [`MapLegend`](crate::MapLegend) without a frame.
+    /// The key of the layer while it shows, usually a [`MapLegend`](crate::MapLegend) without a
+    /// frame.
     pub fn legend(mut self, legend: impl IntoElement) -> Self {
         self.legend = Some(legend.into_any_element());
         self
     }
 }
 
-/// A layer shown or hidden.
+/// Whether a layer shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LayerShown {
     pub id: SharedString,
     pub visible: bool,
 }
 
-/// A layer's opacity, from 0 to 1.
+/// The opacity of a layer, from 0 to 1.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayerOpacity {
     pub id: SharedString,
     pub opacity: f32,
 }
 
-/// The basemap as the panel's last card has it.
+/// The basemap in the last card of the panel.
 pub struct BasemapItem {
     basemaps: Vec<Basemap>,
     value: SharedString,
@@ -86,7 +87,7 @@ pub struct BasemapItem {
 }
 
 impl BasemapItem {
-    /// The ones to choose from, and the id of the one drawn.
+    /// The basemaps to choose from, and the id of the current one.
     pub fn new(basemaps: impl IntoIterator<Item = Basemap>, value: impl Into<SharedString>) -> Self {
         Self {
             basemaps: basemaps.into_iter().collect(),
@@ -109,7 +110,7 @@ impl BasemapItem {
         self
     }
 
-    /// Hears the id of the basemap chosen.
+    /// Called with the id of the chosen basemap.
     pub fn on_change(mut self, change: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self
@@ -126,8 +127,8 @@ impl BasemapItem {
     }
 }
 
-/// The map's layers as cards, the topmost first: each with its name, a button that shows or hides it,
-/// its legend and its opacity. The basemap's card comes last.
+/// The layers of the map as cards, with the top layer first. Each card has the name of the layer, a
+/// button that shows or hides it, its legend and its opacity. The card of the basemap is last.
 #[derive(IntoElement)]
 pub struct MapLayerList {
     id: ElementId,
@@ -332,8 +333,8 @@ impl RenderOnce for MapLayerList {
     }
 }
 
-/// Every basemap as a tile with its name, three to a row: the choice laid out in a panel rather than
-/// behind the map's own button. The arrows go from one to the next and choose it.
+/// All basemaps as tiles with their names, three in a row, for a choice in a panel and not behind
+/// the button of the map. The arrow keys go from one to the next and choose it.
 #[derive(IntoElement)]
 pub struct BasemapGallery {
     id: ElementId,
@@ -354,13 +355,13 @@ impl BasemapGallery {
         }
     }
 
-    /// What the choice is called, "Basemap" without.
+    /// The name of the choice. The default is "Basemap".
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
-    /// The id of the one drawn.
+    /// The id of the current basemap.
     pub fn value(mut self, id: impl Into<SharedString>) -> Self {
         self.value = id.into();
         self

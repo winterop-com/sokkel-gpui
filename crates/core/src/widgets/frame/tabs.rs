@@ -1,5 +1,5 @@
-//! Tabs (sokkel-ui's `tabs` in its line look): the views of one list or page, the shown one's name
-//! underlined.
+//! Tabs (sokkel-ui's `tabs` in its line look): the views of one list or page, with a line below the name of the current
+//! one.
 
 use std::rc::Rc;
 
@@ -9,9 +9,9 @@ use super::pane_tabs::tab_reached;
 use crate::widgets::values::Change;
 use crate::{Icon, TextExt, TextRole, Weight, focus, focus_outline, probe, ring, row, scroll_state, tokens};
 
-/// The app draws what the shown tab holds under it. The strip is one stop for the Tab key: the
-/// arrows, Home and End move between its tabs, Enter or a press shows one. Where its room is too
-/// narrow it scrolls sideways, the shown tab kept in view.
+/// The strip of tabs. The app draws the content of the current tab below it. The strip is one stop for the Tab key. The
+/// arrows, Home and End move between the tabs, and Enter or a press shows one. If the container is too narrow, the
+/// strip scrolls sideways, and the current tab stays in view.
 #[derive(IntoElement)]
 pub struct Tabs {
     id: ElementId,
@@ -24,7 +24,7 @@ pub struct Tabs {
 }
 
 impl Tabs {
-    /// Of `tabs`, each a value and its words.
+    /// Each item of `tabs` is a value and its words.
     pub fn new<V: Into<SharedString>, W: Into<SharedString>>(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,
@@ -42,7 +42,7 @@ impl Tabs {
         }
     }
 
-    /// Before the words of the tab with this value.
+    /// An icon before the words of the tab with this value.
     pub fn icon(mut self, value: impl Into<SharedString>, icon: Icon) -> Self {
         self.icons.push((value.into(), icon));
         self

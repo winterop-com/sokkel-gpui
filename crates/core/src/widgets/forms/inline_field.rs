@@ -4,8 +4,8 @@ use gpui::{AnyElement, App, ElementId, FocusHandle, MouseButton, SharedString, W
 
 use crate::{TextExt, TextRole, row, tokens};
 
-/// A row of a form whose rows are parted by rules, such as a message being written, or with
-/// [`InlineField::small`] a quiet label beside a small control.
+/// A row of a form with lines between its rows, such as the form for a new message. With [`InlineField::small`], it is
+/// a muted label beside a small control.
 #[derive(IntoElement)]
 pub struct InlineField {
     id: ElementId,
@@ -26,13 +26,13 @@ impl InlineField {
         }
     }
 
-    /// The control's, which a press anywhere on the row goes to.
+    /// The focus handle of the control. A press at any place on the row moves the focus there.
     pub fn focus(mut self, focus: FocusHandle) -> Self {
         self.focus = Some(focus);
         self
     }
 
-    /// Small words beside a small control, such as a select in a section's head.
+    /// Small words beside a small control, such as a select in the head of a section.
     pub fn small(mut self) -> Self {
         self.small = true;
         self

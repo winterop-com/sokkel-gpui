@@ -1,5 +1,6 @@
-//! The app's objects laid out in the world: every mesh with its world matrix and color, picked by a
-//! ray against its bounds and then its triangles, and the picture the GPU draws of them.
+//! The app's objects in the world. Every mesh has its world matrix and its color. A ray selects an
+//! object, first by its bounds and then by its triangles. The module also gives the picture that
+//! the GPU draws.
 
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};

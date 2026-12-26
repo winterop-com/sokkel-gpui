@@ -1,9 +1,13 @@
 //! Vessels as tracks, decoded from AIS NMEA sentences (`VDM` from other vessels, `VDO` from the
-//! receiving vessel itself), whoever relays them: `!AIVDM` from a receiver on board, `!BSVDM` or
-//! `!ABVDM` from a base station on shore.
+//! receiving vessel itself). Any station can relay them: `!AIVDM` comes from a receiver on board,
+//! and `!BSVDM` or `!ABVDM` from a base station on shore.
 //!
-//! Decoded are position reports of class A (types 1, 2 and 3) and class B (type 18), and static data
-//! of class A (type 5) and class B (type 24, parts A and B). Other types are read for their MMSI only.
+//! The module decodes these messages:
+//!
+//! - position reports of class A (types 1, 2 and 3) and class B (type 18)
+//! - static data of class A (type 5) and class B (type 24, parts A and B)
+//!
+//! From other types, it reads only the MMSI.
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -16,20 +20,22 @@ use sokkel_gpui::{TrackAffiliation, TrackKind};
 
 use crate::{KNOT, Position, Track};
 
-/// One NMEA sentence, not yet put together with the other fragments of its message.
+/// One NMEA sentence, before it is combined with the other fragments of its message.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AisSentence {
-    /// Two letters for who relays it (`AI` a receiver on board, `BS` and `AB` a base station), then
-    /// `VDM` for another vessel or `VDO` for the receiving vessel itself.
+    /// The talker and the sentence. The first two letters are the station that relays it (`AI` for
+    /// a receiver on board, `BS` and `AB` for a base station). Then comes `VDM` for another vessel,
+    /// or `VDO` for the receiving vessel itself.
     pub talker: String,
     pub fragments: u32,
     pub fragment: u32,
-    /// Ties the fragments of one message together; empty for a message of one sentence.
+    /// The id that connects the fragments of one message. It is empty for a message of one
+    /// sentence.
     pub sequence: String,
     /// The radio channel, `A` or `B`, or empty.
     pub channel: String,
     pub payload: String,
-    /// The bits of padding at the end of the payload.
+    /// The number of padding bits at the end of the payload.
     pub fill: usize,
 }
 
@@ -38,57 +44,62 @@ pub struct AisSentence {
 pub struct AisPosition {
     pub kind: u8,
     pub mmsi: u32,
-    /// The navigation status (class A only): 0 under way using engine, 1 at anchor, 5 moored, 15 not defined.
+    /// The navigation status (class A only). 0 is under way using engine, 1 is at anchor, 5 is moored, and 15 is not
+    /// defined.
     pub status: Option<u8>,
-    /// Speed over ground in knots.
+    /// The speed over ground in knots.
     pub speed: Option<f64>,
-    /// Course over ground in degrees.
+    /// The course over ground in degrees.
     pub course: Option<f64>,
-    /// True heading in degrees.
+    /// The true heading in degrees.
     pub heading: Option<f64>,
     pub position: Option<Position>,
-    /// Whether the position is accurate to better than 10 m.
+    /// Whether the error of the position is less than 10 m.
     pub accurate: bool,
-    /// The second of the minute the report was made, or 60 and above when not known.
+    /// The second of the minute at which the report was made. It is 60 or more when not known.
     pub second: u8,
 }
 
-/// Static and voyage data: class A (type 5) or class B (type 24, which sends its name and the rest apart).
+/// Static and voyage data, of class A (type 5) or class B (type 24). Class B sends its name and the other data in
+/// separate messages.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AisStatic {
     pub kind: u8,
     pub mmsi: u32,
     pub name: Option<SharedString>,
     pub callsign: Option<SharedString>,
-    /// The ship and cargo type: 30 fishing, 36 sailing, 37 pleasure craft, 60s passenger, 70s cargo, 80s tanker.
+    /// The ship and cargo type. 30 is fishing, 36 is sailing and 37 is pleasure craft. The 60s are passenger, the 70s
+    /// are cargo, and the 80s are tanker.
     pub ship_type: Option<u8>,
     pub imo: Option<u32>,
     pub destination: Option<SharedString>,
-    /// In meters.
+    /// The draught in meters.
     pub draught: Option<f64>,
     pub length: Option<u32>,
     pub beam: Option<u32>,
 }
 
-/// A message, decoded.
+/// A decoded message.
 #[derive(Clone, Debug, PartialEq)]
 pub enum AisMessage {
     Position(AisPosition),
     Static(AisStatic),
-    /// Any other type, known by its MMSI alone.
+    /// Any other type. Only its MMSI is known.
     Other {
         kind: u8,
         mmsi: u32,
     },
 }
 
-/// The NMEA checksum of a sentence's body, the characters between `!` and `*`, as two hex digits.
+/// The NMEA checksum of the body of a sentence, as two hex digits. The body is the characters
+/// between `!` and `*`.
 pub fn ais_checksum(body: &str) -> String {
     format!("{:02X}", body.bytes().fold(0, |sum, byte| sum ^ byte))
 }
 
-/// One line read as an AIS sentence, or none when it is not one or its checksum is wrong. A tag
-/// block (`\s:station,c:1700000000*5A\`) or anything else before the `!` is skipped.
+/// Reads one line as an AIS sentence. The result is `None` when it is not one, or when its checksum
+/// is wrong. The function ignores a tag block (`\s:station,c:1700000000*5A\`) or any other text
+/// before the `!`.
 pub fn parse_ais_sentence(line: &str) -> Option<AisSentence> {
     static PAYLOAD: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[0-W`-w]*$").expect("a pattern"));
     static TALKER: LazyLock<Regex> = LazyLock::new(|| Regex::new("([A-Z]{2}VD[MO])$").expect("a pattern"));
@@ -181,7 +192,8 @@ impl Bits {
     }
 }
 
-/// A whole message's payload decoded, or none when it is too short to hold its type and MMSI.
+/// Decodes the payload of a complete message. The result is `None` when the payload is too short to
+/// contain its type and MMSI.
 pub fn decode_ais_payload(payload: &str, fill: usize) -> Option<AisMessage> {
     let bits = Bits::new(payload, fill);
     let long = bits.0.len();
@@ -232,24 +244,24 @@ pub fn decode_ais_payload(payload: &str, fill: usize) -> Option<AisMessage> {
     })
 }
 
-/// The class of a vessel's transponder, from the messages it sends.
+/// The class of a vessel's transponder, from the messages that it sends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AisClass {
     A,
     B,
 }
 
-/// What the decoder knows of one vessel, from every message it has read for its MMSI.
+/// The data that the decoder has about one vessel, from all messages with its MMSI.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AisVessel {
-    /// What its static data has said so far.
+    /// The static data that the vessel has sent until now.
     pub about: AisStatic,
-    /// Its last report.
+    /// The last report of the vessel.
     pub report: Option<AisPosition>,
     pub class: Option<AisClass>,
-    /// Whether it is the receiving vessel itself.
+    /// Whether this is the receiving vessel itself.
     pub own: bool,
-    /// Where it was last placed.
+    /// The last known position of the vessel.
     pub position: Option<Position>,
     pub status: Option<u8>,
     pub trail: Vec<Position>,
@@ -263,8 +275,8 @@ struct Waiting {
     since: i64,
 }
 
-/// Reads AIS lines as they come and keeps every vessel it has heard of by MMSI, so a name sent in a
-/// static report reaches the vessel's later positions. One decoder serves one feed.
+/// Reads AIS lines when they arrive, and keeps every vessel by MMSI. Thus the later positions of a
+/// vessel have the name from its static report. Use one decoder for each feed.
 pub struct AisDecoder {
     trail: usize,
     patience: Duration,
@@ -304,39 +316,42 @@ impl AisDecoder {
         }
     }
 
-    /// How long a vessel that is not heard is kept; a day unless told. A feed of a busy sea names
-    /// new vessels all the time. `None` keeps them all until [`AisDecoder::clear`].
+    /// Sets the time that the decoder keeps a vessel after its last message. The default is one
+    /// day. In a feed of a busy sea, new vessels appear all the time. With `None`, the decoder
+    /// keeps all vessels until [`AisDecoder::clear`].
     pub fn forget_after(mut self, age: impl Into<Option<Duration>>) -> Self {
         self.keep = age.into();
         self
     }
 
-    /// How many past positions a track's trail keeps; 20 unless told.
+    /// Sets the number of past positions in the trail of a track. The default is 20.
     pub fn trail(mut self, positions: usize) -> Self {
         self.trail = positions;
         self
     }
 
-    /// How long the fragments of a message wait for the rest; 10 seconds unless told.
+    /// Sets the time that the fragments of a message wait for the other fragments. The default is
+    /// 10 seconds.
     pub fn patience(mut self, patience: Duration) -> Self {
         self.patience = patience;
         self
     }
 
-    /// The tracks' source; `ais` unless told.
+    /// Sets the source of the tracks. The default is `ais`.
     pub fn source(mut self, source: impl Into<SharedString>) -> Self {
         self.source = source.into();
         self
     }
 
-    /// Gives each vessel its affiliation from its MMSI, name, ship type and the rest.
+    /// Gives the affiliation of each vessel from its MMSI, name, ship type and other data.
     pub fn classify(mut self, classify: impl Fn(&Track) -> Option<TrackAffiliation> + 'static) -> Self {
         self.classify = Some(Rc::new(classify));
         self
     }
 
-    /// Reads one line, or many apart by newlines, and gives the tracks they changed: a position moves
-    /// a vessel, and static data renames one already placed. `at` is when they were received.
+    /// Reads one line, or many lines with newlines between them, and gives the tracks that changed.
+    /// A position moves a vessel, and static data gives a new name to a vessel that already has a
+    /// position. `at` is the time when the lines were received.
     pub fn push(&mut self, lines: &str, at: i64) -> Vec<Track> {
         self.forget(at);
         let mut changed = Vec::new();
@@ -350,17 +365,17 @@ impl AisDecoder {
         changed.into_iter().filter_map(|mmsi| self.track(mmsi)).collect()
     }
 
-    /// Every vessel it knows, placed or not, by MMSI.
+    /// All vessels that the decoder knows, by MMSI, with or without a position.
     pub fn vessels(&self) -> &BTreeMap<u32, AisVessel> {
         &self.vessels
     }
 
-    /// Every placed vessel as a track, in the order they were first heard.
+    /// All vessels with a position, as tracks, in the order of their first message.
     pub fn tracks(&self) -> Vec<Track> {
         self.heard.iter().filter_map(|mmsi| self.track(*mmsi)).collect()
     }
 
-    /// Forgets every vessel and every fragment.
+    /// Removes all vessels and all fragments.
     pub fn clear(&mut self) {
         self.vessels.clear();
         self.last.clear();

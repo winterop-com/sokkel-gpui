@@ -1,4 +1,4 @@
-//! One tracked thing, densely (sokkel-design `parts/track-card`).
+//! One tracked thing, in little space (sokkel-design `parts/track-card`).
 
 use std::rc::Rc;
 
@@ -10,7 +10,7 @@ use crate::{
     Weight, col, focus, phrase, probe, ring, row, tokens,
 };
 
-/// A state a track is in, as its card's chip says it: "Simulated", or "Live" in good.
+/// A state of a track, as the chip on its card shows it: "Simulated", or "Live" in good.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TrackState {
     pub label: SharedString,
@@ -36,8 +36,8 @@ impl From<&'static str> for TrackState {
 type Judge = Rc<dyn Fn(&TrackAffiliation, &mut Window, &mut App)>;
 type Pick = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// A track's glyph, name, id and freshness, and under them its affiliation, its states and what it
-/// is doing.
+/// The card of a track. It shows the symbol, name, id and freshness of the track. Below them are its affiliation, its
+/// states and its current activity.
 #[derive(IntoElement)]
 pub struct TrackCard {
     id: ElementId,
@@ -85,19 +85,19 @@ impl TrackCard {
         }
     }
 
-    /// Its id, in the code face after the name; not drawn where it is the name.
+    /// The id of the track, in the code face after the name. It does not show if it is the name.
     pub fn code(mut self, code: impl Into<Option<SharedString>>) -> Self {
         self.code = code.into();
         self
     }
 
-    /// Which way it is going, in degrees clockwise from north.
+    /// The direction of the track, in degrees clockwise from north.
     pub fn heading(mut self, degrees: impl Into<Option<f32>>) -> Self {
         self.heading = degrees.into();
         self
     }
 
-    /// A picture of it at the card's start.
+    /// A picture of the track at the start of the card.
     pub fn thumbnail(mut self, picture: impl Into<Option<ImageSource>>) -> Self {
         self.thumbnail = picture.into();
         self
@@ -108,20 +108,20 @@ impl TrackCard {
         self
     }
 
-    /// One quiet line of what it is doing, such as its speed and heading.
+    /// One muted line about its current activity, such as its speed and heading.
     pub fn detail(mut self, detail: impl Into<Option<SharedString>>) -> Self {
         self.detail = detail.into();
         self
     }
 
-    /// When it was last heard from, in milliseconds since the epoch; `None` for never yet. Without
-    /// this no freshness is drawn.
+    /// The time of the last data from the track, in milliseconds since the epoch, or `None` if there was never any.
+    /// Without this call, no freshness shows.
     pub fn updated_at(mut self, at: impl Into<Option<i64>>) -> Self {
         self.updated = Some(at.into());
         self
     }
 
-    /// The moment its freshness counts from; the shared clock without one.
+    /// The current time for the freshness. The default is the shared clock.
     pub fn now(mut self, now: impl Into<Option<i64>>) -> Self {
         self.now = now.into();
         self
@@ -132,7 +132,7 @@ impl TrackCard {
         self
     }
 
-    /// Makes the affiliation chip a menu of the affiliations; hears another one chosen.
+    /// Makes the affiliation chip a menu of the affiliations. Called with the new affiliation.
     pub fn on_affiliation_change(
         mut self,
         change: impl Fn(&TrackAffiliation, &mut Window, &mut App) + 'static,
@@ -141,7 +141,7 @@ impl TrackCard {
         self
     }
 
-    /// Makes the whole card one control, its chip still its own.
+    /// Makes the full card one control. Its chip is still a control of its own.
     pub fn on_select(mut self, select: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.pick = Some(Rc::new(select));
         self
@@ -152,7 +152,7 @@ impl TrackCard {
         self
     }
 
-    /// Drops the edge, the ground and the padding, for a list's row.
+    /// Removes the edge, the background and the padding, for the row of a list.
     pub fn unframed(mut self) -> Self {
         self.framed = false;
         self

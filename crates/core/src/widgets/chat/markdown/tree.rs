@@ -1,8 +1,9 @@
-//! A text already read into its tree (sokkel-design's `schema/markdown-tree.schema.json`, mdast
-//! with the nodes linked notes add), taken as the blocks the view draws, as the web's `tree`: what
-//! the tree says is kept, and what the app allows is held as it is drawn. A sentence's nodes are
-//! written for the view's own sentence reader with every mark the text held escaped, so only the
-//! tree's nodes make links, tags and marks; no node's `data` is read.
+//! Changes a text that is already a tree into the blocks that the view draws, as the web's `tree` does. The tree
+//! follows sokkel-design's `schema/markdown-tree.schema.json`: mdast with the nodes that linked notes add. The code
+//! keeps all that the tree gives, and the view applies the app's permissions when it draws.
+//!
+//! The code writes the nodes of a sentence for the view's own sentence reader, with an escape before every mark in the
+//! text. Thus only the nodes of the tree make links, tags and marks. The code never reads the `data` of a node.
 
 use std::cell::Cell;
 use std::collections::HashMap;

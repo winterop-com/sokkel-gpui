@@ -1,5 +1,5 @@
-//! A slide's words, broken into lines at the slide's own size and then drawn at the stage's, so a
-//! line ends at the same word on a thumbnail as on a wall.
+//! The words of a slide, cut into lines at the slide's own size and then drawn at the size of the
+//! stage. Thus a line ends at the same word on a thumbnail and on a wall display.
 
 use gpui::{App, Div, Hsla, IndentAdjustment, LineFragment, SharedString, TextAlign, div, font, prelude::*, px};
 use sokkel_gpui::{TextExt, TextRole, TextSpec, Tokens, Weight, col, tracked};

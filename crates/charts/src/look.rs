@@ -1,6 +1,6 @@
-//! The look every kind shares beyond its axes: colors by token and mixed, the lines across at a
-//! scale's steps and targets and down at marked categories, a run state's color, and the blur of
-//! what is not emphasized.
+//! The look that all kinds share, other than their axes. It has the colors from tokens and their
+//! mixes, the color of a run state, and the blur of the series without emphasis. It also has the
+//! lines across at steps and targets, and the lines down at marked categories.
 
 use gpui::{Hsla, transparent_black};
 use sokkel_gpui::Tokens;
@@ -8,7 +8,8 @@ pub(crate) use sokkel_gpui::mix_oklab;
 
 use crate::pen::{Anchor, Corner, Face, Painter, Pos2, Rect, Stroke, len, pos2};
 
-/// The order series take their colors in: `chart-1` is left to a single figure's own color.
+/// The order in which series get their colors. `chart-1` is not in it, because it is the color of a
+/// single figure.
 pub const SERIES_ORDER: [&str; 8] = [
     "chart-2",
     "chart-3",
@@ -20,13 +21,13 @@ pub const SERIES_ORDER: [&str; 8] = [
     "chart-5",
 ];
 
-/// The color of the n-th series, round again past the eighth.
+/// The color of the series at `index`. After the eighth color, the first one follows again.
 pub fn series_color(t: &Tokens, index: usize) -> Hsla {
     t.color(SERIES_ORDER[index % SERIES_ORDER.len()])
 }
 
-/// The run states every chart knows without being told, each drawn in its own `status-<state>`
-/// color where a spec asks for `statuses`.
+/// The run states that every chart knows. When a spec has `statuses`, each has its own
+/// `status-<state>` color.
 pub const RUN_STATUSES: [&str; 9] = [
     "succeeded",
     "failed",
@@ -39,9 +40,9 @@ pub const RUN_STATUSES: [&str; 9] = [
     "completed_with_errors",
 ];
 
-/// The color token a state's color is drawn in, as sokkel-ui's `STATUS_CSS`: the kind colors
-/// `good`, `critical`, `warning` and `info` as themselves, `neutral` as `faint`, and a run state as
-/// its own `status-<state>` token (`status-completed-with-errors`).
+/// The color token of a state's color, as `STATUS_CSS` of sokkel-ui. The colors `good`, `critical`,
+/// `warning` and `info` are their own tokens, and `neutral` is `faint`. A run state has its own
+/// `status-<state>` token (`status-completed-with-errors`).
 pub fn status_token(color: &str) -> String {
     match color {
         "good" | "critical" | "warning" | "info" => color.to_owned(),
@@ -50,8 +51,8 @@ pub fn status_token(color: &str) -> String {
     }
 }
 
-/// A color token, with an alpha where it is written `name/45`. Names come with an app's data, so one
-/// the theme lacks is drawn in the muted ink.
+/// A color token, with an alpha when it has the form `name/45`. The name can come from the data of
+/// an app. For a name that is not in the theme, the color is the muted text color.
 pub fn token_color(t: &Tokens, token: &str) -> Hsla {
     let (name, alpha) = token.split_once('/').unwrap_or((token, "100"));
     let color = t.try_color(name).unwrap_or_else(|| t.color("muted-foreground"));
@@ -114,16 +115,18 @@ pub(crate) fn label_every(widest: f32, unit: f32) -> usize {
     ((widest * 1.3).max(7.0) / unit.max(f32::EPSILON)).floor() as usize + 1
 }
 
-/// One step of a scale, from its `value` up to the next step's, as the web's `ChartStep`: a
-/// gauge's threshold or a bullet's band; across a chart of categories each step after the first
-/// is a dashed line at its value. The first step's `value` is ignored: it starts where the axis does.
+/// One step of a scale, from its `value` up to the value of the next step, as `ChartStep` on the
+/// web. It is a threshold of a gauge or a band of a bullet.
+///
+/// On a chart of categories, each step after the first is a dashed line at its value. The `value`
+/// of the first step is ignored, because this step starts at the start of the axis.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChartStep {
     pub value: Option<f64>,
-    /// A color token; the muted ink where it names none (a bullet's bands without one are shades of
-    /// it, darkest first).
+    /// A color token. The default is the muted text color. The bands of a bullet without a color
+    /// are shades of it, with the darkest first.
     pub color: Option<String>,
-    /// What the step means, such as Poor, shown in a bullet's legend.
+    /// The meaning of the step, such as Poor. The legend of a bullet shows it.
     pub label: Option<String>,
 }
 
@@ -146,14 +149,14 @@ impl ChartStep {
     }
 }
 
-/// A line down the chart at one category of `x`, as the web's `ChartMark`: where a forecast
-/// starts, a release.
+/// A line down the chart at one category of `x`, as `ChartMark` on the web, such as the start of a
+/// forecast or a release.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChartMark {
     pub x: String,
-    /// What it marks, written at its top.
+    /// The meaning of the line, as text at its top.
     pub label: Option<String>,
-    /// A color token; the muted ink by default.
+    /// A color token. The default is the muted text color.
     pub color: Option<String>,
 }
 
@@ -176,14 +179,14 @@ impl ChartMark {
     }
 }
 
-/// A line across the chart at one value, as the web's `ChartTarget`: a target or a reference, the
-/// value axis reaching it.
+/// A line across the chart at one value, as `ChartTarget` on the web. It is a target or a
+/// reference, and the value axis always includes it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChartTarget {
     pub value: f64,
-    /// What it is, written before its value at its end, such as Target.
+    /// The meaning of the line, such as Target, before its value at the end of the line.
     pub label: Option<String>,
-    /// A color token; the muted ink by default.
+    /// A color token. The default is the muted text color.
     pub color: Option<String>,
 }
 

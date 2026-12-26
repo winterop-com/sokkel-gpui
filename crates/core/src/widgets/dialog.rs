@@ -1,6 +1,6 @@
-//! Dialog and confirm dialog (sokkel-design `parts/dialog`). Draw one while it is open:
-//! `page.when(self.asking, |p| p.child(Dialog::new(..)))`. It takes the focus when it appears and
-//! gives it back when it is gone, however the app closes it.
+//! Dialog and confirm dialog (sokkel-design `parts/dialog`). Draw a dialog only while it is open:
+//! `page.when(self.asking, |p| p.child(Dialog::new(..)))`. The dialog gets the focus when it opens. When it closes, for
+//! any reason, it gives the focus back.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -25,19 +25,19 @@ pub enum DialogWidth {
     Md,
     Lg,
     Xl,
-    /// The window less 32 across and down, for a workbench.
+    /// The window minus 32 in width and in height, for a workbench.
     Full,
 }
 
-/// Why a dialog asks to close.
+/// The reason for a request to close the dialog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DialogClose {
     Cancel,
     Escape,
     Outside,
-    /// The person stops waiting for a busy confirm; the work may still be under way.
+    /// The person stops waiting for a confirm that is busy. The work can still be in progress.
     StopWaiting,
-    /// What it was open for is done: a command chosen, the settings' Done, a tour's last step.
+    /// The task of the dialog is complete: a chosen command, Done in the settings, or the last step of a tour.
     Done,
 }
 
@@ -50,7 +50,7 @@ pub(crate) fn closing(close: &Close, why: DialogClose) -> Act {
     Rc::new(move |window, cx| close(&why, window, cx))
 }
 
-/// The one confirming verb.
+/// The one button that confirms.
 #[derive(Clone)]
 pub struct DialogConfirm {
     label: SharedString,
@@ -73,19 +73,19 @@ impl DialogConfirm {
         }
     }
 
-    /// Why it cannot be confirmed now.
+    /// Why the user cannot confirm now.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
     }
 
-    /// The work is under way: the dialog holds until it settles or `busy-release` has passed.
+    /// The work is in progress. The user cannot close the dialog until the work ends or `busy-release` is over.
     pub fn busy(mut self, busy: bool) -> Self {
         self.busy = busy;
         self
     }
 
-    /// The verb's words while busy: "Deleting".
+    /// The words of the button while it is busy: "Deleting".
     pub fn busy_label(mut self, label: impl Into<SharedString>) -> Self {
         self.busy_label = Some(label.into());
         self
@@ -232,31 +232,31 @@ impl Dialog {
         self
     }
 
-    /// Stays a box sized to its content on a phone, where others fill the screen.
+    /// Keeps the dialog a box with the size of its content on a phone. Without it, a dialog fills the screen there.
     pub fn fit_on_phone(mut self) -> Self {
         self.fit = true;
         self
     }
 
-    /// Under the title and outside the scroll: a step indicator, a tab bar.
+    /// Content below the title and outside the scroll area: a step indicator or a tab bar.
     pub fn header(mut self, header: impl IntoElement) -> Self {
         self.header = Some(header.into_any_element());
         self
     }
 
-    /// Between the body and the footer: a refusal, a status line.
+    /// Content between the body and the footer: a refusal or a status line.
     pub fn status(mut self, status: impl IntoElement) -> Self {
         self.status = Some(status.into_any_element());
         self
     }
 
-    /// At the footer's start, in small words.
+    /// Content at the start of the footer, in small words.
     pub fn note(mut self, note: impl IntoElement) -> Self {
         self.note = Some(note.into_any_element());
         self
     }
 
-    /// The form's issue count, before the verbs.
+    /// The issue count of the form, before the buttons.
     pub fn count(mut self, count: impl IntoElement) -> Self {
         self.count = Some(count.into_any_element());
         self
@@ -272,19 +272,20 @@ impl Dialog {
         self
     }
 
-    /// One more verb in the footer, before the confirm.
+    /// One more button in the footer, before the confirm button.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
     }
 
-    /// The words that leave everything as it is: "Keep it".
+    /// The words of the button that changes nothing: "Keep it".
     pub fn cancel_label(mut self, label: impl Into<SharedString>) -> Self {
         self.cancel_label = Some(label.into());
         self
     }
 
-    /// False drops Cancel and the corner close, and Escape and the backdrop leave it open.
+    /// Whether the user can dismiss the dialog. With false, there is no Cancel and no close button in the corner, and
+    /// Escape and the backdrop do not close the dialog.
     pub fn dismissible(mut self, dismissible: bool) -> Self {
         self.dismissible = dismissible;
         self
@@ -295,25 +296,26 @@ impl Dialog {
         self
     }
 
-    /// Opens on the confirm, so Enter confirms.
+    /// Puts the focus on the confirm button when the dialog opens, so that Enter confirms.
     pub fn focus_confirm(mut self) -> Self {
         self.focus_confirm = true;
         self
     }
 
-    /// Opens on this rather than on its first control, such as the one field to fill in.
+    /// Puts the focus on this handle when the dialog opens, in place of the first control. An example is the one field
+    /// to complete.
     pub fn initial_focus(mut self, handle: FocusHandle) -> Self {
         self.initial = Some(handle);
         self
     }
 
-    /// How long a busy confirm holds the dialog, `busy-release` without it.
+    /// The time that a busy confirm keeps the dialog open. The default is `busy-release`.
     pub fn busy_release(mut self, release: Duration) -> Self {
         self.release = Some(release);
         self
     }
 
-    /// It asks to close; the app stops drawing it.
+    /// Called when the dialog asks to close. The app must then stop drawing it.
     pub fn on_close(mut self, close: impl Fn(&DialogClose, &mut Window, &mut App) + 'static) -> Self {
         self.close = Some(Rc::new(close));
         self
@@ -675,7 +677,7 @@ impl RenderOnce for Verbs {
     }
 }
 
-/// A question and its two answers, at the narrowest width and a box at every one.
+/// A question and its two answers, at the smallest width. It is a box at every width of the window.
 #[derive(IntoElement)]
 pub struct ConfirmDialog {
     dialog: Dialog,
@@ -690,7 +692,7 @@ impl ConfirmDialog {
         Self { dialog }
     }
 
-    /// Asks before a page whose changes are not saved is left: `leave` goes on without them.
+    /// Asks before the user leaves a page with unsaved changes. `leave` continues without the changes.
     pub fn leaving(
         id: impl Into<ElementId>,
         leave: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -707,7 +709,7 @@ impl ConfirmDialog {
         self
     }
 
-    /// The words that leave everything as it is: "Keep it".
+    /// The words of the button that changes nothing: "Keep it".
     pub fn cancel_label(mut self, label: impl Into<SharedString>) -> Self {
         self.dialog = self.dialog.cancel_label(label);
         self
@@ -737,7 +739,7 @@ impl RenderOnce for ConfirmDialog {
     }
 }
 
-/// How many dialogs are open in this window, for what must know whether the page is out of reach.
+/// The number of open dialogs in this window, for a component that must know whether the user can reach the page.
 pub fn dialogs_open(window: &Window, cx: &App) -> usize {
     let own = window.window_handle().window_id();
     cx.try_global::<Stack>()

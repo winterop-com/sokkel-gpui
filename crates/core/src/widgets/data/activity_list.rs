@@ -1,5 +1,5 @@
-//! Activity list (sokkel-ui `ActivityList`): what happened while the person was away, newest first,
-//! and the bell that opens it from a top bar.
+//! Activity list (sokkel-ui `ActivityList`): the events that occurred while the person was away. The newest one is
+//! first. A bell opens the list from a top bar.
 
 use std::rc::Rc;
 
@@ -16,7 +16,7 @@ use crate::{
     phrase, popup_surface, row, scroll_area, tokens, word,
 };
 
-/// How a thing that happened reads, by the ink of its icon.
+/// The tone of an event, shown by the color of its icon.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ActivityTone {
     Critical,
@@ -39,7 +39,7 @@ impl ActivityTone {
     }
 }
 
-/// One thing that happened: what, when, how it reads, and the one way to act on it.
+/// One event: what happened, when, its tone, and the one action on it.
 #[derive(Clone)]
 pub struct ActivityItem {
     id: SharedString,
@@ -61,7 +61,7 @@ struct Act {
 }
 
 impl ActivityItem {
-    /// `when` as the app says it: `12 minutes ago`.
+    /// `when` is the time in the app's own words: `12 minutes ago`.
     pub fn new(id: impl Into<SharedString>, text: impl Into<SharedString>, when: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -79,7 +79,7 @@ impl ActivityItem {
         &self.id
     }
 
-    /// The heading it is listed under, such as Today; items keep their order within it.
+    /// The heading above the item, such as Today. Items keep their order below it.
     pub fn group(mut self, group: impl Into<SharedString>) -> Self {
         self.group = Some(group.into());
         self
@@ -113,7 +113,7 @@ impl ActivityItem {
         self
     }
 
-    /// Acted on by a link to where it leads, in place of a button.
+    /// The action is a link to the page of the item, in place of a button.
     pub fn link(mut self, label: impl Into<SharedString>, href: impl Into<SharedString>) -> Self {
         self.action = Some(Act {
             label: label.into(),
@@ -124,8 +124,8 @@ impl ActivityItem {
     }
 }
 
-/// The unread items are drawn stronger, with a dot, and stay until they are read. Items that
-/// arrive are not announced.
+/// The list of events. Unread items are stronger and have a dot, and stay until the user reads them. A screen reader
+/// gets no announcement when an item arrives.
 #[derive(IntoElement)]
 pub struct ActivityList {
     id: ElementId,
@@ -156,21 +156,20 @@ impl ActivityList {
         }
     }
 
-    /// Without its own title, unread count and Mark all read, for a panel whose head says what it
-    /// holds.
+    /// Leaves out the list's own title, unread count and Mark all read. Use it for a panel that has a head of its own.
     pub fn no_head(mut self) -> Self {
         self.head = false;
         self
     }
 
-    /// Fills the height it is given and draws only the items that fit it, the last line saying how
-    /// many more there are, for a wall that never scrolls.
+    /// Fills the height of its container and shows only the items that fit. The last line gives the number of the other
+    /// items. Use it for a list that never scrolls, such as one on a wall screen.
     pub fn fit(mut self) -> Self {
         self.fit = true;
         self
     }
 
-    /// Items the app leaves out beyond those given, counted in the last line.
+    /// The number of items that the app leaves out. The last line counts them.
     pub fn more(mut self, more: usize) -> Self {
         self.more = more;
         self
@@ -185,13 +184,13 @@ impl ActivityList {
         self
     }
 
-    /// Said while there are no items.
+    /// The text when there are no items.
     pub fn empty(mut self, words: impl Into<SharedString>) -> Self {
         self.empty = Some(words.into());
         self
     }
 
-    /// Hears the item that was acted on, which so counts as read.
+    /// Called with the item when the user acts on it, so that the item counts as read.
     pub fn on_read(mut self, read: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.read = Some(Rc::new(read));
         self
@@ -202,7 +201,7 @@ impl ActivityList {
         self
     }
 
-    /// What the button for all of them says in place of Mark all read, such as Acknowledge all.
+    /// The words of the button for all the items, in place of Mark all read, such as Acknowledge all.
     pub fn read_all_label(mut self, label: impl Into<SharedString>) -> Self {
         self.read_all_label = Some(label.into());
         self
@@ -456,7 +455,7 @@ impl Element for Fitted {
     }
 }
 
-/// The bell for a top bar, with how many are unread on it.
+/// The bell for a top bar, with the number of unread items on it.
 #[derive(IntoElement)]
 pub struct ActivityButton {
     id: ElementId,
@@ -475,7 +474,7 @@ impl ActivityButton {
         }
     }
 
-    /// It opens something of the app's own, open now or not.
+    /// The bell opens something of the app's own. `open` tells if that is open now.
     pub fn menu(mut self, open: bool) -> Self {
         self.menu = Some(open);
         self
@@ -522,7 +521,7 @@ impl RenderOnce for ActivityButton {
     }
 }
 
-/// The bell with the list it opens, for a top bar.
+/// The bell with the list that it opens, for a top bar.
 #[derive(IntoElement)]
 pub struct ActivityMenu {
     id: ElementId,
@@ -543,7 +542,7 @@ impl ActivityMenu {
         }
     }
 
-    /// Open or shut as the app says; it is kept here without this.
+    /// Whether the list is open, when the app controls it. Without this, the component controls it itself.
     pub fn open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.open = open.into();
         self

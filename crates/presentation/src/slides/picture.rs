@@ -5,13 +5,13 @@ use sokkel_gpui::VideoOverlayTone;
 
 use crate::{LowerThird, SlideView, VideoOverlaySize};
 
-/// How a picture of another shape than the slide fills it.
+/// How a picture fills the slide when its shape is different.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PictureFit {
-    /// Over all of it, cut at its edges.
+    /// Fills the slide, and cuts the edges of the picture.
     #[default]
     Cover,
-    /// Whole, on the stage's ground.
+    /// Shows the full picture, on the background of the stage.
     Contain,
 }
 
@@ -37,8 +37,8 @@ impl PictureSlide {
         Self::of(Picture::Image(picture.into()))
     }
 
-    /// The app's own drawing in the picture's place, in a box as large as the slide. What reaches
-    /// the slide's corners rounds itself by [`SlideView::corner`].
+    /// The app's own drawing in place of the picture, in a box as large as the slide. Content that
+    /// touches the corners of the slide must round itself by [`SlideView::corner`].
     pub fn drawn(picture: impl IntoElement) -> Self {
         Self::of(Picture::Drawn(picture.into_any_element()))
     }
@@ -56,7 +56,8 @@ impl PictureSlide {
         }
     }
 
-    /// What the picture shows, for a screen reader; left out where the headline says it.
+    /// Sets the description of the picture, for a screen reader. Leave it out when the headline
+    /// gives the same information.
     pub fn alt(mut self, alt: impl Into<SharedString>) -> Self {
         self.alt = alt.into();
         self
@@ -72,7 +73,7 @@ impl PictureSlide {
         self
     }
 
-    /// The lower third's large line; without it there is no lower third.
+    /// Sets the large line of the lower third. Without it, there is no lower third.
     pub fn headline(mut self, headline: impl Into<SharedString>) -> Self {
         self.headline = Some(headline.into());
         self
@@ -88,7 +89,7 @@ impl PictureSlide {
         self
     }
 
-    /// Whether the lower third shows, in place of the deck slide's second step.
+    /// Whether the lower third shows. It replaces the second step of the deck slide.
     pub fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
         self

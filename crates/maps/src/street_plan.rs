@@ -1,4 +1,4 @@
-//! An app's own streets as a map's ground: lines it holds itself, with no tiles and no server.
+//! An app's own streets as the background of a map: lines in the app, without tiles or a server.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -11,7 +11,7 @@ use crate::chart::{Chart, Feature, Kind, RoadClass, StreetName, written};
 use crate::geodesy::run_on;
 use crate::{Credit, Position, TileId};
 
-/// A street, or a piece of one, along its positions in order.
+/// A street, or a part of one, as positions in order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Street {
     class: RoadClass,
@@ -30,21 +30,22 @@ impl Street {
         }
     }
 
-    /// Written along it. Pieces that meet and share a name and a class are named as one street.
+    /// The name along the street. Parts that meet and have the same name and class get one name, as
+    /// one street.
     pub fn name(mut self, name: impl Into<SharedString>) -> Self {
         self.name = name.into();
         self
     }
 
-    /// Drawn under all other streets.
+    /// Draws the street below all other streets.
     pub fn tunnel(mut self) -> Self {
         self.tunnel = true;
         self
     }
 }
 
-/// The streets of a whole city, for [`Basemap::street_plan`](crate::Basemap::street_plan). Make it
-/// once and clone it: a clone is the same plan, and a new one is drawn anew.
+/// The streets of a full city, for [`Basemap::street_plan`](crate::Basemap::street_plan). Make it
+/// one time and clone it. A clone is the same plan, but a new plan is drawn again.
 #[derive(Clone, Debug)]
 pub struct StreetPlan {
     held: Arc<Plan>,
@@ -113,7 +114,7 @@ const STREETS_FROM: u8 = 11;
 const PATHS_FROM: u8 = 13;
 
 impl StreetPlan {
-    /// `credit` says whose data they are: the map always writes it.
+    /// A plan from streets. `credit` is the owner of the data, and the map always shows it.
     pub fn new(streets: impl IntoIterator<Item = Street>, credit: Credit) -> Self {
         static COUNT: AtomicU64 = AtomicU64::new(0);
         let (mut roads, mut named) = (Vec::new(), Vec::new());
@@ -159,7 +160,7 @@ impl StreetPlan {
         }
     }
 
-    /// Another to thank, written after the first.
+    /// Adds another credit after the first.
     pub fn credit(mut self, credit: Credit) -> Self {
         self.credits.push(credit);
         self

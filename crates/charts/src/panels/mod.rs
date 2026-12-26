@@ -1,4 +1,5 @@
-//! A dashboard's panels: the frame they share, charts and readings in it, and the stat tile.
+//! The panels of a dashboard: their common frame, the panels with charts and readings, and the stat
+//! tile.
 
 mod chart_panel;
 mod dashboard_panel;

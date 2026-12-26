@@ -1,4 +1,4 @@
-//! The parts for fields that hold one value: checks, switches, numbers, sums, colors, codes.
+//! The parts for fields that contain one value: checkboxes, switches, numbers, sums of money, colors and codes.
 
 mod address_input;
 mod checkbox;

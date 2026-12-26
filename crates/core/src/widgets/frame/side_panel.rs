@@ -1,5 +1,5 @@
-//! Side panel (sokkel-design `parts/side-panel`): the panel beside a page, its head level with the
-//! top bar, its inner edge dragged to resize it. [`PanelSection`] is the titled section a tab holds.
+//! Side panel (sokkel-design `parts/side-panel`): the panel beside a page. Its head aligns with the top bar, and the
+//! user drags its inner edge to resize it. [`PanelSection`] is a section with a title, for the content of a tab.
 
 use std::rc::Rc;
 
@@ -12,10 +12,10 @@ use crate::{
     word,
 };
 
-/// How a panel of one tab is headed.
+/// The head of a panel that has one tab.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SoleTab {
-    /// By the tab's label as a title.
+    /// The label of the tab as a title.
     #[default]
     Title,
     Tab,
@@ -56,7 +56,7 @@ pub struct SidePanel {
 }
 
 impl SidePanel {
-    /// The panel's tabs, each with its content.
+    /// The tabs of the panel, each with its content.
     pub fn new(id: impl Into<ElementId>, tabs: impl IntoIterator<Item = PaneTab>) -> Self {
         Self {
             id: id.into(),
@@ -78,13 +78,13 @@ impl SidePanel {
         }
     }
 
-    /// The shown tab, held by the app; without it the panel holds its own.
+    /// The current tab, when the app controls it. Without it, the panel controls it itself.
     pub fn value(mut self, id: impl Into<Option<SharedString>>) -> Self {
         self.value = id.into();
         self
     }
 
-    /// The tab shown at the start, else the first.
+    /// The current tab at the start. The default is the first one.
     pub fn default_value(mut self, id: impl Into<SharedString>) -> Self {
         self.default_value = Some(id.into());
         self
@@ -100,7 +100,7 @@ impl SidePanel {
         self
     }
 
-    /// `Right`, the default, or `Left` of the page.
+    /// The side of the page: `Right`, which is the default, or `Left`.
     pub fn side(mut self, side: Side) -> Self {
         self.side = side;
         self
@@ -111,7 +111,7 @@ impl SidePanel {
         self
     }
 
-    /// Closes a closable tab.
+    /// Called when the user closes a closable tab.
     pub fn on_remove(mut self, remove: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.remove = Some(Rc::new(remove));
         self
@@ -127,7 +127,7 @@ impl SidePanel {
         self
     }
 
-    /// Its width, held by the app; without it the panel holds its own.
+    /// The width, when the app controls it. Without it, the panel controls its width itself.
     pub fn size(mut self, size: impl Into<Option<Pixels>>) -> Self {
         self.size = size.into();
         self
@@ -138,7 +138,7 @@ impl SidePanel {
         self
     }
 
-    /// The width it opens at and goes back to.
+    /// The width at the start, and after a reset.
     pub fn default_size(mut self, size: impl Into<Pixels>) -> Self {
         self.default_size = size.into();
         self
@@ -303,7 +303,7 @@ impl RenderOnce for SidePanel {
     }
 }
 
-/// A titled block in a panel: a quiet heading in capitals with its own actions, over its content.
+/// A block with a title in a panel: a muted heading in capitals with its own actions, above its content.
 #[derive(IntoElement)]
 pub struct PanelSection {
     title: SharedString,
@@ -322,13 +322,13 @@ impl PanelSection {
         }
     }
 
-    /// A small button at the end of the heading's line, for the whole section.
+    /// A small button at the end of the heading, for the full section.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
     }
 
-    /// The last in its panel draws no rule under itself.
+    /// The last section of its panel, which has no line below it.
     pub fn last(mut self, last: bool) -> Self {
         self.last = last;
         self

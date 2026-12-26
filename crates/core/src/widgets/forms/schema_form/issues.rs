@@ -1,6 +1,6 @@
-//! What a schema says is wrong with a form's value, after sokkel-ui's `schema/validate.ts`,
-//! `schema/issues.ts` and `schema/issue-words.ts`: the code editor's checker's findings, each at
-//! its path with a fix when one is plain, and said in words.
+//! The issues that a schema finds in the value of a form, after sokkel-ui's `schema/validate.ts`, `schema/issues.ts`
+//! and `schema/issue-words.ts`. They come from the checker of the code editor. Each issue is at its path, in words, and
+//! has a correction if there is a clear one.
 
 use std::collections::HashSet;
 
@@ -114,11 +114,12 @@ fn empty_items(value: &Value, at: &str, out: &mut Vec<String>) {
     }
 }
 
-/// Everything a schema says is wrong with a value, as a form says it: each at its place, and, as
-/// warnings, the deprecated fields it sets. Empty strings are read as absent, the way a form leaves
-/// a cleared field, and an empty item of a list is said to be missing. Each issue carries a fix when
-/// one is plain from the value and the rule. A schema that cannot be checked is one issue at the
-/// root, whatever the value.
+/// All the issues that a schema finds in a value, as a form shows them, each at its place. The deprecated fields that
+/// have a value are also here, as warnings.
+///
+/// An empty string counts as absent, because a form leaves it in a field that the user cleared. An empty item of a list
+/// counts as missing. Each issue has a correction if there is a clear one from the value and the rule. A schema that
+/// cannot be checked gives one issue at the root, for any value.
 pub fn schema_issues(schema: &Value, value: &Value, cx: &App) -> Vec<SchemaIssue> {
     let rules = Rules::new(cx);
     match rules.fault(schema) {

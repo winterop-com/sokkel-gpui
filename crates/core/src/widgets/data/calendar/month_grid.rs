@@ -1,5 +1,5 @@
-//! A month as a grid of days (after sokkel-ui's `MonthGrid`), each with its events in order; below
-//! 768 a dot for each, the whole day the control.
+//! A month as a grid of days (after sokkel-ui's `MonthGrid`), each with its events in order. Below 768, each event is a
+//! dot, and the full day is the control.
 
 use std::cell::Cell;
 use std::collections::HashSet;
@@ -47,7 +47,7 @@ pub struct MonthGrid {
 }
 
 impl MonthGrid {
-    /// A month as [`Day::month`] counts it. It fills the height it is given.
+    /// A month, with its number from [`Day::month`]. The grid fills the height of its container.
     pub fn new(id: impl Into<ElementId>, month: i32, events: impl Into<Rc<Vec<CalendarEvent>>>) -> Self {
         Self {
             id: id.into(),
@@ -76,19 +76,20 @@ impl MonthGrid {
         self
     }
 
-    /// The zone its days and times are told in; the app's without one.
+    /// The time zone for the days and times. The default is the app's zone.
     pub fn zone(mut self, zone: Zone) -> Self {
         self.zone = Some(zone);
         self
     }
 
-    /// The day chosen, marked below 768, where a list under the grid shows it.
+    /// The chosen day. It has a mark below 768, where a list below the grid shows its events.
     pub fn selected(mut self, day: impl Into<Option<Day>>) -> Self {
         self.selected = day.into();
         self
     }
 
-    /// How many events a day shows, in place of three; one with more counts the rest in the last line.
+    /// The number of events that a day shows. The default is three. If a day has more events, its last line counts the
+    /// others.
     pub fn most(mut self, most: usize) -> Self {
         self.most = most.max(1);
         self
@@ -99,38 +100,39 @@ impl MonthGrid {
         self
     }
 
-    /// Hears a day pressed: its number where [`Self::on_create`] takes the rest of it.
+    /// Called with the day that the user presses. If [`Self::on_create`] is set, only the number of the day does this.
     pub fn on_select_day(mut self, select: impl Fn(&Day, &mut Window, &mut App) + 'static) -> Self {
         self.select_day = Some(Rc::new(select));
         self
     }
 
-    /// Hears the count of the events a day has no room for pressed.
+    /// Called when the user presses the count of the events that do not fit in a day.
     pub fn on_more(mut self, more: impl Fn(&Day, &mut Window, &mut App) + 'static) -> Self {
         self.more = Some(Rc::new(more));
         self
     }
 
-    /// Hears an event dragged to another day, or moved with Alt and the arrows. The app moves it.
+    /// Called when the user drags an event to another day, or moves it with Alt and the arrows. The app must move the
+    /// event.
     pub fn on_move(mut self, moved: impl Fn(&CalendarChange, &mut Window, &mut App) + 'static) -> Self {
         self.moved = Some(Rc::new(moved));
         self
     }
 
-    /// Hears an event's last day changed, by its end or with Alt, Shift and the arrows.
+    /// Called when the user changes the last day of an event, by its end or with Alt, Shift and the arrows.
     pub fn on_resize(mut self, resized: impl Fn(&CalendarChange, &mut Window, &mut App) + 'static) -> Self {
         self.resized = Some(Rc::new(resized));
         self
     }
 
-    /// Which events may be moved and resized; all of them without it.
+    /// Whether the user can move and resize an event. Without it, the user can change all the events.
     pub fn can_change(mut self, may: impl Fn(&CalendarEvent) -> bool + 'static) -> Self {
         self.may = Some(Rc::new(may));
         self
     }
 
-    /// Hears a press on a day's empty room, or a drag across days, for a new event that lasts them
-    /// whole; not below 768.
+    /// Called when the user presses the empty space of a day, or drags across days. The new event lasts those full
+    /// days. This does not work below 768.
     pub fn on_create(mut self, create: impl Fn(&CalendarSlot, &mut Window, &mut App) + 'static) -> Self {
         self.create = Some(Rc::new(create));
         self

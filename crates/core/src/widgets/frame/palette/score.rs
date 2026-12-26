@@ -1,4 +1,4 @@
-//! The palette's own matching: cmdk 1.1.1's `commandScore`, as sokkel-egui has it.
+//! The palette's own match: the `commandScore` of cmdk 1.1.1, as in sokkel-egui.
 
 use std::collections::HashMap;
 

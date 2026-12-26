@@ -1,4 +1,4 @@
-//! The timeline's pieces: the lanes with their clips, the ruler, the headers and the corner.
+//! The parts of the timeline: the lanes with their clips, the ruler, the headers and the corner.
 
 use gpui::{
     AnyElement, App, ClickEvent, CursorStyle, KeyDownEvent, MouseButton, PathBuilder, Pixels, Role, SharedString,

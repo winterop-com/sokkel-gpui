@@ -1,4 +1,4 @@
-//! Freshness (sokkel-design `parts/freshness`): how fresh a reading is, by one shared clock.
+//! Freshness (sokkel-design `parts/freshness`): the age of a reading, from one shared clock.
 
 use std::time::Duration;
 
@@ -15,13 +15,13 @@ const DAY: i64 = 24 * HOUR;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FreshnessState {
-    /// Just in.
+    /// The reading arrived a moment ago.
     Live,
-    /// A while ago.
+    /// The reading arrived a short time ago.
     Recent,
-    /// Getting old.
+    /// The reading becomes old.
     Stale,
-    /// Too old to trust, or never heard from.
+    /// The reading is too old to be reliable, or there was never one.
     Lost,
 }
 
@@ -36,7 +36,7 @@ impl FreshnessState {
     }
 }
 
-/// The ages a reading moves from one state to the next at.
+/// The ages at which a reading changes from one state to the next.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FreshnessThresholds {
     pub live: Duration,
@@ -54,7 +54,7 @@ impl Default for FreshnessThresholds {
     }
 }
 
-/// A reading's state at an age in milliseconds; no reading at all is lost.
+/// The state of a reading at an age in milliseconds. If there is no reading, the state is lost.
 pub fn freshness_of(age: Option<i64>, thresholds: FreshnessThresholds) -> FreshnessState {
     let under = |age: i64, limit: Duration| age < limit.as_millis() as i64;
     match age {
@@ -65,7 +65,7 @@ pub fn freshness_of(age: Option<i64>, thresholds: FreshnessThresholds) -> Freshn
     }
 }
 
-/// An age in words: the largest whole unit it holds, "2 min ago".
+/// An age in words, in the largest full unit: "2 min ago".
 pub fn freshness_text(age: Option<i64>, live: Duration, cx: &App) -> SharedString {
     let Some(age) = age else {
         return word(cx, "freshness.never");
@@ -102,7 +102,7 @@ pub struct Freshness {
 }
 
 impl Freshness {
-    /// A reading that came at `at`, in milliseconds since the epoch; `None` for none yet.
+    /// A reading from the time `at`, in milliseconds since the epoch, or `None` if there is no reading yet.
     pub fn new(id: impl Into<ElementId>, at: impl Into<Option<i64>>) -> Self {
         Self {
             id: id.into(),
@@ -114,7 +114,7 @@ impl Freshness {
         }
     }
 
-    /// The moment to count from; the shared clock without one.
+    /// The current time for the age. The default is the shared clock.
     pub fn now(mut self, now: impl Into<Option<i64>>) -> Self {
         self.now = now.into();
         self
@@ -130,7 +130,7 @@ impl Freshness {
         self
     }
 
-    /// The zone the tooltip's time is told in; the app's without one.
+    /// The time zone for the time in the tooltip. The default is the app's zone.
     pub fn zone(mut self, zone: Zone) -> Self {
         self.zone = Some(zone);
         self

@@ -1,11 +1,11 @@
-//! A compass among a map's buttons (sokkel-design `parts/map-compass`).
+//! A compass among the buttons of a map (sokkel-design `parts/map-compass`).
 
 use gpui::{App, LineJoin, PathBuilder, PathStyle, StrokeOptions, Window, canvas, point, prelude::*, px};
 use sokkel_gpui::phrase;
 
 use crate::{Drawn, MapButton, MapCorner, MapFrame, MapPart, format_bearing};
 
-/// A needle that points north as the map is turned; a press turns the map back.
+/// A needle that points north when the map turns. A press turns the map back to north.
 #[derive(Clone, Copy, Debug)]
 pub struct MapCompass {
     corner: MapCorner,

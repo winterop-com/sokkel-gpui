@@ -1,5 +1,5 @@
-//! A panel carried from its place to another: the places it can land, and which one the pointer or
-//! an arrow means.
+//! A panel during its drag from one place to another. The module gives the places where it can go,
+//! and the place for the pointer or for an arrow key.
 
 use gpui::{Bounds, Entity, Pixels, Point, SharedString, point, px};
 use sokkel_gpui::{DragPreview, parts::nearest_toward};

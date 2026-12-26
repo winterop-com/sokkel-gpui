@@ -1,5 +1,5 @@
-//! What a player and a deck share, the sliders and captions over a picture, and a picture that opens
-//! over the window.
+//! The parts that both a player and a deck use, such as the sliders. The captions on a picture, and a picture that
+//! opens on top of the window, are also here.
 
 mod captions;
 mod image_annotations;

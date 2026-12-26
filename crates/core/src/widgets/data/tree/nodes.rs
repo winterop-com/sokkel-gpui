@@ -1,4 +1,4 @@
-//! What a tree holds, and how it is read and moved about.
+//! The nodes of a tree, and the functions that read and move them.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -8,25 +8,25 @@ use gpui::{Hsla, SharedString};
 use super::DragData;
 use crate::Icon;
 
-/// One node of a tree: what it answers with, what it is called, and what is under it.
+/// One node of a tree: its id, its label, and the nodes below it.
 #[derive(Clone, Debug, Default)]
 pub struct TreeNode {
     pub id: SharedString,
     pub label: SharedString,
     pub icon: Option<Icon>,
-    /// Shown in place of `icon` while the branch is open.
+    /// The icon in place of `icon` while the branch is open.
     pub open_icon: Option<Icon>,
-    /// A short fact at the row's end: a count, a size.
+    /// A short fact at the end of the row: a count or a size.
     pub meta: Option<SharedString>,
-    /// An icon at the row's end in place of words, and what it means.
+    /// An icon at the end of the row in place of words, and its meaning.
     pub mark: Option<(Icon, SharedString)>,
-    /// A dot at the row's end, such as a file's unsaved changes, and what it means.
+    /// A dot at the end of the row, such as for unsaved changes in a file, and its meaning.
     pub dot: Option<(Hsla, SharedString)>,
     pub children: Rc<Vec<TreeNode>>,
-    /// Has children that are not here yet: [`Tree::on_load`](super::Tree::on_load) is asked for
-    /// them when it is first opened.
+    /// The node has children that are not here yet. [`Tree::on_load`](super::Tree::on_load) is called for them when the
+    /// node first opens.
     pub has_children: bool,
-    /// Kept from being renamed in a tree that renames.
+    /// The user cannot rename this node in a tree that lets the user rename.
     pub keeps_name: bool,
 }
 
@@ -84,8 +84,8 @@ impl TreeNode {
     }
 }
 
-/// How far a lazy node's children have come. A node without an entry has not been asked for; take
-/// an entry out and it is asked for again.
+/// The state of the children of a lazy node. If a node has no entry, the tree has not asked for its children. If you
+/// remove an entry, the tree asks for them again.
 #[derive(Clone, Debug)]
 pub enum TreeLoad {
     Loading,
@@ -93,18 +93,18 @@ pub enum TreeLoad {
     Failed,
 }
 
-/// The levels loaded so far, by the id of the node they are under.
+/// The levels that are loaded up to now, by the id of the node above them.
 pub type TreeLoads = HashMap<SharedString, TreeLoad>;
 
-/// A node and those above it, from the top level down: a search's answer, or where a chosen node
-/// that is not loaded yet sits.
+/// A node and the nodes above it, from the top level down. It is the result of a search, or the place of a selected
+/// node that is not loaded yet.
 #[derive(Clone, Debug)]
 pub struct TreeTrail {
     pub node: TreeNode,
     pub above: Vec<TreeNode>,
 }
 
-/// What a row under an open branch says in place of children.
+/// The state that a row below an open branch shows in place of children.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TreeStatus {
     Loading,
@@ -112,16 +112,16 @@ pub enum TreeStatus {
     Empty,
 }
 
-/// A row as it is shown.
+/// A row as the tree shows it.
 #[derive(Clone, Debug)]
 pub struct TreeRow {
     pub node: TreeNode,
     /// The top level is 1.
     pub level: usize,
     pub parent: Option<SharedString>,
-    /// Set on a row that stands for the children of `node`.
+    /// Set on a row that replaces the children of `node`.
     pub status: Option<TreeStatus>,
-    /// Set on a search's answer: the labels above it.
+    /// Set on the result of a search: the labels above it.
     pub trail: Option<SharedString>,
 }
 
@@ -147,7 +147,7 @@ pub struct TreeData<'a> {
     pub asks: bool,
 }
 
-/// A node's place among its siblings: the branch they are in, or the top level for `None`.
+/// The place of a node among the nodes of its level: the branch that contains them, or the top level for `None`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TreeSpot {
     pub parent: Option<SharedString>,
@@ -160,8 +160,8 @@ impl From<TreePlace> for TreeSpot {
     }
 }
 
-/// A node let go in a new place, each place counted without the node itself.
-/// [`move_tree_node`] makes the nodes after it.
+/// A move of a node to a new place. Each place is counted without the node itself. [`move_tree_node`] makes the nodes
+/// after the move.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TreeMove {
     pub id: SharedString,
@@ -169,14 +169,14 @@ pub struct TreeMove {
     pub to: TreeSpot,
 }
 
-/// Something from another part let go in a tree.
+/// The drop of a thing from another component in a tree.
 #[derive(Clone)]
 pub struct TreeDrop {
     pub drag: DragData,
     pub to: TreeSpot,
 }
 
-/// The name typed for a node.
+/// The name that the user typed for a node.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TreeRename {
     pub id: SharedString,
@@ -459,7 +459,7 @@ impl<'a> TreeData<'a> {
     }
 }
 
-/// `nodes` with one node's label changed.
+/// A copy of `nodes` with a new label for one node.
 pub fn rename_tree_node(nodes: &[TreeNode], id: &str, label: &str) -> Vec<TreeNode> {
     let mut nodes = nodes.to_vec();
     for node in &mut nodes {
@@ -472,8 +472,7 @@ pub fn rename_tree_node(nodes: &[TreeNode], id: &str, label: &str) -> Vec<TreeNo
     nodes
 }
 
-/// `nodes` with one taken from its place and put into the branch `into`, or the top level for
-/// `None`, at `index`.
+/// A copy of `nodes` with one node moved to `index` in the branch `into`, or in the top level for `None`.
 pub fn move_tree_node(nodes: &[TreeNode], id: &str, into: Option<&str>, index: usize) -> Vec<TreeNode> {
     fn take(list: &mut Vec<TreeNode>, id: &str) -> Option<TreeNode> {
         if let Some(at) = list.iter().position(|node| node.id == id) {
@@ -504,13 +503,13 @@ pub fn move_tree_node(nodes: &[TreeNode], id: &str, into: Option<&str>, index: u
     moved
 }
 
-/// The order an app keeps a tree's levels in.
+/// The order that an app keeps in the levels of a tree.
 #[derive(Clone, Default)]
 pub struct TreeOrder {
-    /// The run of rows a node keeps to in its level, such as `folder` before `note`: it goes only
-    /// among its band, and every place is counted there.
+    /// The group of rows that a node stays in within its level, such as `folder` before `note`. The node can move only
+    /// in its band, and every place is counted there.
     pub band: Option<Rc<dyn Fn(&TreeNode) -> &'static str>>,
-    /// The app sorts the levels itself, so a node goes only into a branch or the top level.
+    /// The app sorts the levels itself. Thus a node can move only into a branch or to the top level.
     pub sorted: bool,
 }
 
@@ -520,7 +519,7 @@ impl TreeOrder {
     }
 }
 
-/// The part of a row a point is in.
+/// The part of a row that contains a point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TreeDropPart {
     Before,
@@ -528,8 +527,8 @@ pub enum TreeDropPart {
     Inside,
 }
 
-/// A branch takes its middle half as inside and its quarters as before and after; a leaf splits at
-/// its middle. `at` runs from 0 at the row's top to 1.
+/// The part of a row at a point. For a branch, the middle half is inside, and the outer quarters are before and after.
+/// A leaf has only two halves, before and after. `at` is from 0 at the top of the row to 1.
 pub fn drop_part(at: f32, branch: bool) -> TreeDropPart {
     match at {
         at if at < if branch { 0.25 } else { 0.5 } => TreeDropPart::Before,

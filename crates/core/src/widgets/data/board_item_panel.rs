@@ -1,5 +1,5 @@
-//! Board item panel (sokkel-design `parts/board-item-panel`): one work item as a side panel's tab
-//! holds it, and its checklist as a section of its own.
+//! Board item panel (sokkel-design `parts/board-item-panel`): one work item as the tab of a side panel, and its
+//! checklist as a section of its own.
 
 use std::rc::Rc;
 
@@ -12,7 +12,7 @@ use crate::{
     CheckboxField, Icon, PaintExt, PanelSection, QuietWhen, TextExt, TextRole, col, phrase, row, tokens, word,
 };
 
-/// A step of a checklist ticked or unticked.
+/// A step of a checklist that the user checked or cleared.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StepTick {
     pub step: usize,
@@ -21,7 +21,7 @@ pub struct StepTick {
 
 type StepChange = Rc<dyn Fn(&StepTick, &mut Window, &mut App)>;
 
-/// The steps of an item, each ticked in place.
+/// The steps of an item. The user checks each step in its place.
 #[derive(IntoElement)]
 pub struct BoardChecklist {
     id: ElementId,
@@ -31,7 +31,7 @@ pub struct BoardChecklist {
 }
 
 impl BoardChecklist {
-    /// Each step's words, and whether it is done.
+    /// The words of each step, and whether it is done.
     pub fn new(id: impl Into<ElementId>, steps: impl IntoIterator<Item = (impl Into<SharedString>, bool)>) -> Self {
         Self {
             id: id.into(),
@@ -41,13 +41,13 @@ impl BoardChecklist {
         }
     }
 
-    /// Hears a tick. Without it the steps are read only.
+    /// Called when the user checks or clears a step. Without it, the steps are read only.
     pub fn on_step_change(mut self, change: impl Fn(&StepTick, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self
     }
 
-    /// The last section of its panel draws no rule under itself.
+    /// The last section of its panel, which has no line below it.
     pub fn last(mut self, last: bool) -> Self {
         self.last = last;
         self
@@ -129,13 +129,13 @@ impl BoardItemPanel {
         self
     }
 
-    /// The column it stands in.
+    /// The column of the item.
     pub fn state(mut self, label: impl Into<SharedString>, icon: impl Into<Option<Icon>>) -> Self {
         self.state = Some((label.into(), icon.into()));
         self
     }
 
-    /// A label in its name's own color, after those already there.
+    /// Adds a label after the others. Its color comes from its name.
     pub fn label(self, name: impl Into<SharedString>) -> Self {
         let name = name.into();
         let color = kind_of(&name);
@@ -157,19 +157,19 @@ impl BoardItemPanel {
         self
     }
 
-    /// Each step's words, and whether it is done.
+    /// The words of each step, and whether it is done.
     pub fn checklist(mut self, steps: impl IntoIterator<Item = (impl Into<SharedString>, bool)>) -> Self {
         self.checklist = steps.into_iter().map(|(text, done)| (text.into(), done)).collect();
         self
     }
 
-    /// Hears a step ticked or unticked; without it the checklist is read only.
+    /// Called when the user checks or clears a step. Without it, the checklist is read only.
     pub fn on_checklist_change(mut self, change: impl Fn(&StepTick, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self
     }
 
-    /// What happened to it, such as a timeline.
+    /// The history of the item, such as a timeline.
     pub fn activity(mut self, activity: impl IntoElement) -> Self {
         self.activity = Some(activity.into_any_element());
         self

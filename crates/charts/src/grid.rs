@@ -1,4 +1,4 @@
-//! Small multiples (sokkel-ui's `ChartGrid`): the same chart once per label of a field.
+//! Small multiples (sokkel-ui's `ChartGrid`): the same chart one time for each label of a field.
 
 use std::rc::Rc;
 
@@ -12,10 +12,12 @@ use crate::pen::{Painter, Rect, pos2, vec2};
 use crate::sheet::{Axes, Sheet};
 use crate::{Chart, ChartKind, ChartSpec, SERIES_ORDER};
 
-/// The chart of a spec drawn for each label of its field `facet` from that label's rows, side by
-/// side under their labels. They share one set of colors and orders, so one legend serves them all,
-/// and the kinds drawn along categories share their value axes: a bar of the same height is the
-/// same figure in each. Kinds without such an axis take the ends the spec sets with `max`.
+/// A chart for each label of the field `facet`, from the rows with that label. The charts are side
+/// by side, with their labels above them.
+///
+/// All charts have the same colors and orders, so one legend is sufficient. The kinds that draw
+/// along categories have the same value axis, so bars of the same height have the same figure. For
+/// kinds without such an axis, the end of the scale is `max` of the spec.
 #[derive(IntoElement)]
 pub struct ChartGrid {
     id: ElementId,
@@ -45,19 +47,19 @@ impl ChartGrid {
         }
     }
 
-    /// The facet's labels in this order first.
+    /// The first labels of the facet, in this order.
     pub fn facet_order(mut self, order: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.order = Some(order.into_iter().map(Into::into).collect());
         self
     }
 
-    /// How many stand side by side in a wide window, 3 without it.
+    /// The number of charts side by side in a wide window. The default is 3.
     pub fn columns(mut self, columns: u16) -> Self {
         self.columns = columns;
         self
     }
 
-    /// Each chart's height, 160 without it.
+    /// The height of each chart. The default is 160.
     pub fn height(mut self, height: impl Into<Pixels>) -> Self {
         self.height = height.into();
         self

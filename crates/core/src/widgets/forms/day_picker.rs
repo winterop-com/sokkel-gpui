@@ -1,4 +1,4 @@
-//! One month or two of days to pick a day or a span from: the calendar of the date field
+//! One month or two months of days, where the user picks a day or a period. It is the calendar of the date field
 //! (sokkel-design `parts/date-field`) and of the time range picker.
 
 use std::rc::Rc;
@@ -10,7 +10,7 @@ use crate::{
     tokens, word,
 };
 
-/// The day a week starts on.
+/// The first day of a week.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum WeekStart {
     #[default]
@@ -19,7 +19,7 @@ pub enum WeekStart {
 }
 
 impl WeekStart {
-    /// How many days into its week a day stands.
+    /// The number of days between the start of the week and a day.
     pub fn place(self, day: Day) -> i32 {
         match self {
             Self::Monday => day.weekday() as i32,
@@ -75,8 +75,8 @@ impl DayPicker {
         self
     }
 
-    /// Two months, and the days from the first to the second in a band; the second is none while
-    /// only one end is picked.
+    /// Shows two months, with a band on the days from the first to the second. The second is `None` while the user has
+    /// picked only one end.
     pub fn span(mut self, span: Option<(Day, Option<Day>)>) -> Self {
         self.span = true;
         self.from = span.map(|(from, _)| from);
@@ -84,7 +84,7 @@ impl DayPicker {
         self
     }
 
-    /// The month it opens on, the chosen day's or today's without it.
+    /// The month at the start. The default is the month of the chosen day, or of today.
     pub fn month(mut self, day: Option<Day>) -> Self {
         self.month = day;
         self
@@ -100,7 +100,7 @@ impl DayPicker {
         self
     }
 
-    /// Days that cannot be picked beyond those outside the bounds.
+    /// The days that the user cannot pick, in addition to those outside the bounds.
     pub fn closed(mut self, closed: impl Fn(Day) -> bool + 'static) -> Self {
         self.closed = Rc::new(closed);
         self
@@ -111,7 +111,7 @@ impl DayPicker {
         self
     }
 
-    /// Takes the focus when it appears.
+    /// Gets the focus when it appears.
     pub fn autofocus(mut self) -> Self {
         self.autofocus = true;
         self

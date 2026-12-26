@@ -1,5 +1,5 @@
-//! Flow lines (sokkel-ui `FlowLines`): art for a sign-in screen's brand pane: a small graph drawn
-//! from a seed, one path through it lit and flowing toward its last node.
+//! Flow lines (sokkel-ui `FlowLines`): art for the brand pane of a sign-in screen. It is a small graph that comes from
+//! a seed, with one bright path that flows toward its last node.
 
 use std::time::Duration;
 
@@ -97,7 +97,7 @@ fn graph(seed: u32) -> (Vec<Node>, Vec<Edge>) {
     (nodes, edges)
 }
 
-/// Fills its box, centered in it. Its lit path flows unless motion is reduced.
+/// The graph, in the center of its container, which it fills. Its bright path flows unless reduced motion is on.
 #[derive(IntoElement)]
 pub struct FlowLines {
     seed: u32,
@@ -108,7 +108,7 @@ impl FlowLines {
         Self { seed: 3 }
     }
 
-    /// Which graph, the same one every time.
+    /// The seed of the graph. The same seed always gives the same graph.
     pub fn seed(mut self, seed: u32) -> Self {
         self.seed = seed;
         self

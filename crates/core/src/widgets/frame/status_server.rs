@@ -1,14 +1,15 @@
-//! Status server (sokkel-ui `StatusServer`): the server an app talks to, as one fact in the status
-//! line's end.
+//! Status server (sokkel-ui `StatusServer`): the server of an app, as one fact at the end of the status line.
 
 use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
 use super::ServerState;
 use crate::{TextExt, TextRole, Weight, row, status_dot, tokens};
 
-/// A dot in the state's color and the name. While the server is well or being asked the dot says the
-/// state alone; otherwise its words follow the name. Its states are the [`crate::ServerMenu`]'s, so
-/// the top bar and the foot say one alike. It stands in [`crate::StatusLine::child`].
+/// A dot in the color of the state, and the name. While the server is well or the app asks it, only the dot shows the
+/// state. For other states, the words of the state come after the name.
+///
+/// The states are those of the [`crate::ServerMenu`], so the top bar and the foot show the same. Put it in
+/// [`crate::StatusLine::child`].
 #[derive(IntoElement)]
 pub struct StatusServer {
     id: ElementId,
@@ -27,7 +28,7 @@ impl StatusServer {
         }
     }
 
-    /// The name is an address, in the code face.
+    /// The name is an address, so it shows in the code face.
     pub fn code(mut self) -> Self {
         self.code = true;
         self

@@ -1,5 +1,5 @@
-//! Reference field (sokkel-design `parts/reference-field`): points at one object or asset, picked
-//! from a search list or dropped on it.
+//! Reference field (sokkel-design `parts/reference-field`): a link to one object or asset. The user picks it from a
+//! search list or drops it on the field.
 
 use std::rc::Rc;
 
@@ -14,12 +14,12 @@ use crate::{
     SelectOption, Side, TextExt, TextRole, drop_place, focus, icons, phrase, popup_surface, probe, row, tokens, word,
 };
 
-/// A thing a field can point at.
+/// A thing that a field can refer to.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Reference {
     pub id: SharedString,
     pub label: SharedString,
-    /// What sort of thing it is, `texture` or `prefab`, by which a field says whether it takes it.
+    /// The kind of the thing, `texture` or `prefab`. A field uses it to decide whether it accepts the thing.
     pub kind: Option<SharedString>,
     pub icon: Option<Icon>,
     pub ink: Option<Hsla>,
@@ -46,7 +46,7 @@ impl Reference {
         self
     }
 
-    /// Its icon in this color, such as a kind of file's, rather than the field's.
+    /// The color of the icon, such as the color of a kind of file, in place of the color of the field.
     pub fn ink(mut self, ink: impl Into<Option<Hsla>>) -> Self {
         self.ink = ink.into();
         self
@@ -117,7 +117,7 @@ pub struct ReferenceField {
 }
 
 impl ReferenceField {
-    /// `label` names it for a screen reader, where no label stands beside it.
+    /// `label` is the name for a screen reader, where there is no label beside the field.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>, source: SearchSource<Reference>) -> Self {
         Self {
             id: id.into(),
@@ -141,7 +141,7 @@ impl ReferenceField {
         self
     }
 
-    /// The kinds it takes, from the list and from a drop; every kind without it.
+    /// The kinds that the field accepts, from the list and from a drop. The default is every kind.
     pub fn accept(mut self, kinds: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.accepts = Accepts(Rc::new(kinds.into_iter().map(Into::into).collect()));
         self
@@ -157,7 +157,7 @@ impl ReferenceField {
         self
     }
 
-    /// Why it cannot be changed now, said in a tooltip; it stays in the tab order.
+    /// Why the user cannot change the field now, in a tooltip. Tab still reaches the field.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
@@ -168,7 +168,7 @@ impl ReferenceField {
         self
     }
 
-    /// Whether its list is open, held by the app; pair it with [`ReferenceField::on_open_change`].
+    /// Whether the list is open, when the app controls it. Use it together with [`ReferenceField::on_open_change`].
     pub fn open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.open = open.into();
         self
@@ -184,7 +184,7 @@ impl ReferenceField {
         self
     }
 
-    /// Hears the thing picked or dropped, or none from the clear button.
+    /// Called with the thing that the user picks or drops, or with `None` from the clear button.
     pub fn on_change(mut self, change: impl Fn(&Option<Reference>, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

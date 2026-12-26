@@ -1,4 +1,4 @@
-//! A ruler over a map (sokkel-design `parts/map-ruler`).
+//! A ruler on top of a map (sokkel-design `parts/map-ruler`).
 
 use std::rc::Rc;
 
@@ -12,13 +12,13 @@ use crate::{
     format_distance_in, great_circle,
 };
 
-/// What a ruler measured: the way along the great circle, and the bearing it sets out on.
+/// The measurement of a ruler: the distance along the great circle, and the initial bearing.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Measurement {
     pub from: Position,
     pub to: Position,
     pub meters: f64,
-    /// Degrees clockwise from north, at `from`.
+    /// The bearing in degrees clockwise from north, at `from`.
     pub bearing: f64,
 }
 
@@ -33,8 +33,9 @@ impl Measurement {
     }
 }
 
-/// While it is on, a press sets its first point and the line follows the pointer to where a second
-/// press sets the other. Escape clears it, then turns it off.
+/// A ruler between two points. While it is on, a press sets the first point, and the line follows
+/// the pointer. A second press sets the other point. Escape clears the measurement, and the next
+/// Escape turns the ruler off.
 #[derive(Clone)]
 pub struct MapRuler {
     active: Option<bool>,
@@ -67,25 +68,25 @@ impl MapRuler {
         }
     }
 
-    /// Whether it is on, held by the app.
+    /// Whether the ruler is on, when the app controls it.
     pub fn active(mut self, active: bool) -> Self {
         self.active = Some(active);
         self
     }
 
-    /// Whether it is on at first, when it holds that itself.
+    /// Whether the ruler is on at the start, when it controls this itself.
     pub fn default_active(mut self, active: bool) -> Self {
         self.default_active = active;
         self
     }
 
-    /// Two points it opens measuring between.
+    /// The two points of the measurement at the start.
     pub fn default_points(mut self, from: Position, to: Position) -> Self {
         self.default_points = Some((from, to));
         self
     }
 
-    /// The unit the distance is written in.
+    /// The unit of the distance.
     pub fn unit(mut self, unit: DistanceUnit) -> Self {
         self.unit = unit;
         self
@@ -96,7 +97,8 @@ impl MapRuler {
         self
     }
 
-    /// Whether its button is drawn; off for an app that turns it on from its own toolbar.
+    /// Whether the button shows. Set it to false for an app that turns the ruler on from its own
+    /// toolbar.
     pub fn button(mut self, button: bool) -> Self {
         self.button = button;
         self
@@ -107,7 +109,7 @@ impl MapRuler {
         self
     }
 
-    /// Hears each finished measurement, and `None` when it is cleared.
+    /// Called with each finished measurement, and with `None` when the user clears it.
     pub fn on_measure(mut self, measure: impl Fn(&Option<Measurement>, &mut Window, &mut App) + 'static) -> Self {
         self.measure = Some(Rc::new(measure));
         self

@@ -1,5 +1,5 @@
-//! The table drawn as columns: its heads, its rows, a group's head, a row's detail, and the rows
-//! on their way.
+//! The table with columns: its heads, its rows, the head of a group and the detail of a row. The rows that the app
+//! loads now are also here.
 
 use std::rc::Rc;
 

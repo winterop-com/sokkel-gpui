@@ -1,5 +1,5 @@
-//! Tests of what a part does in a window: a list of them run one after another on the main thread,
-//! each over an app's view.
+//! Tests of the behavior of a part in a window. A list of tests runs one after another on the main
+//! thread, each with a view of an app.
 
 use std::cell::RefCell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -10,11 +10,11 @@ use sokkel_gpui::Appearance;
 
 use crate::Stage;
 
-/// A test's name and what it does.
+/// The name of a test and its function.
 pub type Test = (&'static str, fn());
 
-/// Runs those of `tests` whose name holds a word of the command line, all without one, and ends
-/// the program with an error where one failed.
+/// Runs the tests of `tests` whose name contains a word of the command line, or all tests without a
+/// word. If one fails, it ends the program with an error.
 pub fn run(tests: &[Test]) {
     let only: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
     let mut failed = Vec::new();
@@ -39,7 +39,7 @@ pub fn run(tests: &[Test]) {
 
 type Draw<S> = Box<dyn Fn(&S, &mut Window, &mut Context<Held<S>>) -> AnyElement>;
 
-/// An app's view over a state of its own, drawn by a closure.
+/// A view of an app with its own state, which a closure draws.
 pub struct Held<S: 'static> {
     pub state: S,
     draw: Draw<S>,
@@ -51,7 +51,8 @@ impl<S: 'static> Render for Held<S> {
     }
 }
 
-/// A desktop's window of 600 by 500 over `state`, and the view to read or change it by.
+/// A desktop window of 600 by 500 with `state`, and the view through which a test reads or changes
+/// it.
 pub fn stage<S: 'static, E: IntoElement>(
     state: S,
     draw: impl Fn(&S, &mut Window, &mut Context<Held<S>>) -> E + 'static,

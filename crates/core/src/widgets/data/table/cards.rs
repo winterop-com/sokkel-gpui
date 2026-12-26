@@ -1,5 +1,5 @@
-//! The table where its box is narrow: each row a card, or a listed row over a quiet line of facts;
-//! and the app's own cards in the grid view.
+//! The table in a narrow container. Each row is a card, or a list row above a muted line of facts. The app's own cards
+//! in the grid view are also here.
 
 use std::rc::Rc;
 

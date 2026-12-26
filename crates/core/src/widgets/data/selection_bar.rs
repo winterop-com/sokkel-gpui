@@ -1,4 +1,4 @@
-//! Selection bar (sokkel-ui `SelectionBar`): what is selected and what can be done with it.
+//! Selection bar (sokkel-ui `SelectionBar`): the number of selected items and the actions on them.
 
 use std::rc::Rc;
 
@@ -8,8 +8,8 @@ use crate::{
     Button, ControlSize, PaintExt, TextExt, TextRole, Weight, phrase, row, tokens, widgets::dialog::Act, word,
 };
 
-/// How many are selected, a button that clears them, and the actions on them. It fills the row it
-/// is put in, and its actions wrap where that is too narrow.
+/// The number of selected items, a button that clears the selection, and the actions on the items. The bar fills its
+/// row, and the actions wrap if the row is too narrow.
 #[derive(IntoElement)]
 pub struct SelectionBar {
     id: ElementId,
@@ -34,13 +34,13 @@ impl SelectionBar {
         }
     }
 
-    /// Empties the selection; there is no button for it without this.
+    /// Clears the selection. Without it, there is no button for this.
     pub fn on_clear(mut self, clear: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.clear = Some(Rc::new(clear));
         self
     }
 
-    /// Something to say or offer after the count, such as selecting every row on every page.
+    /// An element after the count, such as a button that selects every row on every page.
     pub fn offer(mut self, offer: impl IntoElement) -> Self {
         self.offer = Some(offer.into_any_element());
         self
@@ -51,13 +51,13 @@ impl SelectionBar {
         self
     }
 
-    /// A bar of its own, tinted and edged, over a list that has none.
+    /// Makes a bar of its own, with a tint and an edge, for a place above a list that has no bar.
     pub fn framed(mut self) -> Self {
         self.framed = true;
         self
     }
 
-    /// The count small and quiet, for a compact toolbar.
+    /// Makes the count small and muted, for a compact toolbar.
     pub fn small(mut self) -> Self {
         self.small = true;
         self

@@ -1,4 +1,4 @@
-//! Image annotations (sokkel-ui `ImageAnnotations`): a picture with boxes over it, such as what a
+//! Image annotations (sokkel-ui `ImageAnnotations`): a picture with boxes on top of it, such as the things that a
 //! detector found in it.
 
 use std::rc::Rc;
@@ -13,8 +13,8 @@ use crate::parts::wide_picture;
 use crate::widgets::values::{Change, DragPhase, drag_area};
 use crate::{TextExt, TextRole, Tokens, Weight, noted, probe, tokens, word};
 
-/// A rectangle over a picture in shares of its size from its top left corner, each from 0 to 1, so
-/// it holds at any size the picture is drawn.
+/// A rectangle on a picture, as shares of the picture's size from its top left corner. Each share is from 0 to 1, so
+/// the rectangle is correct at any size of the picture.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ImageRect {
     pub x: f32,
@@ -44,7 +44,7 @@ impl ImageRect {
     }
 }
 
-/// A box over a picture.
+/// A box on a picture.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImageBox {
     id: SharedString,
@@ -63,13 +63,13 @@ impl ImageBox {
         }
     }
 
-    /// What it holds, written on its tag.
+    /// The name of the thing in the box, shown on its tag.
     pub fn label(mut self, label: impl Into<Option<SharedString>>) -> Self {
         self.label = label.into();
         self
     }
 
-    /// How sure the finder is, from 0 to 1, written on its tag after the label.
+    /// The confidence of the detector, from 0 to 1, shown on the tag after the label.
     pub fn confidence(mut self, share: impl Into<Option<f32>>) -> Self {
         self.confidence = share.into();
         self
@@ -94,9 +94,9 @@ const TOP: f32 = 0.08;
 /// The least a drawn box is each way; a press or a smaller drag draws nothing.
 const LEAST: f32 = 6.0;
 
-/// A picture as wide as its container with a box around each thing in it, tagged with its number, its
-/// label and how sure the finder is. Given [`ImageAnnotations::on_draw`], a drag over it draws a new
-/// box, which Escape drops.
+/// A picture as wide as its container, with a box around each thing in it. The tag of a box shows its number, its label
+/// and the confidence of the detector. With [`ImageAnnotations::on_draw`], a drag on the picture draws a new box, and
+/// Escape drops it.
 #[derive(IntoElement)]
 pub struct ImageAnnotations {
     id: ElementId,
@@ -128,26 +128,26 @@ impl ImageAnnotations {
         }
     }
 
-    /// Each tag starts with its box's place among them, from 1.
+    /// Starts each tag with the position of its box among them, counted from 1.
     pub fn numbered(mut self) -> Self {
         self.numbered = true;
         self
     }
 
-    /// The box drawn on a tint while the rest step back, as its row in a list beside the picture is
-    /// pointed at.
+    /// The box with a tint, while the others are faint. Use it while the pointer is on the row for the box, in a list
+    /// beside the picture.
     pub fn active(mut self, id: impl Into<Option<SharedString>>) -> Self {
         self.active = id.into();
         self
     }
 
-    /// Hears the box under the pointer, and none as it leaves.
+    /// Called with the box below the pointer, and with `None` when the pointer leaves.
     pub fn on_active(mut self, hear: impl Fn(&Option<SharedString>, &mut Window, &mut App) + 'static) -> Self {
         self.hear_active = Some(Rc::new(hear));
         self
     }
 
-    /// Lets a reader draw: hears each new box's rectangle, for the app to add and name.
+    /// Lets the user draw boxes. Called with the rectangle of each new box, and the app must add and name it.
     pub fn on_draw(mut self, draw: impl Fn(&ImageRect, &mut Window, &mut App) + 'static) -> Self {
         self.draw = Some(Rc::new(draw));
         self

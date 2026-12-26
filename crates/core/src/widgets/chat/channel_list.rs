@@ -1,4 +1,4 @@
-//! Channel list (sokkel-ui `ChannelList`): the places to talk, in sections that fold.
+//! Channel list (sokkel-ui `ChannelList`): the channels and conversations of a chat, in sections that fold.
 
 use std::rc::Rc;
 
@@ -24,7 +24,7 @@ enum Kind {
     Direct,
 }
 
-/// One place to talk: a channel, or a conversation with a person.
+/// One entry in the list: a channel, or a conversation with a person.
 #[derive(Clone)]
 pub struct ChannelEntry {
     id: SharedString,
@@ -53,22 +53,22 @@ impl ChannelEntry {
         }
     }
 
-    /// A channel, its name without the `#`.
+    /// A channel, with its name without the `#`.
     pub fn channel(id: impl Into<SharedString>, name: impl Into<SharedString>) -> Self {
         Self::new(id, name, Kind::Channel)
     }
 
-    /// A channel only its members see, with a lock.
+    /// A channel that only its members see, with a lock.
     pub fn private(id: impl Into<SharedString>, name: impl Into<SharedString>) -> Self {
         Self::new(id, name, Kind::Private)
     }
 
-    /// A conversation with a person, drawn as a small round picture of them.
+    /// A conversation with a person, shown as a small round picture of them.
     pub fn direct(id: impl Into<SharedString>, person: impl Into<SharedString>) -> Self {
         Self::new(id, person, Kind::Direct)
     }
 
-    /// The person's color, which follows from the name otherwise.
+    /// The person's color. Without it, the color comes from the name.
     pub fn color(mut self, color: KindColor) -> Self {
         self.color = Some(color);
         self
@@ -79,32 +79,32 @@ impl ChannelEntry {
         self
     }
 
-    /// Whether the person is around, a dot at the picture's corner.
+    /// Whether the person is present, as a dot at the corner of the picture.
     pub fn presence(mut self, presence: impl Into<Option<Presence>>) -> Self {
         self.presence = presence.into();
         self
     }
 
-    /// Has messages not read yet.
+    /// The entry has unread messages.
     pub fn unread(mut self, unread: bool) -> Self {
         self.unread = unread;
         self
     }
 
-    /// Messages that name the reader or are sent to them only.
+    /// The number of messages that name the user or go only to the user.
     pub fn mentions(mut self, count: usize) -> Self {
         self.mentions = count;
         self
     }
 
-    /// Never bold, and drawn faint.
+    /// Never bold, and always faint.
     pub fn muted(mut self, muted: bool) -> Self {
         self.muted = muted;
         self
     }
 }
 
-/// A place above the sections, such as threads or saved messages, with a count of what is new there.
+/// A place above the sections, such as threads or saved messages, with a count of its new items.
 #[derive(Clone)]
 pub struct ChannelPlace {
     id: SharedString,
@@ -131,7 +131,7 @@ impl ChannelPlace {
 
 type Act = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// Entries under a title that folds them.
+/// Entries below a title that folds them.
 #[derive(Clone)]
 pub struct ChannelSection {
     id: SharedString,
@@ -158,31 +158,33 @@ impl ChannelSection {
         }
     }
 
-    /// Before the title; the fold's chevron takes its place while the head is pointed at or folded.
+    /// An icon before the title. The fold chevron replaces it while the pointer is on the head or the section is
+    /// folded.
     pub fn icon(mut self, icon: Icon) -> Self {
         self.icon = Some(icon);
         self
     }
 
-    /// Offers an add button at the end of the head, as for a new channel.
+    /// Adds a button at the end of the head, as for a new channel.
     pub fn on_add(mut self, add: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.add = Some(Rc::new(add));
         self
     }
 
-    /// Puts the entries in the reader's order: one drags as a whole to a new place, and Alt (Option)
-    /// with the up and down arrows moves the focused one.
+    /// Lets the user put the entries in order. The user drags a full entry to a new place, or moves the focused one
+    /// with Alt (Option) and the up and down arrows.
     pub fn on_move(mut self, moves: impl Fn(&Moved, &mut Window, &mut App) + 'static) -> Self {
         self.moves = Some(Rc::new(moves));
         self
     }
 }
 
-/// Channels with `#`, conversations with a picture of the person. An entry with unread messages is
-/// in the foreground weight, one that names the reader carries a count, a muted one is faint.
-/// A folded section still shows its open entry and those that name the reader. Its right edge
-/// drags to resize it. In a [`crate::Shell`] it stands beside the rail, see
-/// [`crate::Shell::channels`].
+/// The channels and conversations of a chat. A channel has `#`, and a conversation has a picture of the person. An
+/// entry with unread messages has the foreground weight, an entry that names the user has a count, and a muted entry is
+/// faint.
+///
+/// A folded section still shows its open entry and the entries that name the user. The user can drag the right edge to
+/// resize the list. In a [`crate::Shell`], the list is beside the rail. Refer to [`crate::Shell::channels`].
 #[derive(IntoElement)]
 pub struct ChannelList {
     id: ElementId,
@@ -245,19 +247,19 @@ impl ChannelList {
         self
     }
 
-    /// The entry or the place shown now.
+    /// The entry or the place that shows now.
     pub fn active(mut self, id: impl Into<Option<SharedString>>) -> Self {
         self.active = id.into();
         self
     }
 
-    /// Hears the id of an entry or a place pressed.
+    /// Called with the id of the entry or the place that the user presses.
     pub fn on_select(mut self, select: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.select = Some(Rc::new(select));
         self
     }
 
-    /// The workspace's name, in a head as tall as the shell's top bar.
+    /// The name of the workspace, in a head as high as the shell's top bar.
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
         self
@@ -269,20 +271,20 @@ impl ChannelList {
         self
     }
 
-    /// A field at the top that narrows every section to the entries whose name holds what is typed,
-    /// folded sections included.
+    /// Adds a field at the top. It filters every section to the entries whose name contains the typed text. This
+    /// includes folded sections.
     pub fn find(mut self) -> Self {
         self.find = true;
         self
     }
 
-    /// The ids of the folded sections, held by the app with [`ChannelList::on_folded`].
+    /// The ids of the folded sections, when the app controls them with [`ChannelList::on_folded`].
     pub fn folded(mut self, ids: impl IntoIterator<Item = SharedString>) -> Self {
         self.folded = Some(ids.into_iter().collect());
         self
     }
 
-    /// The sections folded at first, where the list holds them itself.
+    /// The sections that are folded at the start, when the list controls the folds itself.
     pub fn default_folded<S: Into<SharedString>>(mut self, ids: impl IntoIterator<Item = S>) -> Self {
         self.default_folded = ids.into_iter().map(Into::into).collect();
         self
@@ -293,7 +295,7 @@ impl ChannelList {
         self
     }
 
-    /// Its width, held by the app with [`ChannelList::on_size`].
+    /// The width, when the app controls it with [`ChannelList::on_size`].
     pub fn size(mut self, size: impl Into<Option<Pixels>>) -> Self {
         self.size = size.into();
         self
@@ -304,7 +306,7 @@ impl ChannelList {
         self
     }
 
-    /// The width it starts at, and a double click on the edge returns to.
+    /// The width at the start, and after a double click on the edge.
     pub fn default_size(mut self, size: impl Into<Pixels>) -> Self {
         self.default_size = size.into();
         self

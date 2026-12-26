@@ -1,4 +1,5 @@
-//! One document edited in several code editors at once, as a pane and the window it pops out into.
+//! One document that the user edits in two or more code editors at the same time. An example is a pane and the window
+//! that it opens in.
 
 use std::ops::Range;
 use std::time::{Duration, Instant};
@@ -8,9 +9,9 @@ use gpui::{App, Context, EventEmitter, SharedString};
 /// Keys typed within this of each other are undone as one.
 const PAUSE: Duration = Duration::from_millis(500);
 
-/// A document shared by the editors made with
-/// [`CodeEditorState::shared`](super::CodeEditorState::shared): what is typed in any of them shows
-/// in all, one undo history serves them all, and each keeps its own caret and selection.
+/// A document for more than one editor. Make the editors with
+/// [`CodeEditorState::shared`](super::CodeEditorState::shared). Text that the user types in one of them shows in all,
+/// and they have one undo history. Each editor keeps its own caret and selection.
 pub struct SharedDocument {
     text: SharedString,
     /// What the editor used last has selected, where the next one opens.
@@ -21,7 +22,7 @@ pub struct SharedDocument {
     last: Option<Instant>,
 }
 
-/// The text of a [`SharedDocument`] is another.
+/// The event for a change of the text of a [`SharedDocument`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SharedDocumentChange;
 
@@ -116,7 +117,7 @@ impl SharedDocument {
         self.text.clone()
     }
 
-    /// Puts another text in, as a file read again, forgetting what was undone.
+    /// Replaces the text and removes the undo history, as for a file that is read again.
     pub fn set_text(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
         let text = text.into();
         let Some(edit) = Edit::between(&self.text, &text) else {
@@ -131,9 +132,9 @@ impl SharedDocument {
         cx.notify();
     }
 
-    /// Puts another text in as one edit to undo, as a form or a graph drawn from the text writes its
-    /// change back. Only what differs changes, so the carets elsewhere stay. With `join` it may join
-    /// the edit just before, as typed keys do.
+    /// Replaces the text as one edit that the user can undo. Use it for a form or a graph that writes its own change
+    /// back into the text. Only the part that is different changes, so the carets in other places stay. If `join` is
+    /// true, the edit can join the edit directly before it, as typed keys do.
     pub fn replace(&mut self, text: &str, join: bool, cx: &mut Context<Self>) {
         let Some(edit) = Edit::between(&self.text, text) else {
             return;
@@ -156,7 +157,7 @@ impl SharedDocument {
         !self.undone.is_empty()
     }
 
-    /// Takes back the last edit made in any of its editors; false when there is none.
+    /// Undoes the last edit from any of the editors. Returns false if there is none.
     pub fn undo(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(step) = self.done.pop() else { return false };
         let mut text = self.text.to_string();
@@ -168,7 +169,7 @@ impl SharedDocument {
         true
     }
 
-    /// Makes the last edit undone again; false when there is none.
+    /// Does the last undone edit again. Returns false if there is none.
     pub fn redo(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(step) = self.undone.pop() else { return false };
         let mut text = self.text.to_string();

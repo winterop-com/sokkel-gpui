@@ -1,4 +1,4 @@
-//! The tracks a console watches, as one list (sokkel-design `parts/track-roster`).
+//! The tracks that a console monitors, as one list (sokkel-design `parts/track-roster`).
 
 use std::rc::Rc;
 
@@ -10,20 +10,20 @@ use crate::{
     Sort, Table, TableGroup, Tokens, TrackAffiliation, filter_rows, tokens, word,
 };
 
-/// One track as a roster lists it: what its card shows.
+/// One track in a roster: the data for its card.
 #[derive(Clone)]
 pub struct RosterTrack {
     pub id: SharedString,
     pub name: SharedString,
     pub kind: TrackKind,
     pub affiliation: TrackAffiliation,
-    /// Its code after the name; its id without one.
+    /// The code after the name. The default is the id.
     pub code: Option<SharedString>,
     pub heading: Option<f32>,
     pub thumbnail: Option<ImageSource>,
     pub states: Vec<TrackState>,
     pub detail: Option<SharedString>,
-    /// When it was last heard from, in milliseconds since the epoch.
+    /// The time of the last data from the track, in milliseconds since the epoch.
     pub updated_at: Option<i64>,
 }
 
@@ -99,8 +99,8 @@ fn kind_key(kind: TrackKind) -> &'static str {
     }
 }
 
-/// What a roster filters on, for an app that holds its filters: the affiliation, the kinds there
-/// are and, when a track has one, the states.
+/// The filter fields of a roster, for an app that controls its filters. They are the affiliation, the kinds in the list
+/// and, if a track has one, the states.
 pub fn track_filter_fields(tracks: &[RosterTrack], t: &Tokens, cx: &App) -> Vec<FilterField<RosterTrack>> {
     let affiliations = TrackAffiliation::ALL
         .map(|each| SelectOption::new(affiliation_key(each), affiliation_name(each, cx)).dot(t.color(each.token())));
@@ -140,7 +140,7 @@ pub fn track_filter_fields(tracks: &[RosterTrack], t: &Tokens, cx: &App) -> Vec<
     fields
 }
 
-/// Another affiliation chosen for a track.
+/// A change of a track's affiliation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AffiliationChange {
     pub track: SharedString,
@@ -152,8 +152,8 @@ type Folded = Rc<dyn Fn(&[SharedString], &mut Window, &mut App)>;
 type Sorted = Rc<dyn Fn(&Option<Sort>, &mut Window, &mut App)>;
 type Filtered = Rc<dyn Fn(&[Filter], &mut Window, &mut App)>;
 
-/// Track cards gathered under their affiliations' heads, friend first, with a search, filters and a
-/// sort menu over them. The track picked is shared with the map beside it.
+/// Track cards in groups below the heads of their affiliations, with friend first. A search, filters and a sort menu
+/// are above them. The map beside the roster has the same selected track.
 #[derive(IntoElement)]
 pub struct TrackRoster {
     id: ElementId,
@@ -177,7 +177,7 @@ pub struct TrackRoster {
 }
 
 impl TrackRoster {
-    /// `label` names the list for assistive tech.
+    /// `label` is the name of the list for a screen reader.
     pub fn new(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,
@@ -205,19 +205,20 @@ impl TrackRoster {
         }
     }
 
-    /// The id of the track picked; one picked elsewhere comes into view, its group unfolded.
+    /// The id of the selected track. A track that the user selects in another place scrolls into view, and its group
+    /// opens.
     pub fn selected(mut self, id: impl Into<Option<SharedString>>) -> Self {
         self.selected = id.into();
         self
     }
 
-    /// Hears the id of the track pressed.
+    /// Called with the id of the track that the user presses.
     pub fn on_select(mut self, select: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.select = Some(Rc::new(select));
         self
     }
 
-    /// Makes each card's affiliation a menu; hears the track's id and the one chosen.
+    /// Makes the affiliation of each card a menu. Called with the id of the track and the new affiliation.
     pub fn on_affiliation_change(
         mut self,
         change: impl Fn(&AffiliationChange, &mut Window, &mut App) + 'static,
@@ -226,7 +227,7 @@ impl TrackRoster {
         self
     }
 
-    /// The moment every card's freshness counts from; the shared clock without one.
+    /// The current time for the freshness of every card. The default is the shared clock.
     pub fn now(mut self, now: impl Into<Option<i64>>) -> Self {
         self.now = now.into();
         self
@@ -237,7 +238,7 @@ impl TrackRoster {
         self
     }
 
-    /// The filters, held by the app, on [`track_filter_fields`].
+    /// The filters on [`track_filter_fields`]. The app controls them.
     pub fn filters(mut self, filters: impl IntoIterator<Item = Filter>) -> Self {
         self.filters = Some(filters.into_iter().collect());
         self
@@ -253,14 +254,13 @@ impl TrackRoster {
         self
     }
 
-    /// Its order, held by the app: by `name`, `affiliation`, `kind` or `updated`, the freshest
-    /// first.
+    /// The order, when the app controls it: by `name`, `affiliation`, `kind` or `updated`, with the newest data first.
     pub fn sort(mut self, sort: impl Into<Option<Sort>>) -> Self {
         self.sort = Some(sort.into());
         self
     }
 
-    /// The order it starts in; by name without one.
+    /// The order at the start. The default is by name.
     pub fn default_sort(mut self, sort: impl Into<Option<Sort>>) -> Self {
         self.default_sort = sort.into();
         self
@@ -271,7 +271,7 @@ impl TrackRoster {
         self
     }
 
-    /// The affiliations folded, held by the app: `friend`, `hostile`, `neutral`, `unknown`, `pending`.
+    /// The folded affiliations, when the app controls them: `friend`, `hostile`, `neutral`, `unknown`, `pending`.
     pub fn folded_groups<I: Into<SharedString>>(mut self, keys: impl IntoIterator<Item = I>) -> Self {
         self.folded = Some(keys.into_iter().map(Into::into).collect());
         self
@@ -287,7 +287,7 @@ impl TrackRoster {
         self
     }
 
-    /// Without a frame of its own, for a panel that draws one.
+    /// Removes its own frame, for a panel that draws one.
     pub fn unframed(mut self) -> Self {
         self.framed = false;
         self

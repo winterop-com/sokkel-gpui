@@ -1,5 +1,4 @@
-//! Progress bar (sokkel-ui's primitive `progress`): how far something has come, with its name and
-//! its share over it.
+//! Progress bar (sokkel-ui's primitive `progress`): the progress of a task, with its name and its share above the bar.
 
 use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*};
 
@@ -7,8 +6,8 @@ use super::pieces::bar;
 use crate::numbers::percent;
 use crate::{Paint, TextExt, TextRole, Weight, col, row, tokens};
 
-/// A thin bar for something with an end, such as a load or a download. For an amount that may be
-/// good or bad, such as a disk's use, there is [`crate::Meter`].
+/// A thin bar for a task that has an end, such as a load or a download. For an amount that can be good or bad, such as
+/// the use of a disk, use [`crate::Meter`].
 #[derive(IntoElement)]
 pub struct ProgressBar {
     id: ElementId,
@@ -20,7 +19,7 @@ pub struct ProgressBar {
 }
 
 impl ProgressBar {
-    /// `share` from 0 to 1.
+    /// `share` is from 0 to 1.
     pub fn new(id: impl Into<ElementId>, share: f64) -> Self {
         Self {
             id: id.into(),
@@ -32,25 +31,25 @@ impl ProgressBar {
         }
     }
 
-    /// What is on its way.
+    /// The name of the task in progress.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
-    /// The label in the quiet ink of a note, where a heading over the bar has named it.
+    /// Shows the label in the muted color of a note, if a heading above the bar already names it.
     pub fn quiet(mut self) -> Self {
         self.quiet = true;
         self
     }
 
-    /// The words over the bar in the small size, as in a table's cell.
+    /// Shows the words above the bar in the small size, as in the cell of a table.
     pub fn sm(mut self) -> Self {
         self.sm = true;
         self
     }
 
-    /// Draws the bar without its percent, which a screen reader still says.
+    /// Shows the bar without its percent. A screen reader still reads the percent.
     pub fn no_value(mut self) -> Self {
         self.show_value = false;
         self

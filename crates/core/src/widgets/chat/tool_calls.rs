@@ -1,8 +1,8 @@
-//! Tool calls (sokkel-ui `ToolCalls`): what an assistant called on its way to an answer, each a line
-//! that opens into its arguments and its result, or all of them folded behind one.
+//! Tool calls (sokkel-ui `ToolCalls`): the tools that an assistant called before its answer. Each call is a line that
+//! opens into its arguments and its result, or all of them fold behind one line.
 //!
-//! What a call holds is a model's or a tool's, so what is drawn of it is bounded: a digest on its
-//! line, and the first of a long payload where it is opened.
+//! The content of a call comes from a model or a tool, so the part that shows has a limit. The line shows a short form,
+//! and an open call shows only the start of a long payload.
 
 use std::borrow::Cow;
 use std::io;
@@ -24,10 +24,10 @@ const LINES: usize = 400;
 /// How much of a name or a label is, on its one line.
 const NAME: usize = 200;
 
-/// Where a call is.
+/// The state of a call.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ToolStatus {
-    /// Not begun yet.
+    /// The call has not started yet.
     Pending,
     Running,
     #[default]
@@ -35,7 +35,7 @@ pub enum ToolStatus {
     Failed,
 }
 
-/// A tool an assistant called.
+/// A call that an assistant made to a tool.
 #[derive(Clone, Debug)]
 pub struct ToolCall {
     id: SharedString,
@@ -48,7 +48,7 @@ pub struct ToolCall {
 }
 
 impl ToolCall {
-    /// `name` is the tool's own: `runs.get`.
+    /// `name` is the tool's own name: `runs.get`.
     pub fn new(id: impl Into<SharedString>, name: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -61,7 +61,8 @@ impl ToolCall {
         }
     }
 
-    /// What it did, for a person: "Run failed at validate". The call itself is then where it opens.
+    /// What the call did, in words for a person: "Run failed at validate". The call itself then shows only when the
+    /// user opens the line.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
@@ -72,7 +73,7 @@ impl ToolCall {
         self
     }
 
-    /// What it answered, or what went wrong; a text is shown as it stands.
+    /// The result of the call, or its error. A text shows as it is.
     pub fn result(mut self, result: impl Into<Value>) -> Self {
         self.result = Some(Rc::new(result.into()));
         self
@@ -83,7 +84,7 @@ impl ToolCall {
         self
     }
 
-    /// How long it took, as a reader is told: `1.2s`.
+    /// The duration of the call, as the user reads it: `1.2s`.
     pub fn duration(mut self, duration: impl Into<SharedString>) -> Self {
         self.duration = Some(duration.into());
         self
@@ -325,8 +326,8 @@ fn draw(call: &ToolCall, opens: bool, t: &Tokens, window: &mut Window, cx: &mut 
         .into_any_element()
 }
 
-/// The calls one under another. With a `summary` they are folded behind that line, open at first
-/// only where one has failed, and once one does.
+/// The calls, one below the other. With a `summary`, they fold behind that line. The line is open at the start only if
+/// a call has failed, and it opens when a call fails.
 #[derive(IntoElement)]
 pub struct ToolCalls {
     id: ElementId,
@@ -345,13 +346,13 @@ impl ToolCalls {
         }
     }
 
-    /// One line that stands for every call and opens into them: "Done · 3 tools".
+    /// One line that replaces all the calls and opens into them: "Done · 3 tools".
     pub fn summary(mut self, summary: impl Into<Option<SharedString>>) -> Self {
         self.summary = summary.into();
         self
     }
 
-    /// Whether the calls behind a summary are shown at first, whatever became of them.
+    /// Whether the calls behind a summary show at the start, for any result of the calls.
     pub fn default_open(mut self, open: bool) -> Self {
         self.default_open = Some(open);
         self

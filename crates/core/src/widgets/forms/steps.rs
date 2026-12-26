@@ -1,5 +1,5 @@
-//! Steps (sokkel-ui `StepIndicator` and `WizardDialog`): where someone is in a run of steps, and a
-//! dialog filled in a step at a time.
+//! Steps (sokkel-ui `StepIndicator` and `WizardDialog`). The indicator shows the current place of the user in a series
+//! of steps. The dialog lets the user complete one step at a time.
 
 use std::rc::Rc;
 
@@ -12,7 +12,7 @@ use crate::{
     word,
 };
 
-/// One step of a form filled in a step at a time.
+/// One step of a form that the user completes one step at a time.
 #[derive(Clone)]
 pub struct Step {
     label: SharedString,
@@ -27,7 +27,7 @@ impl Step {
         }
     }
 
-    /// What it asks, under its label where the steps stand in a column.
+    /// What the step asks for. It shows below the label where the steps are in a column.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(words.into());
         self
@@ -41,9 +41,9 @@ enum Stands {
     Upcoming,
 }
 
-/// Each step numbered and named, the done ones checked and pressed to go back to, the current one
-/// filled. In a row a phone names only the current one; in a column every one is, with its
-/// description.
+/// The steps, each with its number and its name. A completed step has a check, and a press goes back to it. The current
+/// step is filled. In a row on a phone, only the current step shows its name. In a column, every step shows its name
+/// and its description.
 #[derive(IntoElement)]
 pub struct StepIndicator {
     id: ElementId,
@@ -65,13 +65,13 @@ impl StepIndicator {
         }
     }
 
-    /// Down a column, joined by a line drawn in the primary ink as far as one has come.
+    /// Shows the steps in a column. A line joins them, in the primary color up to the current step.
     pub fn vertical(mut self) -> Self {
         self.vertical = true;
         self
     }
 
-    /// Goes back to a done step; without it the steps are only shown.
+    /// Goes back to a completed step. Without it, the user cannot press the steps.
     pub fn on_step(mut self, step: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self {
         self.step = Some(Rc::new(step));
         self
@@ -233,9 +233,9 @@ struct After {
     actions: Vec<AnyElement>,
 }
 
-/// A dialog filled in a step at a time: the steps under its title, the current one's body as its
-/// children, and Back and Next in the footer, the last step's verb the one that finishes. Draw it
-/// while it is open, as a [`Dialog`].
+/// A dialog that the user completes one step at a time. The steps are below its title, and its children are the body of
+/// the current step. Back and Next are in the footer, and the last step has the button that finishes. Draw it only
+/// while it is open, as for a [`Dialog`].
 #[derive(IntoElement)]
 pub struct WizardDialog {
     id: ElementId,
@@ -255,7 +255,7 @@ pub struct WizardDialog {
 }
 
 impl WizardDialog {
-    /// `finish` is the last step's verb; while it is busy nothing moves between the steps.
+    /// `finish` is the button of the last step. While it is busy, the user cannot move between the steps.
     pub fn new(
         id: impl Into<ElementId>,
         title: impl Into<SharedString>,
@@ -285,26 +285,26 @@ impl WizardDialog {
         self
     }
 
-    /// The step shown, from 0.
+    /// The current step, counted from 0.
     pub fn current(mut self, step: usize) -> Self {
         self.current = step;
         self
     }
 
-    /// Told the step to show next: by Next, by Back, or by a press on a done one.
+    /// Called with the step to show next: from Next, from Back, or from a press on a completed step.
     pub fn on_current_change(mut self, change: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self {
         self.change = Rc::new(change);
         self
     }
 
-    /// Why the current step cannot be left forward yet: Next is shut and says so.
+    /// Why the user cannot continue from the current step yet. Next is disabled and shows the reason.
     pub fn reason(mut self, why: impl Into<Option<SharedString>>) -> Self {
         self.why = why.into();
         self
     }
 
-    /// One more step, past the point of no return: named last, and shown once `current` is the count
-    /// of the others, with no way back and `actions` as the footer's verbs.
+    /// Adds a last step, for the time after the user cannot go back any more. Its name is last, and it shows when
+    /// `current` is the number of the other steps. It has no way back, and `actions` are the buttons in the footer.
     pub fn after(mut self, step: Step, actions: impl IntoIterator<Item = AnyElement>) -> Self {
         self.after = Some(After {
             step,
@@ -318,19 +318,19 @@ impl WizardDialog {
         self
     }
 
-    /// At the footer's start, in small words.
+    /// Content at the start of the footer, in small words.
     pub fn note(mut self, note: impl IntoElement) -> Self {
         self.note = Some(note.into_any_element());
         self
     }
 
-    /// The current step's issue count, before the verbs.
+    /// The issue count of the current step, before the buttons.
     pub fn count(mut self, count: impl IntoElement) -> Self {
         self.count = Some(count.into_any_element());
         self
     }
 
-    /// It asks to close; the app stops drawing it.
+    /// Called when the dialog asks to close. The app must then stop drawing it.
     pub fn on_close(mut self, close: impl Fn(&DialogClose, &mut Window, &mut App) + 'static) -> Self {
         self.close = Some(Rc::new(close));
         self

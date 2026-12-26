@@ -1,4 +1,4 @@
-//! A run of periods to step through beside a map, as sokkel-ui's `PeriodSlider`.
+//! A row of periods to step through beside a map, as `PeriodSlider` of sokkel-ui.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -8,7 +8,7 @@ use sokkel_gpui::{IconButton, Paint, Slider, TextExt, TextRole, Weight, col, ico
 
 use crate::control::{Heard, plate};
 
-/// One period, such as a month, and what it is called.
+/// One period, such as a month, and its name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Period {
     pub id: SharedString,
@@ -24,8 +24,9 @@ impl Period {
     }
 }
 
-/// Steps through periods in their order: a slider with a stop for each, a button to the one before
-/// and the one after, and one that plays them, a step at a time, until the last.
+/// Steps through periods in their order. It has a slider with a stop for each period, and buttons
+/// for the previous and the next period. Another button plays the periods one after the other until
+/// the last.
 #[derive(IntoElement)]
 pub struct PeriodSlider {
     id: ElementId,
@@ -37,7 +38,7 @@ pub struct PeriodSlider {
 }
 
 impl PeriodSlider {
-    /// `label` is what the periods are of, such as "Rainfall month".
+    /// A slider for periods. `label` is the name of the periods, such as "Rainfall month".
     pub fn new(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,
@@ -53,19 +54,19 @@ impl PeriodSlider {
         }
     }
 
-    /// The period shown, by its id; the first without one.
+    /// The id of the current period. The default is the first period.
     pub fn value(mut self, id: impl Into<SharedString>) -> Self {
         self.value = id.into();
         self
     }
 
-    /// How long each period stays while they play; 1.2 seconds without.
+    /// The time that each period shows while they play. The default is 1.2 seconds.
     pub fn interval(mut self, interval: Duration) -> Self {
         self.interval = interval;
         self
     }
 
-    /// Hears the id of the period stepped to.
+    /// Called with the id of the new period.
     pub fn on_change(mut self, change: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

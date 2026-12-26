@@ -1,5 +1,5 @@
-//! How values become colors on a map: categories, or classes between breaks in a ramp of one hue or
-//! of two.
+//! The colors for values on a map: categories, or classes between breaks in a ramp of one or two
+//! hues.
 
 use std::rc::Rc;
 
@@ -7,12 +7,13 @@ use gpui::{App, Hsla, SharedString};
 use sokkel_gpui::numbers::number_to;
 use sokkel_gpui::{Tokens, locale, mix_oklab, word};
 
-/// A color on a map: a token by its name, read again under each theme, or one of the app's own.
+/// A color on a map: the name of a token, which is resolved again for each theme, or the app's own
+/// color.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MapColor {
     Token(SharedString),
     Own(Hsla),
-    /// So much of the first over the second, mixed as the web mixes them.
+    /// A mix of the two colors, as on the web. The number is the share of the first color.
     Mixed(Box<MapColor>, Box<MapColor>, f32),
 }
 
@@ -21,8 +22,8 @@ impl MapColor {
         Self::Mixed(Box::new(self), Box::new(over.into()), share)
     }
 
-    /// The color under a theme. Names may come with an app's data, so one the theme lacks is drawn in
-    /// the muted ink.
+    /// The color in a theme. The name can come from the data of an app. For a name that is not in
+    /// the theme, the color is the muted text color.
     pub fn resolve(&self, t: &Tokens) -> Hsla {
         match self {
             Self::Token(name) => t.try_color(name).unwrap_or_else(|| t.color("muted-foreground")),
@@ -50,7 +51,7 @@ impl From<Hsla> for MapColor {
     }
 }
 
-/// What a thing on the map is colored by: a number, a category, or nothing known.
+/// The value that sets the color of a thing on the map: a number, a category, or no value.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum MapValue {
     #[default]
@@ -93,7 +94,7 @@ enum Kind {
     Classes { breaks: Vec<f64>, format: Option<Write> },
 }
 
-/// Which color each value takes. The colors follow the theme.
+/// The color for each value. The colors follow the theme.
 #[derive(Clone)]
 pub struct ColorScale {
     kind: Kind,
@@ -113,7 +114,7 @@ fn ramp(hue: MapColor, step: f32) -> MapColor {
 }
 
 impl ColorScale {
-    /// Named categories: the value each matches, what it is called, and its color.
+    /// Categories with names: the value of each, its name and its color.
     pub fn categories<V, L, C>(categories: impl IntoIterator<Item = (V, L, C)>) -> Self
     where
         V: Into<SharedString>,
@@ -130,7 +131,7 @@ impl ColorScale {
         }
     }
 
-    /// Named categories in the chart colors, in their order.
+    /// Categories with names, in the chart colors in their order.
     pub fn plain_categories<V, L>(categories: impl IntoIterator<Item = (V, L)>) -> Self
     where
         V: Into<SharedString>,
@@ -145,7 +146,8 @@ impl ColorScale {
         )
     }
 
-    /// Classes between ascending breaks, one more than the breaks, ramped in one hue.
+    /// Classes between ascending breaks, in a ramp of one hue. There is one class more than there
+    /// are breaks.
     pub fn sequential(breaks: impl IntoIterator<Item = f64>, hue: impl Into<MapColor>) -> Self {
         let hue = hue.into();
         Self::classes(breaks, |breaks| {
@@ -155,8 +157,8 @@ impl ColorScale {
         })
     }
 
-    /// Classes that run out in two hues from a neutral one round `midpoint`: those below it ramp in
-    /// `low`, those above in `high`.
+    /// Classes in two hues that start from a neutral class around `midpoint`. The classes below it
+    /// are a ramp in `low`, and the classes above it are a ramp in `high`.
     pub fn diverging(
         breaks: impl IntoIterator<Item = f64>,
         midpoint: f64,
@@ -192,7 +194,8 @@ impl ColorScale {
         }
     }
 
-    /// The classes in colors of the app's own, in their order; the ramp's stay where there are fewer.
+    /// The app's own colors for the classes, in their order. If there are fewer colors than
+    /// classes, the others keep the colors of the ramp.
     pub fn colors<C: Into<MapColor>>(mut self, colors: impl IntoIterator<Item = C>) -> Self {
         for (own, color) in self.colors.iter_mut().zip(colors) {
             *own = color.into();
@@ -200,7 +203,8 @@ impl ColorScale {
         self
     }
 
-    /// How a break is written; grouped by thousands and to a tenth without.
+    /// Sets the format of a break. The default has groups of thousands and a maximum of one
+    /// decimal.
     pub fn format(mut self, write: impl Fn(f64) -> String + 'static) -> Self {
         if let Kind::Classes { format, .. } = &mut self.kind {
             *format = Some(Rc::new(write));
@@ -208,7 +212,7 @@ impl ColorScale {
         self
     }
 
-    /// The class a value falls in; none for what the scale has no color for.
+    /// The class of a value. It is `None` when the scale has no color for the value.
     pub fn class_of(&self, value: &MapValue) -> Option<usize> {
         match (&self.kind, value) {
             (Kind::Categories(names), MapValue::Category(value)) => names.iter().position(|(one, _)| one == value),
@@ -228,17 +232,17 @@ impl ColorScale {
         }
     }
 
-    /// The color a value is drawn in.
+    /// The color of a value.
     pub fn color_of(&self, value: &MapValue) -> Option<MapColor> {
         self.class_of(value).map(|class| self.colors[class].clone())
     }
 
-    /// Every class's color, in class order.
+    /// The color of every class, in the order of the classes.
     pub fn class_colors(&self) -> &[MapColor] {
         &self.colors
     }
 
-    /// How many of the values fall in each class, and how many in none.
+    /// The number of values in each class, and the number without a class.
     pub fn counts<'a>(&self, values: impl IntoIterator<Item = &'a MapValue>) -> (Vec<usize>, usize) {
         let (mut counts, mut none) = (vec![0; self.colors.len()], 0);
         for value in values {
@@ -250,7 +254,8 @@ impl ColorScale {
         (counts, none)
     }
 
-    /// Each class written out: "Below 200", "200 – 260", "380 and above", or a category's name.
+    /// The text of each class: "Below 200", "200 – 260", "380 and above", or the name of a
+    /// category.
     pub fn labels(&self, cx: &App) -> Vec<SharedString> {
         let (breaks, format) = match &self.kind {
             Kind::Categories(names) => return names.iter().map(|(_, label)| label.clone()).collect(),
@@ -300,7 +305,7 @@ pub(crate) fn no_data_point(t: &Tokens) -> Hsla {
     mix_oklab(t.color("muted-foreground"), t.color("card"), 0.6)
 }
 
-/// How plain areas are drawn: the selected one, those highlighted with it, and the rest.
+/// The look of plain areas: the selected area, the areas highlighted with it, and the others.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AreaEmphasis {
     Selected,

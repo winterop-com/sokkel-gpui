@@ -1,4 +1,4 @@
-//! What is as tall as its width makes it, and draws itself to the size it gets.
+//! An element whose height comes from its width, and that draws itself for the size that it gets.
 
 use std::rc::Rc;
 
@@ -9,8 +9,8 @@ use gpui::{
 
 type Draw = Box<dyn FnOnce(Size<Pixels>, &mut Window, &mut App) -> AnyElement>;
 
-/// An element as wide as its room and as tall as `height` says for that width, less where its
-/// parent is shorter; `draw` is asked for its content once its size is known.
+/// An element as wide as its container. `height` gives its height for that width, and the element is less high if its
+/// parent is. `draw` is called for the content when the size is known.
 pub fn fitted<E: IntoElement>(
     height: impl Fn(Pixels, &App) -> Pixels + 'static,
     draw: impl FnOnce(Size<Pixels>, &mut Window, &mut App) -> E + 'static,
@@ -29,7 +29,7 @@ pub struct Fitted {
 }
 
 impl Fitted {
-    /// No wider than this where there is more room, for what stands in a line with others.
+    /// The maximum width, for an element in a line with others.
     pub fn natural(mut self, width: Pixels) -> Self {
         self.natural = Some(width);
         self

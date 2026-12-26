@@ -1,8 +1,8 @@
-//! The panel beside a shell's page as an app holds it: a column that is kept, a sheet that is not.
+//! The app's handle for the panel beside the page of a shell. As a column, its state is kept. As a sheet, it is not.
 
 use gpui::{App, AppContext as _, Entity};
 
-/// What a [`PanelHandle`] holds, for an app that observes it.
+/// The state of a [`PanelHandle`], for an app that observes it.
 pub struct PanelState {
     column: bool,
     sheet: bool,
@@ -11,17 +11,17 @@ pub struct PanelState {
 }
 
 impl PanelState {
-    /// Whether the panel shows, as the column or the sheet, whichever the window has room for.
+    /// Whether the panel shows, as the column or as the sheet. The width of the window decides which one.
     pub fn is_open(&self) -> bool {
         if self.narrow { self.sheet } else { self.column }
     }
 
-    /// Whether it stands as a sheet over the page, for as long as the window is narrow.
+    /// Whether the panel is a sheet on top of the page. This is so while the window is narrow.
     pub fn is_sheet(&self) -> bool {
         self.narrow
     }
 
-    /// Whether the column shows on a wide window, for the app to keep between runs.
+    /// Whether the column shows on a wide window. The app can keep this between runs.
     pub fn column(&self) -> bool {
         self.column
     }
@@ -46,14 +46,16 @@ impl PanelState {
     }
 }
 
-/// Holds the panel of a [`Shell`](super::Shell), which keeps the column as the reader left it while
-/// the sheet comes and goes. The app keeps one, hands it to `Shell::panel_held_by`, turns the panel
-/// by it from a command, and observes its [`state`](Self::state) to keep the column.
+/// Controls the panel of a [`Shell`](super::Shell). It keeps the column as the user left it while the sheet opens and
+/// closes.
+///
+/// The app keeps one handle, gives it to `Shell::panel_held_by`, and opens or closes the panel with it from a command.
+/// To keep the state of the column, the app observes the handle's [`state`](Self::state).
 #[derive(Clone)]
 pub struct PanelHandle(Entity<PanelState>);
 
 impl PanelHandle {
-    /// `column` is whether the column shows at first.
+    /// `column` tells whether the column shows at the start.
     pub fn new(column: bool, cx: &mut App) -> Self {
         Self(cx.new(|_| PanelState {
             column,
@@ -74,7 +76,7 @@ impl PanelHandle {
         self.0.read(cx).column()
     }
 
-    /// Shows or hides what the window has room for: the column, or the sheet.
+    /// Shows or hides the panel in the form for the width of the window: the column or the sheet.
     pub fn set(&self, open: bool, cx: &mut App) {
         self.0.update(cx, |state, cx| {
             if state.is_open() != open {

@@ -1,5 +1,5 @@
-//! Text link (sokkel-ui `TextLink`): a link that is a value or a word in a sentence, and
-//! [`LinkedText`], a sentence with links among its words.
+//! Text link (sokkel-ui `TextLink`): a link that is a value or a word in a sentence. [`LinkedText`] is a sentence with
+//! links among its words.
 
 use std::rc::Rc;
 
@@ -13,17 +13,17 @@ use crate::{TextSpec, Tokens, icons, open_link, row, tokens, word};
 const MARK: f32 = 12.0;
 const BEFORE_MARK: f32 = 2.0;
 
-/// How a link sits among what is around it.
+/// The look of a link among the content around it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TextLinkVariant {
-    /// In the primary ink, underlined under the pointer.
+    /// In the primary color, with an underline on hover.
     #[default]
     Default,
-    /// In the ink of the text around it and always underlined, inside running text.
+    /// In the color of the text around it and always with an underline, for a link in a paragraph.
     Inline,
-    /// Muted, for a way onward beside the main content.
+    /// Muted, for a link to other content beside the main content.
     Aside,
-    /// In the ink around it with no underline until it is pointed at, for a row's title.
+    /// In the color around it, with an underline only on hover, for the title of a row.
     Quiet,
 }
 
@@ -37,8 +37,8 @@ impl TextLinkVariant {
     }
 }
 
-/// A link of its own: a job named in a run's facts, a sentence's way onward. It takes the size of
-/// the text around it and more lines where it does not fit one.
+/// A link on its own: the name of a job in the facts of a run, or the link of a sentence. It has the size of the text
+/// around it, and uses more lines if it does not fit on one.
 #[derive(IntoElement)]
 pub struct TextLink {
     id: ElementId,
@@ -66,7 +66,7 @@ impl TextLink {
         self
     }
 
-    /// In the code face, for an id.
+    /// Shows the link in the code face, for an id.
     pub fn code(mut self) -> Self {
         self.code = true;
         self
@@ -77,13 +77,13 @@ impl TextLink {
         self
     }
 
-    /// Follows an address, as [`open_link`] does.
+    /// Opens an address, as [`open_link`] does.
     pub fn href(self, href: impl Into<SharedString>) -> Self {
         let href = href.into();
         self.on_click(move |_, window, cx| open_link(&href, window, cx))
     }
 
-    /// Follows an address outside the app, which a mark after the words says.
+    /// Opens an address outside the app. A mark after the words shows this.
     pub fn external(self, href: impl Into<SharedString>) -> Self {
         Self {
             external: true,
@@ -123,8 +123,8 @@ enum Piece {
     },
 }
 
-/// A sentence with links among its words, each a stop of its own for the keys. It takes the size
-/// and the ink of the text around it.
+/// A sentence with links among its words. Tab stops at each link. The sentence has the size and the color of the text
+/// around it.
 #[derive(IntoElement)]
 pub struct LinkedText {
     id: ElementId,
@@ -143,7 +143,7 @@ impl LinkedText {
         self.words(words, false)
     }
 
-    /// Words in the muted ink, such as what kind of thing the link before them opens.
+    /// Words in the muted color, such as the kind of the thing that the link before them opens.
     pub fn muted(self, words: impl Into<SharedString>) -> Self {
         self.words(words, true)
     }
@@ -164,7 +164,7 @@ impl LinkedText {
         self.link_as(TextLinkVariant::default(), words, click)
     }
 
-    /// A link that sits among the words another way.
+    /// Adds a link with another look among the words.
     pub fn link_as(
         mut self,
         variant: TextLinkVariant,
@@ -181,8 +181,8 @@ impl LinkedText {
         self
     }
 
-    /// A link that leads out of the app, with a mark after its words, and follows the address as
-    /// [`open_link`] does.
+    /// Adds a link to an address outside the app, with a mark after its words. It opens the address as [`open_link`]
+    /// does.
     pub fn external(
         mut self,
         variant: TextLinkVariant,

@@ -1,22 +1,22 @@
-//! The kinds of step a pipeline is built from, as a palette or a picker offers them.
+//! The kinds of step for a pipeline, as in a palette or a picker.
 
 use gpui::SharedString;
 use sokkel_gpui::{ChipTone, DragData, Icon};
 
-/// A kind of step a pipeline can be built from, as a palette or a picker offers it.
+/// A kind of step for a pipeline, as in a palette or a picker.
 #[derive(Clone, Debug)]
 pub struct PipelineBlock {
-    /// The block's key, drawn in the code face: the kind a step made from it carries.
+    /// The key of the block, in the code font. A step from this block has this kind.
     pub kind: SharedString,
-    /// A human title; without one, the kind is the title.
+    /// A title for people. Without it, the title is the kind.
     pub name: Option<SharedString>,
     pub description: Option<SharedString>,
-    /// The id of the group it is listed under.
+    /// The id of the group of the block in the list.
     pub group: SharedString,
     pub icon: Option<Icon>,
-    /// A short word at the row's end, such as what sort of block it is, in a chip's tone.
+    /// A short word at the end of the row, such as the type of the block, in the tone of a chip.
     pub badge: Option<BlockBadge>,
-    /// Other words a search finds the block by.
+    /// Other words by which a search finds the block.
     pub keywords: Vec<SharedString>,
 }
 
@@ -58,7 +58,7 @@ impl PipelineBlock {
         self
     }
 
-    /// Its name, or else its kind.
+    /// The name of the block, or its kind when it has no name.
     pub fn title(&self) -> &SharedString {
         self.named().unwrap_or(&self.kind)
     }
@@ -71,13 +71,13 @@ impl PipelineBlock {
         self.name.as_ref().filter(|name| !name.is_empty())
     }
 
-    /// The badge, or `None` for none or an empty one.
+    /// The badge. It is `None` when there is no badge or the badge is empty.
     pub fn shown_badge(&self) -> Option<&BlockBadge> {
         self.badge.as_ref().filter(|badge| !badge.label.is_empty())
     }
 }
 
-/// A block's badge: its words in a chip's tone, and what pointing at it says.
+/// The badge of a block: its words in the tone of a chip, and its text on hover.
 #[derive(Clone, Debug)]
 pub struct BlockBadge {
     pub label: SharedString,
@@ -105,7 +105,7 @@ impl BlockBadge {
     }
 }
 
-/// A heading blocks are listed under, in the order given.
+/// A heading for a group of blocks. The groups are in the given order.
 #[derive(Clone, Debug)]
 pub struct BlockGroup {
     pub id: SharedString,
@@ -121,11 +121,12 @@ impl BlockGroup {
     }
 }
 
-/// The kind of the [`DragData`] a palette's block carries, its own kind as the id. A canvas whose
-/// editing takes dropped items tells of [`crate::GraphEvent::DropItem`] when one is let go over it.
+/// The kind of the [`DragData`] of a block from a palette, which has the block's own kind as its
+/// id. When the user drops one on a canvas whose editing accepts dropped items, the canvas reports
+/// [`crate::GraphEvent::DropItem`].
 pub const BLOCK_DRAG: &str = "block";
 
-/// Whether a block matches what was typed: every word found in its kind, name, description, badge
+/// Whether a block matches the typed text. Every word must be in its kind, name, description, badge
 /// or keywords.
 pub fn block_matches(block: &PipelineBlock, query: &str) -> bool {
     let lowered = query.trim().to_lowercase();
@@ -144,9 +145,9 @@ pub fn block_matches(block: &PipelineBlock, query: &str) -> bool {
     words.iter().all(|word| text.contains(word))
 }
 
-/// The blocks that match a query, under their groups in the groups' order; a group with none is
-/// left out. Blocks of a group that is not listed come last, under the group's id. Each block is
-/// given by its index in `blocks`.
+/// The blocks that match a query, in their groups in the order of `groups`. Each block is its index
+/// in `blocks`. A group without a match is not included. Blocks of a group that is not in `groups`
+/// are last, below the id of the group.
 pub fn group_blocks(blocks: &[PipelineBlock], groups: &[BlockGroup], query: &str) -> Vec<(BlockGroup, Vec<usize>)> {
     let mut groups = groups.to_vec();
     for block in blocks {

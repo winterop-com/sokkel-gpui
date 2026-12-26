@@ -1,11 +1,13 @@
-//! Sources as plugins, and the one engine that runs them. A source says what it is called, how
-//! often it is read, the checks its answers must pass, how to read it live and what stands in for it
-//! when it cannot be read. The engine reads each source when it is due, judges what came back,
-//! holds a steady status for it, and raises an alert when that status changes. A source whose live
-//! read fails shows its simulation, and says so.
+//! Sources as plugins, and the one engine that runs them. A source has a name, the time between two
+//! reads, the checks for its answers, its live read, and a simulation that can replace it.
 //!
-//! The engine asks nothing of a server itself: the app's read does. It holds no timer either: the
-//! app calls [`SourceEngine::poll`] as often as it likes, and only what is due is read.
+//! The engine reads each source when it is due, and evaluates the answers. It keeps a stable status
+//! for the source, and raises an alert when that status changes. When a live read fails, the source
+//! shows its simulation, and its state gives that fact.
+//!
+//! The engine itself sends no request to a server. The app's read does that. The engine also has no
+//! timer. The app calls [`SourceEngine::poll`] at any rate, and the engine reads only the sources
+//! that are due.
 
 use std::collections::VecDeque;
 use std::rc::Rc;
@@ -18,17 +20,18 @@ use crate::{
     Check, CheckResponse, CheckResult, CheckStatus, Observation, StatusChange, StatusMonitor, StatusSummary, combine,
 };
 
-/// What one read of a source gave.
+/// The result of one read of a source.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SourceReading<T> {
-    /// What each of the source's checks got back, by the check's id; one with none counts as unanswered.
+    /// The answer for each check of the source, by the id of the check. A check without an answer counts as
+    /// unanswered.
     pub responses: Vec<(SharedString, CheckResponse)>,
-    /// What was read. Without it, what was read before is kept.
+    /// The data of the read. Without it, the engine keeps the earlier data.
     pub data: Option<T>,
 }
 
 impl<T> SourceReading<T> {
-    /// One answer that every check judges, and what was read from it.
+    /// One answer for every check, and the data from it.
     pub fn new(checks: &[Check], response: CheckResponse, data: impl Into<Option<T>>) -> Self {
         let answers = checks.iter().map(|check| (check.id.clone(), response.clone()));
         Self {
@@ -38,7 +41,8 @@ impl<T> SourceReading<T> {
     }
 }
 
-/// One source: a feed, a stream or a server. `T` is what the app's sources give, one type for all.
+/// One source: a feed, a stream or a server. `T` is the type of the data, which is the same for all
+/// sources of an app.
 #[derive(Clone)]
 pub struct Source<T> {
     id: SharedString,
@@ -51,7 +55,8 @@ pub struct Source<T> {
 }
 
 impl<T> Source<T> {
-    /// A source read every `interval`: never shorter than its own limit allows.
+    /// A source with the time `interval` between two reads. Never make it shorter than the limit of
+    /// the source.
     pub fn new(id: impl Into<SharedString>, label: impl Into<SharedString>, interval: Duration) -> Self {
         Self {
             id: id.into(),
@@ -64,66 +69,69 @@ impl<T> Source<T> {
         }
     }
 
-    /// What a read's answers must pass.
+    /// Sets the checks that the answers of a read must pass.
     pub fn checks(mut self, checks: impl IntoIterator<Item = Check>) -> Self {
         self.checks = checks.into_iter().collect();
         self
     }
 
-    /// Reads it live at a moment. Without this, the source is its simulation alone.
+    /// Reads the source live at a time. Without this, the source has only its simulation.
     pub fn read(mut self, read: impl Fn(i64, &mut App) -> Task<Result<SourceReading<T>>> + 'static) -> Self {
         self.read = Some(Rc::new(read));
         self
     }
 
-    /// What stands in for it: read when there is no live read, when live is switched off, and when
-    /// a live read comes back down.
+    /// Sets the simulation of the source. The engine reads it when there is no live read, when live
+    /// is off, and when a live read gives the status down.
     pub fn simulate(mut self, simulate: impl Fn(i64) -> SourceReading<T> + 'static) -> Self {
         self.simulate = Some(Rc::new(simulate));
         self
     }
 
-    /// Leaves its live read alone while the app's window is hidden, for a source with a budget of requests.
+    /// Stops the live reads of the source while the window of the app is hidden. Use this for a source with a limit
+    /// on its requests.
     pub fn pause_hidden(mut self) -> Self {
         self.pause_hidden = true;
         self
     }
 }
 
-/// Where what a source shows comes from.
+/// The origin of the data that a source shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SourceMode {
     Live,
     Simulated,
-    /// It is switched off.
+    /// The source is off.
     Off,
 }
 
-/// How one source stands.
+/// The state of one source.
 #[derive(Clone, Debug)]
 pub struct SourceState {
     pub id: SharedString,
     pub label: SharedString,
     pub interval: Duration,
-    /// Whether it is read at all.
+    /// Whether the engine reads the source.
     pub enabled: bool,
-    /// Whether its live read is wanted.
+    /// Whether the engine uses the live read of the source.
     pub live: bool,
     pub mode: SourceMode,
-    /// Whether the simulation stands in for a live read that failed.
+    /// Whether the simulation replaces a live read that failed.
     pub fallback: bool,
-    /// What each check found in the last read.
+    /// The result of each check in the last read.
     pub results: Vec<CheckResult>,
-    /// The slowest answer of each of the last reads, oldest first; none for a read without one.
+    /// The latency of the slowest answer in each of the last reads, oldest first. It is `None` for
+    /// a read without an answer.
     pub latency: VecDeque<Option<Duration>>,
     pub read_at: Option<i64>,
-    /// When it is due again.
+    /// The time when the source is due again.
     pub next_at: Option<i64>,
-    /// Why the last read failed outright.
+    /// The error of the last read, when the full read failed.
     pub error: Option<SharedString>,
-    /// Its changes of status, oldest first.
+    /// The changes of the status, oldest first.
     pub transitions: VecDeque<StatusChange>,
-    /// Counts the changes of what it read, so a view knows when to take its data again.
+    /// A number that increases with each change of the data. With it, a view knows when to get the
+    /// data again.
     pub version: usize,
     monitor: StatusMonitor,
     reading: bool,
@@ -134,12 +142,12 @@ impl SourceState {
         self.monitor.status()
     }
 
-    /// Its uptime and latency over the monitor's window.
+    /// The uptime and the latency in the window of the monitor.
     pub fn summary(&self) -> StatusSummary {
         self.monitor.summary(None)
     }
 
-    /// Whether a read is under way.
+    /// Whether a read is in progress.
     pub fn is_reading(&self) -> bool {
         self.reading
     }
@@ -163,14 +171,14 @@ impl SourceState {
     }
 }
 
-/// A change of a source's status, raised once.
+/// An alert for a change of a source's status. The engine raises it one time for each change.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SourceAlert {
-    /// The source's id and label.
+    /// The id and the label of the source, in this field and the next.
     pub source: SharedString,
     pub label: SharedString,
     pub change: StatusChange,
-    /// Why the source is not up, from the check that failed.
+    /// The reason that the source is not up, from the check that failed.
     pub reason: Option<SharedString>,
 }
 
@@ -185,7 +193,7 @@ struct Slot<T> {
     task: Option<Task<()>>,
 }
 
-/// Runs a list of sources, as an entity that is notified after each change.
+/// Runs a list of sources, as an entity that notifies after each change.
 pub struct SourceEngine<T> {
     slots: Vec<Slot<T>>,
     alerts: VecDeque<SourceAlert>,
@@ -233,8 +241,8 @@ impl<T: 'static> SourceEngine<T> {
         }
     }
 
-    /// The monitor every source starts from: how many failures in a row make a change, and over
-    /// which window.
+    /// Sets the monitor with which every source starts. It gives the number of failures in sequence
+    /// that cause a change, and the length of the window.
     pub fn monitor(mut self, monitor: StatusMonitor) -> Self {
         for slot in &mut self.slots {
             slot.state.monitor = monitor.clone();
@@ -243,19 +251,19 @@ impl<T: 'static> SourceEngine<T> {
         self
     }
 
-    /// How many reads of latency each source keeps; 40 unless told.
+    /// Sets the number of reads for which each source stores the latency. The default is 40.
     pub fn history(mut self, reads: usize) -> Self {
         self.history = reads.max(1);
         self
     }
 
-    /// How many alerts are kept; 100 unless told.
+    /// Sets the maximum number of stored alerts. The default is 100.
     pub fn most_alerts(mut self, alerts: usize) -> Self {
         self.most_alerts = alerts.max(1);
         self
     }
 
-    /// How every source stands, in the order they were given.
+    /// The state of every source, in the given order.
     pub fn sources(&self) -> impl Iterator<Item = &SourceState> {
         self.slots.iter().map(|slot| &slot.state)
     }
@@ -264,12 +272,12 @@ impl<T: 'static> SourceEngine<T> {
         self.sources().find(|state| state.id == id)
     }
 
-    /// What a source last read.
+    /// The data from the last read of a source.
     pub fn data(&self, id: &str) -> Option<&T> {
         self.slot(id)?.data.as_ref()
     }
 
-    /// The alerts raised, newest first.
+    /// The alerts, newest first.
     pub fn alerts(&self) -> impl Iterator<Item = &SourceAlert> {
         self.alerts.iter()
     }
@@ -282,8 +290,8 @@ impl<T: 'static> SourceEngine<T> {
         self.slots.iter().position(|slot| slot.source.id == id)
     }
 
-    /// Reads every source that is due at `now`. While the app is `hidden`, a source that asks for it
-    /// is left alone.
+    /// Reads every source that is due at `now`. While the app is `hidden`, the engine skips a
+    /// source with [`Source::pause_hidden`].
     pub fn poll(&mut self, now: i64, hidden: bool, cx: &mut Context<Self>) {
         for at in 0..self.slots.len() {
             let Slot { source, state, .. } = &self.slots[at];
@@ -295,14 +303,15 @@ impl<T: 'static> SourceEngine<T> {
         }
     }
 
-    /// Reads one source now, due or not, unless a read of it is under way.
+    /// Reads one source now, also when it is not due. It does nothing while a read of the source is
+    /// in progress.
     pub fn refresh(&mut self, id: &str, now: i64, cx: &mut Context<Self>) {
         if let Some(at) = self.place(id) {
             self.read(at, now, cx);
         }
     }
 
-    /// Switches a source on or off; off forgets what it read and its status.
+    /// Turns a source on or off. Off removes its data and its status.
     pub fn set_enabled(&mut self, id: &str, enabled: bool, cx: &mut Context<Self>) {
         self.switch(
             id,
@@ -311,21 +320,22 @@ impl<T: 'static> SourceEngine<T> {
         );
     }
 
-    /// Whether a source's live read is wanted; without it, its simulation is read alone.
+    /// Sets whether the engine uses the live read of a source. Without it, the engine reads only
+    /// the simulation.
     pub fn set_live(&mut self, id: &str, live: bool, cx: &mut Context<Self>) {
         let live = live && self.slot(id).is_some_and(|slot| slot.source.read.is_some());
         self.switch(id, |state| std::mem::replace(&mut state.live, live) != live, cx);
     }
 
-    /// Gives a source other checks, as a server signed in to has more to answer. Its next read is
-    /// judged by them; how it stands is kept until then.
+    /// Gives a source other checks, for example when a server has more answers after a sign-in.
+    /// They apply from the next read. Until then, the state of the source stays the same.
     pub fn set_checks(&mut self, id: &str, checks: impl IntoIterator<Item = Check>) {
         if let Some(slot) = self.slots.iter_mut().find(|slot| slot.source.id == id) {
             slot.source.checks = checks.into_iter().collect();
         }
     }
 
-    /// What a source's reads must pass.
+    /// The checks that the answers of a source must pass.
     pub fn checks(&self, id: &str) -> &[Check] {
         self.slot(id).map_or(&[], |slot| &slot.source.checks)
     }

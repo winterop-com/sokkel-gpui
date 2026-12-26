@@ -1,5 +1,5 @@
-//! Reasoning (sokkel-ui's part of the same name inside `AssistantReply` and `AnswerColumn`): the
-//! model's thinking, folded behind one line that counts its words.
+//! Reasoning (sokkel-ui's part of the same name inside `AssistantReply` and `AnswerColumn`): the model's thinking,
+//! folded behind one line that counts its words.
 
 use gpui::{AnyElement, App, SharedString, Window, div, prelude::*, px};
 

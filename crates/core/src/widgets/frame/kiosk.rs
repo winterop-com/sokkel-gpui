@@ -1,5 +1,4 @@
-//! Kiosk (sokkel-design `patterns/kiosk`): the frame of a view for a screen on a wall, with nobody
-//! at a keyboard.
+//! Kiosk (sokkel-design `patterns/kiosk`): the frame of a view for a wall screen, where nobody uses a keyboard.
 
 use std::rc::Rc;
 
@@ -23,18 +22,18 @@ const FIGURE_GAP: f32 = 12.0;
 /// A page's step: a line of the last page stays in sight.
 const PAGE: f32 = 7.0 / 8.0;
 
-/// How large a [`Kiosk`] draws its type, and every height and space with it.
+/// The size of the text in a [`Kiosk`], and of every height and space with it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum KioskScale {
-    /// As the page around it.
+    /// The same as the page around it.
     #[default]
     Page,
-    /// To the window, for a wall read across a room: a quarter larger at 1920 by 1080, two and a
-    /// half times at 3840 by 2160, never smaller than the page.
+    /// A size that comes from the window, for a wall that people read from a distance. It is a quarter larger at 1920
+    /// by 1080 and two and a half times as large at 3840 by 2160. It is never smaller than the page.
     Room,
 }
 
-/// How wide a [`Kiosk`]'s aside stands beside the stage: 256, 320 or 384.
+/// The width of a [`Kiosk`]'s aside beside the stage: 256, 320 or 384.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum KioskAsideWidth {
     Sm,
@@ -43,9 +42,15 @@ pub enum KioskAsideWidth {
     Lg,
 }
 
-/// The frame of a wall: a head with a large clock, a row of counters, the stage, which takes all the
-/// room the rest leaves, an aside beside it, and a strip along the bottom that stays in sight. It
-/// fills the height it is given; its children stand on the stage and fill it.
+/// The frame of a wall. It has these parts:
+///
+/// - a head with a large clock
+/// - a row of counters
+/// - the stage, which fills the remaining space
+/// - an aside beside the stage
+/// - a strip along the bottom that always stays visible
+///
+/// The frame fills the height of its container. Its children are on the stage and fill it.
 #[derive(IntoElement)]
 pub struct Kiosk {
     id: ElementId,
@@ -65,7 +70,7 @@ pub struct Kiosk {
 }
 
 impl Kiosk {
-    /// `title` says what the wall shows.
+    /// `title` tells what the wall shows.
     pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -85,38 +90,39 @@ impl Kiosk {
         }
     }
 
-    /// The app's mark, before the title.
+    /// The mark of the app, before the title.
     pub fn mark(mut self, mark: impl IntoElement) -> Self {
         self.mark = Some(mark.into_any_element());
         self
     }
 
-    /// The time, as the app writes it, large at the head's end.
+    /// The time in the app's own words, large, at the end of the head.
     pub fn clock(mut self, time: impl Into<SharedString>) -> Self {
         self.clock = Some(time.into());
         self
     }
 
-    /// A quiet button before the clock, such as the one that leaves the wall.
+    /// A muted button before the clock, such as the one that leaves the wall.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
     }
 
-    /// Counters in a row under the head, each on a tile.
+    /// Counters in a row below the head, each on a tile.
     pub fn figures(mut self, figures: impl IntoIterator<Item = Stat>) -> Self {
         self.figures = figures.into_iter().collect();
         self
     }
 
-    /// Anything else in the counters' place, as wide as the frame and laid out by the app, such as a
-    /// status wall beside two counters. Counters given too stand over it.
+    /// Other content in place of the counters, such as a status wall beside two counters. It is as wide as the frame,
+    /// and the app sets its layout. If there are also counters, they are above it.
     pub fn figures_row(mut self, row: impl IntoElement) -> Self {
         self.figures_row = Some(row.into_any_element());
         self
     }
 
-    /// Beside the stage in a wide room, scrolling by itself; under it in a narrow one.
+    /// Content beside the stage in a wide container, with a scroll of its own. In a narrow container, it is below the
+    /// stage.
     pub fn aside(mut self, aside: impl IntoElement) -> Self {
         self.aside = Some(aside.into_any_element());
         self
@@ -138,14 +144,14 @@ impl Kiosk {
         self
     }
 
-    /// Names the region for a screen reader.
+    /// The name of the region for a screen reader.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
-    /// Keeps the screen awake while the wall is in sight, as far as the system lets it:
-    /// [`keep_awake`] says how far, and does it for a view without a kiosk.
+    /// Keeps the screen on while the wall is visible, if the system permits it. [`keep_awake`] describes the limits,
+    /// and does the same for a view without a kiosk.
     pub fn awake(mut self) -> Self {
         self.awake = true;
         self

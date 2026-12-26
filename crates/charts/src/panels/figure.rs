@@ -1,10 +1,10 @@
-//! The figure a panel writes in its head beside the title, and the change a stat tile shares with it.
+//! The figure in the head of a panel, beside the title, and the change that a stat tile also uses.
 
 use gpui::{App, Div, Hsla, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{ChangeWay, PaintExt, TextExt, TextRole, Weight, change_way, icons, row, tokens};
 
-/// A panel head's headline figure: its value and unit, the change with its arrow, and what the
-/// change is against, cut short.
+/// The main figure in the head of a panel: its value and unit, the change with its arrow, and the
+/// comparison of the change. The comparison is cut when it is too long.
 #[derive(Clone, IntoElement)]
 pub struct PanelFigure {
     value: SharedString,
@@ -32,25 +32,25 @@ impl PanelFigure {
         self
     }
 
-    /// The change written for a reader: `+40%`.
+    /// The change as text for a reader: `+40%`.
     pub fn change(mut self, change: impl Into<SharedString>) -> Self {
         self.change = Some(change.into());
         self
     }
 
-    /// Which way the change goes, where its sign does not say.
+    /// The direction of the change, when its sign does not show it.
     pub fn way(mut self, way: ChangeWay) -> Self {
         self.way = Some(way);
         self
     }
 
-    /// Whether the change is good news; muted without it.
+    /// Whether the change is good. Without it, the change is muted.
     pub fn good(mut self, good: bool) -> Self {
         self.good = Some(good);
         self
     }
 
-    /// What the change is against: `vs. yesterday`.
+    /// The comparison of the change: `vs. yesterday`.
     pub fn compared(mut self, words: impl Into<SharedString>) -> Self {
         self.compared = Some(words.into());
         self

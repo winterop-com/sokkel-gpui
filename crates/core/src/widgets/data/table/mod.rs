@@ -1,5 +1,5 @@
-//! Table (sokkel-design `parts/table`): the one table, flat, grouped or a tree, its rows drawn only
-//! where they are in view and stacked as cards where its own box is narrow.
+//! Table (sokkel-design `parts/table`): the one table, for flat rows, groups or a tree. It draws only the visible rows.
+//! In a narrow container, the rows stack as cards.
 
 mod actions;
 mod bar;
@@ -34,7 +34,7 @@ use crate::{
 use column::{ColumnWidth, Inside, Track};
 use order::{Entry, Kept, Line, Rows};
 
-/// A column and which way it is sorted.
+/// A column and the direction of its sort.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Sort {
     pub column: SharedString,
@@ -42,7 +42,7 @@ pub struct Sort {
 }
 
 impl Sort {
-    /// The least first.
+    /// Sorts with the smallest value first.
     pub fn up(column: impl Into<SharedString>) -> Self {
         Self {
             column: column.into(),
@@ -50,7 +50,7 @@ impl Sort {
         }
     }
 
-    /// The most first.
+    /// Sorts with the largest value first.
     pub fn down(column: impl Into<SharedString>) -> Self {
         Self {
             column: column.into(),
@@ -59,7 +59,7 @@ impl Sort {
     }
 }
 
-/// Which page of a table shows, from 0, and how many rows it holds.
+/// The current page of a table, counted from 0, and the number of rows on a page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TablePage {
     pub page: usize,
@@ -86,28 +86,28 @@ impl TablePage {
     }
 }
 
-/// How a reader set a table up: what a saved view keeps.
+/// The user's own setup of a table, which a saved view keeps.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct TableLayout {
     pub sort: Option<Sort>,
     pub hidden: Vec<SharedString>,
-    /// The columns' ids in the reader's order; the table's own where it is empty.
+    /// The ids of the columns in the user's order. If it is empty, the table uses its own order.
     pub order: Vec<SharedString>,
-    /// The columns the reader made narrower or wider.
+    /// The columns whose width the user changed.
     pub widths: Vec<(SharedString, Pixels)>,
 }
 
-/// A tint over a whole row.
+/// A tint on a full row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RowTone {
     Critical,
     Warning,
-    /// The cells dimmed.
+    /// Makes the cells faint.
     Muted,
 }
 
-/// How a table that offers cards draws its rows.
+/// The view of a table that can show its rows as cards.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TableView {
     #[default]
@@ -129,7 +129,7 @@ type Draw<R> = Rc<dyn Fn(&R, &mut Window, &mut App) -> AnyElement>;
 type Bulk = Rc<dyn Fn(&[SharedString], &mut Window, &mut App) -> AnyElement>;
 type Select = Rc<dyn Fn(&[SharedString], &mut Window, &mut App)>;
 
-/// A group's head: the key its rows are gathered by, what it is called, and a dot of its color.
+/// The head of a group: the key of the group's rows, the name of the group, and a dot of its color.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TableGroup {
     key: SharedString,
@@ -160,7 +160,7 @@ struct GridCard<R> {
     bare: bool,
 }
 
-/// A listing of rows of `R`. It takes its rows' height, and scrolls in less.
+/// A list of rows of the type `R`. The table is as high as its rows, and scrolls if its container is less high.
 #[derive(IntoElement)]
 pub struct Table<R: 'static> {
     id: ElementId,
@@ -252,10 +252,10 @@ pub struct Table<R: 'static> {
 }
 
 impl<R: 'static> Table<R> {
-    /// `key` gives each row a name of its own, by which the table keeps what is chosen and open.
+    /// `key` gives each row a unique name. The table uses it to remember which rows are selected and open.
     ///
-    /// Give the same `Rc` as long as the rows are the same: while it is, they are not read, sorted
-    /// or searched again, however often the page is drawn.
+    /// Give the same `Rc` while the rows are the same. The table then does not read, sort or search them again, for any
+    /// number of draws of the page.
     pub fn new(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,
@@ -350,27 +350,27 @@ impl<R: 'static> Table<R> {
         }
     }
 
-    /// What a row is called where it is spoken of: moved, dragged, read aloud. Its key without it.
+    /// The name of a row in messages and for a screen reader, such as when the row moves. The default is its key.
     pub fn named<S: Into<SharedString>>(mut self, name: impl Fn(&R) -> S + 'static) -> Self {
         self.name = Some(Rc::new(move |row| name(row).into()));
         self
     }
 
-    /// A short listing: no bar unless it has a search or tools, its columns set apart by a gap, its
-    /// rows stacked once the columns do not fit.
+    /// A short list. It has no bar unless it has a search or tools, and a gap separates its columns. Its rows stack
+    /// when the columns do not fit.
     pub fn list(mut self) -> Self {
         self.list = true;
         self.min_width = None;
         self
     }
 
-    /// A box on each row and in the head; the bar says how many are chosen.
+    /// Adds a checkbox to each row and to the head. The bar shows the number of selected rows.
     pub fn selectable(mut self) -> Self {
         self.selectable = true;
         self
     }
 
-    /// The rows chosen, where the app keeps them; without it the table does.
+    /// The selected rows, when the app controls them. Without it, the table controls them itself.
     pub fn selected<I: Into<SharedString>>(mut self, keys: impl IntoIterator<Item = I>) -> Self {
         self.selected = Some(keys.into_iter().map(Into::into).collect());
         self.selectable()
@@ -381,7 +381,7 @@ impl<R: 'static> Table<R> {
         self
     }
 
-    /// What the bar offers for the rows chosen.
+    /// The actions in the bar for the selected rows.
     pub fn bulk<E: IntoElement>(
         mut self,
         bulk: impl Fn(&[SharedString], &mut Window, &mut App) -> E + 'static,
@@ -392,31 +392,31 @@ impl<R: 'static> Table<R> {
         self
     }
 
-    /// Hears a row picked by a press or Enter.
+    /// Called with the row that the user opens with a press or Enter.
     pub fn on_open(mut self, open: impl Fn(&R, &mut Window, &mut App) + 'static) -> Self {
         self.on_open = Some(Rc::new(open));
         self
     }
 
-    /// The row whose detail is shown beside the table.
+    /// The row whose detail shows beside the table.
     pub fn opened(mut self, key: impl Into<Option<SharedString>>) -> Self {
         self.opened = key.into();
         self
     }
 
-    /// A chevron at each row's end: a press leads to its own page.
+    /// A chevron at the end of each row. A press opens the row's own page.
     pub fn chevron(mut self) -> Self {
         self.chevron = true;
         self
     }
 
-    /// The column it is sorted by, held by the app.
+    /// The sort of the table, when the app controls it.
     pub fn sort(mut self, sort: impl Into<Option<Sort>>) -> Self {
         self.sort = Some(sort.into());
         self
     }
 
-    /// The column sorted at first.
+    /// The sort at the start.
     pub fn default_sort(mut self, sort: impl Into<Option<Sort>>) -> Self {
         self.default_sort = sort.into();
         self
@@ -427,71 +427,71 @@ impl<R: 'static> Table<R> {
         self
     }
 
-    /// The sort and the columns as the app keeps them, such as from a saved view. Without it the
-    /// table does.
+    /// The sort and the columns, when the app controls them, such as from a saved view. Without it, the table controls
+    /// them itself.
     pub fn layout(mut self, layout: TableLayout) -> Self {
         self.layout = Some(layout);
         self
     }
 
-    /// Told the layout each time the reader changes it.
+    /// Called with the layout each time the user changes it.
     pub fn on_layout(mut self, change: impl Fn(&TableLayout, &mut Window, &mut App) + 'static) -> Self {
         self.layout_change = Some(Rc::new(change));
         self
     }
 
-    /// The app gives the rows in their order; the heads only say which it is.
+    /// The app gives the rows in their order. The heads only show which order it is.
     pub fn sorted_by_app(mut self) -> Self {
         self.sorted_by_app = true;
         self
     }
 
-    /// Gathers the rows under a head for each name.
+    /// Puts the rows into groups, with a head for each name.
     pub fn group_by<S: Into<SharedString>>(mut self, group: impl Fn(&R) -> S + 'static) -> Self {
         self.group = Some(Rc::new(move |row| group(row).into()));
         self
     }
 
-    /// How the groups' heads read, and their order; a group not named here follows them under its
-    /// key.
+    /// The heads of the groups and their order. A group that is not in the list comes after the others, with its key as
+    /// its name.
     pub fn groups(mut self, groups: impl IntoIterator<Item = TableGroup>) -> Self {
         self.groups = groups.into_iter().collect();
         self
     }
 
-    /// How the head of a group that [`Table::groups`] does not name reads, from its key; the groups
-    /// come as the rows bring them.
+    /// The name in the head of a group that is not in [`Table::groups`], from its key. Those groups are in the order of
+    /// the rows.
     pub fn group_label<S: Into<SharedString>>(mut self, label: impl Fn(&SharedString) -> S + 'static) -> Self {
         self.group_label = Some(Rc::new(move |key| label(key).into()));
         self
     }
 
-    /// The groups folded, by key, held by the app.
+    /// The folded groups, by key, when the app controls them.
     pub fn folded_groups<I: Into<SharedString>>(mut self, keys: impl IntoIterator<Item = I>) -> Self {
         self.folded = Some(keys.into_iter().map(Into::into).collect());
         self
     }
 
-    /// The groups folded from the start.
+    /// The groups that are folded at the start.
     pub fn default_folded_groups<I: Into<SharedString>>(mut self, keys: impl IntoIterator<Item = I>) -> Self {
         self.default_folded = keys.into_iter().map(Into::into).collect();
         self
     }
 
-    /// Hears the groups folded as one folds or opens.
+    /// Called with the folded groups when a group folds or opens.
     pub fn on_fold(mut self, fold: impl Fn(&[SharedString], &mut Window, &mut App) + 'static) -> Self {
         self.fold = Some(Rc::new(fold));
         self
     }
 
-    /// Makes a tree of the rows: the key of the row each stands under.
+    /// Makes the rows a tree. The function gives the key of the row above each row.
     pub fn parent(mut self, parent: impl Fn(&R) -> Option<SharedString> + 'static) -> Self {
         self.parent = Some(Rc::new(parent));
         self
     }
 
-    /// Whether a row has children that are not among the rows; [`Table::on_expand`] is asked for
-    /// them when it is opened.
+    /// Whether a row has children that are not among the rows. When the user opens such a row, [`Table::on_expand`] is
+    /// called to get them.
     pub fn lazy(mut self, lazy: impl Fn(&R) -> bool + 'static) -> Self {
         self.lazy = Some(Rc::new(lazy));
         self
@@ -502,21 +502,21 @@ impl<R: 'static> Table<R> {
         self
     }
 
-    /// Whether a [`Table::lazy`] row's children were asked for and did not come: a line under it says
-    /// so, and its Try again asks [`Table::on_expand`] once more.
+    /// Whether the children of a [`Table::lazy`] row did not arrive. A line below the row shows this, and its Try again
+    /// button calls [`Table::on_expand`] again.
     pub fn refused(mut self, refused: impl Fn(&R) -> bool + 'static) -> Self {
         self.refused = Some(Rc::new(refused));
         self
     }
 
-    /// The name of the control that opens a row or, while it is open, shuts it: "Show the tokens of
-    /// ada".
+    /// The name of the control that opens or closes a row: "Show the tokens of ada". The function gets true while the
+    /// row is open.
     pub fn expand_label<S: Into<SharedString>>(mut self, label: impl Fn(&R, bool) -> S + 'static) -> Self {
         self.expand_label = Some(Rc::new(move |row, open| label(row, open).into()));
         self
     }
 
-    /// What a row opens to under itself.
+    /// The content that opens below a row.
     pub fn detail<E: IntoElement>(mut self, detail: impl Fn(&R, &mut Window, &mut App) -> E + 'static) -> Self {
         self.detail = Some(Rc::new(move |row, window, cx| {
             detail(row, window, cx).into_any_element()
@@ -524,50 +524,49 @@ impl<R: 'static> Table<R> {
         self
     }
 
-    /// Which rows have a detail; all of them without it.
+    /// The rows that have a detail. The default is all of them.
     pub fn has_detail(mut self, has: impl Fn(&R) -> bool + 'static) -> Self {
         self.has_detail = Some(Rc::new(has));
         self
     }
 
-    /// The rows open to their children or their detail, held by the app.
+    /// The rows that are open, with their children or their detail, when the app controls them.
     pub fn open<I: Into<SharedString>>(mut self, keys: impl IntoIterator<Item = I>) -> Self {
         self.open = Some(keys.into_iter().map(Into::into).collect());
         self
     }
 
-    /// Hears the rows open as one opens or shuts.
+    /// Called with the open rows when a row opens or closes.
     pub fn on_open_change(mut self, change: impl Fn(&[SharedString], &mut Window, &mut App) + 'static) -> Self {
         self.on_open_change = Some(Rc::new(change));
         self
     }
 
-    /// The rows open from the start.
+    /// The rows that are open at the start.
     pub fn default_open<I: Into<SharedString>>(mut self, keys: impl IntoIterator<Item = I>) -> Self {
         self.default_open = keys.into_iter().map(Into::into).collect();
         self
     }
 
-    /// A row's menu, from the button at its end or a right-click, and what stands on the row itself.
+    /// The menu of a row, from the button at its end or a right-click, and the actions on the row itself.
     pub fn actions(mut self, actions: impl Fn(&R) -> Vec<RowAction> + 'static) -> Self {
         self.actions = Some(Rc::new(actions));
         self
     }
 
-    /// Shows the menu's button only on the row under the pointer or the keys.
+    /// Shows the menu button only on the row under the pointer or with the keyboard focus.
     pub fn actions_on_hover(mut self) -> Self {
         self.menu_button = MenuButton::Hover;
         self
     }
 
-    /// Leaves the menu's button out: its actions come from a right-click, Shift+F10 and what stands
-    /// on the row.
+    /// Removes the menu button. The user gets the actions with a right-click, Shift+F10, or from the row itself.
     pub fn no_action_button(mut self) -> Self {
         self.menu_button = MenuButton::Never;
         self
     }
 
-    /// Shows the actions that stand on the row on every row.
+    /// Shows the inline actions on every row.
     pub fn inline_always(mut self) -> Self {
         self.inline_always = true;
         self
@@ -578,20 +577,19 @@ impl<R: 'static> Table<R> {
         self
     }
 
-    /// A search field of the table's own, first in the bar: it keeps the rows whose text holds
-    /// every word typed.
+    /// Adds the table's own search field, first in the bar. It shows the rows whose text contains every typed word.
     pub fn search_by(mut self, text: impl Fn(&R) -> String + 'static) -> Self {
         self.search_by = Some(Rc::new(text));
         self
     }
 
-    /// What the table's own search is called, in place of "Search".
+    /// The name of the table's own search field, in place of "Search".
     pub fn search_words(mut self, words: impl Into<SharedString>) -> Self {
         self.search_words = Some(words.into());
         self
     }
 
-    /// How the bar says how many rows there are, in place of "3 rows".
+    /// The words for the number of rows in the bar, in place of "3 rows".
     pub fn row_words(mut self, words: impl Fn(usize) -> String + 'static) -> Self {
         self.row_words = Some(Rc::new(move |count| words(count).into()));
         self
@@ -609,20 +607,20 @@ impl<R: 'static> Table<R> {
         self
     }
 
-    /// A page at a time, with a pager at the foot; a reader picks a size among these, the first one
-    /// at first.
+    /// Shows one page at a time, with a pager at the bottom. The user chooses one of these sizes, and the first one is
+    /// the size at the start.
     pub fn paging(mut self, sizes: impl IntoIterator<Item = usize>) -> Self {
         self.paging = Some(sizes.into_iter().collect());
         self
     }
 
-    /// The page shown, held by the app.
+    /// The current page, when the app controls it.
     pub fn page(mut self, page: TablePage) -> Self {
         self.page = Some(page);
         self
     }
 
-    /// The page shown at first.
+    /// The page at the start.
     pub fn default_page(mut self, page: TablePage) -> Self {
         self.default_page = Some(page);
         self
@@ -633,68 +631,68 @@ impl<R: 'static> Table<R> {
         self
     }
 
-    /// The rows given are the one page of [`Table::page`], out of `total`.
+    /// The app gives only the rows of [`Table::page`], from a `total` number of rows.
     pub fn paged_by_app(mut self, total: usize) -> Self {
         self.paged_of = Some(total);
         self
     }
 
-    /// With [`Table::paged_by_app`], the bar offers every row on every page once those shown are
-    /// selected, and the app selects them.
+    /// For [`Table::paged_by_app`]. When all the rows of the page are selected, the bar shows a button that selects
+    /// every row on every page. The app must select them.
     pub fn on_select_pages(mut self, select: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.select_pages = Some(Rc::new(select));
         self
     }
 
-    /// Whether the app holds every row on every page as selected.
+    /// Whether every row on every page is selected in the app.
     pub fn pages_selected(mut self, selected: bool) -> Self {
         self.pages_selected = selected;
         self
     }
 
-    /// How many rows there are, when not all are here.
+    /// The number of all rows, if the app does not give them all.
     pub fn total(mut self, total: usize) -> Self {
         self.total = Some(total);
         self
     }
 
-    /// There are more rows, asked for as the last ones come near: hears how many are here.
+    /// There are more rows. Called when the user comes near the last ones, with the number of rows that are here.
     pub fn on_more(mut self, more: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self {
         self.more = Some(Rc::new(more));
         self
     }
 
-    /// Asks for more rows from a button after the last.
+    /// Gets more rows with a button after the last row.
     pub fn more_button(mut self) -> Self {
         self.more_button = true;
         self
     }
 
-    /// Rows are on their way.
+    /// The app loads the rows now.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
         self
     }
 
-    /// The rows could not be read: what [`PageState::failed`] says stands in their place.
+    /// The app could not read the rows. The content of [`PageState::failed`] shows in their place.
     pub fn failed(mut self, failure: impl Into<Option<PageState>>) -> Self {
         self.failure = failure.into();
         self
     }
 
-    /// What it says without rows.
+    /// The text when there are no rows.
     pub fn empty(mut self, words: impl Into<SharedString>) -> Self {
         self.empty = Some(words.into());
         self
     }
 
-    /// What stands in the rows' place while there are none, such as an [`crate::Empty`].
+    /// An element in place of the rows when there are none, such as an [`crate::Empty`].
     pub fn empty_element(mut self, nothing: impl IntoElement) -> Self {
         self.nothing = Some(nothing.into_any_element());
         self
     }
 
-    /// Offers the rows as a grid of cards too, each at least `least` wide and `height` tall.
+    /// Lets the user also see the rows as a grid of cards. Each card is at least `least` wide, and `height` high.
     pub fn card<E: IntoElement>(
         mut self,
         least: impl Into<Pixels>,
@@ -710,8 +708,8 @@ impl<R: 'static> Table<R> {
         self
     }
 
-    /// The grid's cards draw their own frame, as an [`ItemCard`](crate::ItemCard) that fills its box
-    /// does.
+    /// The cards in the grid draw their own frame, as an [`ItemCard`](crate::ItemCard) does when it fills its
+    /// container.
     pub fn bare_cards(mut self) -> Self {
         if let Some(card) = &mut self.card {
             card.bare = true;
@@ -719,13 +717,13 @@ impl<R: 'static> Table<R> {
         self
     }
 
-    /// Whether the rows or their cards show, held by the app.
+    /// Whether the rows or their cards show, when the app controls this.
     pub fn view(mut self, view: TableView) -> Self {
         self.view = Some(view);
         self
     }
 
-    /// Which of the two shows at first.
+    /// The view at the start: the rows or the cards.
     pub fn default_view(mut self, view: TableView) -> Self {
         self.default_view = view;
         self
@@ -736,53 +734,55 @@ impl<R: 'static> Table<R> {
         self
     }
 
-    /// Stacks the rows in a box narrower than this and than its columns; never with `None`. 576
-    /// without it, and for a [`Table::list`] 480, which stacks also once its columns do not fit.
+    /// Stacks the rows in a container that is narrower than this width and than the columns. With `None`, the rows
+    /// never stack. The default is 576. For a [`Table::list`], it is 480, and a list also stacks when its columns do
+    /// not fit.
     pub fn stack_below(mut self, width: impl Into<Option<Pixels>>) -> Self {
         self.stack_below = Some(width.into());
         self
     }
 
-    /// The narrowest its columns go before it scrolls sideways (768 for a table).
+    /// The minimum width of all the columns together. Below it, the table scrolls sideways. The default for a table
+    /// is 768.
     pub fn min_width(mut self, width: impl Into<Option<Pixels>>) -> Self {
         self.min_width = width.into();
         self
     }
 
-    /// Stacked, a row is its title over one quiet line of the rest.
+    /// When stacked, a row is its title above one muted line with the other facts.
     pub fn compact(mut self) -> Self {
         self.compact = true;
         self
     }
 
-    /// Rows grow to their tallest cell.
+    /// Each row is as high as its highest cell.
     pub fn auto_rows(mut self) -> Self {
         self.auto_rows = true;
         self
     }
 
-    /// Its columns keep their widths, and their order.
+    /// The user cannot change the widths or the order of the columns.
     pub fn fixed_columns(mut self) -> Self {
         self.resizable = false;
         self.reorderable = false;
         self
     }
 
-    /// Lets a reader put the rows in order, by a grip or Alt and the arrows. Rows in a tree, in
-    /// groups, sorted or searched stay as they are.
+    /// Lets the user put the rows in order, with a grip or with Alt and the arrows. This has no effect for rows in a
+    /// tree or in groups, or for rows that are sorted or searched.
     pub fn on_move(mut self, moved: impl Fn(&Moved, &mut Window, &mut App) + 'static) -> Self {
         self.on_move = Some(Rc::new(moved));
         self
     }
 
-    /// What its rows are called while dragged, for other parts to take them by. They have their
-    /// grips then whether or not they can be put in order here.
+    /// The kind of the rows for a drag, which other components use to accept them. The rows then have their grips, also
+    /// if the user cannot put them in order here.
     pub fn drag_kind(mut self, kind: impl Into<SharedString>) -> Self {
         self.drag_kind = Some(kind.into());
         self
     }
 
-    /// Whether the bar shows while nothing is selected.
+    /// Whether the bar shows while no row is selected.
     pub fn bar(mut self, bar: bool) -> Self {
         self.bar = Some(bar);
         self
@@ -793,63 +793,63 @@ impl<R: 'static> Table<R> {
         self
     }
 
-    /// No frame of its own, inside what has one: a [`crate::Section`] that is `flush`, its count
-    /// beside its title.
+    /// Removes the table's own frame, for a place inside something that has a frame. An example is a [`crate::Section`]
+    /// that is `flush`, with the count beside its title.
     pub fn unframed(mut self) -> Self {
         self.framed = false;
         self
     }
 
-    /// As tall as the room its container, a flex column, has left, however few its rows.
+    /// Fills the height that is left in its container, for any number of rows. The container must be a flex column.
     pub fn fill(mut self) -> Self {
         self.fill = true;
         self
     }
 
-    /// Leaves the row under the pointer as it is.
+    /// Removes the tint on the row under the pointer.
     pub fn no_hover(mut self) -> Self {
         self.hover = false;
         self
     }
 
-    /// A line under the rows.
+    /// A line below the rows.
     pub fn foot(mut self, words: impl Into<SharedString>) -> Self {
         self.foot = Some(words.into());
         self
     }
 
-    /// How the active cell is marked where cells are edited.
+    /// The mark of the active cell, where the user edits cells.
     pub fn cell_focus(mut self, focus: CellFocus) -> Self {
         self.cell_focus = focus;
         self
     }
 
-    /// The day marked as today in a cell's calendar; the clock's without it.
+    /// The day with the mark for today in the calendar of a cell. The default is the day of the clock.
     pub fn today(mut self, today: Day) -> Self {
         self.today = Some(today);
         self
     }
 
-    /// Scrolls to this row, opening what is over it, once each time it is another.
+    /// Scrolls to this row and opens the rows above it in the tree. This occurs one time for each change of the key.
     pub fn reveal(mut self, key: impl Into<Option<SharedString>>) -> Self {
         self.reveal = key.into();
         self
     }
 
-    /// Opens the row revealed too, to its children or its detail.
+    /// Also opens the revealed row, with its children or its detail.
     pub fn reveal_opens(mut self) -> Self {
         self.reveal_opens = true;
         self
     }
 
-    /// Moves the focus to the table as it reveals a row, such as one chosen from a search.
+    /// Moves the focus to the table when it reveals a row, such as a row that the user chose in a search.
     pub fn reveal_focuses(mut self) -> Self {
         self.reveal_focuses = true;
         self
     }
 
-    /// Where its rows are scrolled to, kept by the app: a table drawn again with the same handle
-    /// comes back where it was.
+    /// The scroll position of the rows, when the app keeps it. A table that is drawn again with the same handle has the
+    /// same position as before.
     pub fn scroll(mut self, scroll: &ScrollHandle) -> Self {
         self.scroll = Some(scroll.clone());
         self

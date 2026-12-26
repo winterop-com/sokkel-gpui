@@ -1,12 +1,13 @@
-//! How a position and a map's scale are written, and how a typed position is read: latitude
-//! first with each hemisphere's letter, in decimal degrees or degrees, minutes and seconds.
+//! Writes a position and the scale of a map, and reads a typed position. The latitude is first, and
+//! each value has the letter of its hemisphere. The format is decimal degrees, or degrees, minutes
+//! and seconds.
 
 use gpui::{App, SharedString};
 use sokkel_gpui::{numbers::number_to, word};
 
 use crate::{DistanceUnit, Position, geodesy::ENGLISH};
 
-/// How a position is written: decimal degrees, or degrees, minutes and seconds.
+/// The format of a position: decimal degrees, or degrees, minutes and seconds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CoordinateFormat {
     #[default]
@@ -14,7 +15,7 @@ pub enum CoordinateFormat {
     Dms,
 }
 
-/// The letters a position's hemispheres are written with.
+/// The letters for the hemispheres of a position.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hemispheres {
     pub north: SharedString,
@@ -24,7 +25,7 @@ pub struct Hemispheres {
 }
 
 impl Hemispheres {
-    /// In the app's language.
+    /// The letters in the language of the app.
     pub fn said(cx: &App) -> Self {
         Self {
             north: word(cx, "mapCoordinates.north"),
@@ -62,14 +63,14 @@ fn dms(value: f64) -> String {
     format!("{deg}° {min:02}′ {sec:02}″")
 }
 
-/// A position written latitude first, each with its hemisphere: `60.3913° N, 5.3221° E`, or in
-/// degrees, minutes and seconds: `60° 23′ 29″ N, 5° 19′ 20″ E`.
+/// Writes a position with the latitude first, each value with its hemisphere:
+/// `60.3913° N, 5.3221° E`. In degrees, minutes and seconds it is `60° 23′ 29″ N, 5° 19′ 20″ E`.
 pub fn format_coordinates(at: Position, format: CoordinateFormat, hemispheres: &Hemispheres) -> String {
     format_coordinates_in(at, format, hemispheres, ENGLISH)
 }
 
-/// [`format_coordinates`] with its figures as a locale writes them: `60,3913° N` in nb-NO. Degrees,
-/// minutes and seconds are written alike everywhere.
+/// [`format_coordinates`] with the figures of a locale: `60,3913° N` in nb-NO. Degrees, minutes and
+/// seconds are the same in every locale.
 pub fn format_coordinates_in(
     (lat, lon): Position,
     format: CoordinateFormat,
@@ -96,9 +97,10 @@ pub fn format_coordinates_in(
     }
 }
 
-/// A round length for a scale bar no longer than `max_meters`: 1, 2 or 5 times a power of ten in
-/// the unit's own measure (in meters below a kilometer), as its meters, its value in that measure
-/// and whether that measure is meters.
+/// A round length for a scale bar of `max_meters` or less: 1, 2 or 5 times a power of ten.
+///
+/// The length is in `unit`, or in meters below one kilometer. The result is the length in meters,
+/// its value in that measure, and whether the measure is meters.
 pub fn round_scale(max_meters: f64, unit: DistanceUnit) -> (f64, f64, bool) {
     let small = unit == DistanceUnit::Km && max_meters < 1000.0;
     let per = if small { 1.0 } else { unit.meters() };
@@ -115,13 +117,14 @@ pub fn round_scale(max_meters: f64, unit: DistanceUnit) -> (f64, f64, bool) {
     (step * per, step, small)
 }
 
-/// The scale bar for a map whose `meters` span `pixels` across its middle: the longest round
-/// length that fits in `max_width`, as its width and its words (`20 km`, `500 m`).
+/// The scale bar for a map on which `meters` is the distance of `pixels` across its center. It has
+/// the longest round length that fits in `max_width`. The result is its width and its text
+/// (`20 km`, `500 m`).
 pub fn scale_bar(meters: f64, pixels: f64, unit: DistanceUnit, max_width: f64) -> Option<(f32, String)> {
     scale_bar_in(meters, pixels, unit, max_width, ENGLISH)
 }
 
-/// [`scale_bar`] with its figures as a locale writes them.
+/// [`scale_bar`] with the figures of a locale.
 pub fn scale_bar_in(
     meters: f64,
     pixels: f64,
@@ -144,10 +147,12 @@ pub fn scale_bar_in(
     ))
 }
 
-/// Reads a position written as latitude, longitude in decimal degrees, as `(lat, lon)`: `60.39,
-/// 5.32`, `-33.9 18.4`, `60.39 N, 5.32 E` or `60.39° N; 5.32° E`. Nothing for text that is no
-/// position, or a latitude past 90 or a longitude past 180. After sokkel-ui-maps'
-/// `parseCoordinates`.
+/// Reads a position with latitude, longitude in decimal degrees, as `(lat, lon)`: `60.39, 5.32`,
+/// `-33.9 18.4`, `60.39 N, 5.32 E` or `60.39° N; 5.32° E`. It is the same as `parseCoordinates` of
+/// sokkel-ui-maps.
+///
+/// It gives `None` for text that is not a position, for a latitude above 90 and for a longitude
+/// above 180.
 pub fn parse_coordinates(text: &str) -> Option<Position> {
     let parts = split_position(text.trim());
     let [lat, lon] = parts.as_slice() else {

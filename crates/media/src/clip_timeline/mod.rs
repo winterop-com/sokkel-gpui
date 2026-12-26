@@ -1,4 +1,5 @@
-//! Clip timeline (sokkel-design `parts/clip-timeline`): the multi-track timeline of a video editor.
+//! Clip timeline (sokkel-design `parts/clip-timeline`): the timeline of a video editor, with more
+//! than one track.
 
 mod draw;
 mod edit;
@@ -30,32 +31,33 @@ const GRIP: Pixels = px(8.0);
 /// How far a press goes before it is a drag.
 const SLOP: f64 = 4.0;
 
-/// A thing dragged from another part, let go on a track.
+/// A thing from another part that the user dropped on a track.
 #[derive(Clone, Debug)]
 pub struct ClipDrop {
     pub data: DragData,
     pub track: SharedString,
-    /// Where it lands: snapped, and clear of the track's clips when its length is known.
+    /// The position of the drop. It snaps, and does not overlap the clips of the track when the
+    /// length is known.
     pub at: f64,
 }
 
-/// A clip to be cut in two.
+/// A request to cut a clip in two.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClipSplit {
     pub id: SharedString,
-    /// Where, in seconds of the timeline.
+    /// The position of the cut, in seconds of the timeline.
     pub at: f64,
 }
 
-/// Clips to be taken out.
+/// A request to delete clips.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClipDelete {
     pub ids: Vec<SharedString>,
-    /// What comes after them moves up: Shift was held.
+    /// Whether the clips after them move to fill the space, because the user held Shift.
     pub close_gap: bool,
 }
 
-/// A header's toggle, pressed.
+/// A press on a toggle in the header of a track.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClipTrackChange {
     pub track: SharedString,
@@ -66,8 +68,9 @@ type Hear<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
 type Accepts = Rc<dyn Fn(&DragData, &TimelineTrack) -> bool>;
 type Lasts = Rc<dyn Fn(&DragData) -> Option<f64>>;
 
-/// It fills the box it is put in, which has a size. The app holds the edit and applies what it hears;
-/// a thing it hears nothing of (moving, splitting, deleting, dropping) is not offered.
+/// A timeline that fills its box, which must have a size. The app holds the edit and applies the
+/// changes from the handlers. An action without a handler (move, split, delete, drop) is not
+/// available.
 #[derive(IntoElement)]
 pub struct ClipTimeline {
     id: ElementId,
@@ -127,13 +130,13 @@ impl ClipTimeline {
         Self { id: id.into(), model }
     }
 
-    /// The edit's length, in seconds; the ruler reaches further when a clip does.
+    /// The length of the edit, in seconds. The ruler continues farther when a clip does.
     pub fn duration(mut self, seconds: f64) -> Self {
         self.model.duration = seconds;
         self
     }
 
-    /// Where the playhead stands, in seconds.
+    /// The position of the playhead, in seconds.
     pub fn playhead(mut self, seconds: f64) -> Self {
         self.model.playhead = seconds;
         self
@@ -144,7 +147,7 @@ impl ClipTimeline {
         self
     }
 
-    /// How wide a second is drawn, in px; the length fits the lanes without.
+    /// The width of one second, in px. The default fits the length to the lanes.
     pub fn zoom(mut self, zoom: impl Into<Option<f32>>) -> Self {
         self.model.zoom = zoom.into();
         self
@@ -155,76 +158,78 @@ impl ClipTimeline {
         self
     }
 
-    /// Whether a dragged edge snaps to the playhead, another clip's end and 0; it does unless told
-    /// not to.
+    /// Whether a dragged edge snaps to the playhead, to the end of another clip and to 0. The
+    /// default is true.
     pub fn snap(mut self, snap: bool) -> Self {
         self.model.snap = snap;
         self
     }
 
-    /// The playhead moved, by a press on the ruler or a key, on a frame.
+    /// Called when a press on the ruler or a key moves the playhead. The position is that of a
+    /// frame.
     pub fn on_playhead_change(mut self, hear: impl Fn(&f64, &mut Window, &mut App) + 'static) -> Self {
         self.model.hears_playhead = Some(Rc::new(hear));
         self
     }
 
-    /// Told the ids of all the clips that are to be selected.
+    /// Called with the ids of all clips in the new selection.
     pub fn on_select(mut self, hear: impl Fn(&[SharedString], &mut Window, &mut App) + 'static) -> Self {
         self.model.hears_selected = Some(Rc::new(hear));
         self
     }
 
-    /// Clips move and trim, and this hears what changed of each.
+    /// Lets the user move and trim clips. The function is called with the changes of each clip.
     pub fn on_clips_change(mut self, hear: impl Fn(&[ClipChange], &mut Window, &mut App) + 'static) -> Self {
         self.model.hears_clips = Some(Rc::new(hear));
         self
     }
 
-    /// S splits each chosen clip at the playhead.
+    /// Lets the user split each selected clip at the playhead with S.
     pub fn on_split(mut self, hear: impl Fn(&ClipSplit, &mut Window, &mut App) + 'static) -> Self {
         self.model.hears_split = Some(Rc::new(hear));
         self
     }
 
-    /// Delete and Backspace delete the chosen clips.
+    /// Lets the user delete the selected clips with Delete and Backspace.
     pub fn on_delete(mut self, hear: impl Fn(&ClipDelete, &mut Window, &mut App) + 'static) -> Self {
         self.model.hears_delete = Some(Rc::new(hear));
         self
     }
 
-    /// A thing dragged from another part with [`DragData`] lands on a track.
+    /// Called when the user drops a thing from another part, with [`DragData`], on a track.
     pub fn on_drop(mut self, hear: impl Fn(&ClipDrop, &mut Window, &mut App) + 'static) -> Self {
         self.model.hears_drop = Some(Rc::new(hear));
         self
     }
 
-    /// Which things a track takes; every one without. A locked track takes none.
+    /// Whether a track accepts a thing. The default is every thing. A locked track accepts nothing.
     pub fn accepts(mut self, accepts: impl Fn(&DragData, &TimelineTrack) -> bool + 'static) -> Self {
         self.model.accepts = Some(Rc::new(accepts));
         self
     }
 
-    /// How long a thing dragged in lasts, in seconds, where it is known: it then lands clear of the
-    /// clips there.
+    /// The length of a thing that the user drags in, in seconds, when it is known. The thing then
+    /// does not overlap the clips of the track.
     pub fn drop_duration(mut self, lasts: impl Fn(&DragData) -> Option<f64> + 'static) -> Self {
         self.model.lasts = Some(Rc::new(lasts));
         self
     }
 
-    /// The headers' toggles: mute or hide, and lock.
+    /// Called on a press of a toggle in a header: mute or hide, and lock.
     pub fn on_track_change(mut self, hear: impl Fn(&ClipTrackChange, &mut Window, &mut App) + 'static) -> Self {
         self.model.hears_track = Some(Rc::new(hear));
         self
     }
 
-    /// A zoom asked for with the wheel or a pinch, which the app then holds in
-    /// [`ClipTimeline::zoom`]; the timeline keeps its own without.
+    /// Called with a new zoom from the wheel or a pinch. The app then sets it with
+    /// [`ClipTimeline::zoom`]. Without this handler, the timeline controls its own zoom.
     pub fn on_zoom_change(mut self, hear: impl Fn(&f32, &mut Window, &mut App) + 'static) -> Self {
         self.model.hears_zoom = Some(Rc::new(hear));
         self
     }
 
-    /// The zoom that fits the length to the lanes, for an app's zoom buttons, whenever it changes.
+    /// Called with the zoom that fits the length to the lanes, each time it changes. Use it for the
+    /// zoom buttons of an app.
     pub fn on_fit_change(mut self, hear: impl Fn(&f32, &mut Window, &mut App) + 'static) -> Self {
         self.model.hears_fit = Some(Rc::new(hear));
         self

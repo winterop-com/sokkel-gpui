@@ -1,5 +1,4 @@
-//! People filter (sokkel-ui `PeopleFilter`): people as overlapping pictures that filter a board or a
-//! list.
+//! People filter (sokkel-ui `PeopleFilter`): people as pictures that overlap. They filter a board or a list.
 
 use std::rc::Rc;
 
@@ -27,7 +26,7 @@ impl FilterPerson {
         }
     }
 
-    /// Their color, which follows from the name otherwise.
+    /// The person's color. Without it, the color comes from the name.
     pub fn color(mut self, color: KindColor) -> Self {
         self.color = Some(color);
         self
@@ -39,8 +38,8 @@ impl FilterPerson {
     }
 }
 
-/// A press on one shows only what is theirs, more than one can be on, and once any is, the others
-/// fade.
+/// The pictures of the people. A press on one shows only that person's things. The user can select more than one
+/// person, and the pictures of the others are then faint.
 #[derive(IntoElement)]
 pub struct PeopleFilter {
     id: ElementId,
@@ -61,7 +60,7 @@ impl PeopleFilter {
         }
     }
 
-    /// The names of those whose things are shown; everyone's with none.
+    /// The names of the selected people. If it is empty, the things of all people show.
     pub fn selected(mut self, names: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.selected = names.into_iter().map(Into::into).collect();
         self
@@ -72,7 +71,7 @@ impl PeopleFilter {
         self
     }
 
-    /// What the group is called, "People" without it.
+    /// The name of the group. The default is "People".
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self

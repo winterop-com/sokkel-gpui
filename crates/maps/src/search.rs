@@ -1,4 +1,4 @@
-//! A place search over a map (sokkel-design `parts/map-search`).
+//! A place search on top of a map (sokkel-design `parts/map-search`).
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -15,14 +15,14 @@ use sokkel_gpui::{
 use crate::control::{Heard, plate};
 use crate::{Drawn, MapBounds, MapCorner, MapFrame, MapPart, MapState, Position};
 
-/// A place a search found, with a position, bounds or both.
+/// A place from a search, with a position, bounds or both.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapPlace {
     pub id: SharedString,
     pub title: SharedString,
-    /// The line under it.
+    /// The line below the title.
     pub detail: Option<SharedString>,
-    /// A quiet fact at the row's end.
+    /// A muted text at the end of the row.
     pub meta: Option<SharedString>,
     pub icon: Option<Icon>,
     pub position: Option<Position>,
@@ -62,7 +62,7 @@ impl MapPlace {
         self
     }
 
-    /// What the map frames when it is chosen, in place of going to its position.
+    /// The area that the map fits when the user chooses the place, in place of its position.
     pub fn bounds(mut self, bounds: MapBounds) -> Self {
         self.bounds = Some(bounds);
         self
@@ -71,8 +71,8 @@ impl MapPlace {
 
 type Ask = Rc<dyn Fn(SharedString, &mut App) -> Task<anyhow::Result<Vec<MapPlace>>>>;
 
-/// What is typed goes to the app's own search; the places it finds are listed under the field, and
-/// the map goes to the one chosen, and stays.
+/// A place search. The typed text goes to the app's own search, and the places show in a list below
+/// the field. The map goes to the chosen place and stays there.
 #[derive(Clone)]
 pub struct MapSearch {
     ask: Ask,
@@ -84,7 +84,8 @@ pub struct MapSearch {
 }
 
 impl MapSearch {
-    /// `ask` answers what is typed; an answer to an older query is dropped with its task.
+    /// A search with the function `ask`, which finds the places for the typed text. An answer to an
+    /// older query is dropped with its task.
     pub fn new(ask: impl Fn(SharedString, &mut App) -> Task<anyhow::Result<Vec<MapPlace>>> + 'static) -> Self {
         Self {
             ask: Rc::new(ask),
@@ -101,26 +102,26 @@ impl MapSearch {
         self
     }
 
-    /// The zoom it flies to for a place with a position alone, unless the map is in closer already;
-    /// the deepest it frames bounds at.
+    /// The zoom for a place that has only a position, unless the map is already zoomed in more. It
+    /// is also the maximum zoom when the map fits bounds.
     pub fn zoom(mut self, zoom: f64) -> Self {
         self.zoom = zoom;
         self
     }
 
-    /// How long typing rests before the search is asked again.
+    /// The time without typing before the search runs again.
     pub fn debounce(mut self, pause: Duration) -> Self {
         self.debounce = pause;
         self
     }
 
-    /// The fewest characters it is asked with.
+    /// The minimum number of characters before the search runs.
     pub fn min_query(mut self, characters: usize) -> Self {
         self.least = characters;
         self
     }
 
-    /// Hears each place chosen, as the map sets off to it.
+    /// Called with each chosen place, when the map starts to move to it.
     pub fn on_select(mut self, select: impl Fn(&MapPlace, &mut Window, &mut App) + 'static) -> Self {
         self.select = Some(Rc::new(select));
         self

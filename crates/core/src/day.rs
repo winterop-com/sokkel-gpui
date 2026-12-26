@@ -1,9 +1,9 @@
-//! A calendar day, without a clock or a zone: what a due date is, after sokkel-ui's `YYYY-MM-DD`
-//! days and date-fns' calendar arithmetic.
+//! A calendar day, without a clock or a zone, such as a due date. It follows the `YYYY-MM-DD` days
+//! of sokkel-ui and the calendar arithmetic of date-fns.
 
 use std::fmt;
 
-/// A day, as the days since 1970-01-01.
+/// A day, as the number of days since 1970-01-01.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Day(pub i32);
 
@@ -35,8 +35,8 @@ const WEEKDAYS: [&str; 7] = [
 ];
 
 impl Day {
-    /// The day of a year, month (1 to 12) and day of the month, after Howard Hinnant's
-    /// `days_from_civil`.
+    /// The day from a year, a month (1 to 12) and a day of the month, with the algorithm of Howard
+    /// Hinnant's `days_from_civil`.
     pub fn from_ymd(year: i32, month: u32, day: u32) -> Self {
         let y = if month <= 2 { year - 1 } else { year };
         let era = if y >= 0 { y } else { y - 399 } / 400;
@@ -47,7 +47,7 @@ impl Day {
         Day(era * 146_097 + doe - 719_468)
     }
 
-    /// Its year, month and day of the month.
+    /// The year, the month and the day of the month.
     pub fn ymd(self) -> (i32, u32, u32) {
         let z = self.0 + 719_468;
         let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -61,12 +61,12 @@ impl Day {
         (year, month, day)
     }
 
-    /// How many days a month (1 to 12) has.
+    /// The number of days in a month (1 to 12).
     pub fn days_in(year: i32, month: u32) -> u32 {
         Self::from_ymd(year, month, 1).plus_months(1).plus(-1).ymd().2
     }
 
-    /// A `YYYY-MM-DD` day, or `None` when it is not one of its month's.
+    /// Reads a `YYYY-MM-DD` day. It is `None` when the text is not a day of its month.
     pub fn parse(text: &str) -> Option<Self> {
         let mut parts = text.split('-');
         let year = parts.next()?.parse().ok()?;
@@ -80,19 +80,20 @@ impl Day {
         Day(self.0 + days)
     }
 
-    /// 0 for Monday to 6 for Sunday.
+    /// The day of the week, from 0 for Monday to 6 for Sunday.
     pub fn weekday(self) -> u32 {
         // 1970-01-01 was a Thursday
         ((self.0 + 3).rem_euclid(7)) as u32
     }
 
-    /// `Nov 15`, as date-fns' `MMM d`.
+    /// The short form `Nov 15`, as `MMM d` of date-fns.
     pub fn short(self) -> String {
         let (_, month, day) = self.ymd();
         format!("{} {day}", MONTHS[month as usize - 1])
     }
 
-    /// `Monday, November 16`, as `Intl.DateTimeFormat`'s long weekday, long month and day in English.
+    /// The full form `Monday, November 16`, as the long weekday, long month and day of
+    /// `Intl.DateTimeFormat` in English.
     pub fn full(self) -> String {
         let (_, month, day) = self.ymd();
         format!(
@@ -102,31 +103,31 @@ impl Day {
         )
     }
 
-    /// `November 16`, as `Intl.DateTimeFormat`'s long month and day in English.
+    /// The long form `November 16`, as the long month and day of `Intl.DateTimeFormat` in English.
     pub fn long(self) -> String {
         let (_, month, day) = self.ymd();
         format!("{} {day}", MONTH_NAMES[month as usize - 1])
     }
 
-    /// The months since January of year 0, to count and compare months by.
+    /// The number of months since January of year 0. Use it to count and compare months.
     pub fn month(self) -> i32 {
         let (year, month, _) = self.ymd();
         year * 12 + month as i32 - 1
     }
 
-    /// The first day of a month counted as [`Day::month`] counts it.
+    /// The first day of a month. The month is a number from [`Day::month`].
     pub fn first_of(month: i32) -> Self {
         Self::from_ymd(month.div_euclid(12), month.rem_euclid(12) as u32 + 1, 1)
     }
 
-    /// The same day `months` later, or the month's last where it is shorter.
+    /// The same day `months` later, or the last day of the month when the month is shorter.
     pub fn plus_months(self, months: i32) -> Self {
         let first = Self::first_of(self.month() + months);
         let last = Self::first_of(self.month() + months + 1).plus(-1);
         first.plus(self.ymd().2 as i32 - 1).min(last)
     }
 
-    /// `Nov 3, 2026`, as `Intl.DateTimeFormat`'s medium date in English.
+    /// The medium form `Nov 3, 2026`, as the medium date of `Intl.DateTimeFormat` in English.
     pub fn medium(self) -> String {
         let (year, _, _) = self.ymd();
         format!("{}, {year}", self.short())

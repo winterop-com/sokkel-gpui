@@ -1,5 +1,5 @@
-//! Section (sokkel-design `parts/section`): a titled part of a page, in a box with a head of its
-//! own or flat on the page.
+//! Section (sokkel-design `parts/section`): a part of a page with a title. It is in a box with a head of its own, or
+//! flat on the page.
 
 use gpui::{
     AnyElement, App, Bounds, Div, ElementId, Hsla, Role, SharedString, Window, div, point, prelude::*, px, size,
@@ -13,9 +13,9 @@ use crate::{
 pub enum SectionTone {
     #[default]
     Plain,
-    /// The body on a graph's dot grid, for a drawing with no ground of its own.
+    /// The body on the dot grid of a graph, for a drawing that has no background of its own.
     Graph,
-    /// Something gone wrong: a rule across the top and a mark before the title.
+    /// For an error: a line across the top and a mark before the title.
     Critical,
 }
 
@@ -51,7 +51,7 @@ impl Section {
         }
     }
 
-    /// The title is a code, in the mono face.
+    /// The title is a code, so it shows in the code face.
     pub fn mono(mut self) -> Self {
         self.mono = true;
         self
@@ -63,19 +63,19 @@ impl Section {
         self
     }
 
-    /// A sentence under the title: what this part of the page holds.
+    /// A sentence below the title: what this part of the page contains.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(words.into());
         self
     }
 
-    /// One more control at the head's end.
+    /// One more control at the end of the head.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
     }
 
-    /// A heading over a rule, the content on the page's own ground.
+    /// A heading above a line, with the content on the background of the page.
     pub fn flat(mut self) -> Self {
         self.flat = true;
         self
@@ -86,14 +86,13 @@ impl Section {
         self
     }
 
-    /// The content fills the box to its edges, as a list or a table does.
+    /// The content fills the box to its edges, as for a list or a table.
     pub fn flush(mut self) -> Self {
         self.flush = true;
         self
     }
 
-    /// The box takes the height its container gives it and its body scrolls. Its container is a
-    /// flex column.
+    /// The box fills the height of its container, and its body scrolls. The container must be a flex column.
     pub fn fill(mut self) -> Self {
         self.fill = true;
         self

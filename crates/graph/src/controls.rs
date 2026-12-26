@@ -1,4 +1,4 @@
-//! What a canvas keeps between frames, and what moves its view from outside it.
+//! The state of a canvas between frames, and the functions that move its view from outside.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -367,8 +367,9 @@ impl CanvasState {
     }
 }
 
-/// What zooms and fits a canvas from elsewhere, such as a panel's head: made by the app, handed to
-/// a graph with `controls`, and to [`crate::GraphViewButtons`] or the app's own.
+/// The controls that zoom and fit a canvas from another place, such as the head of a panel. The app
+/// makes them. It gives them to a graph with `controls`, and to [`crate::GraphViewButtons`] or its
+/// own buttons.
 #[derive(Clone)]
 pub struct GraphControls(pub(crate) Entity<CanvasState>);
 
@@ -385,7 +386,7 @@ impl GraphControls {
         self.step(false, cx);
     }
 
-    /// The whole graph again, which the view then keeps to as before it was moved.
+    /// Fits the full graph again. The view then keeps the fit, as before the user moved it.
     pub fn fit(&self, cx: &mut App) {
         self.0.update(cx, |state, cx| {
             state.moved = false;
@@ -394,23 +395,23 @@ impl GraphControls {
         });
     }
 
-    /// The canvas has nothing on it.
+    /// Whether the canvas is empty.
     pub fn is_empty(&self, cx: &App) -> bool {
         self.0.read(cx).nodes.is_empty()
     }
 
-    /// The way the graph is drawn: across, or down in a narrow canvas.
+    /// The direction of the graph: right, or down in a narrow canvas.
     pub fn direction(&self, cx: &App) -> GraphDirection {
         self.0.read(cx).direction
     }
 
-    /// Where a node stands, in the graph's own points.
+    /// The box of a node, in the graph's own points.
     pub fn node_box(&self, code: &str, cx: &App) -> Option<Bounds<f32>> {
         let nodes = &self.0.read(cx).nodes;
         nodes.iter().find(|(known, _)| known == code).map(|(_, node)| *node)
     }
 
-    /// A point of the window in the graph's own points.
+    /// Changes a point of the window into the graph's own points.
     pub fn to_graph(&self, at: Point<Pixels>, cx: &App) -> Point<f32> {
         let state = self.0.read(cx);
         state.view.in_graph(state.on_canvas(at))

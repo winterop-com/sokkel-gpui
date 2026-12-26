@@ -9,7 +9,7 @@ use crate::{
     TextExt, TextRole, Tokens, Tooltip, col, focus, focus_outline, probe, ring, row, tokens, widgets::button::Click,
 };
 
-/// What rows set flush line up with: a panel's padding, or a card's wider one.
+/// What the flush rows align with: the padding of a panel, or the wider padding of a card.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ListInset {
     #[default]
@@ -17,8 +17,8 @@ pub enum ListInset {
     Card,
 }
 
-/// A title over a muted second line, with something before them and something at the end. Pressed,
-/// it opens what it names.
+/// A title above a muted second line, with an element before them and one at the end. A press on the row opens the
+/// thing that it names.
 #[derive(IntoElement)]
 pub struct ListRow {
     id: ElementId,
@@ -55,19 +55,19 @@ impl ListRow {
         }
     }
 
-    /// The second line: what failed, where, how long ago.
+    /// The second line: what failed, where, or how long ago.
     pub fn detail(mut self, detail: impl IntoElement) -> Self {
         self.detail = Some(detail.into_any_element());
         self
     }
 
-    /// Before the two lines: a status icon, a dot.
+    /// An element before the two lines: a status icon or a dot.
     pub fn icon(mut self, icon: impl IntoElement) -> Self {
         self.icon = Some(icon.into_any_element());
         self
     }
 
-    /// At the row's end: a time, a chip.
+    /// An element at the end of the row: a time or a chip.
     pub fn aside(mut self, aside: impl IntoElement) -> Self {
         self.aside = Some(aside.into_any_element());
         self
@@ -78,38 +78,38 @@ impl ListRow {
         self
     }
 
-    /// Where the row leads.
+    /// The address that the row opens.
     pub fn href(mut self, href: impl Into<SharedString>) -> Self {
         self.press = Some(follows(href.into()));
         self.link = true;
         self
     }
 
-    /// Marks the row whose detail is open.
+    /// Marks the row whose detail is open now.
     pub fn current(mut self, current: bool) -> Self {
         self.current = current;
         self
     }
 
-    /// Said over the whole row: a title cut short, or what a press opens.
+    /// A tooltip on the full row: a title that is cut, or what a press opens.
     pub fn tooltip(mut self, words: impl Into<SharedString>) -> Self {
         self.tooltip = Some(words.into());
         self
     }
 
-    /// Lets both lines go on over more, not end in dots.
+    /// Lets the two lines wrap. Without it, long lines end in dots.
     pub fn wrap(mut self) -> Self {
         self.wrap = true;
         self
     }
 
-    /// One shorter line with the detail beside the title, but for a phone.
+    /// One line that is less high, with the detail beside the title. This has no effect on a phone.
     pub fn dense(mut self) -> Self {
         self.dense = true;
         self
     }
 
-    /// The title in the code face: a job, a host, a key.
+    /// Shows the title in the code face: a job, a host or a key.
     pub fn mono(mut self) -> Self {
         self.mono = true;
         self
@@ -223,7 +223,7 @@ impl RenderOnce for ListRow {
     }
 }
 
-/// [`ListRow`]s under each other.
+/// [`ListRow`]s, one below the other.
 #[derive(IntoElement)]
 pub struct ListRows {
     id: ElementId,
@@ -242,14 +242,14 @@ impl ListRows {
         }
     }
 
-    /// What a screen reader calls the list, where no heading names it.
+    /// The name of the list for a screen reader, if no heading names it.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
-    /// Edge to edge in the panel or the card around, lined up with its padding and parted by
-    /// hairlines.
+    /// Puts the rows edge to edge in the panel or the card around them. Their content aligns with its padding, and thin
+    /// lines separate the rows.
     pub fn flush(mut self, inset: ListInset) -> Self {
         self.flush = Some(inset);
         self

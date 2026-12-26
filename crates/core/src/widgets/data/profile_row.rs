@@ -1,4 +1,4 @@
-//! Profile row (sokkel-ui `ProfileRow`): someone a page is about, in one line.
+//! Profile row (sokkel-ui `ProfileRow`): the person that a page is about, in one line.
 
 use gpui::{AnyElement, App, ClickEvent, ElementId, ImageSource, Role, SharedString, Window, div, prelude::*, px};
 
@@ -8,8 +8,8 @@ use crate::{
     tokens,
 };
 
-/// Their picture, their name over a short fact, an action beside them and more at the row's end.
-/// What does not fit on the line goes under it.
+/// The person's picture, their name above a short fact, an action beside them, and more actions at the end of the row.
+/// Content that does not fit on the line goes below it.
 #[derive(IntoElement)]
 pub struct ProfileRow {
     id: ElementId,
@@ -40,7 +40,7 @@ impl ProfileRow {
         }
     }
 
-    /// The short fact under the name.
+    /// The short fact below the name.
     pub fn detail(mut self, detail: impl Into<Option<SharedString>>) -> Self {
         self.detail = detail.into();
         self
@@ -56,31 +56,31 @@ impl ProfileRow {
         self
     }
 
-    /// Whether they are around, as a dot at the picture's corner.
+    /// Whether the person is present, as a dot at the corner of the picture.
     pub fn presence(mut self, presence: impl Into<Option<Presence>>) -> Self {
         self.presence = presence.into();
         self
     }
 
-    /// Heads the page about them: a large picture and the name as the page's title.
+    /// For the head of the page about the person: a large picture, and the name as the title of the page.
     pub fn large(mut self) -> Self {
         self.large = true;
         self
     }
 
-    /// Opens their own page, by a press on the picture or the name.
+    /// Opens the person's own page, on a press on the picture or the name.
     pub fn on_open(mut self, open: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.open = Some(std::rc::Rc::new(open));
         self
     }
 
-    /// Beside the name: Follow, Message.
+    /// An action beside the name: Follow, Message.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.action = Some(action.into_any_element());
         self
     }
 
-    /// At the row's end.
+    /// Actions at the end of the row.
     pub fn actions(mut self, actions: impl IntoElement) -> Self {
         self.actions = Some(actions.into_any_element());
         self

@@ -1,5 +1,5 @@
-//! Detection overlay (sokkel-design `parts/detection-overlay`): what a finder sees in a video, drawn
-//! over the picture at the moment shown.
+//! Detection overlay (sokkel-design `parts/detection-overlay`): the detections in a video at the
+//! current moment, drawn on top of the picture.
 
 use std::rc::Rc;
 
@@ -15,15 +15,15 @@ use sokkel_gpui::{
 
 use crate::video_follow::name_of;
 
-/// How a detection's box is drawn.
+/// The look of the box of a detection.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DetectionLook {
-    /// The whole outline.
+    /// The full outline.
     #[default]
     Box,
-    /// Only its corners, which hide less of what is inside.
+    /// Only the corners, which cover less of the content.
     Brackets,
-    /// A dot at its center, for a crowd.
+    /// A dot at the center, for many detections.
     Marker,
 }
 
@@ -38,7 +38,7 @@ pub(crate) fn sureness(sure: f32, format: Option<&Percent>, cx: &App) -> String 
     }
 }
 
-/// The detections at one moment, over the `relative()` area the picture is drawn in, such as
+/// The detections at one moment, on top of the `relative()` area of the picture, such as
 /// [`crate::VideoPicture::layer`].
 #[derive(IntoElement)]
 pub struct DetectionOverlay {
@@ -55,7 +55,7 @@ pub struct DetectionOverlay {
 }
 
 impl DetectionOverlay {
-    /// `time` is the moment drawn, in seconds of the video.
+    /// An overlay. `time` is the moment to draw, in seconds of the video.
     pub fn new(id: impl Into<ElementId>, detections: &[Detection], time: f64) -> Self {
         Self {
             id: id.into(),
@@ -71,19 +71,20 @@ impl DetectionOverlay {
         }
     }
 
-    /// Seconds added to the time before the samples are read.
+    /// The number of seconds to add to the time before the samples are read.
     pub fn offset(mut self, offset: f64) -> Self {
         self.time += offset;
         self
     }
 
-    /// How long a box stays after its last sample, and the longest gap it glides across.
+    /// The time that a box stays after its last sample, and the longest gap across which it moves
+    /// smoothly.
     pub fn timing(mut self, timing: DetectionTiming) -> Self {
         self.timing = timing;
         self
     }
 
-    /// Seconds of each path drawn behind it.
+    /// The length of the path behind each detection, in seconds.
     pub fn trail(mut self, seconds: f64) -> Self {
         self.trail = seconds;
         self
@@ -94,25 +95,26 @@ impl DetectionOverlay {
         self
     }
 
-    /// Each tag also says the detection's id.
+    /// Also shows the id of the detection in each tag.
     pub fn ids(mut self) -> Self {
         self.ids = true;
         self
     }
 
-    /// Writes a confidence, in place of a whole percent.
+    /// Writes a confidence, in place of a full percentage.
     pub fn format(mut self, write: impl Fn(f32) -> String + 'static) -> Self {
         self.format = Some(Rc::new(write));
         self
     }
 
-    /// The one drawn as selected; the rest step back.
+    /// The selected detection. The others are less visible.
     pub fn selected(mut self, id: impl Into<Option<SharedString>>) -> Self {
         self.selected = id.into();
         self
     }
 
-    /// Makes each mark a button: a press selects it, a press on the selected one lets it go.
+    /// Makes each mark a button. A press selects it, and a press on the selected one clears the
+    /// selection.
     pub fn on_select(mut self, select: impl Fn(&Option<SharedString>, &mut Window, &mut App) + 'static) -> Self {
         self.select = Some(Rc::new(select));
         self

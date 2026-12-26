@@ -1,5 +1,5 @@
-//! Departure board (sokkel-design `parts/departure-board`): a station's departures as its board
-//! shows them.
+//! Departure board (sokkel-design `parts/departure-board`): the departures of a station, as the station's board shows
+//! them.
 
 use std::rc::Rc;
 
@@ -19,21 +19,21 @@ const WIDE: f32 = 672.0;
 const ROOMY: f32 = 768.0;
 const GAP: f32 = 12.0;
 
-/// What has become of a departure.
+/// The state of a departure.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DepartureStatus {
     #[default]
     OnTime,
-    /// Late; [`Departure::expected`] says when it goes instead.
+    /// Late. [`Departure::expected`] gives the new time.
     Delayed,
     Cancelled,
-    /// Replaced, such as by a bus.
+    /// Replaced, for example by a bus.
     Replaced,
-    /// Leaving from another track.
+    /// The departure is from another track.
     Changed,
 }
 
-/// The ink a departure's time, mark and note take, over what its status gives them.
+/// The color of the time, the mark and the note of a departure, in place of the color from its status.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DepartureTone {
     Warning,
@@ -76,7 +76,7 @@ impl Departure {
         }
     }
 
-    /// When it goes instead: one that was on time is late.
+    /// The new time of the departure. A departure that was on time becomes late.
     pub fn expected(mut self, time: impl Into<SharedString>) -> Self {
         self.expected = Some(time.into());
         if self.status == DepartureStatus::OnTime {
@@ -90,7 +90,7 @@ impl Departure {
         self
     }
 
-    /// The stops it calls at.
+    /// The stops on the way.
     pub fn via(mut self, stops: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.via = stops.into_iter().map(Into::into).collect();
         self
@@ -106,19 +106,19 @@ impl Departure {
         self
     }
 
-    /// What the status means, in place of the stops.
+    /// The meaning of the status, in place of the stops.
     pub fn note(mut self, words: impl Into<SharedString>) -> Self {
         self.note = Some(words.into());
         self
     }
 
-    /// Who runs it, at the row's end once the board is wide.
+    /// The company that operates the departure. It shows at the end of the row if the board is wide.
     pub fn operator(mut self, operator: impl Into<SharedString>) -> Self {
         self.operator = Some(operator.into());
         self
     }
 
-    /// The operator's mark, `width` wide, drawn in place of its name, which is still said.
+    /// The mark of the operator, `width` wide, in place of its name. A screen reader still reads the name.
     pub fn operator_mark<E: IntoElement>(
         mut self,
         width: impl Into<Pixels>,
@@ -187,7 +187,7 @@ impl Departure {
 pub enum DepartureBoardSize {
     #[default]
     Md,
-    /// For a screen on a wall.
+    /// For a wall screen.
     Lg,
 }
 
@@ -223,19 +223,19 @@ impl DepartureBoard {
         }
     }
 
-    /// In place of "Departures", such as where boards stand side by side.
+    /// The title in place of "Departures", such as where boards are side by side.
     pub fn title(mut self, words: impl Into<SharedString>) -> Self {
         self.title = Some(words.into());
         self
     }
 
-    /// Over the tracks in place of "Track"; empty words leave the column without a head.
+    /// The head of the track column, in place of "Track". An empty text leaves the column without a head.
     pub fn track_word(mut self, word: impl Into<SharedString>) -> Self {
         self.track_word = Some(word.into());
         self
     }
 
-    /// In place of "No departures".
+    /// The text in place of "No departures".
     pub fn empty_word(mut self, words: impl Into<SharedString>) -> Self {
         self.empty_word = Some(words.into());
         self
@@ -253,13 +253,13 @@ impl DepartureBoard {
         self
     }
 
-    /// The time, at the head's end.
+    /// The current time, at the end of the head.
     pub fn clock(mut self, time: impl Into<SharedString>) -> Self {
         self.clock = Some(time.into());
         self
     }
 
-    /// Whether the stops are shown; a note is, either way.
+    /// Whether the stops show. A note always shows.
     pub fn show_via(mut self, show: bool) -> Self {
         self.show_via = show;
         self
@@ -270,14 +270,13 @@ impl DepartureBoard {
         self
     }
 
-    /// Fills the height it is given and draws only the rows that fit it, for a wall that never
-    /// scrolls.
+    /// Fills the height of its container and shows only the rows that fit. Use it for a wall screen that never scrolls.
     pub fn fit(mut self) -> Self {
         self.fit = true;
         self
     }
 
-    /// Departures left out beyond those given, counted in the last line.
+    /// The number of departures that the app leaves out. The last line counts them.
     pub fn more(mut self, count: usize) -> Self {
         self.more = count;
         self

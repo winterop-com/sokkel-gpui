@@ -1,4 +1,5 @@
-//! Where a drag or a key would put a clip: snapped, clear of its neighbors and inside its source.
+//! The new position of a clip after a drag or a key. The position snaps, does not overlap other
+//! clips, and stays inside the source.
 
 use gpui::SharedString;
 

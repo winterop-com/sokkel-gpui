@@ -1,5 +1,5 @@
-//! What the map's layers draw with: lines and shapes cut to the view, soft circles, and small tags
-//! of text.
+//! The drawing tools of the map layers: lines and shapes cut to the view, soft circles, and small
+//! text tags.
 
 use std::collections::HashMap;
 use std::rc::Rc;

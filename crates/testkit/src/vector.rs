@@ -1,5 +1,5 @@
-//! Vector tiles made up for tests and stories, in the OpenMapTiles schema, and an invented town of
-//! them round a harbor: no network and nobody's data.
+//! Invented vector tiles for tests and stories, in the OpenMapTiles schema, and an invented town
+//! around a harbor from these tiles. They use no network and no data from other people.
 
 use std::f64::consts::PI;
 
@@ -19,7 +19,7 @@ enum Said {
     Count(u64),
 }
 
-/// A feature of a vector tile: where it lies, in tiles from the top left, and what is said of it.
+/// A feature of a vector tile: its position, in tiles from the top left, and its properties.
 #[derive(Clone, Debug)]
 pub struct VectorFeature {
     shape: Shape,
@@ -44,7 +44,7 @@ impl VectorFeature {
         Self::new(Shape::Line, points)
     }
 
-    /// One ring, not closed again at its end.
+    /// An area with one ring. Do not repeat the first point at the end.
     pub fn area(points: impl IntoIterator<Item = (f64, f64)>) -> Self {
         Self::new(Shape::Area, points)
     }
@@ -60,7 +60,7 @@ impl VectorFeature {
     }
 }
 
-/// The bytes of a vector tile of these layers.
+/// The bytes of a vector tile with these layers.
 pub fn vector_tile<'a>(layers: impl IntoIterator<Item = (&'a str, Vec<VectorFeature>)>) -> Vec<u8> {
     let mut tile = Vec::new();
     for (name, features) in layers {
@@ -231,11 +231,11 @@ fn bent(from: (f64, f64), upto: (f64, f64)) -> impl Iterator<Item = (f64, f64)> 
 /// How many of the plan's units the world is wide: five are two tiles at depth 14.
 const WORLD: f64 = 40_960.0;
 
-/// A piece of a street of the invented town, as an app holds its own: its class as OpenMapTiles has
-/// it, its name, whether it is in a tunnel, and its two ends, latitude first.
+/// A part of a street in the invented town, in the form that an app uses. It has the class as in
+/// OpenMapTiles, the name, whether it is in a tunnel, and its two ends, with the latitude first.
 pub type TownStreet = (&'static str, &'static str, bool, [(f64, f64); 2]);
 
-/// The streets of the invented town round `center`, in the pieces between their corners.
+/// The streets of the invented town around `center`, in the parts between their corners.
 pub fn town_streets(center: (f64, f64)) -> Vec<TownStreet> {
     let middle = square(center);
     let place = move |(east, south): (f64, f64)| {
@@ -256,9 +256,13 @@ fn square((lat, lon): (f64, f64)) -> (f64, f64) {
     ((lon + 180.0) / 360.0, (1.0 - lat.to_radians().tan().asinh() / PI) / 2.0)
 }
 
-/// The invented town of Harbor round `center`, latitude first, as the vector tile at a depth holds it:
-/// a bay, a river, parks, streets in a grid that bends, a ring road, a motorway with a tunnel, a
-/// border and the names of its parts and its streets.
+/// The vector tile of the invented town of Harbor at a depth. The town is around `center`, with the
+/// latitude first. The tile contains:
+///
+/// - a bay, a river and parks
+/// - streets in a grid that bends, a ring road, and a motorway with a tunnel
+/// - a border
+/// - the names of the parts of the town and of its streets
 pub fn town_tile(center: (f64, f64), z: u8, x: u32, y: u32) -> Vec<u8> {
     let middle = square(center);
     let across = f64::from(1u32 << z);

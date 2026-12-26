@@ -1,4 +1,4 @@
-//! The files waiting to go with a composer's message.
+//! The files that go with the message of a composer.
 
 use std::rc::Rc;
 
@@ -21,7 +21,7 @@ enum Kind {
     Audio(AnyElement),
 }
 
-/// One file waiting to go with a composer's message.
+/// One file that goes with the message of a composer.
 pub struct ComposerAttachment {
     pub(super) id: SharedString,
     pub(super) name: SharedString,
@@ -41,13 +41,13 @@ impl ComposerAttachment {
         }
     }
 
-    /// A picture, drawn as a square of itself.
+    /// A picture, shown as a square.
     pub fn image(mut self, image: impl Into<ImageSource>) -> Self {
         self.kind = Kind::Image(image.into());
         self
     }
 
-    /// A video: a square of its poster that opens a dialog, where `player` draws the app's player.
+    /// A video, shown as a square with its poster. A press opens a dialog, where `player` draws the app's player.
     pub fn video<E: IntoElement>(
         mut self,
         poster: Option<ImageSource>,
@@ -57,19 +57,19 @@ impl ComposerAttachment {
         self
     }
 
-    /// A recording, with the app's player on a line under its name.
+    /// A recording, with the app's player on a line below its name.
     pub fn audio(mut self, player: impl IntoElement) -> Self {
         self.kind = Kind::Audio(player.into_any_element());
         self
     }
 
-    /// A second line under a file's name, such as its size.
+    /// A second line below the name of a file, such as its size.
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.detail = Some(detail.into());
         self
     }
 
-    /// Still on its way up, its share done from 0 to 1 when that is known.
+    /// The upload is in progress. The value is the completed part from 0 to 1, if the app knows it.
     pub fn uploading(mut self, progress: Option<f32>) -> Self {
         self.upload = Some(progress);
         self

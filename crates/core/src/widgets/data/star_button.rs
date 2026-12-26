@@ -4,8 +4,8 @@ use gpui::{App, ElementId, SharedString, Window, prelude::*};
 
 use crate::{ButtonVariant, ControlSize, IconButton, icons, tokens, word};
 
-/// A star that fills once the thing is starred. Its tooltip and its name say what a press does, so
-/// they change with it.
+/// A star that is filled when the thing is a favorite. Its tooltip and its name give the action of a press, so they
+/// change with the state.
 #[derive(IntoElement)]
 pub struct StarButton {
     button: IconButton,
@@ -22,7 +22,7 @@ impl StarButton {
         }
     }
 
-    /// What a press does in the page's own words, not starred and starred.
+    /// The action of a press in the page's own words, for a thing without a star and with one.
     pub fn words(mut self, star: impl Into<SharedString>, unstar: impl Into<SharedString>) -> Self {
         self.words = Some((star.into(), unstar.into()));
         self
@@ -38,13 +38,13 @@ impl StarButton {
         self
     }
 
-    /// The key that does the same, drawn in the tooltip.
+    /// The key that does the same, shown in the tooltip.
     pub fn shortcut(mut self, keys: impl Into<SharedString>) -> Self {
         self.button = self.button.shortcut(keys);
         self
     }
 
-    /// Hears whether it is to be starred.
+    /// Called with true to add the star, and with false to remove it.
     pub fn on_change(mut self, change: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         let next = !self.starred;
         self.button = self.button.on_click(move |_, window, cx| change(&next, window, cx));

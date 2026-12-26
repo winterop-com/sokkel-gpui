@@ -1,4 +1,4 @@
-//! What is drawn round a middle: its points, by angle, and the bands and wedges between them.
+//! The shapes around a center: the points by angle, and the bands and wedges between them.
 
 use gpui::Hsla;
 

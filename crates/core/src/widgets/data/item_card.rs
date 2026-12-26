@@ -1,4 +1,4 @@
-//! Item card (sokkel-design `parts/item-card`): the card for one thing, a project, a job, a plan.
+//! Item card (sokkel-design `parts/item-card`): the card for one thing, such as a project, a job or a plan.
 
 use std::rc::Rc;
 
@@ -45,7 +45,7 @@ impl ItemCard {
         Self::named(id, Some(title.into()), None)
     }
 
-    /// The card of a thing without a name: its code is its title.
+    /// The card of a thing without a name. The code of the thing is its title.
     pub fn of_code(id: impl Into<ElementId>, code: impl Into<SharedString>) -> Self {
         Self::named(id, None, Some(code.into()))
     }
@@ -70,80 +70,81 @@ impl ItemCard {
         }
     }
 
-    /// The thing's addressable code, under its name.
+    /// The code of the thing, below its name.
     pub fn code(mut self, code: impl Into<SharedString>) -> Self {
         self.code = Some(code.into());
         self
     }
 
-    /// Up to three lines about it.
+    /// A text about the thing, in three lines at most.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(words.into());
         self
     }
 
-    /// What stands where the description does when words do not say it, such as its tags.
+    /// An element in place of the words of the description, such as tags.
     pub fn description_element(mut self, below: impl IntoElement) -> Self {
         self.below = Some(below.into_any_element());
         self
     }
 
-    /// What kind of thing it is, on a tile before the title.
+    /// An icon for the kind of the thing, on a tile before the title.
     pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
         self.icon = icon.into();
         self
     }
 
-    /// Artwork or a preview, edge to edge at the top.
+    /// A picture or a preview, from edge to edge at the top.
     pub fn media(mut self, media: impl IntoElement) -> Self {
         self.media = Some(media.into_any_element());
         self
     }
 
-    /// As tall as the box it stands in, as in a table's grid; its media gives up height first.
+    /// As high as its container, as in the grid of a table. If there is not sufficient height, the media becomes
+    /// smaller first.
     pub fn fill(mut self) -> Self {
         self.fill = true;
         self
     }
 
-    /// A chip or a word in the row under the head, after those already there.
+    /// Adds a chip or a word to the row below the head.
     pub fn status(mut self, status: impl IntoElement) -> Self {
         self.status.push(status.into_any_element());
         self
     }
 
-    /// A fact at the card's foot, after those already there.
+    /// Adds a fact at the bottom of the card.
     pub fn fact(mut self, label: impl Into<SharedString>, value: impl Into<SharedString>) -> Self {
         self.facts.push((label.into(), value.into()));
         self
     }
 
-    /// Behind the head's more button.
+    /// The menu of the more button in the head.
     pub fn menu(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
         self.menu = items.into_iter().collect();
         self
     }
 
-    /// The whole card is a button.
+    /// Makes the full card a button.
     pub fn on_select(mut self, press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.press = Some(Rc::new(press));
         self
     }
 
-    /// The whole card is a link.
+    /// Makes the full card a link.
     pub fn href(mut self, href: impl Into<SharedString>) -> Self {
         self.press = Some(follows(href.into()));
         self.link = true;
         self
     }
 
-    /// Whether it is the chosen card of a set.
+    /// Whether it is the selected card of a set.
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = Some(selected);
         self
     }
 
-    /// How many lines the title takes before it is cut short, 1 to 3.
+    /// The maximum number of lines for the title, 1 to 3. A longer title is cut.
     pub fn title_lines(mut self, lines: usize) -> Self {
         self.title_lines = lines.clamp(1, 3);
         self

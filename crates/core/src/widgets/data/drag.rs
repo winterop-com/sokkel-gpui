@@ -1,5 +1,5 @@
-//! What is carried from one place to another: a tree's row, a board's card, a table's row by its
-//! grip. A place that takes things hears them with gpui's `on_drop::<DragData>`.
+//! The data of a drag from one place to another. Examples are the row of a tree, the card of a board, or the row of a
+//! table by its grip. A place that accepts things gets them with gpui's `on_drop::<DragData>`.
 
 use std::path::PathBuf;
 
@@ -10,21 +10,21 @@ use gpui::{
 
 use crate::{Icon, PaintExt, TextExt, TextRole, row, text_width, tokens};
 
-/// A thing being dragged.
+/// A thing that the user drags.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DragData {
-    /// What sort of thing it is, `job` or `file`, by which a place says whether it takes it.
+    /// The kind of the thing, `job` or `file`. A place uses it to decide whether it accepts the thing.
     pub kind: SharedString,
     pub id: SharedString,
-    /// Every thing carried: the one alone, or the whole selection it was picked up from.
+    /// The ids of all the things in the drag: only the one, or the full selection that it is part of.
     pub ids: Vec<SharedString>,
-    /// Its name, which the copy under the pointer shows.
+    /// The name of the thing, which the copy below the pointer shows.
     pub label: SharedString,
     pub icon: Option<Icon>,
-    /// What the thing itself is, where its kind says only where it comes from: an asset's own kind,
-    /// by which a reference field knows whether it takes it.
+    /// What the thing itself is, if its kind only tells where it comes from. An example is the asset's own kind, which
+    /// a reference field uses to decide whether it accepts the asset.
     pub what: Option<SharedString>,
-    /// The part it was picked up from.
+    /// The component that the drag started in.
     pub from: Option<ElementId>,
 }
 
@@ -42,7 +42,7 @@ impl DragData {
         }
     }
 
-    /// Carries several of its kind, as a selection does; `id` stays the one that was picked up.
+    /// Drags more than one thing of the kind, as for a selection. `id` stays the thing where the drag started.
     pub fn ids(mut self, ids: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.ids = ids.into_iter().map(Into::into).collect();
         self
@@ -73,7 +73,7 @@ pub(crate) fn gives_file(el: Stateful<Div>, path: PathBuf) -> Stateful<Div> {
     })
 }
 
-/// The copy that follows the pointer: the thing's name on a surface, below and right of it.
+/// The copy that follows the pointer: the name of the thing on a surface, below the pointer and to its right.
 pub struct DragPreview {
     label: SharedString,
     icon: Option<Icon>,
@@ -81,7 +81,7 @@ pub struct DragPreview {
 }
 
 impl DragPreview {
-    /// As gpui's `on_drag` asks for it.
+    /// The form that gpui's `on_drag` needs.
     pub fn new(data: &DragData, offset: Point<Pixels>, _: &mut Window, cx: &mut App) -> gpui::Entity<Self> {
         let (label, icon) = (data.label.clone(), data.icon);
         cx.new(|_| Self { label, icon, offset })

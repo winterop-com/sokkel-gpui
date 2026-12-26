@@ -1,5 +1,5 @@
-//! Lines between two positions (sokkel-design `parts/link-layer`): straight on the map or along the
-//! great circle, with measures midway, arcs and a flow of light.
+//! Lines between two positions (sokkel-design `parts/link-layer`). They are straight on the map or
+//! along the great circle, and can have measures at the middle, arcs and a flow of light.
 
 use std::rc::Rc;
 
@@ -16,8 +16,8 @@ use crate::{
     distance, format_bearing, format_distance_in, great_circle, rhumb_bearing, rhumb_distance, rhumb_middle,
 };
 
-/// How a link runs: straight on the map (the rhumb line), or along the great circle, the shortest
-/// way over the earth.
+/// The path of a link: straight on the map (the rhumb line), or along the great circle, the
+/// shortest path on the earth.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LinkPath {
     Straight,
@@ -25,23 +25,25 @@ pub enum LinkPath {
     GreatCircle,
 }
 
-/// One line between two positions: a track to its objective, a home to a remote host. Its path,
-/// dash and measure are the layer's unless it says.
+/// One line between two positions, such as from a track to its objective, or from a home to a
+/// remote host. Its path, dash and measure are those of the layer, unless the link sets them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapLink {
-    /// Unique among the layer's links; what the map's selection names.
+    /// The id of the link. It is unique among the links of the layer, and the selection of the map
+    /// uses it.
     pub id: SharedString,
-    /// Where it starts, `(lat, lon)`.
+    /// The start of the link, `(lat, lon)`.
     pub from: Position,
-    /// Where it ends, `(lat, lon)`.
+    /// The end of the link, `(lat, lon)`.
     pub to: Position,
     pub tone: MapTone,
     pub path: Option<LinkPath>,
     pub dashed: Option<bool>,
     pub measure: Option<bool>,
-    /// How busy it is, from 0 to 1, which the flow reads; half unless given.
+    /// The activity of the link, from 0 to 1, for the flow. The default is half.
     pub rate: f32,
-    /// The thing it is a part of: whatever names the same thing is selected with it.
+    /// The id of the thing that the link is a part of. All things with the same id are selected
+    /// together.
     pub group: Option<SharedString>,
 }
 
@@ -76,7 +78,7 @@ impl MapLink {
         self
     }
 
-    /// Shows its distance and bearing midway.
+    /// Whether the distance and bearing show at the middle of the link.
     pub fn measure(mut self, measure: bool) -> Self {
         self.measure = Some(measure);
         self
@@ -97,7 +99,7 @@ impl MapLink {
 /// link is drawn with.
 const STEP: f64 = 50_000.0;
 const MOST_STEPS: usize = 64;
-/// How high an arc rises at its middle, as a share of the link's length on the map.
+/// The height of an arc at its middle, as a share of the length of the link on the map.
 pub const ARC_HEIGHT: f64 = 0.2;
 /// The fewest steps an arc is drawn in.
 const ARC_STEPS: usize = 32;
@@ -206,7 +208,7 @@ fn arc_base(from: Position, to: Position, path: LinkPath) -> Vec<Position> {
         .collect()
 }
 
-/// Lines between two positions, each in its tone over a casing. A press on one selects it.
+/// Lines between two positions, each in its tone with a casing. A press on a line selects it.
 #[derive(Clone, Debug)]
 pub struct LinkLayer {
     links: Rc<[MapLink]>,
@@ -241,25 +243,25 @@ impl LinkLayer {
         }
     }
 
-    /// How each link runs unless the link says.
+    /// The path of each link, unless the link sets it.
     pub fn path(mut self, path: LinkPath) -> Self {
         self.path = path;
         self
     }
 
-    /// Dashes each link unless the link says.
+    /// Whether each link is dashed, unless the link sets it.
     pub fn dashed(mut self, dashed: bool) -> Self {
         self.dashed = dashed;
         self
     }
 
-    /// Shows each link's distance and bearing midway unless the link says.
+    /// Whether the distance and bearing show at the middle of each link, unless the link sets it.
     pub fn measure(mut self, measure: bool) -> Self {
         self.measure = measure;
         self
     }
 
-    /// The unit a measure's distance is written in.
+    /// The unit of the distance in a measure.
     pub fn unit(mut self, unit: DistanceUnit) -> Self {
         self.unit = unit;
         self
@@ -270,7 +272,7 @@ impl LinkLayer {
         self
     }
 
-    /// `tone` drawn in `color` in place of its own.
+    /// Draws `tone` in `color` in place of its own color.
     pub fn color(mut self, tone: MapTone, color: Hsla) -> Self {
         self.colors.set(tone, color);
         self
@@ -286,20 +288,20 @@ impl LinkLayer {
         self
     }
 
-    /// Whether links answer the pointer.
+    /// Whether the links react to the pointer.
     pub fn interactive(mut self, interactive: bool) -> Self {
         self.interactive = interactive;
         self
     }
 
-    /// Lifts each link into an arc rising `height` of its length on the map at the middle, such as
-    /// [`ARC_HEIGHT`].
+    /// Makes each link an arc. The height at its middle is `height` of its length on the map, such
+    /// as [`ARC_HEIGHT`].
     pub fn arc(mut self, height: f64) -> Self {
         self.arc = height.max(0.0);
         self
     }
 
-    /// Light running along each link from its start to its end, by its rate.
+    /// Whether light moves along each link from its start to its end, at its rate.
     pub fn flow(mut self, flow: bool) -> Self {
         self.flow = flow;
         self

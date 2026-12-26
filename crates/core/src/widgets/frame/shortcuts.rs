@@ -1,6 +1,6 @@
-//! Keys an app binds for a whole window, heard once nothing that has the focus has taken them:
-//! quiet in a field and under a dialog unless a binding says otherwise. Space and Enter are left to
-//! the button that has the focus.
+//! Keys that an app binds for a full window. A shortcut runs only if the element with the focus did not use the key. It
+//! does not run in a field or below a dialog, unless the binding permits it. Space and Enter always go to the button
+//! that has the focus.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -93,7 +93,7 @@ pub(super) fn key_name(key: &str, mac: bool) -> SharedString {
     name.into()
 }
 
-/// How keys are written in a menu or a tooltip: `mod-k` is \u{2318}K on a Mac and Ctrl K elsewhere.
+/// The text for keys in a menu or a tooltip: `mod-k` is \u{2318}K on a Mac and Ctrl K on other systems.
 pub fn shortcut_label(keys: &str, cx: &App) -> SharedString {
     let between = if cx.platform_info().is_mac() { "" } else { " " };
     let presses: Vec<String> = shortcut_caps(keys, cx)
@@ -111,7 +111,7 @@ pub(super) fn shortcut_caps(keys: &str, cx: &App) -> Vec<Vec<SharedString>> {
         .collect()
 }
 
-/// Keys and what they do.
+/// Keys and their action.
 #[derive(Clone)]
 pub struct Shortcut {
     text: SharedString,
@@ -125,7 +125,8 @@ pub struct Shortcut {
 }
 
 impl Shortcut {
-    /// `keys` as `"?"`, `"mod-k"` or a sequence such as `"g d"`, its second press within a second.
+    /// `keys` is a key such as `"?"`, `"mod-k"`, or a sequence such as `"g d"`. In a sequence, the second press must
+    /// come within a second.
     pub fn new(keys: &str, act: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         Self {
             text: keys.to_owned().into(),
@@ -139,32 +140,32 @@ impl Shortcut {
         }
     }
 
-    /// What it does, as the shortcuts dialog lists it.
+    /// The description of the action in the shortcuts dialog.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
-    /// Whose list it stands in there.
+    /// The group of the shortcut in that dialog.
     pub fn group(mut self, group: impl Into<SharedString>) -> Self {
         self.group = Some(group.into());
         self
     }
 
-    /// Heard while a field has the focus too.
+    /// The shortcut also runs while a field has the focus.
     pub fn in_fields(mut self) -> Self {
         self.in_fields = true;
         self
     }
 
-    /// Heard under a dialog, a drawer or a sheet too.
+    /// The shortcut also runs below a dialog, a drawer or a sheet.
     pub fn in_dialogs(mut self) -> Self {
         self.in_dialogs = true;
         self
     }
 
-    /// Done again and again while its key is held, as a step through a list is. Any other is done
-    /// once for a press, however long.
+    /// Runs again and again while the user holds the key, as for a step through a list. Without it, the shortcut runs
+    /// one time for each press, for any length of the press.
     pub fn repeats(mut self) -> Self {
         self.repeats = true;
         self
@@ -256,7 +257,7 @@ struct Listener {
     _keys: Subscription,
 }
 
-/// Listens for `shortcuts` while the part that asks is drawn.
+/// Runs `shortcuts` for their keys while the caller is drawn.
 pub fn listen(id: impl Into<ElementId>, shortcuts: Vec<Shortcut>, window: &mut Window, cx: &mut App) {
     let listener = window.use_keyed_state((id.into(), "keys"), cx, |window, cx| {
         let own = window.window_handle();
@@ -391,7 +392,7 @@ pub(super) fn key_caps(presses: Vec<Vec<SharedString>>, then: &SharedString, pai
         }))
 }
 
-/// Keys and what they do under one heading, in the shortcuts dialog.
+/// Keys and their actions below one heading, in the shortcuts dialog.
 pub struct ShortcutGroup {
     title: SharedString,
     /// Each as its keys, and what they do.
@@ -399,7 +400,7 @@ pub struct ShortcutGroup {
 }
 
 impl ShortcutGroup {
-    /// Each row as its keys, written as a [`Shortcut`]'s are, and what they do.
+    /// Each row has its keys, in the form of a [`Shortcut`], and their action.
     pub fn new<K: Into<SharedString>, W: Into<SharedString>>(
         title: impl Into<SharedString>,
         rows: impl IntoIterator<Item = (K, W)>,
@@ -414,7 +415,7 @@ impl ShortcutGroup {
     }
 }
 
-/// The window's keys, each with what it does, as [`listen`] knows them: a shell opens it on `?`.
+/// The keys of the window, each with its action, from the shortcuts of [`listen`]. A shell opens this dialog on `?`.
 #[derive(IntoElement)]
 pub struct ShortcutsDialog {
     id: ElementId,
@@ -431,13 +432,13 @@ impl ShortcutsDialog {
         }
     }
 
-    /// Asked to close; the app stops drawing it.
+    /// Called when the dialog asks to close. The app must then stop drawing it.
     pub fn on_close(mut self, close: impl Fn(&DialogClose, &mut Window, &mut App) + 'static) -> Self {
         self.close = Rc::new(close);
         self
     }
 
-    /// Keys heard elsewhere, such as a canvas's own, after the ones listened for.
+    /// Keys that another part handles, such as those of a canvas. They come after the window's own shortcuts.
     pub fn groups(mut self, groups: impl IntoIterator<Item = ShortcutGroup>) -> Self {
         self.groups = groups.into_iter().collect();
         self

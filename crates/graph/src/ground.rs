@@ -1,5 +1,5 @@
-//! What lies under a canvas's boxes: its dots and edges, and what hears the pointer everywhere on
-//! it.
+//! The layer below the boxes of a canvas: its dots and edges, and the element that gets the pointer
+//! events of the full canvas.
 
 use std::rc::Rc;
 use std::time::Duration;

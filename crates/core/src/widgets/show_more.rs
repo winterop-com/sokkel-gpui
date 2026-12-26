@@ -1,4 +1,4 @@
-//! Show more (sokkel-ui `ShowMore`): a text held to a few lines until it is asked for whole.
+//! Show more (sokkel-ui `ShowMore`): a text that shows only a few lines until the user opens it.
 
 use std::rc::Rc;
 
@@ -12,7 +12,7 @@ use crate::{TextExt as _, TextRole, Weight, col, focus_outline, ring, row, text_
 /// What a line of a text to read is tall, of its size.
 pub(crate) const RELAXED: f32 = 1.625;
 
-/// A description, a prompt or a long note, with Show more under it where it runs past its lines.
+/// A description, a prompt or a long note. If the text is longer than its lines, Show more is below it.
 #[derive(IntoElement)]
 pub struct ShowMore {
     id: ElementId,
@@ -41,31 +41,31 @@ impl ShowMore {
         }
     }
 
-    /// How many lines show while it is folded; 2 without it.
+    /// The number of lines that show while the text is folded. The default is 2.
     pub fn lines(mut self, lines: usize) -> Self {
         self.lines = lines.max(1);
         self
     }
 
-    /// A line over the text, such as a count of views and an age.
+    /// A line above the text, such as a count of views and an age.
     pub fn head(mut self, head: impl IntoElement) -> Self {
         self.head = Some(head.into_any_element());
         self
     }
 
-    /// At the block's end, such as an edit button.
+    /// An action at the end of the block, such as an edit button.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
     }
 
-    /// On the muted ground in a rounded box, as a description under a video sits.
+    /// Puts the text in a rounded box on the muted background, as for the description below a video.
     pub fn well(mut self) -> Self {
         self.well = true;
         self
     }
 
-    /// Open or folded as the app says; it is kept here without this.
+    /// Whether the text is open, when the app controls it. Without it, the component controls this itself.
     pub fn open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.open = open.into();
         self

@@ -1,13 +1,15 @@
-//! Choosing as a file manager does, for the tree and the asset grid (a table's boxes add to the
-//! choice, with the rows under each, by a way of their own): a plain press
-//! chooses the item alone, Cmd (Ctrl elsewhere) adds or takes one away, Shift chooses the run
-//! from the anchor.
+//! Selection as in a file manager, for the tree and the asset grid. The checkboxes of a table work in another way: they
+//! add to the selection, with the rows below each one.
+//!
+//! - A plain press selects only the item.
+//! - Cmd (Ctrl on other systems) adds or removes one item.
+//! - Shift selects all the items from the anchor.
 
 use std::collections::HashSet;
 
 use gpui::{App, Modifiers, SharedString};
 
-/// How an item was pressed.
+/// The keys that are down during a press on an item.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RangePress {
     pub range: bool,
@@ -32,9 +34,8 @@ fn between<'a>(order: &'a [SharedString], from: &str, to: &str) -> &'a [SharedSt
     }
 }
 
-/// The choice after `id` is pressed among the items in `order`, and the anchor the next Shift
-/// press counts its run from. Shift takes the place of the choice, or with Cmd adds to it; without
-/// an anchor the last item chosen is one.
+/// The selection after a press on `id` among the items in `order`, and the anchor for the next Shift press. Shift
+/// replaces the selection, or adds to it together with Cmd. Without an anchor, the last selected item is the anchor.
 pub fn range_select(
     order: &[SharedString],
     selected: &[SharedString],

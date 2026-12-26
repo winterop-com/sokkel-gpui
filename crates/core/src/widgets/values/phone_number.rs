@@ -1,11 +1,11 @@
-//! Phone number (sokkel-design `parts/phone-number`): a number as a value, a link that calls it.
+//! Phone number (sokkel-design `parts/phone-number`): a number as a value, with a link that calls it.
 
 use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px, relative};
 
 use crate::{PaintExt, TextExt, focus, icons, open_link, phrase, probe, row, text::rule, tokens, widgets::field::halo};
 
-/// The `tel:` address of a number written for a reader: its leading plus, its digits and the
-/// dialer's marks (`*`, `#`, `,` and `;`).
+/// The `tel:` address of a number in the form that people read. It keeps the plus at the start, the digits and the
+/// marks of the dialer (`*`, `#`, `,` and `;`).
 pub fn tel_href(number: &str) -> String {
     let number = number.trim();
     let plus = if number.starts_with('+') { "+" } else { "" };
@@ -34,13 +34,13 @@ impl PhoneNumber {
         }
     }
 
-    /// Where a press goes, when not to the number's own `tel:` address.
+    /// The address that a press opens, in place of the number's own `tel:` address.
     pub fn href(mut self, href: impl Into<SharedString>) -> Self {
         self.href = Some(href.into());
         self
     }
 
-    /// No link, for a number that cannot be called from here.
+    /// Shows no link, for a number that the user cannot call from here.
     pub fn plain(mut self) -> Self {
         self.plain = true;
         self

@@ -1,4 +1,4 @@
-//! ANSI text (sokkel-ui `AnsiText`): a program's output with the colors its escapes set.
+//! ANSI text (sokkel-ui `AnsiText`): the output of a program, with the colors that its escapes set.
 
 use gpui::{App, ElementId, Hsla, Role, SharedString, Window, div, prelude::*, px, rgb};
 
@@ -6,9 +6,11 @@ use super::chat::rich_text::{Face, RichText, Wash};
 use crate::ansi::{AnsiColor, AnsiStyle, parse_ansi};
 use crate::{TextRole, Tokens, tokens};
 
-/// The sixteen colors in the inks of the theme, so they read on the page's ground in light and dark,
-/// the palette of 256 and 24-bit color as they are. The text can be selected, and is read out
-/// without its escapes. For output of many lines there is [`crate::LogView`].
+/// Program output with its colors. The sixteen basic colors are the text colors of the theme, so they are readable on
+/// the page's background in light and dark. The palette of 256 colors and 24-bit color stay as they are.
+///
+/// The user can select the text. A screen reader reads it without its escapes. For output of many lines, use
+/// [`crate::LogView`].
 #[derive(IntoElement)]
 pub struct AnsiText {
     id: ElementId,
@@ -29,20 +31,20 @@ impl AnsiText {
         }
     }
 
-    /// The style the text begins in, for output that arrives in pieces: the one
-    /// [`parse_ansi`] says the piece before ended in.
+    /// The style at the start of the text, for output that arrives in pieces. Use the end style that [`parse_ansi`]
+    /// gives for the piece before.
     pub fn start(mut self, style: AnsiStyle) -> Self {
         self.start = style;
         self
     }
 
-    /// Set apart in the code face, its spaces and lines kept and long lines scrolled sideways.
+    /// A block of its own in the code face. It keeps its spaces and lines, and long lines scroll sideways.
     pub fn block(mut self) -> Self {
         self.block = true;
         self
     }
 
-    /// Long lines of a block go on below instead.
+    /// Wraps the long lines of a block. They then do not scroll.
     pub fn wrap(mut self) -> Self {
         self.wrap = true;
         self

@@ -1,9 +1,10 @@
-//! sokkel-gpui's FHIR add-on, the counterpart of `@winterop-com/sokkel-ui-fhir`: the health-data
-//! standards' two languages, FHIRPath and CQL, for the core's code editor, UI only.
+//! The FHIR add-on of sokkel-gpui, which corresponds to `@winterop-com/sokkel-ui-fhir`. It has the
+//! two languages of the health-data standards, FHIRPath and CQL, for the core's code editor. It is
+//! only UI.
 //!
-//! Both are read by one grammar a line at a time (`program`), each spelling its own keywords,
+//! One grammar reads both, one line at a time (`program`). Each language has its own keywords,
 //! operators, numbers and quoted names (`fhirpath`, `cql`). An app installs them with
-//! `register_plugins(cx, [fhir()])` and draws a `CodeEditor` with
+//! `register_plugins(cx, [fhir()])`. It then draws a `CodeEditor` with
 //! `CodeLanguage::Plugin(FHIRPATH)` or `CodeLanguage::Plugin(CQL)`.
 
 pub mod cql;

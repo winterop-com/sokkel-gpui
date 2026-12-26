@@ -1,5 +1,5 @@
-//! Sparkline (sokkel-ui `Sparkline`): how a number went, as a line with a dot where it is now,
-//! small enough to stand in a row or beside a reading.
+//! Sparkline (sokkel-ui `Sparkline`): the history of a number as a line, with a dot at the current
+//! value. It is small enough for a row or beside a reading.
 
 use gpui::{
     App, Hsla, PathBuilder, Pixels, Role, SharedString, Window, canvas, linear_color_stop, linear_gradient, point,
@@ -26,7 +26,7 @@ fn trend(values: &[f64], inset: f32) -> Vec<(f32, f32)> {
     .collect()
 }
 
-/// As large as it is made; an area fills the box it stands in.
+/// A sparkline with a fixed size. An area fills its container.
 #[derive(IntoElement)]
 pub struct Sparkline {
     values: Vec<f64>,
@@ -45,13 +45,13 @@ impl Sparkline {
         }
     }
 
-    /// What it shows, for a reader who does not see it.
+    /// The accessible name: a description of the content, for a screen reader.
     pub fn label(mut self, words: impl Into<SharedString>) -> Self {
         self.label = Some(words.into());
         self
     }
 
-    /// The primary color without one.
+    /// The color of the line. The default is the primary color.
     pub fn ink(mut self, ink: impl Into<Option<Hsla>>) -> Self {
         self.ink = ink.into();
         self

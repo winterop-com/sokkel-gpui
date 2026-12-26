@@ -1,5 +1,5 @@
-//! A chart in a dashboard's frame (sokkel-ui's `ChartFrame` and `ChartPanel`): a quiet head whose
-//! tools show under the pointer, the chart or its rows as a table, and its legend.
+//! A chart in the frame of a dashboard (sokkel-ui's `ChartFrame` and `ChartPanel`). It has a plain
+//! head with tools that show at the pointer, the chart or its rows as a table, and its legend.
 
 use std::rc::Rc;
 
@@ -26,12 +26,12 @@ use crate::{
 /// A table legend of more series than this scrolls in a box of its own.
 const SHORT_LEGEND: usize = 6;
 
-/// How a panel lists what its chart draws.
+/// The layout of the legend in a panel.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum PanelLegend {
     #[default]
     List,
-    /// A row per series with these figures of its values.
+    /// A row for each series, with these figures of its values.
     Table(Vec<LegendStat>),
     None,
 }
@@ -219,7 +219,7 @@ fn words_tool(
         .on_click(move |event, window, cx| act(event, window, cx))
 }
 
-/// A dashboard panel of a [`Chart`] drawn from rows.
+/// A dashboard panel with a [`Chart`] of rows.
 #[derive(IntoElement)]
 pub struct ChartPanel {
     pub(crate) id: ElementId,
@@ -257,7 +257,7 @@ impl Default for ChartOptions {
 /// How the chart shows as builder methods, on a panel that holds [`ChartOptions`] in `options`.
 macro_rules! chart_options {
     () => {
-        /// What the panel shows, behind a mark beside its title.
+        /// An explanation of the content of the panel, behind an info marker beside its title.
         pub fn info(mut self, words: impl Into<gpui::SharedString>) -> Self {
             self.frame.info = Some(words.into());
             self
@@ -268,38 +268,39 @@ macro_rules! chart_options {
             self
         }
 
-        /// The chart's height, 192 without it.
+        /// The height of the chart. The default is 192.
         pub fn height(mut self, height: impl Into<gpui::Pixels>) -> Self {
             self.options.height = height.into();
             self
         }
 
-        /// Whether the head offers the chart's rows as a table in its place.
+        /// Whether the head has a button that shows the rows of the chart as a table in its place.
         pub fn data(mut self, data: bool) -> Self {
             self.options.data = data;
             self
         }
 
-        /// The rows first, not the chart.
+        /// Shows the rows at the start, and not the chart.
         pub fn default_data(mut self) -> Self {
             self.options.default_data = true;
             self
         }
 
-        /// Whether the rows show, held by the app.
+        /// Whether the rows show, when the app controls it.
         pub fn data_shown(mut self, shown: bool) -> Self {
             self.options.view = Some(shown);
             self
         }
 
-        /// Hears the rows asked for, or the chart again.
+        /// Called when the user changes to the rows, or back to the chart.
         pub fn on_data_change(mut self, change: impl Fn(&bool, &mut gpui::Window, &mut gpui::App) + 'static) -> Self {
             self.options.on_view = Some(std::rc::Rc::new(change));
             self
         }
 
-        /// Offers the chart in the head as an SVG or a PNG with its title and legend in it, which
-        /// `export` hears of; [`ChartExport::save`]($crate::ChartExport::save) asks where to.
+        /// Adds an export of the chart to the head, as an SVG or a PNG with its title and legend.
+        /// `export` is called with the chart, and [`ChartExport::save`]($crate::ChartExport::save)
+        /// asks the user for a place.
         pub fn on_export(
             mut self,
             export: impl Fn(&$crate::ChartExport, &mut gpui::Window, &mut gpui::App) + 'static,

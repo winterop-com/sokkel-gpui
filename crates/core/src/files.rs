@@ -1,4 +1,4 @@
-//! Files a person brings to a part: picked, dropped on it or pasted into it.
+//! Files that a user gives to a part: chosen, dropped on it or pasted into it.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -11,12 +11,12 @@ use gpui::{
 use crate::numbers::to_fixed;
 use crate::{Icon, Tokens, icons};
 
-/// One file brought. A picture pasted with no file behind it, such as a screenshot, has its bytes
-/// and no path.
+/// One file from the user. A pasted picture without a file, such as a screenshot, has its bytes and
+/// no path.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BroughtFile {
     pub name: SharedString,
-    /// In bytes.
+    /// The size in bytes.
     pub size: u64,
     pub path: Option<PathBuf>,
     pub pasted: Option<Arc<Image>>,
@@ -42,7 +42,7 @@ impl BroughtFile {
         }
     }
 
-    /// The file drawn, when it is a picture.
+    /// The image of the file, when it is a picture.
     pub fn picture(&self) -> Option<ImageSource> {
         if let Some(image) = &self.pasted {
             return Some(image.clone().into());
@@ -51,7 +51,7 @@ impl BroughtFile {
         type_of(&self.name)?.starts_with("image/").then(|| path.into())
     }
 
-    /// Its kind as its name ends, and its size: "PNG, 24 KB".
+    /// The kind of the file, from the end of its name, and its size: "PNG, 24 KB".
     pub fn detail(&self) -> String {
         match extension(&self.name) {
             Some(kind) => format!("{}, {}", kind.to_uppercase(), format_size(self.size)),
@@ -60,8 +60,8 @@ impl BroughtFile {
     }
 }
 
-/// What a file is, by which it is drawn. Beside documents, the kinds of a project's assets, such as
-/// a scene's.
+/// The kind of a file, which sets its look. In addition to documents, it has the kinds of the
+/// assets of a project, such as those of a scene.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FileKind {
     Folder,
@@ -76,14 +76,14 @@ pub enum FileKind {
     Audio,
     Script,
     Scene,
-    /// An object kept to place again.
+    /// A saved object that the user can place again.
     Prefab,
     Sky,
     Other,
 }
 
 impl FileKind {
-    /// The kind a file's name says, by its ending.
+    /// The kind of a file, from the extension of its name.
     pub fn of(name: &str) -> Self {
         match extension(name).unwrap_or_default().to_lowercase().as_str() {
             "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" => Self::Image,
@@ -126,14 +126,14 @@ impl FileKind {
         self.look().1
     }
 
-    /// The color its icon wears.
+    /// The color of its icon.
     pub fn ink(self, t: &Tokens) -> Hsla {
         t.color(self.look().2)
     }
 }
 
-/// A size as a reader says it: "812 B", "14 KB", "3.1 MB", the next unit from where the figure would
-/// round to 1000.
+/// A size in words for a reader: "812 B", "14 KB", "3.1 MB". The next unit starts where the number
+/// would round to 1000.
 pub fn format_size(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut value = bytes as f64;
@@ -193,8 +193,8 @@ fn type_of(name: &str) -> Option<&'static str> {
     })
 }
 
-/// Whether a file of this name is among those `accept` takes: endings (`.csv`), types
-/// (`application/pdf`) and families (`image/*`). Every file is with none.
+/// Whether `accept` permits a file with this name. An entry is an extension (`.csv`), a type
+/// (`application/pdf`) or a family (`image/*`). An empty list permits every file.
 pub fn accepts(name: &str, accept: &[SharedString]) -> bool {
     let (name, kind) = (name.to_lowercase(), type_of(name));
     accept.is_empty()
@@ -209,12 +209,12 @@ pub fn accepts(name: &str, accept: &[SharedString]) -> bool {
         })
 }
 
-/// The files among `files` that `accept` takes, and the rest.
+/// Splits `files` into the files that `accept` permits and the others.
 pub fn sort_files(files: Vec<BroughtFile>, accept: &[SharedString]) -> (Vec<BroughtFile>, Vec<BroughtFile>) {
     files.into_iter().partition(|file| accepts(&file.name, accept))
 }
 
-/// The files a paste carries, and the text beside them.
+/// The files in a paste, and the text with them.
 pub fn pasted_files(item: &ClipboardItem) -> (Vec<BroughtFile>, Option<String>) {
     let mut files = Vec::new();
     let mut text = String::new();
@@ -230,8 +230,9 @@ pub fn pasted_files(item: &ClipboardItem) -> (Vec<BroughtFile>, Option<String>) 
     (files, Some(text).filter(|text| !text.is_empty()))
 }
 
-/// Opens the system's file picker; `then` hears the files, or why no picker opened, as on a Linux
-/// desktop without a portal, and nothing when it is dismissed.
+/// Opens the file picker of the system. `then` is called with the files, or with the reason why no
+/// picker opened, as on a Linux desktop without a portal. If the user cancels the picker, `then` is
+/// not called.
 pub fn pick_files(
     many: bool,
     window: &mut Window,
@@ -256,8 +257,8 @@ pub fn pick_files(
         .detach();
 }
 
-/// Asks where to, offering the home folder and `name`, and writes `bytes` there: the path, or
-/// `None` where the reader left it.
+/// Asks the user for a place, with the home folder and `name` as the suggestion, and writes `bytes`
+/// there. The result is the path, or `None` when the user cancels.
 pub fn save_file(name: &str, bytes: Vec<u8>, cx: &App) -> Task<gpui::Result<Option<PathBuf>>> {
     let home = std::env::home_dir().unwrap_or_default();
     let asked = cx.prompt_for_new_path(&home, Some(name));

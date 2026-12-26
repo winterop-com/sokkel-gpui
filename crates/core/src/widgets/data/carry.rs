@@ -1,10 +1,10 @@
-//! Carrying a thing from the keyboard, as sokkel-ui's `DragDrop` does: a grip picks it up with
-//! Space or Enter, the arrows carry it to the nearest place that way which takes it, Space or Enter
-//! lets it go there and Escape puts it back.
+//! Moves a thing from the keyboard, as sokkel-ui's `DragDrop` does. A grip lifts the thing with Space or Enter. The
+//! arrows move it to the nearest place in that direction that accepts it. Space or Enter drops it there, and Escape
+//! puts it back.
 //!
-//! gpui drags with the pointer alone, so the carry moves a pointer of its own: whatever hears a drag
-//! with `on_drag_move` and `on_drop` hears this one too. The places have to be known beforehand
-//! though, and each says where it is with a [`drop_place`].
+//! gpui drags only with the pointer, so this code moves a pointer of its own. A part that gets a drag through
+//! `on_drag_move` and `on_drop` thus gets this one too. The places must be known before the move, and each place gives
+//! its position with a [`drop_place`].
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -45,9 +45,9 @@ fn carry<'a>(window: &Window, cx: &'a App) -> Option<&'a Carry> {
     (carry.window == window.window_handle().window_id() && cx.has_active_drag()).then_some(carry)
 }
 
-/// Marks the box it is a child of as a place things are let go on, for one carried from the
-/// keyboard: `name` is said as it comes over the place, and `takes` says whether the place takes it.
-/// The box is `relative()` and hears the drop with `on_drop::<DragData>`.
+/// Marks its parent box as a drop place for a thing that the user moves from the keyboard. A screen reader reads `name`
+/// when the thing comes to the place. `takes` tells whether the place accepts the thing. The box must be `relative()`,
+/// and gets the drop through `on_drop::<DragData>`.
 pub fn drop_place(name: impl Into<SharedString>, takes: impl Fn(&DragData) -> bool + 'static) -> impl IntoElement {
     let name = name.into();
     canvas(
@@ -243,9 +243,9 @@ struct Grip {
 
 type Lift = Rc<dyn Fn(&DragData, &mut Window, &mut App)>;
 
-/// The grip a thing is dragged by to a place elsewhere on the page: by the pointer, or from the
-/// keyboard, where Space or Enter picks it up and lets it go and the arrows carry it between the
-/// places that take it ([`drop_place`]).
+/// The grip to drag a thing to another place on the page. The user can drag it with the pointer or from the keyboard.
+/// On the keyboard, Space or Enter lifts and drops it, and the arrows move it between the places that accept it
+/// ([`drop_place`]).
 #[derive(IntoElement)]
 pub struct DragGrip {
     id: ElementId,
@@ -261,7 +261,7 @@ pub struct DragGrip {
 }
 
 impl DragGrip {
-    /// `label` says what it drags: "Drag nightly-export".
+    /// `label` tells what the grip drags: "Drag nightly-export".
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>, data: DragData) -> Self {
         Self {
             id: id.into(),
@@ -287,26 +287,26 @@ impl DragGrip {
         self
     }
 
-    /// The handle it is focused by, for a part that sends the focus to it.
+    /// The focus handle of the grip, for a part that moves the focus to it.
     pub fn focus(mut self, focus: FocusHandle) -> Self {
         self.focus = Some(focus);
         self
     }
 
-    /// Shown only while the pointer is over this `group` around it, or the keys are on it.
+    /// Shows the grip only while the pointer is on the `group` around it, or the grip has the keyboard focus.
     pub fn on_hover(mut self, group: impl Into<SharedString>) -> Self {
         self.group = Some(group.into());
         self
     }
 
-    /// On a wash of its own, over a picture.
+    /// Puts a light tint of this color behind the grip, for a place on top of a picture.
     pub fn ground(mut self, ground: Hsla) -> Self {
         self.ground = Some(ground);
         self
     }
 
-    /// As it is picked up, by the pointer or the keys: to fade the thing in its place while
-    /// `App::has_active_drag`.
+    /// Called when the user lifts the thing with the pointer or the keys. Use it to fade the thing in its place while
+    /// `App::has_active_drag` is true.
     pub fn on_lift(mut self, lift: impl Fn(&DragData, &mut Window, &mut App) + 'static) -> Self {
         self.lift = Some(Rc::new(lift));
         self

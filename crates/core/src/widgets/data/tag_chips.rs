@@ -1,5 +1,5 @@
-//! A row of tags as chips (after sokkel-ui's `TagChips`, which has no spec): as many as fit its
-//! room, and a +N chip for the rest.
+//! A row of tags as chips (after sokkel-ui's `TagChips`, which has no spec). It shows as many as fit in its container,
+//! and a +N chip for the others.
 
 use std::rc::Rc;
 
@@ -14,7 +14,7 @@ use crate::{
 const GAP: f32 = 4.0;
 const HEIGHT: Pixels = px(20.0);
 
-/// It takes the width its row has left. A table's column of them is given a width.
+/// The row of tags. It uses the width that is left in its row. In a table, give the column of tags a width.
 #[derive(IntoElement)]
 pub struct TagChips {
     id: ElementId,
@@ -39,31 +39,31 @@ impl TagChips {
         }
     }
 
-    /// The most that show, however many more would fit.
+    /// The maximum number of tags that show, also if there is space for more.
     pub fn most(mut self, most: usize) -> Self {
         self.most = Some(most);
         self
     }
 
-    /// In a hairline edge, not on a wash.
+    /// With a thin edge, not with a light tint.
     pub fn outline(mut self) -> Self {
         self.outline = true;
         self
     }
 
-    /// In the reading face, not the code face.
+    /// In the normal text face, not in the code face.
     pub fn plain(mut self) -> Self {
         self.plain = true;
         self
     }
 
-    /// Goes on over more lines and shows them all, as on a card.
+    /// Uses more lines and shows all the tags, as on a card.
     pub fn wrap(mut self) -> Self {
         self.wrap = true;
         self
     }
 
-    /// Makes each a button that opens or filters by it, and the +N chip a menu of the rest.
+    /// Makes each tag a button that opens the tag or filters by it. The +N chip becomes a menu of the other tags.
     pub fn on_select(mut self, select: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.select = Some(Rc::new(select));
         self

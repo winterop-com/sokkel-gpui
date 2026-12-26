@@ -1,6 +1,8 @@
-//! The feeder: it takes what the app cues, keeps the voices' rings filled, and opens the output and
-//! opens it anew where it breaks. It runs on a thread of its own, or on the app's clock where
-//! nothing plays aloud, and then makes the sound itself and lets it go.
+//! The feeder. It takes the sounds that the app cues, and keeps the rings of the voices full. It
+//! opens the output, and opens it again after a failure.
+//!
+//! It runs on its own thread. When nothing plays aloud, it runs on the app's clock. It then makes
+//! the sound itself and discards it.
 
 use std::any::Any;
 use std::sync::Arc;

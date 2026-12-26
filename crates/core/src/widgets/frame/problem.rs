@@ -1,5 +1,5 @@
-//! Problem (sokkel-design `parts/problem`): something that went wrong, said for a person, with the
-//! raw message folded away and the actions that put it right.
+//! Problem (sokkel-design `parts/problem`): an error in words for a person, with its raw message folded and the actions
+//! that correct it.
 
 use gpui::{AnyElement, App, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
@@ -53,7 +53,7 @@ impl Problem {
         }
     }
 
-    /// Where it is and what a right value looks like; what stands between backticks is code.
+    /// Where the problem is and what a correct value looks like. Text between backticks is code.
     pub fn detail(self, words: impl Into<SharedString>) -> Self {
         let words = words.into();
         let said = plain(&words).into();
@@ -67,7 +67,7 @@ impl Problem {
         self
     }
 
-    /// The raw message, folded away under Technical details.
+    /// The raw message, folded behind Technical details.
     pub fn technical(mut self, message: impl Into<SharedString>) -> Self {
         self.technical = Some(message.into());
         self
@@ -158,7 +158,7 @@ impl RenderOnce for Problem {
     }
 }
 
-/// A problem in one line with no box: its mark, then its words, in the tone's ink.
+/// A problem in one line without a box: its mark and then its words, in the color of the tone.
 #[derive(IntoElement)]
 pub struct ProblemLine {
     text: SharedString,

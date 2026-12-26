@@ -1,5 +1,4 @@
-//! Confirm card (sokkel-ui `ConfirmCard`): something an assistant would do, held until a person
-//! approves or denies it.
+//! Confirm card (sokkel-ui `ConfirmCard`): an action of an assistant that waits until a person approves or denies it.
 
 use std::rc::Rc;
 
@@ -12,7 +11,7 @@ use super::writing::Press;
 use super::{CodeBlock, CodeLanguage};
 use crate::{Button, ControlSize, TextExt, TextRole, Weight, col, icons, row, spoken, tokens, word};
 
-/// What became of a held change.
+/// The result of a change that waits for approval.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ConfirmState {
     /// It waits for an answer.
@@ -20,7 +19,7 @@ pub enum ConfirmState {
     Pending,
     Approved,
     Denied,
-    /// Nobody answered in time, which denies it.
+    /// Nobody answered in time, which denies the change.
     Expired,
 }
 
@@ -29,17 +28,17 @@ pub enum ConfirmLook {
     /// A small box in the warning color, among other lines.
     #[default]
     Warning,
-    /// A card of its own under a heading.
+    /// A card of its own below a heading.
     Card,
-    /// The last part of a card it stands in.
+    /// The last part of the card that contains it.
     Section,
 }
 
-/// What would be done, the call that does it, and Approve and Deny while it waits; what was answered
-/// after.
+/// The action and the call that does it, with Approve and Deny while it waits. After the answer, the card shows the
+/// answer.
 ///
-/// The app does nothing of it until `on_approve` is heard. The call is a model's: its line is a
-/// digest, and what is opened of it is bounded.
+/// The app must not do the action until `on_approve` is called. The call is model output, so its line is a short form,
+/// and the text that opens from it has a limit.
 #[derive(IntoElement)]
 pub struct ConfirmCard {
     id: ElementId,
@@ -54,8 +53,7 @@ pub struct ConfirmCard {
 }
 
 impl ConfirmCard {
-    /// `action` says plainly what approving does, "Delete the job sync-inventory", and `tool` is the
-    /// tool's own name.
+    /// `action` tells plainly what an approval does, "Delete the job sync-inventory". `tool` is the tool's own name.
     pub fn new(id: impl Into<ElementId>, action: impl Into<SharedString>, tool: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -85,7 +83,7 @@ impl ConfirmCard {
         self
     }
 
-    /// Folds the call away behind View change, which opens all of it.
+    /// Folds the call behind View change, which opens all of it.
     pub fn details(mut self) -> Self {
         self.details = true;
         self

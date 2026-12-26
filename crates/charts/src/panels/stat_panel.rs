@@ -1,5 +1,5 @@
 //! Stat panel (sokkel-design `parts/stat-panel`): one reading as a dashboard tile, with a trend
-//! behind it, a change and a meter toward a target.
+//! behind it, a change, and a meter for a target.
 
 use std::rc::Rc;
 
@@ -22,13 +22,13 @@ use crate::look::mix_oklab;
 use crate::sparkline::spark_area;
 use crate::{ChartStep, Format, token_color};
 
-/// What takes a reading's color.
+/// The part of the tile that has the color of the reading.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum StatColor {
     /// The value.
     #[default]
     Value,
-    /// The whole tile.
+    /// The full tile.
     Background,
     None,
 }
@@ -58,7 +58,7 @@ pub struct StatPanel {
 }
 
 impl StatPanel {
-    /// `None` says there is no data.
+    /// A tile with one reading. `None` shows that there is no data.
     pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>, value: impl Into<Option<f64>>) -> Self {
         Self {
             id: id.into(),
@@ -87,7 +87,7 @@ impl StatPanel {
         }
     }
 
-    /// Written small after the value: `%`, `ms`.
+    /// The unit, as small text after the value: `%`, `ms`.
     pub fn unit(mut self, unit: impl Into<SharedString>) -> Self {
         self.unit = Some(unit.into());
         self
@@ -103,13 +103,13 @@ impl StatPanel {
         self
     }
 
-    /// The scale the reading takes its color from.
+    /// The threshold scale that sets the color of the reading.
     pub fn thresholds(mut self, steps: impl IntoIterator<Item = ChartStep>) -> Self {
         self.steps = steps.into_iter().collect();
         self
     }
 
-    /// One color token, where there are no thresholds.
+    /// One color token, when there are no thresholds.
     pub fn color(mut self, token: impl Into<String>) -> Self {
         self.color = Some(token.into());
         self
@@ -120,43 +120,43 @@ impl StatPanel {
         self
     }
 
-    /// The values behind the reading, a faint area at the tile's foot.
+    /// The previous values of the reading, as a faint area at the bottom of the tile.
     pub fn sparkline(mut self, values: impl IntoIterator<Item = f64>) -> Self {
         self.spark = values.into_iter().collect();
         self
     }
 
-    /// The change written for a reader: `+12%`.
+    /// The change as text for a reader: `+12%`.
     pub fn change(mut self, change: impl Into<SharedString>) -> Self {
         self.change = Some(change.into());
         self
     }
 
-    /// Which way the change goes, where its sign does not say.
+    /// The direction of the change, when its sign does not show it.
     pub fn way(mut self, way: ChangeWay) -> Self {
         self.way = Some(way);
         self
     }
 
-    /// What the change is against: `vs yesterday`.
+    /// The comparison of the change: `vs yesterday`.
     pub fn compared(mut self, words: impl Into<SharedString>) -> Self {
         self.compared = Some(words.into());
         self
     }
 
-    /// Whether the change is good news; muted without it.
+    /// Whether the change is good. Without it, the change is muted.
     pub fn good(mut self, good: bool) -> Self {
         self.good = Some(good);
         self
     }
 
-    /// What the reading aims for, on a meter under it.
+    /// The target of the reading, on a meter below it.
     pub fn target(mut self, target: f64) -> Self {
         self.target = Some(target);
         self
     }
 
-    /// The meter's ends; from 0 to the larger of the reading and the target without it.
+    /// The ends of the meter. The default is from 0 to the larger of the reading and the target.
     pub fn target_range(mut self, low: f64, high: f64) -> Self {
         self.target_range = Some((low, high));
         self
@@ -167,25 +167,25 @@ impl StatPanel {
         self
     }
 
-    /// What stands in the value's place where there is none: "No data" without it.
+    /// The text when there is no value. The default is "No data".
     pub fn none(mut self, words: impl Into<SharedString>) -> Self {
         self.none = Some(words.into());
         self
     }
 
-    /// What the tile shows, behind a mark in its head.
+    /// An explanation of the content of the tile, behind an info marker in its head.
     pub fn info(mut self, words: impl Into<SharedString>) -> Self {
         self.frame.info = Some(words.into());
         self
     }
 
-    /// What the tile's own menu holds.
+    /// The items of the tile's own menu.
     pub fn menu(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
         self.frame.menu.extend(items);
         self
     }
 
-    /// Where the whole tile goes.
+    /// The link of the full tile.
     pub fn href(mut self, href: impl Into<SharedString>) -> Self {
         let href = href.into();
         self.press = Some(Rc::new(move |_, window, cx| open_link(&href, window, cx)));
@@ -193,21 +193,21 @@ impl StatPanel {
         self
     }
 
-    /// What a press on the tile does.
+    /// Called on a press on the tile.
     pub fn on_select(mut self, press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.press = Some(Rc::new(press));
         self.link = false;
         self
     }
 
-    /// The reading is read again: dimmed under a bar once that has lasted 300 ms.
+    /// Whether the reading loads again. After 300 ms, the tile becomes dim below a bar.
     pub fn loading(mut self, loading: bool) -> Self {
         self.frame.loading = loading;
         self
     }
 
-    /// The read failed, which the tile says in the value's place, in the app's words where it gives
-    /// some.
+    /// Whether the reading did not load. The tile shows this in place of the value, in the words of
+    /// the app if there are any.
     pub fn failed(mut self, failed: impl Into<PanelState>) -> Self {
         self.frame.failed = failed.into().0;
         self
@@ -218,7 +218,8 @@ impl StatPanel {
         self
     }
 
-    /// The reading fell behind: it is kept and marked, or said since when.
+    /// Whether the reading is old. The reading stays with a mark, or with the time since when it is
+    /// old.
     pub fn stale(mut self, stale: impl Into<PanelState>) -> Self {
         self.frame.stale = stale.into().0;
         self

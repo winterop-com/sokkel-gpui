@@ -1,5 +1,5 @@
-//! Reaction bar (sokkel-design `parts/reaction-bar`): the quick reactions in a row, the same in a
-//! popover, and the reactions given under a message.
+//! Reaction bar (sokkel-design `parts/reaction-bar`): the quick reactions in a row, the same row in a popover, and the
+//! reactions below a message.
 
 use std::rc::Rc;
 
@@ -17,7 +17,7 @@ use crate::{
     Tokens, Tooltip, icons, phrase, popup_surface, pressable, ring, row, tokens, word,
 };
 
-/// The reactions a bar offers unless the app gives its own: each emoji and its name.
+/// The reactions in a bar if the app does not give its own: each emoji and its name.
 pub const QUICK_REACTIONS: [(&str, &str); 9] = [
     ("\u{2764}\u{FE0F}", "red heart"),
     ("\u{1F44D}", "thumbs up"),
@@ -76,13 +76,13 @@ impl ReactionBar {
         }
     }
 
-    /// Hears the emoji given, from the row or from the full list.
+    /// Called with the chosen emoji, from the row or from the full list.
     pub fn on_react(mut self, react: impl Fn(&PickedEmoji, &mut Window, &mut App) + 'static) -> Self {
         self.react = Some(Rc::new(react));
         self
     }
 
-    /// The quick reactions, each emoji with its name; [`QUICK_REACTIONS`] without them.
+    /// The quick reactions, each emoji with its name. The default is [`QUICK_REACTIONS`].
     pub fn reactions<E: Into<SharedString>, N: Into<SharedString>>(
         mut self,
         reactions: impl IntoIterator<Item = (E, N)>,
@@ -94,13 +94,13 @@ impl ReactionBar {
         self
     }
 
-    /// The emoji the person has already given, drawn pressed.
+    /// The emoji that the person has already given, shown as pressed.
     pub fn selected(mut self, selected: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.selected = selected.into_iter().map(Into::into).collect();
         self
     }
 
-    /// Whether the full list is offered at the end.
+    /// Whether the button for the full list shows at the end.
     pub fn more(mut self, more: bool) -> Self {
         self.more = more;
         self
@@ -121,19 +121,19 @@ impl ReactionBar {
         self
     }
 
-    /// The full list with its options; what it picks goes to [`ReactionBar::on_react`].
+    /// The full list with its options. The emoji that the user picks in it goes to [`ReactionBar::on_react`].
     pub fn picker(mut self, picker: EmojiPicker) -> Self {
         self.picker = picker;
         self
     }
 
-    /// Smaller, for a message's hover bar or a tight toolbar.
+    /// A smaller bar, for the hover bar of a message or a small toolbar.
     pub fn small(mut self) -> Self {
         self.small = true;
         self
     }
 
-    /// Without a ground of its own, inside a toolbar or a popover.
+    /// Without a background of its own, for a place inside a toolbar or a popover.
     pub fn unframed(mut self) -> Self {
         self.framed = false;
         self
@@ -306,7 +306,7 @@ impl ReactionBar {
 
 type Trigger = Box<dyn FnOnce(&PopoverHandle, &mut Window, &mut App) -> AnyElement>;
 
-/// The reaction bar in a popover, closed once a reaction is given.
+/// The reaction bar in a popover, which closes after the user gives a reaction.
 #[derive(IntoElement)]
 pub struct ReactionPopover {
     bar: ReactionBar,
@@ -391,8 +391,8 @@ impl RenderOnce for ReactionPopover {
     }
 }
 
-/// The reactions under a message, each with its count, and a button that adds one. Draws nothing
-/// while there are none and no way to add one.
+/// The reactions below a message, each with its count, and a button that adds one. It shows nothing if there are no
+/// reactions and the user cannot add one.
 #[derive(IntoElement)]
 pub struct ReactionChips {
     id: ElementId,
@@ -416,25 +416,25 @@ impl ReactionChips {
         }
     }
 
-    /// Hears the id of a reaction pressed, to add the viewer's or take it back.
+    /// Called with the id of the reaction that the user presses, to add the user's own reaction or to remove it.
     pub fn on_toggle(mut self, toggle: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.toggle = Some(Rc::new(toggle));
         self
     }
 
-    /// Offers the add button, which opens the reaction bar; hears the emoji given.
+    /// Adds the add button, which opens the reaction bar. Called with the chosen emoji.
     pub fn on_react(mut self, react: impl Fn(&PickedEmoji, &mut Window, &mut App) + 'static) -> Self {
         self.react = Some(Rc::new(react));
         self
     }
 
-    /// Offers the add button, which the app answers itself.
+    /// Adds the add button, for an app that handles the press itself.
     pub fn on_add(mut self, add: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.add = Some(Rc::new(add));
         self
     }
 
-    /// The reaction bar the add button opens, with its options.
+    /// The reaction bar that the add button opens, with its options.
     pub fn bar(mut self, bar: ReactionBar) -> Self {
         self.bar = bar;
         self

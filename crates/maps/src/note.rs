@@ -1,4 +1,4 @@
-//! A short instruction or state over a map (sokkel-design `parts/map-note`).
+//! A short instruction or state on top of a map (sokkel-design `parts/map-note`).
 
 use gpui::{App, Role, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{Icon, TextExt, TextRole, spoken};
@@ -6,7 +6,8 @@ use sokkel_gpui::{Icon, TextExt, TextRole, spoken};
 use crate::control::plate;
 use crate::{Drawn, MapCorner, MapFrame, MapPart};
 
-/// What to do on the map now, or how it stands, in a corner; said to a screen reader as it changes.
+/// A short instruction or the state of the map, in a corner. A screen reader speaks it when it
+/// changes.
 #[derive(Clone, Debug)]
 pub struct MapNote {
     text: SharedString,
@@ -23,7 +24,7 @@ impl MapNote {
         }
     }
 
-    /// A mark before the words.
+    /// An icon before the words.
     pub fn icon(mut self, icon: Icon) -> Self {
         self.icon = Some(icon);
         self

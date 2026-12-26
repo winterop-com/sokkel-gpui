@@ -1,9 +1,9 @@
-//! A dock layout as plain data, and the steps a person takes on it, after sokkel-ui's
+//! A dock layout as plain data, and the changes that a user makes to it, after sokkel-ui's
 //! `DockLayout.shared.ts` (`dockLayout`, `dockLayoutReduce`, `dockPlace`).
 
 use serde::{Deserialize, Serialize};
 
-/// A side of the workspace a pane stands on.
+/// The side of the workspace for a pane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DockSide {
@@ -12,10 +12,10 @@ pub enum DockSide {
     Bottom,
 }
 
-/// The sides of a dock layout, in the order its pane menu offers them.
+/// The sides of a dock layout, in the order of its pane menu.
 pub const DOCK_SIDES: [DockSide; 3] = [DockSide::Left, DockSide::Right, DockSide::Bottom];
 
-/// A pane's size in pixels when the layout gives none, and the size it goes back to.
+/// The default size of a pane in pixels. A pane goes back to this size on a reset.
 pub fn dock_pane_size(side: DockSide) -> f32 {
     match side {
         DockSide::Left => 280.0,
@@ -24,7 +24,8 @@ pub fn dock_pane_size(side: DockSide) -> f32 {
     }
 }
 
-/// The least size a pane is dragged to, in pixels: a side pane's width, the bottom pane's height.
+/// The minimum size of a pane during a drag, in pixels. It is the width of a side pane, or the
+/// height of the bottom pane.
 pub fn dock_pane_min(side: DockSide) -> f32 {
     match side {
         DockSide::Left | DockSide::Right => 160.0,
@@ -32,28 +33,29 @@ pub fn dock_pane_min(side: DockSide) -> f32 {
     }
 }
 
-/// One pane of a layout: its panels in order, the shown one, its size and whether it is folded.
+/// One pane of a layout: its panels in order, the current panel, its size and whether it is folded.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DockPane {
-    /// The panels' ids, in the order of their tabs.
+    /// The ids of the panels, in the order of their tabs.
     pub panels: Vec<String>,
-    /// The shown panel, or none while the pane is empty.
+    /// The current panel. It is `None` while the pane is empty.
     pub active: Option<String>,
-    /// A side pane's width, or the bottom pane's height, in pixels.
+    /// The width of a side pane, or the height of the bottom pane, in pixels.
     pub size: f32,
     /// Whether the pane is folded to a strip at its edge.
     pub folded: bool,
 }
 
-/// A layout, plain data an app can keep: its three panes, the maximized one, and the closed panels.
+/// A layout as plain data that an app can store. It has the three panes, the maximized pane, and
+/// the closed panels.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DockLayoutValue {
     pub left: DockPane,
     pub right: DockPane,
     pub bottom: DockPane,
-    /// The pane given the whole workspace.
+    /// The pane that has the full workspace.
     pub maximized: Option<DockSide>,
-    /// The closed panels, which the add button brings back.
+    /// The closed panels. The add button opens them again.
     pub closed: Vec<String>,
 }
 
@@ -74,7 +76,8 @@ impl DockLayoutValue {
         }
     }
 
-    /// Where a panel is: the side of its pane and its place there; none while it is closed.
+    /// The place of a panel: the side of its pane, and its index there. It is `None` while the
+    /// panel is closed.
     pub fn place(&self, panel: &str) -> Option<(DockSide, usize)> {
         DOCK_SIDES.into_iter().find_map(|side| {
             self.pane(side)
@@ -85,15 +88,15 @@ impl DockLayoutValue {
         })
     }
 
-    /// The layout after one change a person makes, as `dockLayoutReduce`; a change that changes
-    /// nothing gives back the layout as it was.
+    /// The layout after one change by the user, as `dockLayoutReduce`. When the action changes
+    /// nothing, the result is the same layout.
     #[must_use]
     pub fn reduce(&self, action: &DockAction) -> DockLayoutValue {
         dock_layout_reduce(self, action)
     }
 }
 
-/// One pane as an app gives it: any field left out takes its default.
+/// One pane from an app. A field that is left out has its default.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DockPaneInput {
@@ -104,7 +107,7 @@ pub struct DockPaneInput {
 }
 
 impl DockPaneInput {
-    /// A pane of these panels, the first shown.
+    /// A pane with these panels, which shows the first.
     pub fn with(panels: impl IntoIterator<Item = impl Into<String>>) -> Self {
         Self {
             panels: panels.into_iter().map(Into::into).collect(),
@@ -128,7 +131,7 @@ impl DockPaneInput {
     }
 }
 
-/// A layout as an app gives it: any pane or field left out takes its default.
+/// A layout from an app. A pane or a field that is left out has its default.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DockLayoutInput {
@@ -173,41 +176,42 @@ impl From<DockLayoutValue> for DockLayoutInput {
     }
 }
 
-/// One change a person makes to a layout, for [`dock_layout_reduce`].
+/// One change by the user to a layout, for [`dock_layout_reduce`].
 #[derive(Clone, Debug, PartialEq)]
 pub enum DockAction {
-    /// Shows a panel in its pane, opening the pane if it is folded.
+    /// Shows a panel in its pane, and opens the pane if it is folded.
     Show { panel: String },
-    /// Puts a panel, from a pane or from the closed ones, into a pane at a place (counted among the
-    /// panels drawn there now, the end without one), shows it there and opens that pane; moving out
-    /// of a maximized pane restores it.
+    /// Moves a panel, from a pane or from the closed panels, into a pane. The place counts the
+    /// panels that the pane shows now, and the default is the end. The pane opens and shows the
+    /// panel. A move out of a maximized pane restores that pane.
     Move {
         panel: String,
         to: DockSide,
         at: Option<usize>,
     },
-    /// Brings a closed panel back into a pane, as `Move` does.
+    /// Opens a closed panel again in a pane, as `Move` does.
     Reopen {
         panel: String,
         to: DockSide,
         at: Option<usize>,
     },
-    /// Folds a pane to its strip, or opens it with `folded: false`; folding the maximized pane
-    /// restores it.
+    /// Folds a pane to its strip, or opens it with `folded: false`. If the maximized pane is
+    /// folded, it is also restored.
     Fold { side: DockSide, folded: bool },
-    /// Opens a folded pane, at a panel when one is given.
+    /// Opens a folded pane, and shows a panel if one is given.
     Open { side: DockSide, panel: Option<String> },
-    /// Gives a pane the whole workspace, or restores with none; an empty pane is never maximized.
+    /// Gives a pane the full workspace. With `None`, it restores the panes. An empty pane is never
+    /// maximized.
     Maximize { side: Option<DockSide> },
-    /// Closes a panel, kept among the closed ones so `Reopen` brings it back.
+    /// Closes a panel. It stays among the closed panels, so that `Reopen` can open it again.
     Close { panel: String },
-    /// Sets a pane's size in pixels, no less than its least.
+    /// Sets the size of a pane in pixels. The minimum size of the pane is the limit.
     Resize { side: DockSide, size: f32 },
 }
 
-/// A layout made whole for the panels the app has, as `dockLayout`: every pane with its panels,
-/// the shown one, a size and whether it is folded, panels it does not know dropped and each panel
-/// placed once, and a panel it places nowhere added at the end of the left pane.
+/// Makes a full layout for the panels of the app, as `dockLayout`. Every pane has its panels, the
+/// current one, a size, and whether it is folded. The function removes unknown panels, and puts
+/// each panel in only one place. A panel without a place goes to the end of the left pane.
 pub fn dock_layout(given: Option<&DockLayoutInput>, ids: &[&str]) -> DockLayoutValue {
     let mut placed: Vec<String> = Vec::new();
     let mut keep = |list: &[String]| -> Vec<String> {
@@ -300,8 +304,8 @@ fn take(layout: &DockLayoutValue, panel: &str) -> DockLayoutValue {
     next
 }
 
-/// The layout after one change a person makes, as `dockLayoutReduce`: a pure step the app can also
-/// take itself. A change that changes nothing gives back the layout as it was.
+/// The layout after one change by the user, as `dockLayoutReduce`. It is a pure function, and the
+/// app can also call it. When the action changes nothing, the result is the same layout.
 pub fn dock_layout_reduce(layout: &DockLayoutValue, action: &DockAction) -> DockLayoutValue {
     match action {
         DockAction::Show { panel } => {

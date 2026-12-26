@@ -1,6 +1,6 @@
-//! The kinds that nest, flow, fill a calendar or cross axes, as sokkel-ui's `sunburst`, `sankey`,
-//! `calendar` and `parallel` kinds draw them with ECharts, each read from the rows of a
-//! [`ChartSpec`] and drawn with the painter in the chart tokens.
+//! The kinds with nested fields, flows, a calendar or parallel axes, as the `sunburst`, `sankey`,
+//! `calendar` and `parallel` kinds of sokkel-ui with ECharts. Each reads the rows of a
+//! [`ChartSpec`] and draws them with the painter and the chart tokens.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
@@ -307,7 +307,7 @@ pub(crate) fn sunburst_chart(s: &Sheet, spec: &ChartSpec) {
     }
 }
 
-/// One node of a flow: its stage, its label and the weight through it.
+/// One node of a flow: its stage, its label and its weight.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FlowNode {
     pub stage: usize,
@@ -315,7 +315,7 @@ pub struct FlowNode {
     pub value: f64,
 }
 
-/// A band of a flow from one node to the next, by their places in the nodes.
+/// A band of a flow from one node to the next. The numbers are the places of the nodes in the list.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FlowLink {
     pub source: usize,
@@ -323,10 +323,11 @@ pub struct FlowLink {
     pub value: f64,
 }
 
-/// The rows as flows through the stages of `path`, as the web's `flows`: a node per label at each
-/// stage (the first in `order`), a link from a row's label at one stage to its label at the next
-/// it names, each as heavy as the sum of `y` over the rows through it, or their count; nodes
-/// nothing flows through are left out.
+/// The rows as flows through the stages of `path`, as `flows` on the web.
+///
+/// Each label at each stage is a node, with those in `order` first at the first stage. A link goes
+/// from the label of a row at one stage to its label at the next stage that has one. The weight is
+/// the sum of `y` of its rows, or their count. The result does not include nodes without a flow.
 pub fn flows(
     rows: &[Row],
     path: &[String],
@@ -668,8 +669,9 @@ pub(crate) fn day_of(label: &str) -> Option<Day> {
     Day::parse(label.get(..10)?)
 }
 
-/// Each day's figure from the rows, as the web's `byDay`: the rows grouped by the day their `x`
-/// starts with, and each day's first `y` combined by `aggregate`, or the rows counted; in order.
+/// The figure of each day from the rows, in order, as `byDay` on the web. The rows are grouped by
+/// the day at the start of their `x`. The first `y` of each day is combined by `aggregate`, or the
+/// rows are counted.
 pub fn by_day(spec: &ChartSpec) -> Vec<(String, f64)> {
     let Some(x) = spec.x.as_deref() else {
         return Vec::new();

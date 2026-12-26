@@ -1,5 +1,5 @@
-//! Saved views (sokkel-ui `SavedViews`): the ways a listing has been set up, by name: one picked
-//! puts its setup on, and the listing as it stands now is kept in it or under a new name.
+//! Saved views (sokkel-ui `SavedViews`): the saved setups of a list, by name. The user picks one to apply its setup.
+//! The user can also save the current setup in the chosen view or with a new name.
 
 use std::rc::Rc;
 
@@ -10,13 +10,13 @@ use crate::{
     icons, phrase, popup_surface, row, tokens, word,
 };
 
-/// One setup of a listing, `S` whatever the app sets it up by.
+/// One setup of a list. `S` is the app's own type for a setup.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SavedView<S> {
     pub id: SharedString,
     pub name: SharedString,
     pub state: S,
-    /// The app's own: neither saved into, renamed nor deleted.
+    /// A view of the app itself. The user cannot save into it, rename it or delete it.
     pub locked: bool,
 }
 
@@ -59,8 +59,8 @@ fn ask(state: &Entity<State>, asking: Option<Asking>, name: SharedString, window
     });
 }
 
-/// The app keeps the views and hears what becomes of them. While `now` is not the chosen view's
-/// setup it says so, and offers to put it back or to keep it.
+/// The menu of views. The app keeps the views and gets each change of them. While `now` is different from the setup of
+/// the chosen view, the menu shows this. It then has actions to reset the setup or to save it.
 #[derive(IntoElement)]
 pub struct SavedViews<S: Clone + PartialEq + 'static> {
     id: ElementId,
@@ -96,19 +96,21 @@ impl<S: Clone + PartialEq + 'static> SavedViews<S> {
         }
     }
 
-    /// Hears a view picked, or the chosen one again on Reset: the app sets the listing up as it says.
+    /// Called with the view that the user picks, or with the chosen one again on Reset. The app must apply the setup of
+    /// the view to the list.
     pub fn on_change(mut self, change: impl Fn(&SavedView<S>, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self
     }
 
-    /// Hears the chosen view with the listing's setup in it, to keep in its place.
+    /// Called with the chosen view, which now has the current setup of the list. The app must save it in place of the
+    /// old one.
     pub fn on_save(mut self, save: impl Fn(&SavedView<S>, &mut Window, &mut App) + 'static) -> Self {
         self.save = Some(Rc::new(save));
         self
     }
 
-    /// Hears the listing's setup and the name to keep it under.
+    /// Called with the current setup of the list and the name for the new view.
     pub fn on_save_new(mut self, save: impl Fn(&S, SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.save_new = Some(Rc::new(save));
         self

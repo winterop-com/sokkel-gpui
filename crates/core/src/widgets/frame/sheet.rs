@@ -1,4 +1,4 @@
-//! Sheet (sokkel-ui's primitive `sheet`): a panel over the page from its left or its right.
+//! Sheet (sokkel-ui's primitive `sheet`): a panel on top of the page, from its left or its right side.
 
 use std::rc::Rc;
 
@@ -9,9 +9,9 @@ use crate::{IconButton, TextExt, TextRole, col, icons, probe, row, tokens, word}
 
 type Close = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// What a narrow window has no room for beside its page, such as a chat's conversations. Its
-/// children stand under its title, one that fills taking the height left. Draw it while it is open;
-/// Escape, a press beside it and its button close it.
+/// Content that does not fit beside the page in a narrow window, such as the conversations of a chat. The children are
+/// below its title, and a child that fills gets the remaining height. Draw it only while it is open. Escape, a press
+/// beside it, and its button close it.
 #[derive(IntoElement)]
 pub struct Sheet {
     id: ElementId,
@@ -36,7 +36,7 @@ impl Sheet {
         }
     }
 
-    /// From the page's start, as a list that leads to the page does.
+    /// Opens from the start of the page, as for a list that leads to the page.
     pub fn left(mut self) -> Self {
         self.left = true;
         self

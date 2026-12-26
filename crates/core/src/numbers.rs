@@ -1,7 +1,11 @@
-//! How numbers are written, as the web writes them in sokkel-ui's parts: grouped (`toLocaleString`)
-//! in the app's locale or in `en-US`, short (`Intl.NumberFormat` with `notation: 'compact'`: `48.2K`) and to
-//! a few places (`toFixed`), each rounded from the number's exact or shortest decimal as the browser
-//! rounds it, so a count reads the same here as on the web.
+//! Writes numbers as the web does in the parts of sokkel-ui.
+//!
+//! - With groups (`toLocaleString`), in the locale of the app or in `en-US`.
+//! - Short (`Intl.NumberFormat` with `notation: 'compact'`: `48.2K`).
+//! - With a fixed number of decimals (`toFixed`).
+//!
+//! Each number is rounded from its exact or its shortest decimal, as in the browser. Thus a count is the same here as
+//! on the web.
 
 use std::ops::RangeInclusive;
 
@@ -49,8 +53,8 @@ fn round_decimal(whole: &str, fraction: &str, digits: usize) -> (String, String)
     (text[..split].to_owned(), text[split..].to_owned())
 }
 
-/// A number with `digits` places after the point, as `toFixed` writes it: rounded from its exact
-/// value, a half going up.
+/// A number with `digits` places after the point, as from `toFixed`. It is rounded from its exact
+/// value, and a half goes up.
 pub fn to_fixed(value: f64, digits: usize) -> String {
     if !value.is_finite() || value.abs() >= 1e21 {
         return if value.is_finite() {
@@ -131,8 +135,8 @@ fn joined(whole: &str, fraction: &str) -> String {
     }
 }
 
-/// A number as `toLocaleString('en-US')` writes it: grouped by commas, at most three places after
-/// the point, a half going away from zero.
+/// A number as from `toLocaleString('en-US')`: with commas between the groups, and a maximum of
+/// three places after the point. A half is rounded away from zero.
 pub fn locale_number(value: f64) -> String {
     if !value.is_finite() {
         return if value.is_nan() {
@@ -152,9 +156,11 @@ pub fn locale_number(value: f64) -> String {
     }
 }
 
-/// A number with `digits` places after the point as `Intl.NumberFormat('en-US')` writes it: grouped
-/// by commas and rounded from its shortest decimal, so 62.35715 to four places is `62.3572`, where
-/// [`to_fixed`] rounds the exact value just under it to `62.3571`.
+/// A number with `digits` places after the point, as from `Intl.NumberFormat('en-US')`, with commas
+/// between the groups.
+///
+/// It is rounded from its shortest decimal. Thus 62.35715 to four places is `62.3572`, but
+/// [`to_fixed`] rounds the exact value, which is slightly lower, to `62.3571`.
 pub fn fixed_number(value: f64, digits: usize) -> String {
     if !value.is_finite() {
         return locale_number(value);
@@ -165,7 +171,7 @@ pub fn fixed_number(value: f64, digits: usize) -> String {
     format!("{sign}{}{point}{fraction}", grouped(&whole))
 }
 
-/// A number as the app's locale writes it (`toLocaleString`): `1,234.5`, `1 234,5` in nb-NO.
+/// A number in the locale of the app (`toLocaleString`): `1,234.5`, `1 234,5` in nb-NO.
 pub fn number(value: f64, cx: &App) -> String {
     number_in(value, locale(cx))
 }
@@ -178,8 +184,8 @@ pub(crate) fn number_in(value: f64, tag: &str) -> String {
     }
 }
 
-/// A number with at least and at most so many places after the point, as `locale` writes it: 2.5 to
-/// `2..=2` places is `2.50`, and `2,50` in nb-NO.
+/// A number in `locale`, with a range for the number of places after the point: 2.5 to `2..=2`
+/// places is `2.50`, and `2,50` in nb-NO.
 pub fn number_to(value: f64, places: RangeInclusive<usize>, locale: &str) -> String {
     if !value.is_finite() {
         return locale_number(value);
@@ -194,14 +200,16 @@ pub fn number_to(value: f64, places: RangeInclusive<usize>, locale: &str) -> Str
     tongue(locale).number(&format!("{sign}{whole}{point}{fraction}"))
 }
 
-/// A share of 1 in whole percent as the app's locale writes it: `42%`, `42 %` in nb-NO.
+/// A share of 1 as a full percentage in the locale of the app: `42%`, `42 %` in nb-NO.
 pub fn percent(share: f64, cx: &App) -> String {
     percent_in(share, locale(cx))
 }
 
-/// A share of 1 held to 0 to 1, in whole percent as `locale` writes it, as the web's
-/// `formatPercent`: one above nothing that rounds to 0 is `<1%` and one short of everything that
-/// rounds to 100 is `>99%`, so neither reads as certain.
+/// A share of 1 as a full percentage in `locale`, as `formatPercent` on the web. The share is
+/// limited to 0 to 1.
+///
+/// A share above zero that rounds to 0 is `<1%`, and a share below 1 that rounds to 100 is `>99%`.
+/// Thus the text does not show an uncertain share as certain.
 pub fn format_percent(share: f64, locale: &str) -> String {
     let share = if share.is_finite() { share.clamp(0.0, 1.0) } else { 0.0 };
     match (share * 100.0).round() {
@@ -215,12 +223,12 @@ pub(crate) fn percent_in(share: f64, tag: &str) -> String {
     tongue(tag).percent(&number_in((share * 100.0).round(), tag))
 }
 
-/// [`compact_number`] in the marks of the app's locale, with the same letters: `52,4K` in nb-NO.
+/// [`compact_number`] with the marks of the app's locale and the same letters: `52,4K` in nb-NO.
 pub fn compact(value: f64, cx: &App) -> String {
     compact_in(value, locale(cx))
 }
 
-/// [`compact`] as `tag` writes it.
+/// [`compact`] in the locale `tag`.
 pub fn compact_in(value: f64, tag: &str) -> String {
     let written = compact_number(value);
     let end = written.trim_end_matches(|c: char| c.is_ascii_uppercase()).len();
@@ -242,8 +250,9 @@ pub(crate) fn plain(value: f64) -> String {
 /// The compact units `en-US` writes, by the power of ten each stands for.
 const UNITS: [(usize, &str); 4] = [(3, "K"), (6, "M"), (9, "B"), (12, "T")];
 
-/// A number as `Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })`
-/// writes it: `52.4K`, `1.2M`, `950`; a number that rounds up to the next unit is written in it.
+/// A number as from
+/// `Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })`: `52.4K`,
+/// `1.2M`, `950`. A number that rounds up to the next unit uses that unit.
 pub fn compact_number(value: f64) -> String {
     if !value.is_finite() {
         return locale_number(value);

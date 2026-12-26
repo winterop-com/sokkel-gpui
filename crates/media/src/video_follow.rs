@@ -1,5 +1,5 @@
-//! Video follow (sokkel-design `parts/video-follow`): keeps a video's view on one detection, and a
-//! banner that says what is followed, or that the finder has lost it.
+//! Video follow (sokkel-design `parts/video-follow`): keeps the view of a video on one detection. A
+//! banner shows the name of the detection, or that the detector lost it.
 
 use gpui::{App, ClickEvent, ElementId, Role, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::detections::{DetectionBox, DetectionTiming, detection_at};
@@ -14,8 +14,8 @@ const CLOSEST: f32 = 0.2;
 
 type Release = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// The banner, and the view it stands for. Give it to [`crate::VideoPicture::follow`], or lay it
-/// over a picture of your own and frame what [`VideoFollow::view`] says.
+/// The banner, with the view for the detection. Give it to [`crate::VideoPicture::follow`]. Or put
+/// it on top of the app's own picture and show the part from [`VideoFollow::view`].
 #[derive(IntoElement)]
 pub struct VideoFollow {
     id: ElementId,
@@ -27,7 +27,7 @@ pub struct VideoFollow {
 }
 
 impl VideoFollow {
-    /// `time` is the moment followed, in seconds of the video.
+    /// Follows a detection. `time` is the current moment, in seconds of the video.
     pub fn new(id: impl Into<ElementId>, detection: &Detection, time: f64) -> Self {
         Self {
             id: id.into(),
@@ -39,27 +39,27 @@ impl VideoFollow {
         }
     }
 
-    /// How many of the detection's own sizes the view holds around it; the view is never closer
+    /// The size of the view, as a multiple of the size of the detection. The view is never smaller
     /// than a fifth of the picture.
     pub fn room(mut self, room: f32) -> Self {
         self.room = room;
         self
     }
 
-    /// Seconds added to the time before the samples are read.
+    /// The number of seconds to add to the time before the samples are read.
     pub fn offset(mut self, offset: f64) -> Self {
         self.time += offset;
         self
     }
 
-    /// How long it counts as seen after its last sample, and the longest gap between two samples it
-    /// glides across.
+    /// The time that the detection counts as seen after its last sample, and the longest gap
+    /// between two samples across which it moves smoothly.
     pub fn timing(mut self, timing: DetectionTiming) -> Self {
         self.timing = timing;
         self
     }
 
-    /// The viewer lets it go.
+    /// Called when the user stops the follow.
     pub fn on_release(mut self, release: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.release = Some(Box::new(release));
         self
@@ -69,8 +69,8 @@ impl VideoFollow {
         detection_at(&self.detection, self.time, self.timing)
     }
 
-    /// The part of the picture to show: around the detection, or held where it was last seen while
-    /// it is lost; `None` before it was ever seen.
+    /// The part of the picture to show: around the detection, or at its last position while it is
+    /// lost. It is `None` before the detection is first seen.
     pub fn view(&self, window: &mut Window, cx: &mut App) -> Option<PictureRegion> {
         let key: SharedString = format!("held-{}", self.detection.id).into();
         let held = window.use_keyed_state((self.id.clone(), key), cx, |_, _| None);
@@ -81,9 +81,9 @@ impl VideoFollow {
     }
 }
 
-/// The part of the picture a view holds around a box: `room` times its larger side, never less than
-/// a fifth of the picture nor more than all of it, centered on the box and kept inside the picture.
-/// A box that is nowhere to be shown gives the whole picture.
+/// The part of the picture for a view around a box. Its size is `room` times the larger side of the
+/// box, from a fifth of the picture to the full picture. It is centered on the box and stays inside
+/// the picture. A box without a valid position gives the full picture.
 pub fn follow_region(found: &DetectionBox, room: f32) -> PictureRegion {
     if ![found.x, found.y, found.w, found.h, room]
         .iter()

@@ -1,5 +1,5 @@
-//! Typed confirm dialog (sokkel-ui `TypedConfirmDialog`): a confirm for what cannot be undone, whose
-//! verb stays shut until the item's code is typed out.
+//! Typed confirm dialog (sokkel-ui `TypedConfirmDialog`): a confirmation for an action that the user cannot undo. Its
+//! button stays disabled until the user types the code of the item.
 
 use std::rc::Rc;
 
@@ -12,7 +12,7 @@ use crate::{
     phrase, prose, tokens, word,
 };
 
-/// Draw it while it is open, as a [`Dialog`]. Its children stand over the field, such as a
+/// The dialog. Draw it only while it is open, as for a [`Dialog`]. Its children are above the field, such as a
 /// [`crate::ConsequenceList`].
 #[derive(IntoElement)]
 pub struct TypedConfirmDialog {
@@ -29,7 +29,7 @@ pub struct TypedConfirmDialog {
 }
 
 impl TypedConfirmDialog {
-    /// `code` is what has to be typed, `label` the verb.
+    /// `code` is the text that the user must type, and `label` is the words of the button.
     pub fn new(
         id: impl Into<ElementId>,
         question: impl Into<SharedString>,
@@ -56,19 +56,19 @@ impl TypedConfirmDialog {
         self
     }
 
-    /// The work is under way.
+    /// The work is in progress.
     pub fn busy(mut self, busy: bool) -> Self {
         self.busy = busy;
         self
     }
 
-    /// The verb's words while busy: "Deleting".
+    /// The words of the button while the work is in progress: "Deleting".
     pub fn busy_label(mut self, label: impl Into<SharedString>) -> Self {
         self.busy_label = Some(label.into());
         self
     }
 
-    /// It asks to close; the app stops drawing it.
+    /// Called when the dialog asks to close. The app must then stop drawing it.
     pub fn on_close(mut self, close: impl Fn(&DialogClose, &mut Window, &mut App) + 'static) -> Self {
         self.close = Some(Rc::new(close));
         self

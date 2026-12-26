@@ -1,5 +1,5 @@
-//! Theme picker (sokkel-ui `ThemePicker` and `useThemeSettings`): the appearance an app's settings
-//! offer: the theme, the scheme, the density, the text size and the motion.
+//! Theme picker (sokkel-ui `ThemePicker` and `useThemeSettings`): the appearance in the settings of an app. It has the
+//! theme, the scheme, the density, the text size and the motion.
 
 use std::rc::Rc;
 
@@ -12,7 +12,8 @@ use crate::{
 
 type Change = Rc<dyn Fn(&Appearance, &mut Window, &mut App)>;
 
-/// Reads the app's own appearance and puts on what is chosen, unless it is given both.
+/// The picker. It reads the app's own appearance and applies each choice to it, unless the app sets both
+/// [`ThemePicker::value`] and [`ThemePicker::on_change`].
 #[derive(IntoElement)]
 pub struct ThemePicker {
     id: ElementId,
@@ -43,37 +44,37 @@ impl ThemePicker {
         }
     }
 
-    /// The appearance shown, for an app that keeps it itself.
+    /// The appearance that shows, for an app that keeps it itself.
     pub fn value(mut self, value: Appearance) -> Self {
         self.value = Some(value);
         self
     }
 
-    /// The themes offered, by name; every one without it.
+    /// The names of the themes to choose from. The default is all the themes.
     pub fn themes(mut self, names: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.themes = Some(names.into_iter().map(Into::into).collect());
         self
     }
 
-    /// The device's own scheme beside dark and light.
+    /// Adds the scheme of the device beside dark and light.
     pub fn system(mut self) -> Self {
         self.system = true;
         self
     }
 
-    /// Whether parts move, as a choice too.
+    /// Adds a choice for motion: whether parts move.
     pub fn motion(mut self) -> Self {
         self.motion = true;
         self
     }
 
-    /// Hears the whole appearance as a choice changes it, in place of putting it on.
+    /// Called with the full appearance after each change, in place of applying it.
     pub fn on_change(mut self, change: impl Fn(&Appearance, &mut Window, &mut App) + 'static) -> Self {
         self.change = Rc::new(change);
         self
     }
 
-    /// The choices as rows of a [`crate::SettingsSection`], each with a line on what it changes.
+    /// The choices as rows of a [`crate::SettingsSection`], each with a line about its effect.
     pub fn settings(self, cx: &App) -> Vec<Setting> {
         let rows = self.rows(false, cx).into_iter().map(|row| {
             Setting::new(word(cx, &format!("themePicker.{}", row.name)), row.control)

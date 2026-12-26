@@ -1,5 +1,5 @@
-//! Status line (sokkel-design `parts/status-line`): the strip across the window's foot, a short note
-//! at its start and short facts at its end, on one row that never grows.
+//! Status line (sokkel-design `parts/status-line`): the strip across the bottom of the window. It has a short note at
+//! its start and short facts at its end, on one row that never becomes higher.
 
 use gpui::{AnyElement, App, Pixels, Role, SharedString, Window, div, prelude::*, px};
 
@@ -9,7 +9,7 @@ use crate::{PaintExt, TextExt, TextRole, dot, live, row, tokens};
 pub enum StatusTone {
     #[default]
     Quiet,
-    /// Something going now, said as information.
+    /// Something in progress now, in the color of information.
     Live,
     Warn,
     Error,
@@ -26,7 +26,7 @@ impl StatusTone {
     }
 }
 
-/// One fact at the strip's end.
+/// One fact at the end of the strip.
 pub struct StatusItem {
     label: Option<SharedString>,
     value: SharedString,
@@ -47,7 +47,7 @@ impl StatusItem {
         self
     }
 
-    /// An identifier, in the code face.
+    /// An identifier, shown in the code face.
     pub fn code(mut self) -> Self {
         self.code = true;
         self
@@ -72,7 +72,7 @@ impl StatusLine {
         Self::default()
     }
 
-    /// What the page is doing, in a few words.
+    /// What the page does now, in a few words.
     pub fn note(mut self, note: impl Into<SharedString>) -> Self {
         self.note = Some(note.into());
         self
@@ -83,7 +83,7 @@ impl StatusLine {
         self
     }
 
-    /// A pulsing dot before the note, for something happening now.
+    /// Adds a dot that pulses before the note, for something in progress now.
     pub fn live(mut self) -> Self {
         self.live = true;
         self
@@ -94,7 +94,7 @@ impl StatusLine {
         self
     }
 
-    /// A control or a menu among the facts, such as the server's.
+    /// Adds a control or a menu among the facts, such as that of the server.
     pub fn child(mut self, element: impl IntoElement) -> Self {
         self.facts.push(Fact::Element(element.into_any_element()));
         self

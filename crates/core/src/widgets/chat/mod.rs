@@ -1,4 +1,4 @@
-//! The parts for text and conversation: Markdown, code, composers, emoji, calls.
+//! The parts for text and conversation: Markdown, code, composers, emoji and calls.
 
 mod answer_column;
 mod assistant_reply;

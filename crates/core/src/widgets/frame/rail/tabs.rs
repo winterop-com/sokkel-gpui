@@ -1,4 +1,4 @@
-//! The rail's first places as a phone's tab bar, which the shell draws from the rail itself.
+//! The first places of the rail as the tab bar of a phone. The shell draws it from the rail itself.
 
 use gpui::{AnyElement, App, Role, SharedString, Window, prelude::*, px};
 

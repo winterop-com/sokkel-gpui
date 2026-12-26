@@ -1,5 +1,5 @@
-//! ChoiceOption list (sokkel-design `parts/choice-list`): one of a few choices, each a row with its
-//! radio, its name and a line saying what it means.
+//! ChoiceOption list (sokkel-design `parts/choice-list`): one choice from a few. Each is a row with its radio button,
+//! its name and a line that explains it.
 
 use std::rc::Rc;
 
@@ -29,19 +29,19 @@ impl ChoiceOption {
         }
     }
 
-    /// Drawn in the label's place, such as a person; the label still names the choice.
+    /// An element in place of the label, such as a person. The label is still the name of the choice.
     pub fn face(mut self, face: impl IntoElement) -> Self {
         self.face = Some(face.into_any_element());
         self
     }
 
-    /// What choosing it means.
+    /// The effect of the choice.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(words.into());
         self
     }
 
-    /// A value at the row's end, such as a price or a count.
+    /// A value at the end of the row, such as a price or a count.
     pub fn aside(mut self, aside: impl IntoElement) -> Self {
         self.aside = Some(aside.into_any_element());
         self
@@ -88,13 +88,13 @@ impl ChoiceList {
         self
     }
 
-    /// Why it cannot be changed now, said in a tooltip; it stays in the tab order.
+    /// Why the user cannot change the choice now, in a tooltip. Tab still reaches the list.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
     }
 
-    /// Holds the choice as it is, such as while its form is sent; the focus still moves through it.
+    /// Keeps the choice as it is, such as while the app sends the form. The focus can still move through the list.
     pub fn read_only(mut self, read_only: bool) -> Self {
         self.read_only = read_only;
         self

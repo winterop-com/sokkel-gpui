@@ -1,4 +1,4 @@
-//! Statement slide (sokkel-design `parts/statement-slide`): one thing said large, or a big number.
+//! Statement slide (sokkel-design `parts/statement-slide`): one large statement, or a large number.
 
 use gpui::{App, Role, SharedString, Window, prelude::*};
 use sokkel_gpui::{Kicker, TextRole, Weight, tokens};
@@ -25,7 +25,7 @@ impl StatementSlide {
         }
     }
 
-    /// A big number, such as 99.8%; the statement then says what it counts.
+    /// Sets a large number, such as 99.8%. The statement then tells what it counts.
     pub fn figure(mut self, figure: impl Into<SharedString>) -> Self {
         self.figure = Some(figure.into());
         self

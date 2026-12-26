@@ -1,5 +1,5 @@
-//! Chat message (sokkel-ui `ChatMessage`): one message in a team chat, the days they stand under,
-//! where the new ones begin and who is typing.
+//! Chat message (sokkel-ui `ChatMessage`): one message in a team chat. This file also has the head of each day, the
+//! mark where the new messages begin, and the line that shows who writes now.
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -25,7 +25,7 @@ use crate::{
     icons, innermost, phrase, popup_surface, probe, ring, row, spoken, tokens, word,
 };
 
-/// The replies under a message, folded into one line.
+/// The replies to a message, folded into one line.
 #[derive(Clone)]
 pub struct ChatThread {
     count: usize,
@@ -34,7 +34,7 @@ pub struct ChatThread {
 }
 
 impl ChatThread {
-    /// How many replies, who wrote them with the latest first, and when the last one came.
+    /// The number of replies, the people who wrote them with the latest first, and the time of the last reply.
     pub fn new(count: usize, people: impl IntoIterator<Item = ChatPerson>, last: impl Into<SharedString>) -> Self {
         Self {
             count,
@@ -47,8 +47,8 @@ impl ChatThread {
 /// What the app draws in a file's place, so wide at most.
 type Player = (Pixels, Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>);
 
-/// A file sent with a message: a picture where it has one, a recording or a video in the app's
-/// player, else a card.
+/// A file that comes with a message. It is a picture if it has one, a recording or a video in the app's player, or else
+/// a card.
 #[derive(Clone)]
 pub struct ChatFile {
     id: SharedString,
@@ -73,13 +73,13 @@ impl ChatFile {
         }
     }
 
-    /// A short fact under a card's name: `CSV, 2.1 MB`.
+    /// A short fact below the name on a card: `CSV, 2.1 MB`.
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.detail = Some(detail.into());
         self
     }
 
-    /// Shown in the message, and full screen when pressed.
+    /// A picture that shows in the message. A press shows it full screen.
     pub fn picture(mut self, picture: impl Into<Option<ImageSource>>) -> Self {
         self.picture = picture.into();
         self
@@ -100,23 +100,22 @@ impl ChatFile {
         self
     }
 
-    /// Lets a picture or a card be dragged to a place elsewhere in the window that takes `drag`: by
-    /// the pointer, or by its grip from the keyboard. One in a player stays where it is.
+    /// Lets the user drag a picture or a card to a place in the window that accepts `drag`. The user drags it with the
+    /// pointer, or by its grip from the keyboard. A file in a player stays in its place.
     pub fn drag(mut self, drag: impl Into<Option<DragData>>) -> Self {
         self.drag = drag.into();
         self
     }
 
-    /// Where the file is on this computer: a picture or a card dragged out of the window is then
-    /// given to the program it is let go on. The system has to know such drags: macOS does, and
-    /// Linux under Wayland.
+    /// The path of the file on this computer. If the user drags a picture or a card out of the window, the program
+    /// where they drop it gets the file. The system must support such drags: macOS does, and Linux with Wayland does.
     pub fn path(mut self, path: impl Into<Option<PathBuf>>) -> Self {
         self.path = path.into();
         self
     }
 }
 
-/// A message being edited in place: its text as written, and what keeps or drops the edit.
+/// The edit of a message in its place: the text as written, and the functions that save or cancel the edit.
 #[derive(Clone)]
 pub struct ChatEdit {
     text: SharedString,
@@ -125,7 +124,8 @@ pub struct ChatEdit {
 }
 
 impl ChatEdit {
-    /// `save` hears the text kept, by Save or Enter, never an empty one; `cancel` Cancel or Escape.
+    /// `save` is called with the text on Save or Enter, and never with an empty text. `cancel` is called on Cancel or
+    /// Escape.
     pub fn new(
         text: impl Into<SharedString>,
         save: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
@@ -139,10 +139,12 @@ impl ChatEdit {
     }
 }
 
-/// The author's square picture, the name and time on one line, and the body right under it; then
-/// the files, the reactions and the line that opens the replies. One that follows its author's last
-/// closely is `continued`: no picture and no name, its time in the gutter while it is pointed at.
-/// What can be done with it floats at its top right while it is pointed at or holds the focus.
+/// One message. It has the author's square picture, the name and time on one line, and the body directly below. Then
+/// come the files, the reactions and the line that opens the replies.
+///
+/// A message that comes soon after one of the same author is `continued`. It has no picture and no name, and its time
+/// shows in the margin while the pointer is on the message. The actions of the message float at its top right while the
+/// pointer is on it or it has the focus.
 #[derive(IntoElement)]
 pub struct ChatMessage {
     id: ElementId,
@@ -170,7 +172,7 @@ pub struct ChatMessage {
 }
 
 impl ChatMessage {
-    /// `time` is the moment as the conversation shows it: `09:42`.
+    /// `time` is the time as the conversation shows it: `09:42`.
     pub fn new(
         id: impl Into<ElementId>,
         author: impl Into<SharedString>,
@@ -203,13 +205,13 @@ impl ChatMessage {
         }
     }
 
-    /// The author's picture, over their initials once it has loaded.
+    /// The author's picture. It replaces their initials after it loads.
     pub fn image(mut self, image: impl Into<Option<ImageSource>>) -> Self {
         self.image = image.into();
         self
     }
 
-    /// The full date and time, when the time is pointed at.
+    /// The full date and time, which shows while the pointer is on the time.
     pub fn time_title(mut self, words: impl Into<SharedString>) -> Self {
         self.time_title = Some(words.into());
         self
@@ -220,38 +222,38 @@ impl ChatMessage {
         self
     }
 
-    /// Says after its last words that it was edited, and when it is pointed at, when that was.
+    /// Shows after the last words that the message was edited. While the pointer is on it, the time of the edit shows.
     pub fn edited(mut self, when: impl Into<Option<SharedString>>) -> Self {
         self.edited = Some(when.into());
         self
     }
 
-    /// Drawn as the message a link or an open thread is about.
+    /// Highlights the message, as the target of a link or of an open thread.
     pub fn highlighted(mut self, highlighted: bool) -> Self {
         self.highlighted = highlighted;
         self
     }
 
-    /// Brings it to the middle of what it scrolls in each time this turns true, and draws it
-    /// highlighted while it is: the message a pin, a search or a link landed on.
+    /// Scrolls the message to the middle of its scroll area each time this becomes true, and highlights it while this
+    /// is true. Use it for the message that a pin, a search or a link leads to.
     pub fn reveal(mut self, reveal: bool) -> Self {
         self.reveal = reveal;
         self
     }
 
-    /// Makes the author's picture and name a button, such as one that opens their profile.
+    /// Makes the author's picture and name a button, such as one that opens the author's profile.
     pub fn on_author(mut self, open: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.opens_author = Some(Rc::new(open));
         self
     }
 
-    /// Its body becomes a field holding the text, with Cancel and Save.
+    /// Replaces the body with a field that contains the text, with Cancel and Save.
     pub fn editing(mut self, edit: impl Into<Option<ChatEdit>>) -> Self {
         self.editing = edit.into();
         self
     }
 
-    /// Held as while it is pointed at.
+    /// Shows the message as if the pointer is on it.
     pub fn active(mut self, active: bool) -> Self {
         self.active = active;
         self
@@ -267,13 +269,13 @@ impl ChatMessage {
         self
     }
 
-    /// Hears the id of a reaction pressed, to add the reader's or take it back.
+    /// Called with the id of the reaction that the user presses, to add the user's own reaction or to remove it.
     pub fn on_toggle(mut self, toggle: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.toggle = Some(Rc::new(toggle));
         self
     }
 
-    /// Offers the reaction bar, after the reactions and over the message; hears the emoji given.
+    /// Adds the reaction bar, after the reactions and on top of the message. Called with the chosen emoji.
     pub fn on_react(mut self, react: impl Fn(&crate::PickedEmoji, &mut Window, &mut App) + 'static) -> Self {
         self.react = Some(Rc::new(react));
         self
@@ -285,7 +287,7 @@ impl ChatMessage {
         self
     }
 
-    /// The replies under it, which a press opens.
+    /// The replies to the message, which a press opens.
     pub fn thread(
         mut self,
         thread: Option<ChatThread>,
@@ -296,13 +298,13 @@ impl ChatMessage {
         self
     }
 
-    /// Offers a reply in its thread.
+    /// Adds a button to reply in the thread of the message.
     pub fn on_reply(mut self, reply: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.reply = Some(Rc::new(reply));
         self
     }
 
-    /// What else can be done with it, behind the last button over the message.
+    /// The other actions on the message, in the menu of the last button on top of it.
     pub fn menu(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
         self.menu = items.into_iter().collect();
         self
@@ -908,8 +910,8 @@ impl RenderOnce for EditInPlace {
     }
 }
 
-/// One day of a conversation: its date on a rule, then its messages. The date stays in view while
-/// the day scrolls by.
+/// One day of a conversation: its date on a horizontal line, then its messages. The date stays in view while the day
+/// scrolls.
 #[derive(IntoElement)]
 pub struct ChatDay {
     label: SharedString,
@@ -981,7 +983,7 @@ impl RenderOnce for ChatDay {
     }
 }
 
-/// Where the messages not read yet begin: a rule in the critical color, with the word at its end.
+/// The place where the unread messages begin: a horizontal line in the critical color, with the word at its end.
 #[derive(IntoElement, Default)]
 pub struct ChatNewDivider {
     label: Option<SharedString>,
@@ -1035,7 +1037,7 @@ impl RenderOnce for ChatNewDivider {
     }
 }
 
-/// Who is writing now, under the conversation.
+/// Shows who writes now, below the conversation.
 #[derive(IntoElement)]
 pub struct ChatTyping {
     words: SharedString,

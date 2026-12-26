@@ -1,5 +1,5 @@
-//! Comments under a post or a video (sokkel-ui `CommentThread`): each with its author, its likes
-//! and its replies folded under it, and the field a comment is written in.
+//! Comments under a post or a video (sokkel-ui `CommentThread`). Each comment shows its author, its likes and its
+//! replies, which fold below it. A field to write a comment is also here.
 
 use std::rc::Rc;
 
@@ -17,8 +17,8 @@ use crate::{
     TextRole, TextareaState, Weight, col, icons, phrase, row, tokens, word,
 };
 
-/// A field to write a comment in beside the writer's picture, growing with the text. Its buttons
-/// show once something is written, or always with `on_cancel`, as a reply's does.
+/// A field to write a comment, beside the writer's picture. The field grows with the text. Its buttons show after the
+/// user types something. With `on_cancel`, they always show, as in the field for a reply.
 #[derive(IntoElement)]
 pub struct CommentComposer {
     id: ElementId,
@@ -32,7 +32,7 @@ pub struct CommentComposer {
 }
 
 impl CommentComposer {
-    /// Of the one who writes, drawn as their picture.
+    /// `author` is the picture of the person who writes.
     pub fn new(id: impl Into<ElementId>, author: PersonAvatar) -> Self {
         Self {
             id: id.into(),
@@ -46,38 +46,38 @@ impl CommentComposer {
         }
     }
 
-    /// Under the comment it answers.
+    /// The small size, for a field below the comment that it answers.
     pub fn small(mut self) -> Self {
         self.small = true;
         self
     }
 
-    /// The caret stands in it once it is drawn.
+    /// Puts the caret in the field when it shows.
     pub fn takes_focus(mut self) -> Self {
         self.takes_focus = true;
         self
     }
 
-    /// What the empty field says, and its name to a screen reader.
+    /// The text in the empty field, which is also its name for a screen reader.
     pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
         self.placeholder = Some(words.into());
         self
     }
 
-    /// What the button that sends says.
+    /// The words on the send button.
     pub fn submit_words(mut self, words: impl Into<SharedString>) -> Self {
         self.submit_words = Some(words.into());
         self
     }
 
-    /// Hears what was written, never empty, and the field empties. Enter with Command or Control
-    /// sends too.
+    /// Called with the text, which is never empty. The field then becomes empty. Enter with Command or Control also
+    /// sends.
     pub fn on_submit(mut self, submit: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.submit = Some(Rc::new(submit));
         self
     }
 
-    /// Escape and Cancel, for a field that was opened; without it Cancel empties the field.
+    /// Called on Escape and Cancel, for a field that the user opened. Without it, Cancel empties the field.
     pub fn on_cancel(mut self, cancel: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.cancel = Some(Rc::new(cancel));
         self
@@ -241,13 +241,13 @@ impl ThreadComment {
         self
     }
 
-    /// When it was written: words, or a [`crate::RelativeTime`].
+    /// The time of the comment: words, or a [`crate::RelativeTime`].
     pub fn time(mut self, time: impl IntoElement) -> Self {
         self.time = Some(time.into_any_element());
         self
     }
 
-    /// How many liked it, as the app writes it: "1.2K".
+    /// The number of people who like the comment, as the app writes it: "1.2K".
     pub fn likes(mut self, likes: impl Into<Option<SharedString>>) -> Self {
         self.likes = likes.into();
         self
@@ -263,13 +263,13 @@ impl ThreadComment {
         self
     }
 
-    /// Kept at the top by the thread's owner, which a line over it says.
+    /// The owner of the thread keeps the comment at the top. A line above the comment shows this.
     pub fn pinned(mut self, pinned: bool) -> Self {
         self.pinned = pinned;
         self
     }
 
-    /// By the owner of what is commented on, marked beside the name.
+    /// The comment is by the owner of the post or the video. A mark beside the name shows this.
     pub fn creator(mut self, creator: bool) -> Self {
         self.creator = creator;
         self
@@ -280,7 +280,7 @@ impl ThreadComment {
         self
     }
 
-    /// The reactions given to it, drawn with the thread's `on_reaction`.
+    /// The reactions to the comment. They show if the thread has `on_reaction`.
     pub fn reactions(mut self, reactions: impl IntoIterator<Item = Reaction>) -> Self {
         self.reactions = reactions.into_iter().collect();
         self
@@ -309,8 +309,8 @@ struct Shared {
     menu: Option<Items>,
 }
 
-/// The comments under a post or a video, in the order given. The app keeps them: it hears a like,
-/// a reply or a reaction by the comment's id and gives the thread back with it.
+/// The comments under a post or a video, in the given order. The app keeps the comments. It gets the id of the comment
+/// with each like, reply or reaction, and then gives the changed thread back.
 #[derive(IntoElement)]
 pub struct CommentThread {
     id: ElementId,
@@ -327,19 +327,19 @@ impl CommentThread {
         }
     }
 
-    /// Who replies, drawn beside the field a reply is written in.
+    /// The person who replies, shown beside the field for a reply.
     pub fn viewer(mut self, name: impl Into<SharedString>, color: impl Into<Option<KindColor>>) -> Self {
         self.shared.viewer = Some((name.into(), color.into()));
         self
     }
 
-    /// Whose thread it is, named over a pinned comment.
+    /// The owner of the thread, whose name shows above a pinned comment.
     pub fn pinned_by(mut self, name: impl Into<SharedString>) -> Self {
         self.shared.pinned_by = Some(name.into());
         self
     }
 
-    /// The comments whose replies stand open when they are first drawn.
+    /// The comments whose replies are open at the start.
     pub fn open_replies(mut self, ids: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.shared.open = ids.into_iter().map(Into::into).collect();
         self
@@ -355,20 +355,20 @@ impl CommentThread {
         self
     }
 
-    /// Offers Reply, which opens a field under a comment; hears the comment and what was written.
+    /// Adds Reply, which opens a field below a comment. Called with the id of the comment and the text of the reply.
     pub fn on_reply(mut self, reply: impl Fn(&SharedString, &SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.shared.reply = Some(Rc::new(reply));
         self
     }
 
-    /// Offers reactions; hears the comment, the emoji given or taken back and its name, which
-    /// [`crate::toggle_reaction`] applies.
+    /// Adds the reactions. Called with the id of the comment, the emoji that the user adds or removes, and its name.
+    /// [`crate::toggle_reaction`] applies the change.
     pub fn on_reaction(mut self, react: impl Fn(&SharedString, &str, &str, &mut Window, &mut App) + 'static) -> Self {
         self.shared.react = Some(Rc::new(react));
         self
     }
 
-    /// The entries of a comment's menu; without any it has none.
+    /// The entries of a comment's menu. A comment without entries has no menu.
     pub fn menu(mut self, items: impl Fn(&SharedString, &App) -> Vec<MenuItem> + 'static) -> Self {
         self.shared.menu = Some(Rc::new(items));
         self

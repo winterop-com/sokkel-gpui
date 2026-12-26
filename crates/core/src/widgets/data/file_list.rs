@@ -9,7 +9,7 @@ use crate::files::format_size;
 use crate::widgets::values::Change;
 use crate::{FileKind, Icon, Tooltip, dot, row, tokens, word};
 
-/// The color a file's mark is drawn in.
+/// The color of a file's mark.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum FileMarkTone {
     #[default]
@@ -35,8 +35,7 @@ impl FileMarkTone {
     }
 }
 
-/// One thing that sets a file apart, such as not read yet or flagged: a dot, or an icon, named by
-/// its label in a tooltip.
+/// One mark on a file, such as not read yet or flagged. It is a dot or an icon, and its label shows in a tooltip.
 #[derive(Clone)]
 pub struct FileMark {
     label: SharedString,
@@ -58,7 +57,7 @@ impl FileMark {
         self
     }
 
-    /// In place of a dot.
+    /// An icon in place of the dot.
     pub fn icon(mut self, icon: Icon) -> Self {
         self.icon = Some(icon);
         self
@@ -80,17 +79,17 @@ impl FileMark {
     }
 }
 
-/// A file or a folder in a listing.
+/// A file or a folder in a list.
 #[derive(Clone)]
 pub struct FileEntry {
     pub id: SharedString,
     pub name: SharedString,
     pub kind: FileKind,
-    /// In bytes; a folder has none.
+    /// The size in bytes. A folder has none.
     pub size: Option<u64>,
-    /// When it last changed, as the reader sees it: "yesterday".
+    /// The time of the last change, as the user reads it: "yesterday".
     pub modified: SharedString,
-    /// The same as a moment, which it sorts by; the words do without it.
+    /// The time of the last change as a number, for the sort. Without it, the sort uses the words.
     pub modified_at: Option<i64>,
     pub owner: Option<SharedString>,
     pub marks: Vec<FileMark>,
@@ -115,7 +114,7 @@ impl FileEntry {
         self
     }
 
-    /// When it last changed, in words, and the moment it sorts by.
+    /// The time of the last change, in words, and the time for the sort.
     pub fn modified(mut self, words: impl Into<SharedString>, at: impl Into<Option<i64>>) -> Self {
         (self.modified, self.modified_at) = (words.into(), at.into());
         self
@@ -126,14 +125,14 @@ impl FileEntry {
         self
     }
 
-    /// What sets it apart, drawn after its name.
+    /// Adds a mark after the name.
     pub fn mark(mut self, mark: FileMark) -> Self {
         self.marks.push(mark);
         self
     }
 }
 
-/// What a listing reads of an app's own row: the file in it.
+/// Gives the list the file in a row of the app's own type.
 pub trait Filed: 'static {
     fn file(&self) -> &FileEntry;
 }
@@ -144,7 +143,7 @@ impl Filed for FileEntry {
     }
 }
 
-/// The listing's own columns after the name, by which it also sorts.
+/// The list's own columns after the name. The list can also sort by them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileColumn {
     Size,
@@ -183,8 +182,8 @@ fn own_value(file: &FileEntry, column: &str) -> SortValue {
     }
 }
 
-/// Puts the entries in the order `sort` asks for, folders before files either way; `own` gives what
-/// one sorts by under a column of the app's, and `None` for the listing's.
+/// Sorts the entries as `sort` tells, with folders before files in both directions. `own` gives the sort value of an
+/// entry for a column of the app, and `None` for the list's own columns.
 pub fn order_files<T: Filed>(entries: &mut [T], sort: &Sort, own: impl Fn(&T, &str) -> Option<SortValue>) {
     let up = |value: SortValue, other: SortValue, ascending| value.lower().order(&other.lower(), ascending);
     entries.sort_by(|a, b| {
@@ -211,9 +210,9 @@ fn turned(sort: Option<&Sort>, column: &SharedString) -> Sort {
     }
 }
 
-/// The files of a folder as rows, in the order the app gives them ([`order_files`]): the name with
-/// its kind's icon and its marks, the size, when it changed and who owns it. A press on a row opens
-/// it; in a narrow box a row is its name over a quiet line of the rest.
+/// The files of a folder as rows, in the order that the app gives ([`order_files`]). A row has the name with the icon
+/// of its kind and its marks, the size, the time of the last change and the owner. A press on a row opens it. In a
+/// narrow container, a row is its name above a muted line with the other facts.
 #[derive(IntoElement)]
 pub struct FileList<T: Filed = FileEntry> {
     id: ElementId,
@@ -252,13 +251,13 @@ impl<T: Filed> FileList<T> {
         }
     }
 
-    /// The order the entries are in, as the heads show it.
+    /// The order of the entries, which the heads show.
     pub fn sort(mut self, sort: impl Into<Option<Sort>>) -> Self {
         self.sort = sort.into();
         self
     }
 
-    /// Lets the heads sort; the app puts the entries in order.
+    /// Lets the user sort from the heads. The app must sort the entries.
     pub fn on_sort(mut self, change: impl Fn(&Sort, &mut Window, &mut App) + 'static) -> Self {
         self.hear_sort = Some(Rc::new(change));
         self
@@ -269,13 +268,13 @@ impl<T: Filed> FileList<T> {
         self
     }
 
-    /// Gives the rows their boxes; without it the listing has no selection.
+    /// Adds a checkbox to each row. Without it, the list has no selection.
     pub fn on_select(mut self, select: impl Fn(&[SharedString], &mut Window, &mut App) + 'static) -> Self {
         self.select = Some(Rc::new(select));
         self
     }
 
-    /// The file open now, as in a preview beside the listing.
+    /// The file that is open now, as in a preview beside the list.
     pub fn active(mut self, id: impl Into<Option<SharedString>>) -> Self {
         self.active = id.into();
         self
@@ -286,31 +285,31 @@ impl<T: Filed> FileList<T> {
         self
     }
 
-    /// One more column, the app's own, after the listing's.
+    /// Adds a column of the app's own after the list's columns.
     pub fn column(mut self, column: Column<T>) -> Self {
         self.columns.push(column);
         self
     }
 
-    /// Leaves out one of the listing's own columns.
+    /// Removes one of the list's own columns.
     pub fn hide(mut self, column: FileColumn) -> Self {
         self.hidden.push(column);
         self
     }
 
-    /// Another head over one of the listing's own columns: "Captured" for "Modified".
+    /// Another head for one of the list's own columns: "Captured" for "Modified".
     pub fn head(mut self, column: FileColumn, words: impl Into<SharedString>) -> Self {
         self.heads.push((column, words.into()));
         self
     }
 
-    /// A row's menu, from its button or a right-click.
+    /// The menu of a row, from its button or a right-click.
     pub fn actions(mut self, actions: impl Fn(&T) -> Vec<RowAction> + 'static) -> Self {
         self.actions = Some(Rc::new(actions));
         self
     }
 
-    /// What it says without files.
+    /// The text when there are no files.
     pub fn empty(mut self, words: impl Into<SharedString>) -> Self {
         self.empty = Some(words.into());
         self

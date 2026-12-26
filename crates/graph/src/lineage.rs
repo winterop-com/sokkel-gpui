@@ -1,4 +1,4 @@
-//! A lineage: datasets, and the jobs that read some and write others.
+//! A lineage: datasets, and the jobs that read datasets and write others.
 
 use gpui::{App, ElementId, SharedString, Window, prelude::*};
 use sokkel_gpui::icons;
@@ -7,22 +7,22 @@ use crate::canvas::{GraphCanvas, GraphOptioned, GraphOptions};
 use crate::edge::GraphLink;
 use crate::node::{GraphNode, GraphNodeWords};
 
-/// One thing in a lineage, a dataset or a job, and what its box says ([`GraphNodeWords`]).
+/// One node of a lineage, a dataset or a job, with the words of its box ([`GraphNodeWords`]).
 #[derive(Clone)]
 pub struct LineageNode(GraphNode);
 
 impl LineageNode {
-    /// Drawn with round corners and a cylinder.
+    /// A dataset. It has round corners and a cylinder icon.
     pub fn dataset(code: impl Into<SharedString>) -> Self {
         Self(GraphNode::new(code).round().icon(icons::DATABASE))
     }
 
-    /// Drawn as a plain box with a cog.
+    /// A job. It is a plain box with a cog icon.
     pub fn job(code: impl Into<SharedString>) -> Self {
         Self(GraphNode::new(code).icon(icons::COG))
     }
 
-    /// A run state, or one the app named with `set_statuses`.
+    /// A run state, or a state that the app added with `set_statuses`.
     pub fn status(mut self, status: impl Into<SharedString>) -> Self {
         self.0 = self.0.status(status);
         self
@@ -35,8 +35,8 @@ impl GraphNodeWords for LineageNode {
     }
 }
 
-/// A lineage of datasets and jobs, each after what feeds it. The two read apart without color, by
-/// their corners and their glyphs.
+/// A lineage of datasets and jobs, each after the nodes that feed it. The corners and the icons
+/// make the two different without color.
 #[derive(IntoElement)]
 pub struct DependencyGraph {
     id: ElementId,
@@ -47,8 +47,8 @@ pub struct DependencyGraph {
 }
 
 impl DependencyGraph {
-    /// Each of `edges` runs from what feeds to what is fed, by their codes: a dataset a job reads, or
-    /// a job that writes a dataset.
+    /// A lineage. Each of `edges` goes from a node to the node that it feeds, by their codes. A job
+    /// reads a dataset, or a job writes a dataset.
     pub fn new(
         id: impl Into<ElementId>,
         nodes: impl IntoIterator<Item = LineageNode>,

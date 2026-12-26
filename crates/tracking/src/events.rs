@@ -1,7 +1,7 @@
-//! Incidents: things that happen at a place and a time, where a [`Track`](crate::Track) is a thing
-//! that moves. Three public feeds are read: the USGS earthquake summaries, GDACS's event lists and
-//! MET Norway's MetAlerts, each as the GeoJSON it answers with. A row without a position or a time is
-//! skipped.
+//! Incidents: events at a place and a time. A [`Track`](crate::Track) is different, because it is a
+//! thing that moves. The module reads the GeoJSON answers of three public feeds. They are the USGS
+//! earthquake summaries, the GDACS event lists, and the MetAlerts of MET Norway. It ignores a row
+//! without a position or a time.
 
 use std::collections::BTreeSet;
 
@@ -13,7 +13,7 @@ use crate::Position;
 use crate::geo::wrapped;
 use crate::json::{instant, number, text};
 
-/// What happened.
+/// The kind of an incident.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum IncidentKind {
     Earthquake,
@@ -28,7 +28,7 @@ pub enum IncidentKind {
 }
 
 impl IncidentKind {
-    /// Every kind, in the order a filter lists them.
+    /// Every kind, in the order of a list in a filter.
     pub const ALL: [Self; 9] = [
         Self::Earthquake,
         Self::Tsunami,
@@ -57,7 +57,7 @@ impl IncidentKind {
     }
 }
 
-/// How grave an incident is, from the least; `Unknown` when its feed does not say.
+/// The severity of an incident, from the lowest. It is `Unknown` when the feed gives none.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum IncidentSeverity {
     Unknown,
@@ -68,7 +68,7 @@ pub enum IncidentSeverity {
 }
 
 impl IncidentSeverity {
-    /// Every severity in the order incidents are listed in, the most pressing first.
+    /// Every severity in the order of incidents in a list, with the most urgent first.
     pub const ALL: [Self; 5] = [Self::Extreme, Self::Severe, Self::Moderate, Self::Minor, Self::Unknown];
 
     pub fn name(self, cx: &App) -> SharedString {
@@ -82,7 +82,7 @@ impl IncidentSeverity {
         word(cx, id)
     }
 
-    /// How grave an earthquake is by its magnitude alone.
+    /// The severity of an earthquake from only its magnitude.
     pub fn of_quake(magnitude: Option<f64>) -> Self {
         match magnitude {
             None => Self::Unknown,
@@ -116,34 +116,35 @@ impl IncidentSeverity {
     }
 }
 
-/// Polygons, each its outline and then its holes.
+/// Polygons. Each has its outline first, and then its holes.
 pub type IncidentArea = Vec<Vec<Vec<Position>>>;
 
-/// One thing that happened at a place and a time.
+/// One event at a place and a time.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Incident {
-    /// Stable across updates of its feed, and unique within it.
+    /// The id of the incident. It is unique in its feed, and does not change when the feed updates.
     pub id: SharedString,
-    /// Where it is; the middle of its area for one that covers an area.
+    /// The position of the incident. For an incident with an area, it is the middle of the area.
     pub position: Position,
-    /// When it happened, or when it takes effect.
+    /// The time when the incident occurs or takes effect.
     pub at: i64,
-    /// When it ends, for one that lasts.
+    /// The end of an incident that lasts.
     pub until: Option<i64>,
     pub kind: IncidentKind,
     pub severity: IncidentSeverity,
-    /// An earthquake's magnitude.
+    /// The magnitude of an earthquake.
     pub magnitude: Option<f64>,
-    /// What a map or a list writes for it.
+    /// The text for the incident on a map or in a list.
     pub label: SharedString,
-    /// A page that says more.
+    /// A page with more information.
     pub url: Option<SharedString>,
     pub area: Option<IncidentArea>,
-    /// When its feed last changed it.
+    /// The time of the feed's last change to the incident.
     pub updated_at: Option<i64>,
-    /// Which feed it came from.
+    /// The feed that contained the incident.
     pub source: Option<SharedString>,
-    /// What else the feed says of it, under sokkel-ui's names: `depth`, `country`, `event`.
+    /// The other data of the feed about the incident, with the names of sokkel-ui: `depth`,
+    /// `country`, `event`.
     pub properties: Map<String, Value>,
 }
 
@@ -173,7 +174,8 @@ impl Incident {
         }
     }
 
-    /// Whether it holds at a time: it has started and, for one that lasts, not yet ended.
+    /// Whether the incident is current at a time. It has started and, if it is an incident that
+    /// lasts, it has not ended.
     pub fn holds_at(&self, now: i64) -> bool {
         self.at <= now && self.until.is_none_or(|until| until >= now)
     }
@@ -205,9 +207,9 @@ fn placed(coordinates: &Value) -> Option<Position> {
     (lon.abs() <= 180.0 && lat.abs() <= 90.0).then_some((lat, lon))
 }
 
-/// The events of a USGS earthquake summary feed. An event's severity is its PAGER alert level where
-/// the USGS has given one, and otherwise by its magnitude. One that is no earthquake (a quarry
-/// blast, an explosion) is `Other`.
+/// Changes the events of a USGS earthquake summary feed into incidents. The severity of an event is
+/// its PAGER alert level, if the USGS gave one. If not, it comes from the magnitude. An event that
+/// is not an earthquake (a quarry blast, an explosion) is `Other`.
 pub fn parse_usgs_quakes(feed: &Value) -> Vec<Incident> {
     features(feed).filter_map(quake).collect()
 }
@@ -248,10 +250,12 @@ fn quake(feature: &Value) -> Option<Incident> {
     Some(incident)
 }
 
-/// The events of a GDACS event list, one for each event: its type gives the kind and its alert level
-/// the severity. An event's own measure (a cyclone's wind, a drought's area) is kept in `measure`,
-/// `unit` and `measureText`. Only an event's point is read: a list that also draws its area gives
-/// the event once.
+/// Changes the events of a GDACS event list into incidents, with one for each event. The type of an
+/// event gives the kind, and its alert level gives the severity.
+///
+/// The event's own measure (the wind of a cyclone, the area of a drought) is in `measure`, `unit`
+/// and `measureText`. The function reads only the point of an event. Thus a list that also has the
+/// area of an event gives the event only one time.
 pub fn parse_gdacs(feed: &Value) -> Vec<Incident> {
     let mut known = BTreeSet::new();
     let incidents = features(feed).filter_map(disaster);
@@ -358,7 +362,8 @@ fn middle_of(outline: &[Position]) -> (f64, Position) {
     (twice.abs() / 2.0, (y / (3.0 * twice), wrapped(x / (3.0 * twice))))
 }
 
-/// Where an area's marker stands: the middle of its outline, or of its largest part's.
+/// The position for the marker of an area: the middle of its outline, or of the outline of its
+/// largest part.
 pub fn area_middle(area: &IncidentArea) -> Option<Position> {
     let outlines = area
         .iter()
@@ -373,8 +378,8 @@ fn cancels(said: &Value) -> bool {
     text(&said["type"]).is_some_and(|kind| kind.eq_ignore_ascii_case("cancel"))
 }
 
-/// The ids of the warnings a feed's cancellations withdraw. An app that keeps warnings from earlier
-/// answers drops these from what it kept.
+/// The ids of the warnings that the cancellations in a feed remove. An app that stores warnings
+/// from earlier answers must remove these from its store.
 pub fn cancelled_met_alerts(feed: &Value) -> BTreeSet<SharedString> {
     let mut ids = BTreeSet::new();
     for said in features(feed)
@@ -394,9 +399,11 @@ pub fn cancelled_met_alerts(feed: &Value) -> BTreeSet<SharedString> {
     ids
 }
 
-/// The warnings of MetAlerts, each with the area it warns and standing at that area's middle. What
-/// it warns of is the property `event`. A warning that is not `Actual` (a test, an exercise) is left
-/// out, as is a cancellation and every warning in the feed that it withdraws.
+/// Changes the warnings of MetAlerts into incidents. Each has the area of the warning, and its
+/// position is the middle of that area. The subject of the warning is the property `event`.
+///
+/// The result does not include a warning that is not `Actual` (a test, an exercise). It also does
+/// not include a cancellation, or the warnings in the feed that a cancellation removes.
 pub fn parse_met_alerts(feed: &Value) -> Vec<Incident> {
     let cancelled = cancelled_met_alerts(feed);
     let incidents = features(feed).filter_map(warning);

@@ -1,15 +1,15 @@
-//! The function and variable names DHIS2's expression languages know, as the latest server writes
-//! them, as sokkel-ui-dhis2's `names.ts` lists them. A server of another version knows other names:
-//! its app passes the names that server has, and a name the editor is not given is still read, as a
-//! plain name.
+//! The names of functions and variables in the expression languages of DHIS2, as the latest server
+//! writes them and `names.ts` of sokkel-ui-dhis2 lists them. A server of another version knows
+//! other names, so its app gives the names of that server. The editor reads a name that it does not
+//! know as a plain name.
 
-/// The names a DHIS2 server's expression languages know.
+/// The names in the expression languages of a DHIS2 server.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Dhis2Names {
     /// The functions, as the grammar writes them before their `(`: `if`, `sum`, `orgUnit.ancestor`,
-    /// `d2:hasValue`, and `.periodOffset` for one written after a value.
+    /// `d2:hasValue`. A function after a value has a dot first, such as `.periodOffset`.
     pub functions: Vec<String>,
-    /// The program variables written in `V{}`, such as `current_date`.
+    /// The program variables in `V{}`, such as `current_date`.
     pub variables: Vec<String>,
 }
 
@@ -129,16 +129,16 @@ const PROGRAM: &[&str] = &[
     "d2:zScoreWFH",
 ];
 
-/// Every function the latest server knows, in all its expression languages, in the order the
-/// groups above list them.
+/// Every function of the latest server in all its expression languages, in the order of the groups
+/// above.
 pub const DHIS2_FUNCTIONS: [&[&str]; 5] = [COMMON, ORG_UNIT, AGGREGATION, AFTER_VALUE, PROGRAM];
 
-/// Every function the latest server knows, in all its expression languages.
+/// Every function of the latest server in all its expression languages.
 pub fn dhis2_functions() -> Vec<&'static str> {
     DHIS2_FUNCTIONS.concat()
 }
 
-/// Every program variable the latest server knows in `V{}`.
+/// Every program variable in `V{}` of the latest server.
 pub const DHIS2_VARIABLES: &[&str] = &[
     "analytics_period_end",
     "analytics_period_start",

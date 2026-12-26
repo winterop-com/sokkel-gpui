@@ -1,4 +1,4 @@
-//! The clock that marks of age, countdowns and boards read, and the zone and the day of the app.
+//! The clock for age marks, countdowns and boards, and the zone and the current day of the app.
 
 use std::time::Duration;
 
@@ -6,7 +6,8 @@ use gpui::{App, ElementId, Global, Task, Window};
 
 use crate::{Day, Zone};
 
-/// Now by the machine, in milliseconds since the epoch, whatever [`set_now`] holds.
+/// The current time of the computer, in milliseconds since the epoch. [`set_now`] does not change
+/// it.
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -29,37 +30,41 @@ pub(crate) fn init(cx: &mut App) {
     });
 }
 
-/// The zone the app's days and clock times are told in: the machine's own until [`set_zone`].
+/// The zone for the days and clock times of the app. It is the zone of the computer until a call to
+/// [`set_zone`].
 pub fn zone(cx: &App) -> Zone {
     cx.global::<Here>().zone.clone()
 }
 
-/// Tells every part another zone, such as the one the person chose, and draws every window again.
+/// Sets another zone for every part, such as the one that the user chose, and draws every window
+/// again.
 pub fn set_zone(zone: Zone, cx: &mut App) {
     cx.global_mut::<Here>().zone = zone;
     cx.refresh_windows();
 }
 
-/// Now, in milliseconds since the epoch: the machine's clock unless [`set_now`] holds it.
+/// The current time, in milliseconds since the epoch. It is the clock of the computer, unless
+/// [`set_now`] sets a fixed time.
 pub fn now(cx: &App) -> i64 {
     cx.global::<Here>().now.unwrap_or_else(now_ms)
 }
 
-/// Holds the clock every part reads at one moment, and today at its day, as tests and pictures need
-/// it; `None` lets it run.
+/// Sets a fixed time for the clock of every part, and sets today to the day of that time. Use it
+/// for tests and pictures. `None` lets the clock run.
 pub fn set_now(now: Option<i64>, cx: &mut App) {
     let here = cx.global_mut::<Here>();
     (here.now, here.today) = (now, None);
     cx.refresh_windows();
 }
 
-/// Today in the app's [`zone`]: what a part takes for today unless told a day.
+/// The current day in the app's [`zone`]. A part uses it as today, unless the app gives the part a
+/// day.
 pub fn today(cx: &App) -> Day {
     let here = cx.global::<Here>();
     here.today.unwrap_or_else(|| here.zone.day_at(now(cx)))
 }
 
-/// Holds today at one day, as tests and pictures need it; `None` goes by the clock.
+/// Sets a fixed day for today, for tests and pictures. `None` uses the clock.
 pub fn set_today(day: Option<Day>, cx: &mut App) {
     cx.global_mut::<Here>().today = day;
     cx.refresh_windows();
@@ -71,8 +76,10 @@ struct Wake {
     waiting: Option<Task<()>>,
 }
 
-/// Now, and a promise to draw again when the next whole `tick` begins. The ticks are the wall
-/// clock's, so every mark on a page changes on the same frame. A clock [`set_now`] holds does not tick.
+/// The current time. It also draws the view again when the next full `tick` starts.
+///
+/// The ticks are those of the wall clock, so all marks on a page change on the same frame. A clock
+/// with a fixed time from [`set_now`] does not tick.
 pub fn clock(id: impl Into<ElementId>, tick: Duration, window: &mut Window, cx: &mut App) -> i64 {
     clock_until(id, tick, i64::MAX, window, cx)
 }

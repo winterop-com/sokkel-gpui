@@ -1,5 +1,5 @@
-//! Switch field (sokkel-design `parts/switch-field`): the switch alone, and an on/off setting with
-//! its label at the row's start and the switch at its end.
+//! Switch field (sokkel-design `parts/switch-field`): only the switch, and an on/off setting. The setting has its label
+//! at the start of the row and the switch at the end.
 
 use std::rc::Rc;
 
@@ -9,7 +9,7 @@ use super::{checkbox::reach, entry::Change};
 use crate::widgets::field::halo;
 use crate::{PaintExt, TextExt, TextRole, Tooltip, col, focus, icons, noted, probe, ring, row, tokens};
 
-/// The switch alone, named by `label`, for a row of properties or a toolbar.
+/// Only the switch, with `label` as its name, for a row of properties or a toolbar.
 #[derive(IntoElement)]
 pub struct Switch {
     id: ElementId,
@@ -135,7 +135,7 @@ impl RenderOnce for Switch {
     }
 }
 
-/// An on/off setting, the whole row pressable.
+/// An on/off setting. The user can press the full row.
 #[derive(IntoElement)]
 pub struct SwitchField {
     switch: Switch,
@@ -159,7 +159,7 @@ impl SwitchField {
         self
     }
 
-    /// What turning it on does, behind a help mark beside the label.
+    /// The effect of the setting when it is on, behind a help mark beside the label.
     pub fn explain(mut self, words: impl Into<SharedString>) -> Self {
         self.explain = Some(words.into());
         self
@@ -171,7 +171,7 @@ impl SwitchField {
         self
     }
 
-    /// Why it cannot be turned now, on a line under the label.
+    /// Why the user cannot change the switch now, on a line below the label.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self

@@ -1,5 +1,5 @@
-//! What the blocks of a read text share, worked out once with it so that a page may draw only some
-//! of them: the rows it is drawn by, the ids of its headings and the numbers of its footnotes.
+//! The data that all the blocks of a text use. It has the rows of the page, the ids of its headings and the numbers of
+//! its footnotes. The code finds this data one time, with the text. Thus a page can draw only some of the blocks.
 
 use std::collections::HashMap;
 

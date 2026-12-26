@@ -1,4 +1,4 @@
-//! Run timeline (sokkel-design `parts/run-timeline`): jobs and their runs along one time axis.
+//! Run timeline (sokkel-design `parts/run-timeline`): jobs and their runs on one time axis.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -21,7 +21,7 @@ const MINUTE: i64 = 60_000;
 /// How far the pointer goes before a press on the handle is a drag.
 const SLACK: f32 = 4.0;
 
-/// One run of a job, its times in milliseconds since the epoch.
+/// One run of a job. Its times are in milliseconds since the epoch.
 #[derive(Clone, Debug)]
 pub struct TimelineRun {
     id: SharedString,
@@ -40,13 +40,13 @@ impl TimelineRun {
         }
     }
 
-    /// When it ended: it is a bar as long as it took.
+    /// The end of the run. The run is then a bar as long as its duration.
     pub fn end(mut self, at: i64) -> Self {
         self.end = Some(at);
         self
     }
 
-    /// Its state, by the name the app's statuses know it by.
+    /// The state of the run, by its name in the app's statuses.
     pub fn status(mut self, status: impl Into<SharedString>) -> Self {
         self.status = Some(status.into());
         self
@@ -83,7 +83,7 @@ impl TimelineLane {
         self
     }
 
-    /// All the jobs' runs in one lane: ruled over, and never chosen.
+    /// Shows the runs of all the jobs in one lane. It has a line above it, and the user cannot choose it.
     pub fn total(mut self) -> Self {
         self.total = true;
         self
@@ -96,7 +96,8 @@ impl TimelineLane {
 }
 
 type Choose = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
-/// A lane's upcoming runs shifted as one, by so many milliseconds, back when fewer than none.
+/// A shift of all the upcoming runs of a lane together, by a number of milliseconds. A negative number shifts them
+/// back.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TimelineShift {
     pub lane: SharedString,
@@ -130,7 +131,7 @@ pub struct RunTimeline {
 }
 
 impl RunTimeline {
-    /// The time shown, in milliseconds since the epoch.
+    /// The period on the axis, in milliseconds since the epoch.
     pub fn new(id: impl Into<ElementId>, from: i64, to: i64, lanes: impl IntoIterator<Item = TimelineLane>) -> Self {
         Self {
             id: id.into(),
@@ -147,13 +148,13 @@ impl RunTimeline {
         }
     }
 
-    /// Runs after it are still to come.
+    /// The current time. Runs after it are upcoming.
     pub fn now(mut self, now: impl Into<Option<i64>>) -> Self {
         self.now = now.into();
         self
     }
 
-    /// The lane chosen, by its id.
+    /// The chosen lane, by its id.
     pub fn selected(mut self, lane: impl Into<Option<SharedString>>) -> Self {
         self.selected = lane.into();
         self
@@ -164,20 +165,20 @@ impl RunTimeline {
         self
     }
 
-    /// Lets the chosen lane's upcoming runs be shifted as one. They stay where they are until the
-    /// app moves them.
+    /// Lets the user shift the upcoming runs of the chosen lane together. They stay in their place until the app moves
+    /// them.
     pub fn on_shift(mut self, shift: impl Fn(&TimelineShift, &mut Window, &mut App) + 'static) -> Self {
         self.shift = Some(Rc::new(shift));
         self
     }
 
-    /// What a shift comes in steps of; a quarter of the ticks' step without it.
+    /// The step of a shift. The default is a quarter of the step between the ticks.
     pub fn snap(mut self, step: Duration) -> Self {
         self.snap = Some((step.as_millis() as i64).max(1));
         self
     }
 
-    /// The states named over the ruler, in place of those the runs show.
+    /// The states in the legend above the ruler, in place of the states of the runs.
     pub fn legend(mut self, states: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.legend = Legend::Named(states.into_iter().map(Into::into).collect());
         self
@@ -188,7 +189,7 @@ impl RunTimeline {
         self
     }
 
-    /// The zone the ruler and the runs' times are told in; the app's without one.
+    /// The time zone for the ruler and the times of the runs. The default is the app's zone.
     pub fn zone(mut self, zone: Zone) -> Self {
         self.zone = Some(zone);
         self

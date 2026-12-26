@@ -1,4 +1,4 @@
-//! What a part standing over a viewport reads of it: the canvas it is in, and the bar.
+//! The data that a part on top of a viewport can read: the canvas and the bar that contain it.
 
 use std::rc::Rc;
 
@@ -21,8 +21,9 @@ pub(crate) struct Tells {
     pub view: Tell<SceneView>,
 }
 
-/// The canvas a part stands over: its tool, space, view and camera, and the ways to change them,
-/// which the canvas's app hears as it hears the canvas's own.
+/// The canvas that contains a part. It has the tool, the space, the view and the camera of the
+/// canvas, and the functions that change them. A change calls the same handlers of the app as a
+/// change by the canvas itself.
 #[derive(Clone)]
 pub struct SceneContext {
     pub(crate) state: Entity<SceneState>,
@@ -35,7 +36,7 @@ pub struct SceneContext {
 }
 
 impl SceneContext {
-    /// The canvas around what is drawn now, for a part's `render` to read.
+    /// The canvas around the content that is drawn now. Call it in the `render` of a part.
     pub fn current(cx: &App) -> Option<Self> {
         innermost(cx)
     }
@@ -56,7 +57,7 @@ impl SceneContext {
         self.view
     }
 
-    /// How the canvas's camera is turned.
+    /// The turn of the canvas's camera.
     pub fn orientation(&self) -> Orientation {
         self.orientation
     }
@@ -76,13 +77,14 @@ impl SceneContext {
         tell(&self.tells.space, &space, window, cx);
     }
 
-    /// Looks down one of the axes, as the axis gizmo does.
+    /// Turns the view to one of the axes, as the axis gizmo does.
     pub fn set_view(&self, view: SceneView, window: &mut Window, cx: &mut App) {
         self.keep(cx, |state| state.view = view);
         tell(&self.tells.view, &view, window, cx);
     }
 
-    /// Brings the selected object, or the whole scene, into view, as F does.
+    /// Moves the camera so that the selected object, or the full scene, is in view. The F key does
+    /// the same.
     pub fn frame(&self, cx: &mut App) {
         self.keep(cx, |state| state.frame_asked = true);
     }
@@ -101,8 +103,8 @@ pub(crate) fn tell<T>(heard: &Tell<T>, value: &T, window: &mut Window, cx: &mut 
     }
 }
 
-/// The bar a piece stands in: the side facing into the viewport, which its tooltips open toward,
-/// and the way it runs.
+/// The bar that contains an item. It has the side toward the inside of the viewport, on which the
+/// tooltips open, and the direction of the bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OverlayContext {
     pub inward: Side,
@@ -110,7 +112,7 @@ pub struct OverlayContext {
 }
 
 impl OverlayContext {
-    /// The bar around what is drawn now, for a part's `render` to read.
+    /// The bar around the content that is drawn now. Call it in the `render` of a part.
     pub fn current(cx: &App) -> Option<Self> {
         innermost(cx)
     }

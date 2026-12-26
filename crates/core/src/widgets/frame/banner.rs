@@ -1,5 +1,5 @@
-//! Banner (sokkel-design `parts/banner`): a strip across the top for a state that holds until it
-//! changes. The app draws it while the state holds.
+//! Banner (sokkel-design `parts/banner`): a strip across the top for a state that continues until it changes. The app
+//! draws it while the state continues.
 
 use std::rc::Rc;
 
@@ -53,8 +53,8 @@ impl Banner {
         Self::element(id, words.clone(), div().child(words))
     }
 
-    /// One whose message is a part of its own, such as a sentence with links; `words` is what a
-    /// screen reader is told as it appears.
+    /// A banner whose message is a component of its own, such as a sentence with links. A screen reader reads `words`
+    /// when the banner appears.
     pub fn element(id: impl Into<ElementId>, words: impl Into<SharedString>, message: impl IntoElement) -> Self {
         Self {
             id: id.into(),
@@ -72,7 +72,7 @@ impl Banner {
         self
     }
 
-    /// In place of the tone's mark.
+    /// An icon in place of the mark of the tone.
     pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
         self.icon = icon.into();
         self
@@ -83,7 +83,7 @@ impl Banner {
         self
     }
 
-    /// Gives it a dismiss button.
+    /// Adds a dismiss button.
     pub fn on_dismiss(mut self, dismiss: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.dismiss = Some(Rc::new(dismiss));
         self

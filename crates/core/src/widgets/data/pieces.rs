@@ -1,4 +1,4 @@
-//! Small pieces several of these parts are made of.
+//! Small elements that more than one of these parts uses.
 
 use std::rc::Rc;
 

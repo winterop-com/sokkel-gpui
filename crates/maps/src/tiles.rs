@@ -1,4 +1,4 @@
-//! Raster tiles: where they come from, the ones held, and how they are laid under a view.
+//! Raster tiles: their sources, the tiles in memory, and their layout below a view.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -13,8 +13,8 @@ use crate::Projection;
 use crate::globe::{cover, globe_box};
 use crate::paint::Brush;
 
-/// One square of the world: at depth `z` it is 2^z squares wide, `x` counted from the west and `y`
-/// from the north.
+/// One square of the world. At depth `z`, the world is 2^z squares wide. `x` is counted from the
+/// west, and `y` from the north.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TileId {
     pub z: u8,
@@ -32,7 +32,7 @@ impl TileId {
     }
 }
 
-/// Who a map's data comes from, always written in its corner.
+/// The owner of the data of a map. The map always shows it in its corner.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Credit {
     pub label: SharedString,
@@ -53,13 +53,13 @@ impl Credit {
     }
 }
 
-/// Why a tile did not come, from a [`TileSource`] that knows. After any other error the tile is
-/// asked for again, less and less often.
+/// The reason why a tile did not come, from a [`TileSource`] that knows it. After any other error,
+/// the map requests the tile again, with longer and longer pauses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TileError {
-    /// There is no such tile: it is not asked for again.
+    /// There is no such tile. The map does not request it again.
     Missing,
-    /// The source wants to be left alone for so long: nothing is asked of it meanwhile.
+    /// The source is busy for this time. The map requests nothing from it during this time.
     Busy(Duration),
 }
 
@@ -74,28 +74,29 @@ impl std::fmt::Display for TileError {
 
 impl std::error::Error for TileError {}
 
-/// Where a basemap's pictures come from: the web, a file of tiles, a drawing. The map asks for each
-/// tile once and keeps it while it is of use; one that leaves the view before it came is dropped
-/// with its task.
+/// The source of the pictures of a basemap: the web, a file of tiles, or a drawing. The map
+/// requests each tile one time and keeps it while it is useful. If a tile leaves the view before it
+/// arrives, its task is dropped.
 pub trait TileSource: 'static {
-    /// The picture of a tile, or why there is none: a [`TileError`] when that is known.
+    /// The picture of a tile, or the reason why there is none: a [`TileError`] when the reason is
+    /// known.
     fn tile(&self, id: TileId, cx: &mut App) -> Task<Result<RgbaImage>>;
 
-    /// Who made the tiles. The map always writes it.
+    /// The makers of the tiles. The map always shows them.
     fn credits(&self) -> Vec<Credit>;
 
-    /// The deepest tiles there are; closer in, these are drawn larger.
+    /// The maximum zoom of the tiles. At a higher zoom, these tiles are drawn larger.
     fn max_zoom(&self) -> u8 {
         19
     }
 
-    /// How many are asked for at a time, the middle of the view first.
+    /// The number of tiles that the map requests at a time. The middle of the view is first.
     fn at_once(&self) -> usize {
         usize::MAX
     }
 
-    /// What tells it from another source given under the same basemap's id, such as its address:
-    /// the map then forgets the tiles of the one before.
+    /// A key that is different from that of another source with the same basemap id, such as its
+    /// address. When the key changes, the map removes the tiles of the previous source.
     fn key(&self) -> SharedString {
         SharedString::default()
     }

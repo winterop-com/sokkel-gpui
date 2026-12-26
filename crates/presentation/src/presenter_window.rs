@@ -1,4 +1,4 @@
-//! The window a deck opens for who presents, beside the one the audience sees.
+//! The window that a deck opens for the presenter, beside that of the audience.
 
 use gpui::{
     AnyWindowHandle, App, Context, Entity, IntoElement, Render, TitlebarOptions, Window, WindowBounds, WindowOptions,

@@ -1,5 +1,5 @@
-//! Content that is read again (sokkel-ui's `LoadingOverlay`): dimmed in place under a sliding bar
-//! once the wait has lasted.
+//! Content that loads again (sokkel-ui's `LoadingOverlay`). After a short wait, it becomes dim in
+//! its place below a bar that moves.
 
 use std::time::Duration;
 

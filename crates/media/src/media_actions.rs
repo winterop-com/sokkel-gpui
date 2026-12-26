@@ -1,4 +1,5 @@
-//! What the viewer does with a video or an episode: like and dislike joined, then the app's actions.
+//! The actions of the viewer on a video or an episode: like and dislike in one group, then the
+//! actions of the app.
 
 use std::rc::Rc;
 
@@ -8,7 +9,7 @@ use sokkel_gpui::{
     phrase, row, text_width, tokens, word,
 };
 
-/// What the viewer thinks of what plays; neither is `None`.
+/// The rating of the viewer. No rating is `None`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MediaRating {
     Like,
@@ -17,7 +18,8 @@ pub enum MediaRating {
 
 type Rate = Rc<dyn Fn(&Option<MediaRating>, &mut Window, &mut App)>;
 
-/// Actions the row has no room for move, from the last, into More, and come back out as it widens.
+/// A row of actions. If there is not sufficient room, the last actions move into the More menu.
+/// They come back when the row becomes wider.
 #[derive(IntoElement)]
 pub struct MediaActions {
     id: ElementId,
@@ -49,13 +51,13 @@ impl MediaActions {
         self
     }
 
-    /// How many liked it, written short on the like button.
+    /// The number of likes. It shows as a short number on the like button.
     pub fn likes(mut self, count: impl Into<Option<f64>>) -> Self {
         self.likes = count.into();
         self
     }
 
-    /// Entries that are always in More, after the actions moved there.
+    /// Items that are always in the More menu, after the actions that moved there.
     pub fn menu(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
         self.menu = items.into_iter().collect();
         self
@@ -67,13 +69,14 @@ impl MediaActions {
         self
     }
 
-    /// More stands open when it is first drawn.
+    /// Whether the More menu is open when the row is first drawn.
     pub fn default_more_open(mut self, open: bool) -> Self {
         self.open = open;
         self
     }
 
-    /// Draws like and dislike, and hears the new rating: `None` when the one held is pressed again.
+    /// Adds like and dislike. The function is called with the new rating, or with `None` when the
+    /// user presses the current one again.
     pub fn on_rating(mut self, rate: impl Fn(&Option<MediaRating>, &mut Window, &mut App) + 'static) -> Self {
         self.rate = Some(Rc::new(rate));
         self

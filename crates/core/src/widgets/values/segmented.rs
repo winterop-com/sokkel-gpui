@@ -1,5 +1,4 @@
-//! Segmented (sokkel-design `parts/segmented`): a choice from a small fixed set with every option
-//! in view.
+//! Segmented (sokkel-design `parts/segmented`): a choice from a small fixed set, with every option visible.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -15,17 +14,17 @@ use crate::{
     tokens,
 };
 
-/// How a segmented control is drawn.
+/// The look of a segmented control.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SegmentedVariant {
-    /// A recessed track, the chosen option raised on it.
+    /// A recessed track, with the chosen option raised on it.
     #[default]
     Track,
-    /// No frame, the chosen option on an accent tint.
+    /// No frame, with the chosen option on an accent tint.
     Tint,
-    /// A bordered group with dividers, the chosen option on a neutral wash.
+    /// A group with a border and dividers, with the chosen option on a neutral light tint.
     Outline,
-    /// A bordered group, the chosen option filled with the accent.
+    /// A group with a border, with the chosen option filled in the accent color.
     Solid,
 }
 
@@ -40,7 +39,7 @@ impl SegmentedVariant {
     }
 }
 
-/// One option: what it answers with, and what it is called.
+/// One option: its value and its label.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Segment {
     pub value: SharedString,
@@ -50,7 +49,7 @@ pub struct Segment {
     pub count: Option<usize>,
     pub dot: Option<Hsla>,
     pub icon: Option<Icon>,
-    /// Its icon or its dot stands without the label.
+    /// Shows only its icon or its dot, without the label.
     pub icon_only: bool,
 }
 
@@ -68,7 +67,7 @@ impl Segment {
         }
     }
 
-    /// An icon alone, its label said in a tooltip.
+    /// Only an icon, with its label in a tooltip.
     pub fn icon_alone(value: impl Into<SharedString>, icon: Icon, label: impl Into<SharedString>) -> Self {
         Self {
             icon: Some(icon),
@@ -77,7 +76,7 @@ impl Segment {
         }
     }
 
-    /// A color alone, its label said in a tooltip.
+    /// Only a color, with its label in a tooltip.
     pub fn dot_alone(value: impl Into<SharedString>, color: Hsla, label: impl Into<SharedString>) -> Self {
         Self {
             dot: Some(color),
@@ -86,7 +85,7 @@ impl Segment {
         }
     }
 
-    /// Shown but not to be chosen; it still takes the focus, so its hint can say why.
+    /// Shows the option, but the user cannot choose it. The option can still get the focus, so its hint can tell why.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
@@ -98,13 +97,13 @@ impl Segment {
         self
     }
 
-    /// How many the option holds, after its label.
+    /// The number of things in the option, after its label.
     pub fn count(mut self, count: usize) -> Self {
         self.count = Some(count);
         self
     }
 
-    /// The color of the state the option filters to, as a dot before its label.
+    /// A dot before the label, in the color of the state that the option filters by.
     pub fn dot(mut self, color: Hsla) -> Self {
         self.dot = Some(color);
         self
@@ -170,20 +169,20 @@ impl Segmented {
         self
     }
 
-    /// As tall as a form field, to stand beside one; on a phone a grid two wide. Without it a
-    /// toolbar's or a settings row's control.
+    /// Makes the control as high as a form field, to put it beside one. On a phone, it is a grid with two columns.
+    /// Without it, the control has the size for a toolbar or a settings row.
     pub fn field_size(mut self) -> Self {
         self.field = true;
         self
     }
 
-    /// Each option as wide as its own label, for labels of very different lengths.
+    /// Makes each option as wide as its own label, for labels of very different lengths.
     pub fn content_width(mut self) -> Self {
         self.content = true;
         self
     }
 
-    /// As wide as its container.
+    /// Makes the control as wide as its container.
     pub fn fill(mut self) -> Self {
         self.fill = true;
         self
@@ -194,7 +193,7 @@ impl Segmented {
         self
     }
 
-    /// The edge in the color of an issue with the value.
+    /// Gives the edge the color of an issue with the value.
     pub fn tone(mut self, tone: Option<IssueTone>) -> Self {
         self.tone = tone;
         self

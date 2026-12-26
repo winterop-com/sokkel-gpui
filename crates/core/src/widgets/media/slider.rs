@@ -1,4 +1,4 @@
-//! The sliders of a player: thin, for a position or a level, and along a track's loudness.
+//! The sliders of a player: a thin one for a position or a level, and one that shows the loudness of a track.
 
 use std::rc::Rc;
 
@@ -12,7 +12,7 @@ use crate::{DragAt, DragPhase, Tooltip, drag_area, focus, focus_outline, probe, 
 
 type Told<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
 
-/// A thin slider for a position or a level, the loaded stretches under the played part.
+/// A thin slider for a position or a level. The loaded ranges show below the played part.
 #[derive(IntoElement)]
 pub struct MediaSlider {
     id: ElementId,
@@ -54,31 +54,32 @@ impl MediaSlider {
         self
     }
 
-    /// Where it ends, 1 without; it starts at 0. One of no length, or of none known, is shut.
+    /// The end of the slider. The default is 1, and the start is always 0. If the length is zero or not known, the
+    /// slider is disabled.
     pub fn max(mut self, max: f64) -> Self {
         self.max = max;
         self
     }
 
-    /// How far the arrow keys move, and Page Up and Page Down.
+    /// The step of the arrow keys, and the step of Page Up and Page Down.
     pub fn steps(mut self, step: f64, page: f64) -> Self {
         (self.step, self.page) = (step, page);
         self
     }
 
-    /// Over a picture's dark, whatever the page wears.
+    /// For a slider on top of a dark picture, in any scheme of the page.
     pub fn on_picture(mut self, on_picture: bool) -> Self {
         self.on_picture = on_picture;
         self
     }
 
-    /// The stretches that are loaded, in the slider's own units.
+    /// The loaded ranges, in the units of the slider.
     pub fn loaded(mut self, loaded: impl IntoIterator<Item = (f64, f64)>) -> Self {
         self.loaded = loaded.into_iter().collect();
         self
     }
 
-    /// A value as a screen reader says it.
+    /// The text of a value for a screen reader.
     pub fn written(mut self, write: impl Fn(f64) -> String + 'static) -> Self {
         self.written = Rc::new(write);
         self
@@ -89,20 +90,20 @@ impl MediaSlider {
         self
     }
 
-    /// Why it cannot be moved now, said in its tooltip; it stays in the tab order.
+    /// Why the user cannot move the slider now, in its tooltip. Tab still reaches the slider.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
     }
 
-    /// Told the value once a drag is let go, and at each key.
+    /// Called with the value at the end of a drag, and for each key.
     pub fn on_change(mut self, change: impl Fn(&f64, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self
     }
 
-    /// Told the value under the pointer while it drags, and `None` once that is over: let go, or
-    /// the slider shut or taken away under it.
+    /// Called with the value below the pointer during a drag, and with `None` after it. The drag ends when the user
+    /// releases it, or when the slider becomes disabled or goes away.
     pub fn on_scrub(mut self, scrub: impl Fn(&Option<f64>, &mut Window, &mut App) + 'static) -> Self {
         self.scrub = Some(Rc::new(scrub));
         self
@@ -364,7 +365,7 @@ fn bars(levels: &[f32], width: f32, bar: f32, gap: f32) -> Vec<f32> {
         .collect()
 }
 
-/// A track's loudness from start to end as the slider along it, the played part filled.
+/// The loudness of a track from start to end, as a slider with the played part filled.
 #[derive(IntoElement)]
 pub struct AudioScrubber {
     slider: MediaSlider,
@@ -373,7 +374,7 @@ pub struct AudioScrubber {
 }
 
 impl AudioScrubber {
-    /// Each of `levels` is from 0 to 1.
+    /// Each value in `levels` is from 0 to 1.
     pub fn new(id: impl Into<ElementId>, levels: impl Into<Rc<[f32]>>) -> Self {
         Self {
             slider: MediaSlider::new(id, "").max(0.0).steps(5.0, 30.0),
@@ -382,19 +383,19 @@ impl AudioScrubber {
         }
     }
 
-    /// Where the track stands, in seconds.
+    /// The current position in the track, in seconds.
     pub fn position(mut self, seconds: f64) -> Self {
         self.slider.value = seconds;
         self
     }
 
-    /// How long the track is, in seconds; it is shut until that is known.
+    /// The length of the track, in seconds. The slider is disabled until this is known.
     pub fn duration(mut self, seconds: f64) -> Self {
         self.slider.max = seconds;
         self
     }
 
-    /// What it is called, in place of the catalog's word.
+    /// The name of the slider, in place of the word from the catalog.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.slider.label = label.into();
         self
@@ -410,7 +411,7 @@ impl AudioScrubber {
         self
     }
 
-    /// Why it cannot be moved now, said in its tooltip; it stays in the tab order.
+    /// Why the user cannot move the slider now, in its tooltip. Tab still reaches the slider.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.slider.reason = reason.into();
         self
@@ -421,7 +422,7 @@ impl AudioScrubber {
         self
     }
 
-    /// As [`MediaSlider::on_scrub`].
+    /// The same as [`MediaSlider::on_scrub`].
     pub fn on_scrub(mut self, scrub: impl Fn(&Option<f64>, &mut Window, &mut App) + 'static) -> Self {
         self.slider = self.slider.on_scrub(scrub);
         self

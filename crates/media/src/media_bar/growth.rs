@@ -1,18 +1,19 @@
-//! How the player along the foot of a screen grows from its one line: arithmetic over its own height
-//! and width, the heights where things change and the sizes that scale between them.
+//! How the player at the bottom of a screen grows from its one line. It is arithmetic with its
+//! height and width: the heights at which the layout changes, and the sizes that scale between
+//! them.
 
-/// How the bar grows once it is dragged taller than its one line.
+/// The layout of the bar when the user drags it taller than its one line.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum MediaBarLayout {
-    /// What plays, the transport and the volume in a top row over a waveform as wide as the bar,
-    /// the cover across both rows.
+    /// The top row has the current item, the playback buttons and the volume, above a waveform as
+    /// wide as the bar. The cover is across both rows.
     #[default]
     Rows,
-    /// The large now-playing panel: the cover flush and as tall as the bar, the words and the
-    /// waveform over the transport.
+    /// The large panel of the current item. The cover touches the edges and is as tall as the bar.
+    /// The words and the waveform are above the playback buttons.
     Panel,
-    /// A stage centered on the bar, the words over a wide waveform with the transport under it,
-    /// between the cover and the volume.
+    /// A stage, centered on the bar between the cover and the volume. The words are above a wide
+    /// waveform, and the playback buttons are below it.
     Stage,
 }
 
@@ -147,7 +148,7 @@ pub fn rows_growth(height: f32, width: f32) -> RowsGrowth {
     }
 }
 
-/// The least height at which a wide `rows` bar draws its cover `cover` pixels across.
+/// The minimum height at which a wide `rows` bar draws its cover with a width of `cover` pixels.
 pub fn rows_height_for(cover: f32) -> f32 {
     if !cover.is_finite() {
         return grows_from(MediaBarLayout::Rows);

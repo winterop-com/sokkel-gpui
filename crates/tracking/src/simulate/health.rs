@@ -11,7 +11,7 @@ use crate::CheckResponse;
 /// How long one spell of a simulated server lasts: it is well, slow or silent for the whole of it.
 const SPELL: i64 = 10 * MINUTE;
 
-/// How a simulated server is at a moment.
+/// The state of a simulated server at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ServerSpell {
     Well,
@@ -19,9 +19,9 @@ pub enum ServerSpell {
     Silent,
 }
 
-/// A simulated server, for checks with no server at hand: it answers after a latency that drifts
-/// and now and then runs slow, and falls silent for a spell now and then. What it answers at a
-/// moment follows from the moment, its name and the seed alone.
+/// A simulated server, for checks without a real server. Its latency changes slowly, and is much
+/// higher in some periods. In other periods, the server does not answer. The answer at a time comes
+/// only from the time, the name of the server and the seed.
 #[derive(Clone, Debug)]
 pub struct SimServer {
     id: SharedString,
@@ -32,7 +32,8 @@ pub struct SimServer {
 }
 
 impl SimServer {
-    /// A server that answers round 180 ms; its bad spells are drawn from its id and the seed.
+    /// A server with a latency of approximately 180 ms. Its bad periods come from its id and the
+    /// seed.
     pub fn new(id: impl Into<SharedString>, seed: u32) -> Self {
         Self {
             id: id.into(),
@@ -43,13 +44,14 @@ impl SimServer {
         }
     }
 
-    /// The latency it answers round.
+    /// Sets the approximate latency of the answers.
     pub fn latency(mut self, latency: Duration) -> Self {
         self.latency = latency.as_secs_f64() * 1000.0;
         self
     }
 
-    /// The shares of ten-minute spells it runs slow in and does not answer in, from 0 to 1.
+    /// Sets the shares of ten-minute periods in which the server is slow and does not answer, from
+    /// 0 to 1.
     pub fn spells(mut self, slow: f64, silent: f64) -> Self {
         (self.slow, self.silent) = (slow, silent);
         self
@@ -68,9 +70,9 @@ impl SimServer {
         stirred(&format!("{}-{what}", self.id), self.seed)
     }
 
-    /// What it answers one request made at a moment: status 200 with the JSON the app names, and no
-    /// answer at all in a silent spell. `path` tells one request of a round from another, so two
-    /// made together take different times.
+    /// The answer to one request at a time. It has the status 200 and the given JSON. In a silent
+    /// period, there is no answer. `path` identifies one request of a round, so two requests at the
+    /// same time have different latencies.
     pub fn answer(&self, at: i64, json: impl Into<Option<Value>>, path: &str) -> CheckResponse {
         let spell = self.spell(at);
         if spell == ServerSpell::Silent {

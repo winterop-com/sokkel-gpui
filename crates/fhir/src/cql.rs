@@ -1,16 +1,20 @@
-//! CQL, as sokkel-ui-fhir's `cql.ts` reads it: a single-quoted text is a string, a double-quoted or
-//! backticked one is a name, a name followed by `(` is a function, a name after `.` is a member
-//! even when it is spelled like a keyword, and `@2026-01-01` is a date.
+//! CQL, as in `cql.ts` of sokkel-ui-fhir:
+//!
+//! - A text in single quotes is a string.
+//! - A text in double quotes or backticks is a name.
+//! - A name before `(` is a function.
+//! - A name after `.` is a member, also when it has the spelling of a keyword.
+//! - `@2026-01-01` is a date.
 
 use sokkel_gpui::CodeToken;
 use sokkel_gpui::plugins::PluginLanguage;
 
 use crate::program::{Syntax, code_tokens, digits, quoted};
 
-/// What `CodeLanguage::Plugin` calls the language.
+/// The name of the language for `CodeLanguage::Plugin`.
 pub const CQL: &str = "cql";
 
-/// What `cql` is written as.
+/// The media types of `cql`.
 pub const CQL_MEDIA_TYPES: [&str; 3] = ["text/cql", "text/cql-expression", "application/cql"];
 
 /// The words CQL's grammar spells, lower case as the language is.
@@ -167,7 +171,7 @@ fn quoted_name(s: &str) -> usize {
     quoted(s, '"').or_else(|| quoted(s, '`')).unwrap_or(0)
 }
 
-/// CQL's spelling.
+/// The spelling of CQL.
 pub fn syntax() -> Syntax {
     Syntax {
         keywords: &KEYWORDS,
@@ -179,13 +183,13 @@ pub fn syntax() -> Syntax {
     }
 }
 
-/// A document's tokens as the code editor colors them.
+/// The tokens of a document, as the code editor colors them.
 pub fn cql_tokens(text: &str) -> Vec<CodeToken> {
     code_tokens(text, &syntax())
 }
 
-/// CQL as a plugin's language: `CodeLanguage::Plugin("cql")`, written as `text/cql`,
-/// `text/cql-expression` or `application/cql`.
+/// CQL as the language of a plugin: `CodeLanguage::Plugin("cql")`, with the media types `text/cql`,
+/// `text/cql-expression` and `application/cql`.
 pub fn cql_language() -> PluginLanguage {
     PluginLanguage::new(CQL, cql_tokens).media_types(&CQL_MEDIA_TYPES)
 }

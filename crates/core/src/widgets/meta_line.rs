@@ -1,10 +1,10 @@
-//! Small facts on one line (sokkel-ui `MetaLine`), such as who owns a thing and how old it is.
+//! Small facts on one line (sokkel-ui `MetaLine`), such as the owner of a thing and its age.
 
 use gpui::{AnyElement, App, IntoElement, Window, div, prelude::*};
 
 use crate::{TextExt as _, TextRole, Weight, row, tokens};
 
-/// Facts with a dot between each two, on more lines where they do not fit one.
+/// Facts with a dot between them. If they do not fit on one line, they use more lines.
 #[derive(IntoElement, Default)]
 pub struct MetaLine {
     items: Vec<AnyElement>,
@@ -17,25 +17,25 @@ impl MetaLine {
         Self::default()
     }
 
-    /// The next fact: words, or an element such as a [`crate::Chip`].
+    /// Adds a fact: words, or an element such as a [`crate::Chip`].
     pub fn item(mut self, item: impl IntoElement) -> Self {
         self.items.push(item.into_any_element());
         self
     }
 
-    /// At the size of the page's text, as under its title.
+    /// Uses the size of the page's text, as for a line below its title.
     pub fn sm(mut self) -> Self {
         self.large = true;
         self
     }
 
-    /// In the ink of the page's own words and heavier, as over the text it heads.
+    /// Uses the color of the page's own words and a heavier weight, as for a line above its text.
     pub fn strong(mut self) -> Self {
         self.strong = true;
         self
     }
 
-    /// The next fact, where there is one.
+    /// Adds a fact if there is one.
     pub fn item_if(self, item: Option<impl IntoElement>) -> Self {
         match item {
             Some(item) => self.item(item),

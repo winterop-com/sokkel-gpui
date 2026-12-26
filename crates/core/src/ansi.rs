@@ -1,9 +1,11 @@
-//! Program output written with ANSI escapes, read into runs of text: the sixteen colors, the palette
-//! of 256 and 24-bit color, for text and ground, with bold, dim, italic, underline, strike-through,
-//! inverse and the resets. Every other escape (a cursor move, a line clear, a window title) is
-//! dropped. [`crate::AnsiText`] draws it.
+//! Reads program output with ANSI escapes into runs of text.
+//!
+//! It reads the 16 colors, the palette of 256 colors and 24-bit color, for the text and the
+//! background. It also reads bold, dim, italic, underline, strike-through, inverse and the resets.
+//! It removes every other escape (a cursor move, a line clear, a window title). [`crate::AnsiText`]
+//! draws the result.
 
-/// A color as the output names it.
+/// A color, as the output names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnsiColor {
     /// An index into the palette of 256.
@@ -11,7 +13,7 @@ pub enum AnsiColor {
     Rgb(u8, u8, u8),
 }
 
-/// The look a run is drawn in.
+/// The style of a run.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AnsiStyle {
     pub color: Option<AnsiColor>,
@@ -31,13 +33,13 @@ pub struct AnsiRun {
     pub style: AnsiStyle,
 }
 
-/// What [`parse_ansi`] reads from one piece of output.
+/// The result of [`parse_ansi`] for one piece of output.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AnsiParsed {
     pub runs: Vec<AnsiRun>,
-    /// The style in force at the end, which the next piece starts in.
+    /// The style at the end of the piece. The next piece starts with it.
     pub style: AnsiStyle,
-    /// An escape the piece ends in the middle of, to put before the next one.
+    /// An incomplete escape at the end of the piece. Put it before the next piece.
     pub rest: String,
 }
 
@@ -106,7 +108,7 @@ fn extended(codes: &[u32]) -> (Option<AnsiColor>, usize) {
 }
 
 impl AnsiStyle {
-    /// The style after an escape's codes: `1;31` of `ESC[1;31m`.
+    /// The style after the codes of an escape: `1;31` of `ESC[1;31m`.
     pub fn with(mut self, codes: &str) -> Self {
         // some programs part an extended color's numbers with colons
         let codes: Vec<u32> = codes.split([';', ':']).map(|code| code.parse().unwrap_or(0)).collect();
@@ -149,7 +151,7 @@ impl AnsiStyle {
     }
 }
 
-/// Reads one piece of output that starts in `style`, the default one for a whole.
+/// Reads one piece of output that starts in `style`. For a full output, use the default style.
 pub fn parse_ansi(text: &str, style: AnsiStyle) -> AnsiParsed {
     let mut out = AnsiParsed {
         style,

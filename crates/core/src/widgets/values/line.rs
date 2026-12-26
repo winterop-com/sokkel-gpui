@@ -1,4 +1,4 @@
-//! An input a part keeps for itself from frame to frame, where the text is its own value.
+//! An input that a part keeps for itself from frame to frame. The text is its value.
 
 use std::rc::Rc;
 

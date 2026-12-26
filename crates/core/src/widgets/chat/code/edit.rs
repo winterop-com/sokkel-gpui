@@ -1,5 +1,10 @@
-//! What the editor reads off its text: where its lines start, the bracket matching the one at the
-//! caret, the blocks that fold, `[[links]]`, and the find bar's matches.
+//! What the editor finds in its text:
+//!
+//! - the start of each line
+//! - the bracket that matches the one at the caret
+//! - the blocks that fold
+//! - `[[links]]`
+//! - the matches of the find bar
 
 use super::CodeLanguage;
 use super::highlight::{CodeTag as Kind, CodeToken as Token};

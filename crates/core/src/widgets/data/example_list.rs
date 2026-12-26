@@ -1,5 +1,5 @@
-//! Example list (sokkel-ui `ExampleList`): starting points for an editor or a request builder,
-//! grouped under headings.
+//! Example list (sokkel-ui `ExampleList`): examples to start from in an editor or a request builder, in groups below
+//! headings.
 
 use std::rc::Rc;
 
@@ -35,14 +35,14 @@ impl Example {
         self
     }
 
-    /// What it shows, in a sentence.
+    /// What the example shows, in a sentence.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(words.into());
         self
     }
 }
 
-/// Examples under a heading, and a sentence on what they have in common.
+/// Examples below a heading, with a sentence about what they have in common.
 #[derive(Clone, Debug)]
 pub struct ExampleGroup {
     title: SharedString,
@@ -67,7 +67,7 @@ impl ExampleGroup {
 
 type Select = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
-/// It draws no frame, so it stands in a [`crate::FoldingRail`], a panel or a page.
+/// The list of examples. It has no frame, so its place can be a [`crate::FoldingRail`], a panel or a page.
 #[derive(IntoElement)]
 pub struct ExampleList {
     id: ElementId,
@@ -92,7 +92,7 @@ impl ExampleList {
         self
     }
 
-    /// Told the id of the example pressed.
+    /// Called with the id of the example that the user presses.
     pub fn on_select(mut self, select: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.select = Some(Rc::new(select));
         self

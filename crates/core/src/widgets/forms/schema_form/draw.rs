@@ -1,5 +1,5 @@
-//! A schema form's fields: each property's label and help around its control, or the fields, the
-//! items or the rows it opens into.
+//! The fields of a schema form. Each property has its label and help around its control, or opens into fields, items or
+//! rows.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;

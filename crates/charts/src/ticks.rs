@@ -1,4 +1,4 @@
-//! The round steps a value axis ticks at, and how its ticks are written.
+//! The round steps between the ticks of a value axis, and the text of the ticks.
 
 use sokkel_gpui::numbers::number_to;
 
@@ -40,8 +40,8 @@ pub(crate) fn at_least(step: f64, least: Option<f64>) -> f64 {
     }
 }
 
-/// The least step a value axis takes for figures written to `decimals` places: one step of the
-/// last place, 1 for none as counts are, 0.1 for one, as the web's `minStepOf`.
+/// The minimum step of a value axis for figures with `decimals` places, as `minStepOf` on the web.
+/// It is one step of the last place: 1 for no decimals, as for counts, and 0.1 for one.
 pub fn min_step_of(decimals: usize) -> f64 {
     format!("1e-{decimals}").parse().unwrap_or(1.0)
 }

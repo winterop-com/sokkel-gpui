@@ -1,5 +1,5 @@
-//! Server menu (sokkel-design `parts/server-menu`): the server an app talks to, in the top bar: a
-//! dot in its state's color, its name and version, and a menu with what is known about it.
+//! Server menu (sokkel-design `parts/server-menu`): the server of an app, in the top bar. It has a dot in the color of
+//! the state, the name and version, and a menu with the facts about the server.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -19,9 +19,9 @@ pub enum ServerState {
     #[default]
     Up,
     Down,
-    /// The app is asking it now.
+    /// The app asks the server now.
     Checking,
-    /// One of the app's own, such as degraded.
+    /// One of the app's own states, such as degraded.
     Own(StatusLook),
 }
 
@@ -49,7 +49,7 @@ impl ServerState {
     }
 }
 
-/// One check behind the state: the database, the queue.
+/// One check behind the state: the database or the queue.
 #[derive(Clone)]
 pub struct ServerCheck {
     name: SharedString,
@@ -120,8 +120,7 @@ impl ServerMenu {
         }
     }
 
-    /// What it is called where it is not a server, such as Runner, and what its state is then:
-    /// Running, Stopped.
+    /// The name if it is not a server, such as Runner, and the words for its state: Running, Stopped.
     pub fn words(mut self, label: impl Into<SharedString>, state: impl Into<SharedString>) -> Self {
         self.words = Some((label.into(), state.into()));
         self
@@ -132,56 +131,56 @@ impl ServerMenu {
         self
     }
 
-    /// Which deployment it is, said beside the name in the tooltip and the menu.
+    /// The deployment of the server, shown beside the name in the tooltip and the menu.
     pub fn environment(mut self, environment: impl Into<SharedString>) -> Self {
         self.said.environment = Some(environment.into());
         self
     }
 
-    /// The face is the dot alone until something is wrong.
+    /// Shows only the dot until there is a problem.
     pub fn quiet(mut self) -> Self {
         self.said.quiet = true;
         self
     }
 
-    /// One of the checks behind the state, listed in the tooltip and the menu.
+    /// Adds one of the checks behind the state, shown in the tooltip and the menu.
     pub fn check(mut self, check: ServerCheck) -> Self {
         self.said.checks.push(check);
         self
     }
 
-    /// When it was last asked, in milliseconds since the epoch.
+    /// The time of the last check, in milliseconds since the epoch.
     pub fn checked_at(mut self, at: i64) -> Self {
         self.said.checked = Some(at);
         self
     }
 
-    /// Asked for as the pointer or the focus comes to the face, so its tooltip tells of now; told the
-    /// state it has.
+    /// Called with the current state when the pointer or the focus comes to the control. The tooltip can then show the
+    /// latest state.
     pub fn on_recheck(mut self, recheck: impl Fn(&ServerState, &mut Window, &mut App) + 'static) -> Self {
         self.recheck = Some(Rc::new(recheck));
         self
     }
 
-    /// Adds Check again to the menu; told the state it has.
+    /// Adds Check again to the menu. Called with the current state.
     pub fn on_check(mut self, check: impl Fn(&ServerState, &mut Window, &mut App) + 'static) -> Self {
         self.check = Some(Rc::new(check));
         self
     }
 
-    /// A line under the name in the menu: its address, how it stores.
+    /// A line below the name in the menu: its address, or how it stores data.
     pub fn fact(mut self, fact: impl Into<SharedString>) -> Self {
         self.facts.push(fact.into());
         self
     }
 
-    /// One of the app's own rows, after Check again.
+    /// Adds one of the app's own rows after Check again.
     pub fn item(mut self, item: impl Into<MenuItem>) -> Self {
         self.items.push(item.into());
         self
     }
 
-    /// Takes the menu's place, for an app with a pane of its own about the server.
+    /// Replaces the menu, for an app that has its own pane for the server.
     pub fn on_press(mut self, press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.press = Some(Rc::new(press));
         self

@@ -1,5 +1,6 @@
-//! An app in a window of its own: the page reaches the window's top edge, macOS's buttons standing
-//! over the frame's head, and the menus and keys every app has quit it, close it and hide it.
+//! An app in its own window. The page goes up to the top edge of the window, and on macOS the
+//! window buttons are above the head of the frame. The module also has the usual menus and keys to
+//! quit, close and hide the app.
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -20,19 +21,19 @@ actions!(
     [
         /// Quits the app.
         Quit,
-        /// Closes the window in front.
+        /// Closes the front window.
         CloseWindow,
         /// Hides the app.
         Hide,
-        /// Hides every app but this one.
+        /// Hides all apps but this one.
         HideOthers,
-        /// Shows every app again.
+        /// Shows all apps again.
         ShowAll,
-        /// Puts the window in front in the Dock.
+        /// Moves the front window to the Dock.
         Minimize,
-        /// Makes the window in front as large as its screen has room for, or as it was.
+        /// Makes the front window as large as its screen permits, or gives it its previous size.
         Zoom,
-        /// Takes the window in front into full screen, or out of it.
+        /// Puts the front window in full screen, or takes it out of full screen.
         FullScreen,
     ]
 );
@@ -69,8 +70,8 @@ fn listed<T: Global + Default>(cx: &mut App) -> &mut T {
     cx.default_global::<T>()
 }
 
-/// Gives the app its menus and keys, by the name a menu calls it, and has it quit with its last
-/// window. Call it once, after [`crate::init`].
+/// Gives the app its menus and keys, with `name` as its name in the menus. The app then quits when
+/// its last window closes. Call it one time, after [`crate::init`].
 pub fn start(name: impl Into<SharedString>, cx: &mut App) {
     let name = name.into();
     cx.set_quit_mode(QuitMode::LastWindowClosed);
@@ -142,9 +143,11 @@ fn in_front(cx: &mut App, act: fn(&mut Window, &mut App)) {
     });
 }
 
-/// Has `window` ask before it closes, by its button, by its key or as the app quits: `ask` answers
-/// whether it may. One that holds changes not saved answers no and puts the question to the person,
-/// and closes the window itself ([`Window::remove_window`]) once they choose to leave.
+/// Makes `window` ask before it closes: with its button, with its key, or when the app quits.
+///
+/// `ask` returns whether the window can close. If there are changes that are not saved, return
+/// false and show the question to the user. When the user chooses to leave, close the window with
+/// [`Window::remove_window`].
 pub fn before_closing(window: &Window, cx: &mut App, ask: impl Fn(&mut Window, &mut App) -> bool + 'static) {
     let id = window.window_handle().window_id();
     listed::<Asks>(cx).0.insert(id, Rc::new(ask));
@@ -174,9 +177,11 @@ fn quit(cx: &mut App) {
     cx.quit();
 }
 
-/// Opens a window called `title` around the app's own view, under [`crate::root`]. On macOS its
-/// title bar is hidden: a [`crate::Shell`] and a [`crate::SignIn`] in it make room for the window's
-/// buttons and move the window by their heads. Elsewhere the system's title bar stays.
+/// Opens a window with the title `title` around the app's own view, in [`crate::root`].
+///
+/// On macOS, its title bar is hidden. A [`crate::Shell`] and a [`crate::SignIn`] in the window make
+/// room for the window buttons, and the user can move the window by their heads. On other systems,
+/// the title bar of the system stays.
 pub fn open_window<V: Into<AnyView>>(
     title: impl Into<SharedString>,
     cx: &mut App,
@@ -211,22 +216,24 @@ pub fn open_window<V: Into<AnyView>>(
     cx.activate(true);
 }
 
-/// Where on the main screen a [`Panel`] opens.
+/// The place on the main screen where a [`Panel`] opens.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum PanelPlace {
-    /// In the middle across and above the middle, where a question is looked for.
+    /// In the horizontal center and above the vertical center, where the user expects a question.
     #[default]
     Upper,
     Center,
-    /// Its top left corner, from the main screen's.
+    /// At this top left corner, measured from the top left corner of the main screen.
     At(Point<Pixels>),
 }
 
-/// A small window over the other programs' windows, such as one a note is typed in from anywhere.
-/// It takes the keys while the program behind it stays in front, has no title bar, and on macOS
-/// stays while the app is hidden. The app keeps one and opens, closes or toggles it.
+/// A small window above the windows of other programs, for example to type a note from anywhere.
 ///
-/// It counts as a window: an app given [`start`] quits as its last one closes, a panel too.
+/// It gets the keys while the program behind it stays in front. It has no title bar, and on macOS
+/// it stays when the app is hidden. The app keeps one panel, and opens, closes or toggles it.
+///
+/// It counts as a window: an app that called [`start`] quits when its last window closes, also when
+/// that is a panel.
 #[derive(Clone)]
 pub struct Panel {
     title: SharedString,
@@ -259,7 +266,7 @@ impl Panel {
         self
     }
 
-    /// Its window, while it is open.
+    /// The window of the panel, while it is open.
     pub fn window(&self, cx: &App) -> Option<AnyWindowHandle> {
         match self.window.get() {
             Opened::At(window) if cx.windows().contains(&window) => Some(window),
@@ -267,8 +274,8 @@ impl Panel {
         }
     }
 
-    /// Opens it around the app's own view, under [`crate::root`], or gives it the keys where it is
-    /// open already.
+    /// Opens the panel around the app's own view, in [`crate::root`]. If the panel is already open,
+    /// it gets the keys.
     pub fn open<V: Into<AnyView>>(&self, cx: &mut App, build: impl FnOnce(&mut Window, &mut App) -> V + 'static) {
         if let Some(window) = self.window(cx) {
             window.update(cx, |_, window, _| window.activate_window()).ok();
@@ -309,7 +316,7 @@ impl Panel {
         .detach();
     }
 
-    /// Closes it, unless it asks first ([`before_closing`]).
+    /// Closes the panel, unless it asks first ([`before_closing`]).
     pub fn close(&self, cx: &mut App) {
         let Some(window) = self.window(cx) else { return };
         window
@@ -321,8 +328,8 @@ impl Panel {
             .ok();
     }
 
-    /// Closes it where it has the keys, else opens it or gives it the keys, as the key that brings
-    /// it does.
+    /// Closes the panel when it has the keys. Otherwise it opens the panel or gives it the keys.
+    /// Use it for the key that shows the panel.
     pub fn toggle<V: Into<AnyView>>(&self, cx: &mut App, build: impl FnOnce(&mut Window, &mut App) -> V + 'static) {
         let typed_in = self
             .window(cx)
@@ -384,7 +391,8 @@ fn stays_while_hidden(window: &Window) {
 #[cfg(not(target_os = "macos"))]
 fn stays_while_hidden(_: &Window) {}
 
-/// Says that `window` was opened without the system's title bar, for one the app opens itself.
+/// Tells the library that `window` opened without the title bar of the system. Use it for a window
+/// that the app opens itself.
 pub fn hide_title_bar(window: &Window, cx: &mut App) {
     listed::<Bare>(cx).0.insert(window.window_handle().window_id());
 }
@@ -392,8 +400,8 @@ pub fn hide_title_bar(window: &Window, cx: &mut App) {
 #[derive(Clone, Copy)]
 struct Over(bool);
 
-/// `child`, told whether the window's buttons stand over it, whatever the window: a frame drawn
-/// inside another's page makes no room for them.
+/// Sets for `child` whether the window buttons are above it, for any window. A frame in the page of
+/// another frame thus makes no room for the buttons.
 pub fn buttons(over: bool, child: impl IntoElement) -> impl IntoElement {
     within(Over(over), child)
 }

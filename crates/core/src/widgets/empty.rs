@@ -1,11 +1,10 @@
-//! Empty (sokkel-ui `Empty`): the middle of a page or a panel with nothing in it, and what to do
-//! about it.
+//! Empty (sokkel-ui `Empty`): the content of a page or a panel that has nothing in it, with the actions for it.
 
 use gpui::{AnyElement, App, ElementId, Role, SharedString, Window, div, prelude::*};
 
 use crate::{Icon, TextExt, TextRole, Weight, col, row, tokens};
 
-/// Takes the room it is given. One line where rows would be is `PageState::empty`.
+/// The empty state. It fills its container. For one line in place of rows, use `PageState::empty`.
 #[derive(IntoElement)]
 pub struct Empty {
     id: ElementId,
@@ -26,7 +25,7 @@ impl Empty {
         }
     }
 
-    /// On a quiet tile over the title.
+    /// An icon on a muted tile above the title.
     pub fn icon(mut self, icon: Icon) -> Self {
         self.icon = Some(icon);
         self
@@ -37,7 +36,7 @@ impl Empty {
         self
     }
 
-    /// What can be done about it, a button each.
+    /// An action for the empty state. Each one is a button.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self

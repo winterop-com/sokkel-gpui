@@ -8,8 +8,8 @@ pub(crate) struct Hsv {
     pub v: f32,
 }
 
-/// The color in `text` as `#rrggbb` in lower case, or `None` when it is not one: `#rgb`, `#rrggbb`
-/// (the `#` optional) and `rgb(r, g, b)` read, as the web's `readColor`.
+/// The color in `text` as `#rrggbb` in lower case, or `None` if it is not a color. It reads `#rgb`, `#rrggbb` (the `#`
+/// is optional) and `rgb(r, g, b)`, as the web's `readColor` does.
 pub fn read_color(text: &str) -> Option<String> {
     let typed = text.trim().to_lowercase();
     let hex = typed.strip_prefix('#').unwrap_or(&typed);
@@ -37,10 +37,11 @@ pub fn read_color(text: &str) -> Option<String> {
     }
 }
 
-/// The color in `text` with its alpha, as `#rrggbbaa` in lower case, or `None` when it is not one,
-/// as the web's `readColor` with `alpha`: besides what [`read_color`] reads, `#rgba`, `#rrggbbaa`,
-/// `rgba(r, g, b, a)` and `rgb(r g b / a)` (the alpha a fraction or a percent); a color written
-/// without an alpha is opaque.
+/// The color in `text` with its alpha, as `#rrggbbaa` in lower case, or `None` if it is not a color. It does the same
+/// as the web's `readColor` with `alpha`.
+///
+/// It reads all the forms of [`read_color`], and also `#rgba`, `#rrggbbaa`, `rgba(r, g, b, a)` and `rgb(r g b / a)`.
+/// The alpha is a fraction or a percent. A color without an alpha is opaque.
 pub fn read_color_alpha(text: &str) -> Option<String> {
     let typed = text.trim().to_lowercase();
     let hex = typed.strip_prefix('#').unwrap_or(&typed);

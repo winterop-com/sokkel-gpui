@@ -1,4 +1,4 @@
-//! Address input (sokkel-ui `AddressInput`): the people a message goes to, each a chip.
+//! Address input (sokkel-ui `AddressInput`): the people who get a message, each as a chip.
 
 use std::rc::Rc;
 
@@ -18,7 +18,7 @@ use crate::{
     icons, phrase, popup_surface, probe, row, style_input, tokens, word,
 };
 
-/// Whom a message goes to: an address, and the name shown in its place where there is one.
+/// A person who gets a message: an address, and the name that shows in its place if there is one.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Address {
     pub address: SharedString,
@@ -40,13 +40,13 @@ impl Address {
         }
     }
 
-    /// The name, or the address of one without.
+    /// The name, or the address if there is no name.
     pub fn shown(&self) -> &SharedString {
         self.name.as_ref().unwrap_or(&self.address)
     }
 }
 
-/// Someone the field offers as an address is typed.
+/// A person that the field suggests while the user types an address.
 #[derive(Clone)]
 pub struct Contact {
     pub name: SharedString,
@@ -69,7 +69,7 @@ impl Contact {
     }
 }
 
-/// Whether `text` is shaped like an email address.
+/// Whether `text` has the form of an email address.
 pub fn is_address(text: &str) -> bool {
     let part = |text: &str| {
         !text.is_empty() && !text.contains(|c: char| c.is_whitespace() || matches!(c, '@' | '<' | '>' | ',' | ';'))
@@ -97,7 +97,7 @@ fn named_address(part: &str) -> Option<(&str, &str)> {
 
 const PARTED: [char; 3] = [',', ';', '\n'];
 
-/// The people in typed or pasted text, parted by commas, semicolons and line breaks.
+/// The people in typed or pasted text, separated by commas, semicolons and line breaks.
 pub fn parse_addresses(text: &str) -> Vec<Address> {
     let parts = text.split(PARTED).map(str::trim).filter(|part| !part.is_empty());
     let address = |part: &str| match named_address(part) {
@@ -111,8 +111,12 @@ pub fn parse_addresses(text: &str) -> Vec<Address> {
 /// How many contacts are offered at most.
 const OFFERED: usize = 6;
 
-/// The contacts that match `text` and are not among `taken`, best first: a name that starts with it,
-/// then a word of the name, then an address, then any that holds it.
+/// The contacts that match `text` and are not in `taken`, with the best match first. The order is:
+///
+/// - a name that starts with the text
+/// - a word of the name that starts with it
+/// - an address that starts with it
+/// - a name or an address that contains it
 pub fn suggest_contacts(contacts: &[Contact], text: &str, taken: &[Address]) -> Vec<Contact> {
     let term = text.trim().to_lowercase();
     if term.is_empty() {
@@ -137,9 +141,11 @@ pub fn suggest_contacts(contacts: &[Contact], text: &str, taken: &[Address]) -> 
     found.into_iter().take(OFFERED).map(|(_, one)| one.clone()).collect()
 }
 
-/// People typed, pasted or picked from those the app knows. Enter, a comma, a semicolon and leaving
-/// the field turn what is typed into a chip, and Backspace in the empty text takes the last one back
-/// to be typed on. One that is not shaped like an address is marked, and the field says which.
+/// A field for people. The user types them, pastes them, or picks them from those that the app knows.
+///
+/// - Enter, a comma, a semicolon, and a move out of the field make a chip from the typed text.
+/// - Backspace in the empty text changes the last chip back to text, to continue it.
+/// - A person whose address does not have the correct form has a mark, and the field tells which one.
 #[derive(IntoElement)]
 pub struct AddressInput {
     field: Field,
@@ -174,27 +180,27 @@ impl AddressInput {
         self
     }
 
-    /// People the app knows, offered as one is typed.
+    /// The people that the app knows. The field suggests them while the user types.
     pub fn contacts(mut self, contacts: impl IntoIterator<Item = Contact>) -> Self {
         self.contacts = contacts.into_iter().collect();
         self
     }
 
-    /// Its label inside before the chips and a rule under it in place of a frame, for a form whose
-    /// rows are parted by rules, such as a message being written.
+    /// Puts the label in the field before the chips, and a line below it in place of a frame. Use it for a form with
+    /// lines between its rows, such as a message that the user writes.
     pub fn bare(mut self) -> Self {
         self.bare = true;
         self.field.hide_label = true;
         self
     }
 
-    /// What stands typed in it at the start.
+    /// The typed text at the start.
     pub fn default_text(mut self, text: impl Into<SharedString>) -> Self {
         self.typed = text.into();
         self
     }
 
-    /// Told the people after each one added or removed.
+    /// Called with the people after each addition or removal.
     pub fn on_change(mut self, change: impl Fn(&[Address], &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

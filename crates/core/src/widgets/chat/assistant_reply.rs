@@ -1,5 +1,4 @@
-//! Assistant reply (sokkel-ui `AssistantReply`): the assistant's side of a turn in a
-//! conversation with a model.
+//! Assistant reply (sokkel-ui `AssistantReply`): the assistant's part of a turn in a conversation with a model.
 
 use std::rc::Rc;
 
@@ -15,36 +14,42 @@ use crate::{
     icons, phrase, row, tokens, word,
 };
 
-/// Where an answer is.
+/// The state of an answer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ReplyStage {
     #[default]
     Done,
-    /// Still being written.
+    /// The model still writes the answer.
     Streaming,
-    /// Stopped by the person, what was written kept.
+    /// Stopped by the person. The written text stays.
     Stopped,
     Failed,
 }
 
-/// How a reply stands.
+/// The layout of a reply.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ReplyLayout {
-    /// The turn in one quiet card.
+    /// The full turn in one quiet card.
     #[default]
     Card,
-    /// On a rail: Checked holds the tools, Found the answer, and Next the change held for approval.
+    /// On a rail with three steps. Checked has the tools, Found has the answer, and Next has the change that waits for
+    /// approval.
     Steps,
 }
 
-/// Who speaks, the tools it called folded behind one line, the model's thinking behind another that
-/// counts its words, the answer in Markdown, and a change it holds until a person answers; under it
-/// Copy, Try again, what the reader thought of it, and the versions of an answer asked for more than
-/// once.
+/// The assistant's reply, from the top:
 ///
-/// The app holds all of it: where the answer and each call are, and what became of the change. The
-/// answer is a model's, so its images are its alt text and address and nothing is fetched. While it
-/// streams it ends in a caret and the actions wait; one with nothing to show yet says Thinking.
+/// - the name of the assistant
+/// - the tools that it called, folded behind one line
+/// - the model's thinking, folded behind a line that counts its words
+/// - the answer in Markdown
+/// - a change that waits until a person answers
+///
+/// Below the reply are Copy, Try again, the user's feedback, and the versions of an answer that has more than one.
+///
+/// The app keeps all of the state: the progress of the answer and of each call, and the result of the change. The
+/// answer is model output, so its images show as their alt text and address, and nothing is fetched. While the answer
+/// streams, it ends in a caret and the actions do not show. A reply that has nothing to show yet shows Thinking.
 #[derive(IntoElement)]
 pub struct AssistantReply {
     id: ElementId,
@@ -75,7 +80,7 @@ pub struct AssistantReply {
 }
 
 impl AssistantReply {
-    /// `content` is the answer so far, as Markdown.
+    /// `content` is the answer up to now, as Markdown.
     pub fn new(id: impl Into<ElementId>, content: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -111,50 +116,50 @@ impl AssistantReply {
         self
     }
 
-    /// Who speaks; "Assistant" without it.
+    /// The name of the assistant. The default is "Assistant".
     pub fn name(mut self, name: impl Into<SharedString>) -> Self {
         self.name = Some(name.into());
         self
     }
 
-    /// The name in the code face, for a model called by its id.
+    /// Shows the name in the code face, for a model that has its id as its name.
     pub fn mono_name(mut self) -> Self {
         self.mono_name = true;
         self
     }
 
-    /// The assistant's mark, in a square before the name.
+    /// The mark of the assistant, in a square before the name.
     pub fn mark(mut self, mark: Icon) -> Self {
         self.mark = Some(mark);
         self
     }
 
-    /// When it came, as the conversation shows it.
+    /// The time of the reply, as the conversation shows it.
     pub fn time(mut self, time: impl Into<SharedString>) -> Self {
         self.time = Some(time.into());
         self
     }
 
-    /// The full date and time, when the time is pointed at.
+    /// The full date and time, which shows while the pointer is on the time.
     pub fn time_title(mut self, words: impl Into<SharedString>) -> Self {
         self.time_title = Some(words.into());
         self
     }
 
-    /// The tools it called, folded behind one line that opens into them: open where one failed.
+    /// The tools that the assistant called, folded behind one line that opens them. The line is open if a call failed.
     pub fn calls(mut self, calls: impl IntoIterator<Item = ToolCall>) -> Self {
         self.calls = calls.into_iter().collect();
         self
     }
 
-    /// The line over the calls, "Investigation complete · 3 tools"; without it one is made of how
-    /// many are done or failed.
+    /// The line above the calls, "Investigation complete · 3 tools". Without it, the line gives the number of calls
+    /// that are done or failed.
     pub fn summary(mut self, summary: impl Into<SharedString>) -> Self {
         self.summary = Some(summary.into());
         self
     }
 
-    /// The model's thinking before the answer, as Markdown: open while it is written, folded after.
+    /// The model's thinking before the answer, as Markdown. It is open while the model writes it, and folds after that.
     pub fn reasoning(mut self, text: impl Into<SharedString>) -> Self {
         self.reasoning = text.into();
         self
@@ -165,53 +170,53 @@ impl AssistantReply {
         self
     }
 
-    /// What is said before anything has come, such as "Reading the prompt"; "Thinking" without it.
+    /// The text before anything arrives, such as "Reading the prompt". The default is "Thinking".
     pub fn thinking(mut self, words: impl Into<SharedString>) -> Self {
         self.thinking = Some(words.into());
         self
     }
 
-    /// Why it failed, in a sentence.
+    /// Why the answer failed, in a sentence.
     pub fn problem(mut self, why: impl Into<Option<SharedString>>) -> Self {
         self.problem = why.into();
         self
     }
 
-    /// The raw message of what went wrong, folded away under Technical details.
+    /// The raw message of the error, folded behind Technical details.
     pub fn technical(mut self, message: impl Into<Option<SharedString>>) -> Self {
         self.technical = message.into();
         self
     }
 
-    /// A change the answer holds until a person approves or denies it, shown once the answer is
-    /// written. Try again waits while it does.
+    /// A change that waits until a person approves or denies it. It shows after the answer is complete. Try again is
+    /// not available while the change waits.
     pub fn held(mut self, change: impl Into<Option<ConfirmCard>>) -> Self {
         self.held = change.into();
         self
     }
 
-    /// What has the answer read aloud, after Copy: the app's own button, such as the media crate's
-    /// `SpeakButton`, since the app finds the voice and plays it. A reading that is already there
-    /// is a player among the children.
+    /// The control that reads the answer aloud, after Copy. It is the app's own button, such as the media crate's
+    /// `SpeakButton`, because the app finds the voice and plays it. If the recording is there already, add a player to
+    /// the children instead.
     pub fn speak(mut self, button: impl IntoElement) -> Self {
         self.speak = Some(button.into_any_element());
         self
     }
 
-    /// Offers Try again, under the answer and where it failed.
+    /// Adds Try again, below the answer and at the place where it failed.
     pub fn on_retry(mut self, retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.retry = Some(Rc::new(retry));
         self
     }
 
-    /// What Try again is called, such as "Regenerate".
+    /// The label of Try again, such as "Regenerate".
     pub fn retry_label(mut self, label: impl Into<SharedString>) -> Self {
         self.retry_label = Some(label.into());
         self
     }
 
-    /// What the reader thought of it, `true` for good, and what hears it change; pressing the one
-    /// given takes it back.
+    /// The user's feedback on the answer, `true` for good, and the function that is called when it changes. A press on
+    /// the current choice removes it.
     pub fn feedback(
         mut self,
         good: Option<bool>,
@@ -222,19 +227,20 @@ impl AssistantReply {
         self
     }
 
-    /// The version shown, counted from 0, of how many there are, and what hears another asked for.
+    /// The version that shows, counted from 0, and the number of versions. `change` is called with the version that the
+    /// user asks for.
     pub fn versions(mut self, at: usize, of: usize, change: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self {
         self.versions = Some((at, of, Rc::new(change)));
         self
     }
 
-    /// One more button under the answer, after the reader's judgment.
+    /// One more button below the answer, after the feedback buttons.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
     }
 
-    /// A quiet fact at the end of the line under the answer: "3 tools, 4.1s".
+    /// A muted fact at the end of the line below the answer: "3 tools, 4.1s".
     pub fn facts(mut self, facts: impl Into<SharedString>) -> Self {
         self.facts = Some(facts.into());
         self

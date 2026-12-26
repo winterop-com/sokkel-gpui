@@ -1,5 +1,5 @@
-//! Detail sheet (sokkel-ui `DetailSheet`): one thing's detail in a sheet from the right, so a row
-//! of a list is read without leaving the list. And [`SourceSheet`], a record's source in one.
+//! Detail sheet (sokkel-ui `DetailSheet`): the detail of one thing in a sheet from the right. The user can thus read a
+//! row of a list and stay on the list. [`SourceSheet`] shows the source of a record in such a sheet.
 
 use std::rc::Rc;
 
@@ -20,8 +20,8 @@ use crate::{
 /// The share of the window a sheet may be dragged to where the app gives no limit.
 const MOST: f32 = 0.92;
 
-/// Draw one while it is open, as a [`crate::Dialog`]. Its body takes the focus, so the keys scroll
-/// it, and its left edge drags; on a phone it is as wide as the window.
+/// The sheet. Draw it only while it is open, as for a [`crate::Dialog`]. Its body gets the focus, so the keys scroll
+/// it, and the user can drag its left edge. On a phone, it is as wide as the window.
 #[derive(IntoElement)]
 pub struct DetailSheet {
     id: ElementId,
@@ -56,32 +56,33 @@ impl DetailSheet {
         }
     }
 
-    /// The thing's code over its title.
+    /// The code of the thing, above its title.
     pub fn code(mut self, code: impl Into<SharedString>) -> Self {
         self.code = Some(code.into());
         self
     }
 
-    /// A sentence under the title.
+    /// A sentence below the title.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(words.into());
         self
     }
 
-    /// On the line under the title: the thing's chips first, then its actions, such as opening its
-    /// page.
+    /// An element on the line below the title. Add the chips of the thing first, and then its actions, such as a button
+    /// that opens its page.
     pub fn item(mut self, item: impl IntoElement) -> Self {
         self.line.push(item.into_any_element());
         self
     }
 
-    /// A verb at the sheet's foot, which stays while the body scrolls.
+    /// An action at the bottom of the sheet. It stays visible while the body scrolls.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.foot.push(action.into_any_element());
         self
     }
 
-    /// Its width, held by the app with [`DetailSheet::on_size`]; its own without it.
+    /// The width, when the app controls it with [`DetailSheet::on_size`]. Without it, the sheet controls its width
+    /// itself.
     pub fn size(mut self, size: impl Into<Pixels>) -> Self {
         self.size = Some(size.into());
         self
@@ -92,19 +93,19 @@ impl DetailSheet {
         self
     }
 
-    /// The width it opens at and goes back to.
+    /// The width at the start, and after a reset.
     pub fn default_size(mut self, size: impl Into<Pixels>) -> Self {
         self.default_size = size.into();
         self
     }
 
-    /// How narrow and how wide it may be dragged; most of the window without a widest.
+    /// The minimum and the maximum width for a drag. Without a maximum, the limit is most of the window.
     pub fn limits(mut self, least: impl Into<Pixels>, most: impl Into<Option<Pixels>>) -> Self {
         self.limits = (least.into(), most.into());
         self
     }
 
-    /// It asks to close; the app stops drawing it.
+    /// Called when the sheet asks to close. The app must then stop drawing it.
     pub fn on_close(mut self, close: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.close = Some(Rc::new(close));
         self
@@ -241,8 +242,8 @@ impl RenderOnce for DetailSheet {
     }
 }
 
-/// A record's source in a sheet from the right: what the server holds for it, so the raw form is
-/// one press away without taking the page.
+/// The source of a record in a sheet from the right: the data that the server has for it. The user thus gets the raw
+/// form with one press and stays on the page.
 #[derive(IntoElement)]
 pub struct SourceSheet {
     sheet: DetailSheet,
@@ -251,7 +252,7 @@ pub struct SourceSheet {
 }
 
 impl SourceSheet {
-    /// `source` is JSON unless it is told otherwise.
+    /// `source` is JSON, unless you set another language.
     pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>, source: impl Into<SharedString>) -> Self {
         Self {
             sheet: DetailSheet::new(id, title).default_size(px(576.0)),

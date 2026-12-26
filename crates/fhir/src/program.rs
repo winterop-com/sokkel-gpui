@@ -1,39 +1,44 @@
-//! What FHIRPath and CQL share, as sokkel-ui-fhir's `program.ts` reads them: one grammar, read a
-//! line at a time as a CodeMirror stream parser reads it, each language spelling its keywords,
-//! operators, punctuation, numbers, quoted names and bound names its own way ([`Syntax`]). Each
-//! token is named by the highlight tag the web's editor colors it with: `keyword`, `bool`, `null`,
-//! `number` (a date or a time literal too), `string`, `comment`, `operator`, `bracket`,
-//! `punctuation`, `variableName.function` for a function, `propertyName` for a member after a dot,
-//! `variableName.special` for a name bound outside the program, `invalid`, and `variableName` for
-//! every other name.
+//! The common part of FHIRPath and CQL, as in `program.ts` of sokkel-ui-fhir. One grammar reads one
+//! line at a time, as a CodeMirror stream parser does. Each language has its own keywords,
+//! operators, punctuation, numbers, quoted names and bound names ([`Syntax`]). The name of each
+//! token is the highlight tag from which the web's editor gets its color:
+//!
+//! - `keyword`, `bool`, `null`, and `number` (also for a date or a time literal)
+//! - `string`, `comment`, `operator`, `bracket`, `punctuation` and `invalid`
+//! - `variableName.function` for a function
+//! - `propertyName` for a member after a dot
+//! - `variableName.special` for a name that gets its value from outside the program
+//! - `variableName` for every other name
 
 use sokkel_gpui::{CodeTag, CodeToken};
 
-/// Where a line starts.
+/// The state at the start of a line.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProgramState {
-    /// Inside a block comment carried over from the line before.
+    /// Whether the line starts in a block comment from an earlier line.
     pub comment: bool,
-    /// The last token was a `.`, so the next name is a member even when spelled like a keyword.
+    /// Whether the last token was a `.`. The next name is then a member, also when it has the
+    /// spelling of a keyword.
     pub member: bool,
 }
 
-/// How long a token of a kind is at the start of the rest of a line; 0 when there is none.
+/// The length of a token of a kind at the start of the remaining line. It is 0 when there is none.
 pub type Matcher = fn(&str) -> usize;
 
-/// What one language spells its own way.
+/// The spelling of one language.
 pub struct Syntax {
     pub keywords: &'static [&'static str],
     pub operator: Matcher,
     pub punctuation: Matcher,
     pub number: Matcher,
-    /// A name written in quotes.
+    /// A name in quotes.
     pub quoted_name: Matcher,
-    /// A name bound outside the program, or none when the language has none.
+    /// A name that gets its value from outside the program. It is `None` when the language has no
+    /// such names.
     pub binding: Option<Matcher>,
 }
 
-/// A word character, as a pattern's `\w`.
+/// Whether a character is a word character, as `\w` in a pattern.
 pub fn word_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
@@ -48,13 +53,14 @@ pub fn name_len(s: &str) -> usize {
     }
 }
 
-/// How many ASCII digits `s` starts with.
+/// The number of ASCII digits at the start of `s`.
 pub fn digits(s: &str) -> usize {
     s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len())
 }
 
-/// Where a text in `quote`s ends, `quote` and every escape inside: its length with both quotes,
-/// or none when it does not close on this line.
+/// The length of a text in `quote`s at the start of `s`, with both quotes. The text can contain
+/// escapes, and an escaped `quote` does not end it. The result is `None` when the text does not end
+/// on this line.
 pub fn quoted(s: &str, quote: char) -> Option<usize> {
     match scan_quoted(s, quote) {
         Quoted::Closed(len) => Some(len),
@@ -109,8 +115,8 @@ fn time_tail(b: &[u8], mut at: usize) -> usize {
     at
 }
 
-/// A date, a time or a date-time written as a literal, `@2026-01-01T10:00:00Z` or `@T10:00`: its
-/// length, or 0.
+/// The length of a date, a time or a date-time as a literal, `@2026-01-01T10:00:00Z` or `@T10:00`.
+/// It is 0 when there is none.
 pub fn temporal_len(s: &str) -> usize {
     let b = s.as_bytes();
     if b.first() != Some(&b'@') {
@@ -283,8 +289,8 @@ fn program_token(stream: &mut Stream, state: &mut ProgramState, syntax: &Syntax)
     Some("invalid")
 }
 
-/// Every token of a document in order, as the web's parser names them: byte ranges and tags,
-/// whitespace left out.
+/// Every token of a document in order, as the web's parser names them. Each has its byte range and
+/// its tag. The result does not include whitespace.
 pub fn read(text: &str, syntax: &Syntax) -> Vec<(usize, usize, &'static str)> {
     let mut state = ProgramState::default();
     let mut out = Vec::new();
@@ -306,7 +312,8 @@ pub fn read(text: &str, syntax: &Syntax) -> Vec<(usize, usize, &'static str)> {
     out
 }
 
-/// The editor's tag for a web tag; none for a plain name, drawn in the text's ink.
+/// The tag of the editor for a tag of the web. It is `None` for a plain name, which has the text
+/// color.
 pub fn code_tag(tag: &str) -> Option<CodeTag> {
     Some(match tag {
         "variableName.special" => CodeTag::Variable,
@@ -324,7 +331,7 @@ pub fn code_tag(tag: &str) -> Option<CodeTag> {
     })
 }
 
-/// A document's tokens as the code editor colors them.
+/// The tokens of a document, as the code editor colors them.
 pub fn code_tokens(text: &str, syntax: &Syntax) -> Vec<CodeToken> {
     read(text, syntax)
         .into_iter()

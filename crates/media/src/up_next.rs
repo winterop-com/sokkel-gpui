@@ -1,4 +1,4 @@
-//! What plays next, offered over the picture as a video ends.
+//! The next item, on top of the picture when a video ends.
 
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -16,8 +16,8 @@ const WIDEST: Pixels = px(576.0);
 
 type Act = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// Light on dark in either scheme, for a picture dimmed behind it. The app shows it when what plays
-/// ends and takes it away on either button.
+/// Light text on a dark background in both schemes, for a dim picture behind it. The app shows it
+/// when the current item ends, and removes it after a press on either button.
 #[derive(IntoElement)]
 pub struct UpNext {
     id: ElementId,
@@ -31,7 +31,7 @@ pub struct UpNext {
 }
 
 impl UpNext {
-    /// Its cover is drawn from the title until it is given one.
+    /// The next item with its title. Without another cover, it has a drawn cover from the title.
     pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Self {
         let title = title.into();
         Self {
@@ -46,7 +46,7 @@ impl UpNext {
         }
     }
 
-    /// Which episode it is, or who made it.
+    /// The number of the episode, or the maker.
     pub fn subtitle(mut self, subtitle: impl Into<Option<SharedString>>) -> Self {
         self.subtitle = subtitle.into();
         self
@@ -57,25 +57,26 @@ impl UpNext {
         self
     }
 
-    /// How long until it plays by itself; it waits for a press without. A new title counts again.
+    /// The time until the item plays automatically. Without it, the item waits for a press. A new
+    /// title starts the countdown again.
     pub fn countdown(mut self, countdown: impl Into<Option<Duration>>) -> Self {
         self.countdown = countdown.into();
         self
     }
 
-    /// Holds the countdown where it is, as while a menu over it is open.
+    /// Whether the countdown is paused, for example while a menu on top of it is open.
     pub fn paused(mut self, paused: bool) -> Self {
         self.paused = paused;
         self
     }
 
-    /// Play now was pressed, or the countdown ran out.
+    /// Called on a press of Play now, or when the countdown ends.
     pub fn on_play(mut self, play: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.play = Some(Rc::new(play));
         self
     }
 
-    /// Draws the button that stays, under its own words when given any.
+    /// Adds the button that stays on the current item, with its own words if there are any.
     pub fn on_cancel(
         mut self,
         words: impl Into<Option<SharedString>>,

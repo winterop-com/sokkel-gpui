@@ -1,30 +1,32 @@
-//! The stage a slide stands on: a dark 16:9 box, the slide laid out on it at one size and drawn at
-//! the size the box has.
+//! The stage of a slide: a dark 16:9 box. The slide has its layout at one size, and the stage draws
+//! it at the size of the box.
 
 use gpui::{
     AnyElement, App, Div, ElementId, Pixels, Role, SharedString, Stateful, Window, container_query, div, prelude::*, px,
 };
 use sokkel_gpui::{PaintExt, in_the_dark, innermost, tokens, within};
 
-/// The canvas a slide is laid out on; every size of a slide is a length on it.
+/// The width of the canvas of a slide. Every size of a slide is a length on this canvas.
 pub const SLIDE_WIDTH: f32 = 1024.0;
 pub const SLIDE_HEIGHT: f32 = 576.0;
-/// The room a slide keeps clear at its edges, as a broadcast does.
+/// The space that a slide keeps clear at its edges, as in a broadcast.
 pub const SLIDE_PADDING: f32 = 48.0;
 
-/// Where a slide stands and how large it is drawn. gpui has no scale for elements, so a slide
-/// multiplies its lengths by `scale` itself.
+/// The step of a slide and the size at which it is drawn. gpui has no scale for elements, so a
+/// slide multiplies its lengths by `scale` itself.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SlideView {
     pub scale: f32,
-    /// The step the slide stands at, from 0; none outside a deck, where everything shows.
+    /// The current step of the slide, counted from 0. Outside a deck, it is `None`, and all content
+    /// shows.
     pub step: Option<usize>,
     pub steps: usize,
-    /// What the stage holds at its foot for captions, on the canvas; a lower third keeps above it.
+    /// The space that the stage keeps at its bottom for captions, on the canvas. A lower third
+    /// stays above it.
     pub held: f32,
-    /// The corner of the stage, for what fills it to its edges.
+    /// The corner of the stage, for content that fills it to its edges.
     pub corner: Pixels,
-    /// A small look at another slide, which a screen reader passes over.
+    /// Whether this is a small preview of another slide, which a screen reader ignores.
     pub preview: bool,
 }
 
@@ -42,17 +44,18 @@ impl Default for SlideView {
 }
 
 impl SlideView {
-    /// The view of the stage around what is drawn now, or a slide's own size without one.
+    /// The view of the stage around the content that is drawn now. Without a stage, it is the
+    /// slide's own size.
     pub fn of(cx: &App) -> Self {
         innermost(cx).unwrap_or_default()
     }
 
-    /// A length on the canvas as it is drawn.
+    /// The drawn size of a length on the canvas.
     pub fn px(&self, length: f32) -> Pixels {
         px(length * self.scale)
     }
 
-    /// Whether what a slide of two steps holds back for its second one shows.
+    /// Whether the content for the second step of a slide with two steps shows.
     pub fn second_step_shown(&self) -> bool {
         self.step.is_none_or(|step| self.steps < 2 || step >= 1)
     }
@@ -74,8 +77,8 @@ fn fit(width: f32, height: f32) -> f32 {
 
 type Draw = Box<dyn FnOnce(&SlideView, &mut Window, &mut App) -> AnyElement>;
 
-/// One slide on a stage of its own: 16:9 at its width, or filling the box it is put in with the
-/// slide centered.
+/// One slide on its own stage. The stage is 16:9 at its width, or fills its box with the slide in
+/// the center.
 #[derive(IntoElement)]
 pub struct Stage {
     id: ElementId,
@@ -86,7 +89,8 @@ pub struct Stage {
 }
 
 impl Stage {
-    /// `draw` returns the slide: one of the layouts, or anything drawn by the view's scale.
+    /// A stage for a slide. `draw` returns the slide: one of the layouts, or any content that uses
+    /// the scale of the view.
     pub fn new<E: IntoElement>(
         id: impl Into<ElementId>,
         draw: impl FnOnce(&SlideView, &mut Window, &mut App) -> E + 'static,
@@ -100,25 +104,25 @@ impl Stage {
         }
     }
 
-    /// The step it stands at, from 0, of how many.
+    /// Sets the current step, counted from 0, and the number of steps.
     pub fn step(mut self, step: usize, steps: usize) -> Self {
         (self.view.step, self.view.steps) = (Some(step), steps.max(1));
         self
     }
 
-    /// As tall as the box it is put in, in place of 16:9.
+    /// Makes the stage as tall as its box, in place of 16:9.
     pub fn fill(mut self) -> Self {
         self.fills = true;
         self
     }
 
-    /// Without its corners, as on a whole screen.
+    /// Removes the round corners, as for a full screen.
     pub fn square(mut self) -> Self {
         self.square = true;
         self
     }
 
-    /// The room held at its foot, on the canvas.
+    /// Sets the space that the stage keeps at its bottom, on the canvas.
     pub fn held(mut self, held: f32) -> Self {
         self.view.held = held;
         self

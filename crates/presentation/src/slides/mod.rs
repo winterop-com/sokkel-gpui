@@ -1,5 +1,5 @@
-//! The slide layouts. Each reads the stage it stands on (`SlideView::of`) and is laid out at the
-//! stage's own size.
+//! The slide layouts. Each reads the stage that contains it (`SlideView::of`), and has its layout
+//! at the stage's own size.
 
 mod comparison;
 mod free;

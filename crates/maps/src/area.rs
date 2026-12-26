@@ -1,4 +1,4 @@
-//! A tool to draw an area on a map and adjust it by hand (sokkel-design `parts/map-area`).
+//! A tool to draw an area on a map and to adjust it by hand (sokkel-design `parts/map-area`).
 
 use std::rc::Rc;
 
@@ -16,39 +16,40 @@ use crate::{
     distance,
 };
 
-/// What a new area is drawn as.
+/// The shape of a new area.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MapAreaShape {
-    /// A box dragged out corner to corner.
+    /// A box. A drag draws it from corner to corner.
     #[default]
     Box,
-    /// A circle dragged out from its center.
+    /// A circle. A drag draws it from its center.
     Circle,
 }
 
-/// An area drawn on the map, as its outline's positions and its bounding box.
+/// An area drawn on the map, with the positions of its outline and its bounding box.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DrawnArea {
     pub shape: MapAreaShape,
     pub bounds: MapBounds,
-    /// Its outline, closed: a box's four corners from the southwest, a circle's ring.
+    /// The closed outline: the four corners of a box, from the southwest, or the ring of a circle.
     pub positions: Vec<Position>,
-    /// A box's middle, or a circle's center.
+    /// The center of the box or the circle.
     pub center: Position,
-    /// A circle's reach from its center across the ground, in meters.
+    /// The radius of a circle along the ground, in meters.
     pub radius: Option<f64>,
 }
 
-/// A handle a drawn area is adjusted by: a box's corners and middle, a circle's middle and edge.
+/// A handle that adjusts a drawn area: the corners and the center of a box, or the center and the
+/// edge of a circle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AreaHandle {
     Northwest,
     Northeast,
     Southeast,
     Southwest,
-    /// The middle, which moves the whole area.
+    /// The center, which moves the full area.
     Move,
-    /// A circle's edge, due east of its center, which sets how far it reaches.
+    /// The edge of a circle, exactly east of its center, which sets the radius.
     Radius,
 }
 
@@ -61,8 +62,8 @@ fn wrapped(lon: f64) -> f64 {
 }
 
 impl DrawnArea {
-    /// The box with two opposite corners, whichever two they are, on the side of the earth where they
-    /// are nearer each other: across the date line its east is past 180.
+    /// The box with two opposite corners, in any order. It is on the side of the earth where the
+    /// corners are nearer to each other. Across the date line, its east is more than 180.
     pub fn boxed(one: Position, other: Position) -> Self {
         let from = wrapped(one.1);
         let to = run_on(from, other.1);
@@ -89,7 +90,8 @@ impl DrawnArea {
         }
     }
 
-    /// The circle round a center, `radius` meters across the ground to its edge, its outline closed.
+    /// The circle around a center, with a radius of `radius` meters along the ground. Its outline
+    /// is closed.
     pub fn circle(center: Position, radius: f64) -> Self {
         let positions = arc(center, radius, 0.0, 360.0, CIRCLE_STEPS);
         let bounds = joined_bounds(shape_bounds(positions.iter().copied()));
@@ -103,8 +105,8 @@ impl DrawnArea {
         }
     }
 
-    /// An area of a shape from where a drag started to where it is: a box corner to corner, a
-    /// circle from its center.
+    /// An area of a shape, from the start of a drag to its current position. A box goes from corner
+    /// to corner, and a circle starts from its center.
     pub fn drawn(shape: MapAreaShape, from: Position, to: Position) -> Self {
         match shape {
             MapAreaShape::Box => Self::boxed(from, to),
@@ -112,7 +114,7 @@ impl DrawnArea {
         }
     }
 
-    /// The handles it is adjusted by, and where each stands.
+    /// The handles that adjust the area, with their positions.
     pub fn handles(&self) -> Vec<(AreaHandle, Position)> {
         if self.shape == MapAreaShape::Circle {
             return vec![
@@ -133,9 +135,9 @@ impl DrawnArea {
         ]
     }
 
-    /// The area with a handle taken to a position: a corner moves its two edges (past the opposite
-    /// corner the box turns over), the middle moves the whole area, and a circle's edge sets its
-    /// radius.
+    /// The area after a handle moves to a position. A corner moves its two edges, and the box turns
+    /// over when the corner goes past the opposite corner. The center moves the full area. The edge
+    /// of a circle sets its radius.
     pub fn moved(&self, handle: AreaHandle, to: Position) -> Self {
         let [west, south, east, north] = self.bounds;
         match (handle, self.shape) {
@@ -212,9 +214,11 @@ impl AreaHandle {
     }
 }
 
-/// Draws an area in the selection's ink. While it is drawing, a drag draws a box corner to corner or
-/// a circle out from its center, Enter draws one in the middle of the view and Escape stops. Then
-/// handles adjust it, by the pointer or the arrow keys, and Delete on one clears it.
+/// Draws an area in the selection color.
+///
+/// While the tool draws, a drag draws a box from corner to corner, or a circle from its center.
+/// Enter draws an area in the middle of the view, and Escape stops. After that, handles adjust the
+/// area with the pointer or the arrow keys. Delete on a handle clears the area.
 #[derive(Clone)]
 pub struct MapArea {
     area: Option<Option<DrawnArea>>,
@@ -249,31 +253,31 @@ impl MapArea {
         }
     }
 
-    /// The area drawn, or none, held by the app.
+    /// Sets the drawn area, or `None`, when the app controls it.
     pub fn area(mut self, area: Option<DrawnArea>) -> Self {
         self.area = Some(area);
         self
     }
 
-    /// The area it opens on, when it holds the area itself.
+    /// Sets the area at the start, when the tool controls it.
     pub fn default_area(mut self, area: DrawnArea) -> Self {
         self.default_area = Some(area);
         self
     }
 
-    /// What a new area is drawn as.
+    /// Sets the shape of a new area.
     pub fn shape(mut self, shape: MapAreaShape) -> Self {
         self.shape = shape;
         self
     }
 
-    /// Whether it is drawing a new area, held by the app.
+    /// Whether the tool draws a new area, when the app controls it.
     pub fn active(mut self, active: bool) -> Self {
         self.active = Some(active);
         self
     }
 
-    /// Whether it opens drawing.
+    /// Whether the tool draws a new area at the start.
     pub fn default_active(mut self, active: bool) -> Self {
         self.default_active = active;
         self
@@ -284,13 +288,15 @@ impl MapArea {
         self
     }
 
-    /// Whether its button is drawn; off for an app that starts drawing from its own toolbar.
+    /// Whether the button shows. Set it to false for an app that starts the tool from its own
+    /// toolbar.
     pub fn button(mut self, button: bool) -> Self {
         self.button = button;
         self
     }
 
-    /// Hears the area each time one is drawn or adjusted, and `None` when it is cleared.
+    /// Called with the area each time the user draws or adjusts one, and with `None` when the user
+    /// clears it.
     pub fn on_area_change(mut self, change: impl Fn(&Option<DrawnArea>, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

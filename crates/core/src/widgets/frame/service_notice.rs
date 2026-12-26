@@ -1,5 +1,6 @@
-//! Service notice (sokkel-design `parts/service-notice`): trouble on a line, or work planned on it:
-//! what it is and when in one row, and unfolded what happens, where it is felt and where to read on.
+//! Service notice (sokkel-design `parts/service-notice`): a problem on a transit line, or planned work on it. One row
+//! shows what it is and when. An open notice also shows the details, the affected places and a link for more
+//! information.
 
 use std::rc::Rc;
 
@@ -13,9 +14,9 @@ use crate::{
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ServiceNoticeKind {
-    /// Trouble now.
+    /// A problem now.
     Incident,
-    /// Work under way.
+    /// Work in progress.
     Work,
     #[default]
     Planned,
@@ -63,7 +64,7 @@ pub struct ServiceNotice {
 }
 
 impl ServiceNotice {
-    /// `title` is the stretch it is about; its children say what happens.
+    /// `title` is the part of the line that the notice is about. The children describe what happens.
     pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>, kind: ServiceNoticeKind) -> Self {
         Self {
             id: id.into(),
@@ -82,7 +83,7 @@ impl ServiceNotice {
         }
     }
 
-    /// When it starts, in the app's words.
+    /// The start time, in the app's own words.
     pub fn from(mut self, when: impl Into<SharedString>) -> Self {
         self.from = Some(when.into());
         self
@@ -98,7 +99,7 @@ impl ServiceNotice {
         self
     }
 
-    /// A line it touches: its code on its color, and where it runs.
+    /// Adds an affected line: its code on its color, and its route.
     pub fn line(
         mut self,
         code: impl Into<SharedString>,
@@ -118,13 +119,13 @@ impl ServiceNotice {
         self
     }
 
-    /// Where to read on, on another site.
+    /// A link for more information, on another site.
     pub fn link(mut self, label: impl Into<SharedString>, href: impl Into<SharedString>) -> Self {
         self.links.push((label.into(), href.into()));
         self
     }
 
-    /// Open or shut as the app says; it is kept here without this.
+    /// Whether the notice is open, when the app controls it. Without it, the notice controls this itself.
     pub fn open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.open = open.into();
         self

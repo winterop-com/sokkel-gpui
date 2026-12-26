@@ -1,11 +1,12 @@
-//! What a clip timeline holds and the sums it is drawn and edited by. Every time is in seconds.
+//! The data of a clip timeline, and the calculations to draw and edit it. Every time is in seconds.
 
 use std::sync::Arc;
 
 use gpui::SharedString;
 use sokkel_gpui::{Icon, KindColor, icons};
 
-/// What a track holds: its icon, its clips' color by default, and which clips may move onto it.
+/// The kind of a track. It sets the icon, the default color of the clips, and which clips can move
+/// to the track.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ClipTrackKind {
     Video,
@@ -45,11 +46,11 @@ pub struct TimelineTrack {
     pub id: SharedString,
     pub name: SharedString,
     pub kind: ClipTrackKind,
-    /// Its sound off: its clips drawn faint.
+    /// Whether the sound of the track is off. Its clips are then faint.
     pub muted: bool,
-    /// Its clips stay as they are, and nothing lands on it.
+    /// Whether the track is locked. Its clips cannot change, and nothing can be dropped on it.
     pub locked: bool,
-    /// Left out of the picture: its clips drawn faint.
+    /// Whether the track is not in the picture. Its clips are then faint.
     pub hidden: bool,
 }
 
@@ -85,18 +86,18 @@ impl TimelineTrack {
 #[derive(Clone, Debug, PartialEq)]
 pub struct TimelineClip {
     pub id: SharedString,
-    /// The id of the track it lies on.
+    /// The id of the track of the clip.
     pub track: SharedString,
     pub start: f64,
     pub duration: f64,
-    /// Where in its source it starts.
+    /// The start of the clip in its source.
     pub in_point: f64,
-    /// How long its source is: a trim never reaches past either end of it.
+    /// The length of the source. A trim never goes beyond its ends.
     pub source_duration: Option<f64>,
     pub label: SharedString,
-    /// Its color; by its track's kind without.
+    /// The color of the clip. The default is the color of the kind of its track.
     pub color: Option<KindColor>,
-    /// The loudness of its whole source, from 0 to 1.
+    /// The loudness of the full source, from 0 to 1.
     pub waveform: Option<Arc<[f32]>>,
 }
 
@@ -159,7 +160,7 @@ impl TimelineClip {
     }
 }
 
-/// What a move or a trim changed of one clip; only what changed is given.
+/// The changes of one clip after a move or a trim. Only the changed fields have a value.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ClipChange {
     pub id: SharedString,
@@ -170,7 +171,7 @@ pub struct ClipChange {
 }
 
 impl ClipChange {
-    /// The clip with what changed of it.
+    /// Applies the changes to the clip.
     pub fn apply(&self, clip: &mut TimelineClip) {
         clip.start = self.start.unwrap_or(clip.start);
         clip.duration = self.duration.unwrap_or(clip.duration);
@@ -181,7 +182,7 @@ impl ClipChange {
     }
 }
 
-/// What a header's toggle asks for.
+/// The change from a toggle in a header.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrackChange {
     Muted(bool),
@@ -189,7 +190,7 @@ pub enum TrackChange {
     Locked(bool),
 }
 
-/// The narrowest and the widest a second is drawn by a zoom the timeline asks for, in px.
+/// The minimum and the maximum width of one second for a zoom from the timeline, in px.
 pub const CLIP_ZOOM_MIN: f32 = 0.05;
 pub const CLIP_ZOOM_MAX: f32 = 600.0;
 /// The fit's floor: a second at least this wide, unless the length would then outgrow
@@ -206,14 +207,15 @@ const SECOND_STEPS: [f64; 13] = [
     1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 900.0, 1800.0, 3600.0,
 ];
 
-/// The zoom, in px a second, at which `length` seconds fit lanes `room` px wide; never so tight that
-/// clips cannot be told apart.
+/// The zoom, in px per second, at which `length` seconds fit in lanes with a width of `room` px. It
+/// has a minimum, so that the clips stay visible as separate clips.
 pub fn clip_fit_zoom(room: f32, length: f64) -> f32 {
     let span = length.max(1.0) as f32;
     (room / span).max(FIT_FLOOR.min(FIT_ROOM / span))
 }
 
-/// The next zoom a button asks for: `steps` quarters in, or out below zero, held within the bounds.
+/// The next zoom for a button. Each of `steps` is a quarter larger, or smaller for a number below
+/// zero. The zoom stays in its limits.
 pub fn clip_zoom_step(pixels_per_second: f32, steps: i32) -> f32 {
     (pixels_per_second * 1.25f32.powi(steps)).clamp(CLIP_ZOOM_MIN, CLIP_ZOOM_MAX)
 }
@@ -229,7 +231,7 @@ pub(super) fn tick_step(pixels_per_second: f32, fps: f64) -> f64 {
         .unwrap_or(SECOND_STEPS[SECOND_STEPS.len() - 1])
 }
 
-/// A time as timecode, `HH:MM:SS:FF`, at `fps` frames a second.
+/// A time as timecode, `HH:MM:SS:FF`, at `fps` frames per second.
 pub fn format_timecode(seconds: f64, fps: f64) -> String {
     let rate = fps.round().max(1.0) as u64;
     let frames = (seconds.max(0.0) * rate as f64).round() as u64;
@@ -246,9 +248,12 @@ pub(super) fn nearest(time: f64, targets: &[f64], reach: f64) -> Option<f64> {
     near.min_by(|a, b| away(a).total_cmp(&away(b)))
 }
 
-/// Where a clip of `duration` asked to start at `start` lands among `others` (start, duration) on
-/// its track, never on one: where asked when that is free, else the nearest free place beside a clip
-/// in the way, or `None` when none is within the clip's own length of where it was asked.
+/// The position of a clip of `duration` with the requested position `start`, among `others` (start,
+/// duration) on its track. It never overlaps another clip.
+///
+/// It is the requested position when that is free. Otherwise it is the nearest free position beside
+/// a clip in the way. It is `None` when no such position is within the length of the clip from the
+/// requested one.
 pub fn place_clip(start: f64, duration: f64, others: &[(f64, f64)]) -> Option<f64> {
     let asked = start.max(0.0);
     let clear = |at: f64, (start, length): &(f64, f64)| at + duration <= start + NEAR || at >= start + length - NEAR;

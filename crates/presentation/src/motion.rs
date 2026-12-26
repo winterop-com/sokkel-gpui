@@ -1,4 +1,4 @@
-//! Colors on their way.
+//! Colors that change smoothly from one to another.
 
 use gpui::{Hsla, Rgba};
 

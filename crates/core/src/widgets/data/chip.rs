@@ -1,5 +1,5 @@
-//! Chip (sokkel-design `parts/chip`): a value that can be read, pressed, chosen, removed or
-//! opened. [`Chip::status`] is sokkel-ui's status chip.
+//! Chip (sokkel-design `parts/chip`): a value that the user can read, press, choose, remove or open. [`Chip::status`]
+//! is sokkel-ui's status chip.
 
 use std::rc::Rc;
 
@@ -16,7 +16,7 @@ use crate::{
     icons, ring, row, status_dot, status_look, tokens, word,
 };
 
-/// How a chip says what it says.
+/// The tone of a chip.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChipTone {
     #[default]
@@ -25,9 +25,9 @@ pub enum ChipTone {
     Critical,
     Warning,
     Info,
-    /// Only edged.
+    /// Only an edge.
     Outline,
-    /// A value that is not there: dashed, in muted words.
+    /// A value that is not there: a dashed edge and muted words.
     Absent,
 }
 
@@ -45,7 +45,7 @@ impl ChipTone {
     }
 }
 
-/// A category's color: one of the chart palette's five, or a kind color.
+/// The color of a category: one of the five colors of the chart palette, or a kind color.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Hue {
     /// 1 to 5.
@@ -71,10 +71,10 @@ impl From<KindColor> for Hue {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChipSize {
-    /// In a line of text or a table's cell.
+    /// For a line of text or the cell of a table.
     #[default]
     Sm,
-    /// Standing alone, as tall as a button.
+    /// For a place of its own, as high as a button.
     Md,
 }
 
@@ -131,13 +131,13 @@ impl Chip {
         }
     }
 
-    /// A state in its color and its word: a run's, a health check's, or one the app named with
+    /// A state with its color and its word: the state of a run or a health check, or one that the app set with
     /// [`crate::set_statuses`].
     pub fn status(id: impl Into<ElementId>, status: &str, cx: &App) -> Self {
         Self::look(id, status_look(status, cx))
     }
 
-    /// A state the caller already knows the look of.
+    /// A state whose look the app already knows.
     pub fn look(id: impl Into<ElementId>, look: StatusLook) -> Self {
         let mut chip = Self::new(id, look.label.clone());
         chip.look = look.color.chip().to_owned();
@@ -146,13 +146,13 @@ impl Chip {
         chip
     }
 
-    /// A state's chip without its dot.
+    /// Removes the dot from the chip of a state.
     pub fn no_dot(mut self) -> Self {
         self.dot = None;
         self
     }
 
-    /// Other words than the state's own, for one chip that says more.
+    /// Other words than the state's own, for one chip that gives more information.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = label.into();
         self
@@ -164,7 +164,7 @@ impl Chip {
         self
     }
 
-    /// A category's color, in place of the tone.
+    /// The color of a category, in place of the tone.
     pub fn hue(mut self, hue: impl Into<Hue>) -> Self {
         self.look = format!("hue-{}", hue.into().key());
         self.dashed = false;
@@ -176,7 +176,7 @@ impl Chip {
         self
     }
 
-    /// The words in the code face, for an id, a tag or a key.
+    /// Shows the words in the code face, for an id, a tag or a key.
     pub fn mono(mut self) -> Self {
         self.mono = true;
         self
@@ -187,31 +187,31 @@ impl Chip {
         self
     }
 
-    /// A dot of this color before the words, as a map or a chart draws what it names.
+    /// A dot of this color before the words. Use the color of the same thing on a map or a chart.
     pub fn dot(mut self, color: Hsla) -> Self {
         self.mark = Some(color);
         self
     }
 
-    /// A small picture before the words, such as a file's.
+    /// A small picture before the words, such as the picture of a file.
     pub fn picture(mut self, picture: impl Into<ImageSource>) -> Self {
         self.picture = Some(picture.into());
         self
     }
 
-    /// Said on hover: the whole value when the chip cuts it short, or what it means.
+    /// The text on hover: the full value if the chip cuts it, or its meaning.
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
         self
     }
 
-    /// Makes the face a button.
+    /// Makes the chip a button.
     pub fn on_click(mut self, click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.click = Some(Rc::new(click));
         self
     }
 
-    /// What a press does, when that is more than the words say: "Filter by harbor".
+    /// The action of a press, if the words do not tell it: "Filter by harbor".
     pub fn select_label(mut self, label: impl Into<SharedString>) -> Self {
         self.select_label = Some(label.into());
         self
@@ -223,19 +223,19 @@ impl Chip {
         self
     }
 
-    /// Makes the face a link.
+    /// Makes the chip a link.
     pub fn href(mut self, href: impl Into<SharedString>) -> Self {
         self.href = Some((href.into(), false));
         self
     }
 
-    /// Makes the face a link out of the app, marked as one.
+    /// Makes the chip a link that leaves the app, with a mark that shows this.
     pub fn external(mut self, href: impl Into<SharedString>) -> Self {
         self.href = Some((href.into(), true));
         self
     }
 
-    /// Makes the face a menu's trigger.
+    /// Makes the chip the trigger of a menu.
     pub fn menu(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
         self.menu = Some(items.into_iter().collect());
         self
@@ -246,19 +246,19 @@ impl Chip {
         self
     }
 
-    /// The menu open from the start.
+    /// The menu is open at the start.
     pub fn default_open(mut self, open: bool) -> Self {
         self.menu_open = open;
         self
     }
 
-    /// Ends the chip in a remove button.
+    /// Adds a remove button at the end of the chip.
     pub fn on_remove(mut self, remove: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.remove = Some(Rc::new(remove));
         self
     }
 
-    /// The remove button's name, "Remove harbor"; "Remove" by default.
+    /// The name of the remove button, "Remove harbor". The default is "Remove".
     pub fn remove_label(mut self, label: impl Into<SharedString>) -> Self {
         self.remove_label = Some(label.into());
         self

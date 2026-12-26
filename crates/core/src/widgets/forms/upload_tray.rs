@@ -1,5 +1,4 @@
-//! Upload tray (sokkel-ui `UploadTray`): the files on their way up, in a card over the corner of a
-//! page.
+//! Upload tray (sokkel-ui `UploadTray`): the files that upload now, in a card on top of the corner of a page.
 
 use std::rc::Rc;
 
@@ -14,14 +13,14 @@ use crate::{
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum UploadState {
-    /// On its way, from 0 to 1.
+    /// In progress, from 0 to 1.
     Uploading(f64),
     Done,
-    /// Why, in one line; empty words say only its size.
+    /// Why the upload failed, in one line. If the text is empty, only the size of the file shows.
     Failed(SharedString),
 }
 
-/// One file on its way up.
+/// One file that uploads.
 #[derive(Clone, Debug)]
 pub struct Upload {
     id: SharedString,
@@ -31,7 +30,7 @@ pub struct Upload {
 }
 
 impl Upload {
-    /// `size` in bytes.
+    /// `size` is in bytes.
     pub fn new(id: impl Into<SharedString>, name: impl Into<SharedString>, size: u64, state: UploadState) -> Self {
         let state = match state {
             UploadState::Uploading(share) if share.is_finite() => UploadState::Uploading(share.clamp(0.0, 1.0)),
@@ -57,9 +56,9 @@ impl Upload {
 
 type Told = Option<Change<SharedString>>;
 
-/// A head that counts what is still going, or what came of it once nothing is, then a row for each
-/// file with how far it has come, or why it failed and a way to try again. The head folds the rows
-/// away. The app places it, such as in the page's lower corner.
+/// The card for the uploads. Its head counts the files in progress, or gives the result when there are none. Then comes
+/// a row for each file, with its progress, or why it failed and a button to try again. The head folds the rows. The app
+/// sets the position of the card, such as the lower corner of the page.
 #[derive(IntoElement)]
 pub struct UploadTray {
     id: ElementId,
@@ -86,7 +85,7 @@ impl UploadTray {
         }
     }
 
-    /// The rows shown or folded as the app says; it hears [`UploadTray::on_open_change`].
+    /// Whether the rows show, when the app controls this. The change comes through [`UploadTray::on_open_change`].
     pub fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
         self
@@ -102,19 +101,19 @@ impl UploadTray {
         self
     }
 
-    /// Tries a failed file again, by its id.
+    /// Tries the upload of a failed file again, by its id.
     pub fn on_retry(mut self, retry: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.retry = Some(Rc::new(retry));
         self
     }
 
-    /// Stops one on its way, by its id.
+    /// Stops an upload in progress, by its id.
     pub fn on_cancel(mut self, cancel: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.cancel = Some(Rc::new(cancel));
         self
     }
 
-    /// Takes the tray away; offered once nothing is on its way.
+    /// Removes the tray. The button for this shows when no upload is in progress.
     pub fn on_clear(mut self, clear: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.clear = Some(Rc::new(clear));
         self

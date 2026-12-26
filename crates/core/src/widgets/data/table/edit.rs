@@ -1,4 +1,4 @@
-//! Cells edited in place, each saved on its own.
+//! Cells that the user edits in their place. Each cell has its own save.
 
 use std::rc::Rc;
 
@@ -20,16 +20,16 @@ use crate::{
     word,
 };
 
-/// How the active cell is marked while the table has the focus.
+/// The mark of the active cell while the table has the focus.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CellFocus {
-    /// A line along its foot.
+    /// A line along the bottom of the cell.
     #[default]
     Underline,
     Ring,
-    /// A quiet ring on a washed cell.
+    /// A light ring on a cell with a light tint.
     Soft,
-    /// A quiet line along its foot, its row washed.
+    /// A light line along the bottom of the cell, with a light tint on its row.
     Row,
 }
 

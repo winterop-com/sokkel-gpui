@@ -1,5 +1,5 @@
-//! How a locale writes numbers, plurals and days, from CLDR through ICU4X, as a browser's `Intl`
-//! does for sokkel-ui.
+//! The numbers, plurals and days of a locale, from CLDR through ICU4X, as from the `Intl` of a
+//! browser for sokkel-ui.
 
 use std::cell::RefCell;
 use std::collections::HashMap;

@@ -1,4 +1,4 @@
-//! What an edge carries, the line it is drawn along, and that line painted.
+//! The data of an edge, the path of its line, and the paint of that line.
 
 use gpui::{Bounds, Hsla, PathBuilder, Pixels, Point, SharedString, Window, point, px};
 use sokkel_gpui::{Tokens, mix_oklab};
@@ -19,7 +19,7 @@ const CURVE_LINES: usize = 32;
 /// How far past the canvas an edge is still drawn, so neither its width nor its arrow is cut.
 const EDGE_ROOM: f32 = 16.0;
 
-/// How the edges between ranks run: in right-angled steps with rounded corners, straight, or as
+/// The path of the edges between ranks: right-angled steps with rounded corners, straight lines, or
 /// curves.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum GraphRouting {
@@ -29,25 +29,25 @@ pub enum GraphRouting {
     Splines,
 }
 
-/// How an edge stands out from the others.
+/// How visible an edge is, compared with the others.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum EdgeTone {
     #[default]
     Plain,
-    /// A way not taken yet, dashed.
+    /// A path that is not used yet, as a dashed line.
     Quiet,
-    /// The way in use, darker.
+    /// The current path, as a darker line.
     Strong,
 }
 
-/// What travels an edge now.
+/// The motion along an edge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EdgeMotion {
-    /// Dashes moving toward the target.
+    /// Dashes that move to the target.
     Flowing,
-    /// The same stroke standing still, for reduced motion.
+    /// The same line without motion, for reduced motion.
     Lit,
-    /// One brighter handover that settles.
+    /// One brighter pulse that then fades.
     Pulse,
 }
 
@@ -58,10 +58,10 @@ pub struct GraphLink {
     pub target: SharedString,
     pub label: Option<SharedString>,
     pub tone: EdgeTone,
-    /// The state whose hue the line takes: the one its source settled in.
+    /// The state whose color the line gets. It is the last state of its source.
     pub tint: Option<SharedString>,
     pub motion: Option<EdgeMotion>,
-    /// Dashed or not whatever the tone; a quiet edge is dashed on its own.
+    /// Whether the line is dashed, for any tone. By default, only a quiet edge is dashed.
     pub dashed: Option<bool>,
     pub arrow: bool,
 }
@@ -105,7 +105,7 @@ impl GraphLink {
         self
     }
 
-    /// An arrowhead at the target.
+    /// Adds an arrowhead at the target.
     pub fn arrow(mut self) -> Self {
         self.arrow = true;
         self

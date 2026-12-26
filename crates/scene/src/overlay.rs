@@ -1,12 +1,12 @@
-//! `viewport-overlay`: floating pieces pinned to a corner or the middle of an edge of the box they
-//! stand in.
+//! `viewport-overlay`: floating items at a corner or the middle of an edge of the box that contains
+//! them.
 
 use gpui::{AnyElement, App, ElementId, Orientation, Role, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{PaintExt, Side, tokens, within};
 
 use crate::context::OverlayContext;
 
-/// Where a bar stands over a viewport: a corner, or the middle of an edge.
+/// The place of a bar on top of a viewport: a corner, or the middle of an edge.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ViewportPlacement {
     #[default]
@@ -40,7 +40,7 @@ impl ViewportPlacement {
         Self::Left,
     ];
 
-    /// The placement's name as the web writes it (`top-left`, ...).
+    /// The name of the placement, as on the web (`top-left`, ...).
     pub fn name(self) -> &'static str {
         match self {
             Self::TopLeft => "top-left",
@@ -69,12 +69,13 @@ impl ViewportPlacement {
         (across, down)
     }
 
-    /// Whether its pieces run down: in a corner or on a side edge; across on the top or bottom.
+    /// Whether the items go down. They go down in a corner or on a side edge, and across at the top
+    /// or bottom edge.
     pub fn vertical(self) -> bool {
         !matches!(self, Self::Top | Self::Bottom)
     }
 
-    /// The side facing into the viewport, which a tooltip on the bar opens toward.
+    /// The side toward the inside of the viewport. A tooltip on the bar opens on this side.
     pub fn inward(self) -> Side {
         match self.ends() {
             (End::Start, _) => Side::Right,
@@ -85,9 +86,9 @@ impl ViewportPlacement {
     }
 }
 
-/// Pieces floating over the box they stand in, a [`crate::SceneCanvas`]'s children or any
-/// `relative()` box: 8 from its edges and never larger than what is left. As a bar they stand on a
-/// ground of their own; else each is bare.
+/// Floating items on top of the box that contains them. The box is a [`crate::SceneCanvas`] or any
+/// `relative()` box. The items stay 8 from its edges, and are never larger than the remaining
+/// space. As a bar, they have a background. Without it, they have none.
 #[derive(IntoElement)]
 pub struct ViewportOverlay {
     id: ElementId,
@@ -110,19 +111,19 @@ impl ViewportOverlay {
         }
     }
 
-    /// A floating bar around its pieces, as a tool bar is.
+    /// Draws a floating bar around the items, as for a tool bar.
     pub fn bar(mut self) -> Self {
         self.bar = true;
         self
     }
 
-    /// Its pieces run down, or across; else the way its place has them.
+    /// Makes the items go down, or across with false. The default comes from the placement.
     pub fn vertical(mut self, vertical: bool) -> Self {
         self.vertical = Some(vertical);
         self
     }
 
-    /// What the bar is called; a bar with a label is a toolbar.
+    /// The name of the bar. A bar with a label is a toolbar.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self

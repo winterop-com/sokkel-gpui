@@ -1,10 +1,10 @@
-//! Person row (sokkel-ui `PersonRow`): a person as a row names them.
+//! Person row (sokkel-ui `PersonRow`): a person, shown in one row.
 
 use gpui::{AnyElement, App, ImageSource, SharedString, Window, div, prelude::*, px};
 
 use crate::{PersonAvatar, TextExt, TextRole, col, row, tokens};
 
-/// Their picture, their username in the code face over a second line, and what stands at the end.
+/// The person's picture, their username in the code face above a second line, and an element at the end.
 #[derive(IntoElement)]
 pub struct PersonRow {
     name: SharedString,
@@ -25,7 +25,7 @@ impl PersonRow {
         }
     }
 
-    /// The second line: a team, a role, since when.
+    /// The second line: a team, a role, or a start date.
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.detail = Some(detail.into());
         self
@@ -42,7 +42,7 @@ impl PersonRow {
         self
     }
 
-    /// At the row's end: their role, or a control that changes it.
+    /// An element at the end of the row: the person's role, or a control that changes it.
     pub fn aside(mut self, aside: impl IntoElement) -> Self {
         self.aside = Some(aside.into_any_element());
         self

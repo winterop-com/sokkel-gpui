@@ -1,6 +1,6 @@
-//! How a crate beside the core adds to it: a plugin names what it brings, and an app installs it
-//! with [`register_plugins`] once `init` has run. So far that is the code editor's languages, drawn
-//! as [`CodeLanguage::Plugin`] with their name.
+//! How another crate adds features to the core. A plugin contains the features, and an app installs
+//! it with [`register_plugins`] after `init`. At this time, the features are languages for the code
+//! editor. The editor shows them as [`CodeLanguage::Plugin`] with their name.
 
 use std::rc::Rc;
 
@@ -10,18 +10,20 @@ pub use crate::{CodeTag, CodeToken};
 
 use crate::CodeLanguage;
 
-/// A language a plugin gives the code editor.
+/// A language that a plugin adds to the code editor.
 #[derive(Clone)]
 pub struct PluginLanguage {
-    /// What [`CodeLanguage::Plugin`] calls it.
+    /// The name of the language in [`CodeLanguage::Plugin`].
     pub name: &'static str,
-    /// The media types [`CodeLanguage::for_media_type`] reads as it, in lower case.
+    /// The media types for which [`CodeLanguage::for_media_type`] gives this language, in lower
+    /// case.
     pub media_types: &'static [&'static str],
     highlight: Rc<dyn Fn(&str) -> Vec<CodeToken>>,
 }
 
 impl PluginLanguage {
-    /// `highlight` finds a document's tokens as byte ranges, in order and apart.
+    /// A new language. `highlight` finds the tokens of a document as byte ranges, in order and
+    /// without overlap.
     pub fn new(name: &'static str, highlight: impl Fn(&str) -> Vec<CodeToken> + 'static) -> Self {
         Self {
             name,
@@ -35,7 +37,7 @@ impl PluginLanguage {
         self
     }
 
-    /// The tokens of `text`, in order, never overlapping.
+    /// The tokens of `text`, in order and without overlap.
     pub fn tokens(&self, text: &str) -> Vec<CodeToken> {
         CodeToken::apart((self.highlight)(text), text)
     }
@@ -46,7 +48,7 @@ impl PluginLanguage {
     }
 }
 
-/// What a crate adds to the core, under its own name.
+/// The features that a crate adds to the core, under its own name.
 #[derive(Clone)]
 pub struct SokkelPlugin {
     pub name: &'static str,
@@ -78,9 +80,11 @@ impl Installed {
     }
 }
 
-/// Installs plugins. A plugin installed again, or a language named again, takes the place of the
-/// one before in every open editor; a language its plugin no longer gives is gone. An app installs
-/// a plugin again when what it was made from changes, such as the names another server knows.
+/// Installs plugins. If a plugin or the name of a language is already installed, the new one
+/// replaces it in every open editor. A language that its plugin does not give anymore is removed.
+///
+/// If the source data of a plugin changes, such as the names on another server, install the plugin
+/// again.
 pub fn register_plugins(cx: &mut App, plugins: impl IntoIterator<Item = SokkelPlugin>) {
     let installed = cx.default_global::<Installed>();
     for plugin in plugins {
@@ -89,7 +93,7 @@ pub fn register_plugins(cx: &mut App, plugins: impl IntoIterator<Item = SokkelPl
     cx.refresh_windows();
 }
 
-/// The installed language of that name.
+/// The installed language with that name.
 pub fn plugin_language(name: &str, cx: &App) -> Option<PluginLanguage> {
     cx.try_global::<Installed>()?.find(|one| one.name == name).cloned()
 }

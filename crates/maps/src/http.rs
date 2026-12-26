@@ -1,4 +1,4 @@
-//! Tiles over HTTP, by the client the app has given gpui.
+//! Tiles over HTTP, with the HTTP client that the app gave to gpui.
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
@@ -26,16 +26,19 @@ const MOST_SIDE: u32 = 2048;
 /// How long where a service keeps its tiles is taken to hold.
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// Tiles from an address with `{z}`, `{x}` and `{y}` in it: pictures for [`Basemap::tiles`], or vector
-/// tiles for [`Basemap::streets`]. An address without `{z}` is that of a TileJSON document, which says
-/// where the tiles are; it is read once a day. Many services ask that their terms are read first and
-/// that an app names itself: give it with [`HttpTiles::user_agent`].
+/// Tiles from an address that contains `{z}`, `{x}` and `{y}`: pictures for [`Basemap::tiles`], or
+/// vector tiles for [`Basemap::streets`].
+///
+/// An address without `{z}` is the address of a TileJSON document, which contains the address of
+/// the tiles. It is read one time each day. Many services ask you to read their terms first, and
+/// ask that an app identifies itself. Set the name with [`HttpTiles::user_agent`].
+///
+/// A map requests six tiles at a time and waits 20 seconds for each. It does not request a tile
+/// again after a 404. After a 429, it makes no requests to the service for the time in its
+/// `Retry-After`.
 ///
 /// [`Basemap::tiles`]: crate::Basemap::tiles
 /// [`Basemap::streets`]: crate::Basemap::streets
-///
-/// A map asks for six at a time and waits 20 seconds for each. A 404 is not asked for again, and a
-/// service that answers 429 is left alone for as long as its `Retry-After` says.
 pub struct HttpTiles {
     address: SharedString,
     credits: Vec<Credit>,
@@ -45,7 +48,8 @@ pub struct HttpTiles {
 }
 
 impl HttpTiles {
-    /// `credit` is who the service wants named; the map always writes it.
+    /// Tiles from `address`. `credit` is the owner that the service wants the map to name, and the
+    /// map always shows it.
     pub fn new(address: impl Into<SharedString>, credit: Credit) -> Self {
         Self {
             address: address.into(),
@@ -61,14 +65,15 @@ impl HttpTiles {
         self
     }
 
-    /// The most pixels along a side of a tile's picture; 2048 unless told. A larger picture is
-    /// refused before it is decoded: a small file can hold a picture that fills the memory.
+    /// The maximum number of pixels along a side of a tile's picture. The default is 2048. A larger
+    /// picture is refused before it is decoded, because a small file can contain a picture that
+    /// fills the memory.
     pub fn max_side(mut self, pixels: u32) -> Self {
         self.max_side = pixels;
         self
     }
 
-    /// The deepest tiles there are: 19 for pictures and 14 for vector tiles without.
+    /// The maximum zoom of the tiles. The default is 19 for pictures and 14 for vector tiles.
     pub fn max_zoom(mut self, zoom: u8) -> Self {
         self.max_zoom = Some(zoom);
         self

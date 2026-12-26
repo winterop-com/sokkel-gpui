@@ -1,5 +1,5 @@
-//! A run of a pipeline as a graph: each step with how far it got, and edges that say where the
-//! run went.
+//! A run of a pipeline as a graph. Each step shows its progress, and the edges show the path of the
+//! run.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -30,7 +30,7 @@ fn reading(status: &str) -> bool {
     matches!(status, "pending" | "queued" | "waiting" | "running")
 }
 
-/// One step of a run: the pipeline's step, with how far it got.
+/// One step of a run: the step of the pipeline, with its progress.
 #[derive(Clone)]
 pub struct RunStep {
     node: GraphNode,
@@ -39,7 +39,8 @@ pub struct RunStep {
 }
 
 impl RunStep {
-    /// `status` is a run state, or one the app named with `set_statuses`.
+    /// A step with a code. `status` is a run state, or a state that the app added with
+    /// `set_statuses`.
     pub fn new(code: impl Into<SharedString>, status: impl Into<SharedString>) -> Self {
         Self {
             node: GraphNode::new(code).status(status),
@@ -48,7 +49,7 @@ impl RunStep {
         }
     }
 
-    /// The codes of the steps it comes after.
+    /// The codes of the steps before this one.
     pub fn needs(mut self, needs: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.needs = needs.into_iter().map(Into::into).collect();
         self
@@ -59,7 +60,7 @@ impl RunStep {
         self
     }
 
-    /// How far it has come, from 0 to 1, drawn along its foot.
+    /// The progress, from 0 to 1, along the bottom of the box.
     pub fn progress(mut self, share: impl Into<Option<f32>>) -> Self {
         if let Some(share) = share.into() {
             self.node = self.node.progress(share);
@@ -94,9 +95,13 @@ impl StepNeeds for RunStep {
     }
 }
 
-/// An edge of a run from the states of its two ends: the hue its source settled in, dashed into a
-/// step that was skipped, and moving while a step that has produced its output feeds one still
-/// running. `handing` is a source that has just produced: one pulse into each step that can still
+/// An edge of a run, from the states of its two ends.
+///
+/// - Its color is that of the last state of its source.
+/// - It is dashed to a step that was skipped.
+/// - It moves while its source has made its output and its target still runs.
+///
+/// `handing` is a source that just made its output. It sends one pulse to each step that can still
 /// read it.
 pub fn run_link(
     source: (impl Into<SharedString>, Option<&str>),
@@ -173,10 +178,11 @@ impl Handovers {
     }
 }
 
-/// A run of a pipeline: each step's box in its state's color with its duration and progress, a
-/// fan-out's items inside it, and edges that carry where the run went ([`run_link`]). Boxes keep
-/// room for a duration and for the words in `reserve`, so a step changing state moves no node. An
-/// app that shows one run after another gives each an id of its own.
+/// A run of a pipeline. The box of each step has the color of its state, its duration and its
+/// progress, and the items of a fan-out. The edges show the path of the run ([`run_link`]).
+///
+/// The boxes keep room for a duration and for the words in `reserve`, so a new state of a step
+/// moves no node. If an app shows one run after another, each must have its own id.
 #[derive(IntoElement)]
 pub struct RunGraph {
     id: ElementId,
@@ -202,7 +208,7 @@ impl RunGraph {
         self
     }
 
-    /// How a step's milliseconds are said, in place of [`format_duration`].
+    /// Writes the milliseconds of a step, in place of [`format_duration`].
     pub fn format_duration(mut self, format: impl Fn(f64) -> String + 'static) -> Self {
         self.format = Rc::new(format);
         self

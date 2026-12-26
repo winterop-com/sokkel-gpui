@@ -1,5 +1,5 @@
-//! Emoji picker (sokkel-design `parts/emoji-picker`): a search over every emoji, a grid of them by
-//! kind, and a tab for each kind.
+//! Emoji picker (sokkel-design `parts/emoji-picker`): a search in all the emoji, a grid of them by kind, and a tab for
+//! each kind.
 
 use std::ops::Range;
 use std::rc::Rc;
@@ -32,8 +32,8 @@ const HANDS: [&str; 6] = [
     "\u{270B}\u{1F3FF}",
 ];
 
-/// The emoji picked lately and the skin tone, shared by every picker the app holds neither for.
-/// An app that keeps them between runs sets this global as it starts and observes it.
+/// The recent emoji and the skin tone. All the pickers share them, if the app does not control these values itself. To
+/// keep them between runs, set this global when the app starts, and observe it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct EmojiMemory {
     /// Newest first.
@@ -44,7 +44,7 @@ pub struct EmojiMemory {
 
 impl gpui::Global for EmojiMemory {}
 
-/// An emoji given: the character, in the chosen tone, and its English name.
+/// An emoji that the user chose: the character, in the chosen tone, and its English name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PickedEmoji {
     pub emoji: SharedString,
@@ -91,7 +91,8 @@ impl EmojiPicker {
         self
     }
 
-    /// The emoji picked lately, newest first, held by the app; else those of [`EmojiMemory`].
+    /// The recent emoji, with the newest first, when the app controls them. Without it, the picker uses those of
+    /// [`EmojiMemory`].
     pub fn recent(mut self, recent: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.recent = Some(recent.into_iter().map(Into::into).collect());
         self
@@ -102,13 +103,13 @@ impl EmojiPicker {
         self
     }
 
-    /// How many recent emoji are kept.
+    /// The maximum number of recent emoji.
     pub fn recent_limit(mut self, limit: usize) -> Self {
         self.limit = limit;
         self
     }
 
-    /// The skin tone, 0 to 5, held by the app; else that of [`EmojiMemory`].
+    /// The skin tone, 0 to 5, when the app controls it. Without it, the picker uses that of [`EmojiMemory`].
     pub fn skin_tone(mut self, tone: usize) -> Self {
         self.tone = Some(tone.min(5));
         self
@@ -119,25 +120,25 @@ impl EmojiPicker {
         self
     }
 
-    /// Whether the skin tone button is offered.
+    /// Whether the skin tone button shows.
     pub fn skin_tones(mut self, tones: bool) -> Self {
         self.tones = tones;
         self
     }
 
-    /// Whether the search takes the focus once the picker is drawn.
+    /// Whether the search field gets the focus when the picker shows.
     pub fn auto_focus(mut self, auto_focus: bool) -> Self {
         self.auto_focus = auto_focus;
         self
     }
 
-    /// The search it opens with.
+    /// The text in the search field at the start.
     pub fn default_query(mut self, query: impl Into<SharedString>) -> Self {
         self.query = query.into();
         self
     }
 
-    /// Hears Escape, with no search left to clear.
+    /// Called on Escape when the search field is empty.
     pub fn on_close(mut self, close: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static) -> Self {
         self.close = Some(Rc::new(close));
         self
@@ -955,7 +956,7 @@ struct Look {
 
 type Trigger = Box<dyn FnOnce(&PopoverHandle, &mut Window, &mut App) -> AnyElement>;
 
-/// The picker in a popover, closed once an emoji is picked.
+/// The picker in a popover, which closes after the user picks an emoji.
 #[derive(IntoElement)]
 pub struct EmojiPickerPopover {
     picker: EmojiPicker,
@@ -982,7 +983,8 @@ impl EmojiPickerPopover {
         }
     }
 
-    /// What opens it: `|picker, _, cx| Button::new("react", "React").menu(picker.is_open(cx)).on_click(picker.toggles())`.
+    /// The control that opens the picker:
+    /// `|picker, _, cx| Button::new("react", "React").menu(picker.is_open(cx)).on_click(picker.toggles())`.
     pub fn trigger<E: IntoElement>(
         mut self,
         trigger: impl FnOnce(&PopoverHandle, &mut Window, &mut App) -> E + 'static,
@@ -998,7 +1000,7 @@ impl EmojiPickerPopover {
         self
     }
 
-    /// Its corners, for a picker over a surface rounder than a popup.
+    /// The corner radius, for a picker on top of a surface that is rounder than a popup.
     pub fn corner(mut self, radius: impl Into<Option<Pixels>>) -> Self {
         self.corner = radius.into();
         self

@@ -1,5 +1,5 @@
-//! What the dashboard's panels share: their options, the states that stand in the content's place,
-//! the tools in the head and the window an expanded panel opens in.
+//! The common code of the dashboard panels. It has their options, the states in place of the
+//! content, the tools in the head, and the window of an expanded panel.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -17,8 +17,9 @@ use super::figure::PanelFigure;
 
 pub(crate) type Hears<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
 
-/// Whether a panel is in a state it says so of: `true` in the library's words, or the app's own
-/// (`.failed("The metrics store did not answer.")`), and `false` or `None` for not.
+/// Whether a panel is in a state that it shows. `true` uses the words of the library, and a text
+/// gives the app's own words (`.failed("The metrics store did not answer.")`). `false` or `None` is
+/// not in this state.
 #[derive(Clone, Debug, Default)]
 pub struct PanelState(pub(crate) Option<Option<SharedString>>);
 
@@ -77,37 +78,37 @@ pub(crate) struct Frame {
 /// The shared options as builder methods, on a panel that holds a [`Frame`] in `frame`.
 macro_rules! frame_options {
     () => {
-        /// Beside the title, muted: the range it covers.
+        /// The muted text beside the title, such as the time range.
         pub fn subtitle(mut self, words: impl Into<gpui::SharedString>) -> Self {
             self.frame.subtitle = Some(words.into());
             self
         }
 
-        /// A headline figure in the head, under the title when the two do not fit one line.
+        /// A main figure in the head. It moves below the title when the two do not fit on one line.
         pub fn figure(mut self, figure: $crate::PanelFigure) -> Self {
             self.frame.figure = Some(figure);
             self
         }
 
-        /// A control at the head's end, before the panel's own tools.
+        /// A control at the end of the head, before the tools of the panel.
         pub fn action(mut self, action: impl gpui::IntoElement) -> Self {
             self.frame.actions.push(action.into_any_element());
             self
         }
 
-        /// What the panel's own menu holds.
+        /// The items of the panel's own menu.
         pub fn menu(mut self, items: impl IntoIterator<Item = sokkel_gpui::MenuItem>) -> Self {
             self.frame.menu.extend(items);
             self
         }
 
-        /// Whether the head offers the content nearly as large as the window.
+        /// Whether the head has a button that shows the content almost as large as the window.
         pub fn expandable(mut self, expandable: bool) -> Self {
             self.frame.expandable = expandable;
             self
         }
 
-        /// Whether the content stands in its window now, held by the app.
+        /// Whether the content is in its window, when the app controls it.
         pub fn expanded(mut self, expanded: bool) -> Self {
             self.frame.expanded = Some(expanded);
             self
@@ -121,33 +122,33 @@ macro_rules! frame_options {
             self
         }
 
-        /// The content is read again: dimmed under a bar once that has lasted 300 ms.
+        /// Whether the content loads again. After 300 ms, the content becomes dim below a bar.
         pub fn loading(mut self, loading: bool) -> Self {
             self.frame.loading = loading;
             self
         }
 
-        /// There is nothing to show, which the panel says in the content's place, in the app's
-        /// words where it gives some.
+        /// Whether there is nothing to show. The panel shows this in place of the content, in the
+        /// words of the app if there are any.
         pub fn empty(mut self, empty: impl Into<$crate::PanelState>) -> Self {
             self.frame.empty = empty.into().0;
             self
         }
 
-        /// The read failed, which the panel says in the content's place, in the app's words where
-        /// it gives some.
+        /// Whether the content did not load. The panel shows this in place of the content, in the
+        /// words of the app if there are any.
         pub fn failed(mut self, failed: impl Into<$crate::PanelState>) -> Self {
             self.frame.failed = failed.into().0;
             self
         }
 
-        /// The raw message a failure came with, folded away.
+        /// The technical message of a failure, in a collapsed section.
         pub fn technical(mut self, message: impl Into<gpui::SharedString>) -> Self {
             self.frame.technical = Some(message.into());
             self
         }
 
-        /// Offers Retry under a failure.
+        /// Adds a Retry button below a failure.
         pub fn on_retry(
             mut self,
             retry: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
@@ -156,8 +157,8 @@ macro_rules! frame_options {
             self
         }
 
-        /// The figures fell behind: the content is kept and the head says so, or since when, as in
-        /// `.stale("Updated 12 min ago")`.
+        /// Whether the figures are old. The content stays, and the head shows that it is old, or
+        /// since when, as in `.stale("Updated 12 min ago")`.
         pub fn stale(mut self, stale: impl Into<$crate::PanelState>) -> Self {
             self.frame.stale = stale.into().0;
             self
@@ -180,8 +181,9 @@ pub(crate) fn arranged_tools(ink: Option<Hsla>, window: &mut Window, cx: &mut Ap
     Some((tools.draw)(ink, window, cx))
 }
 
-/// The grip, the sizes and the remove of a panel in a [`crate::DashboardArrange`], for the head of
-/// a panel the app draws itself; nothing outside one. The library's own panels have them already.
+/// The grip, the sizes and the remove button of a panel in a [`crate::DashboardArrange`]. Use it in
+/// the head of a panel that the app draws itself. It draws nothing outside a `DashboardArrange`.
+/// The panels of the library already have these tools.
 #[derive(IntoElement)]
 pub struct PanelTools;
 

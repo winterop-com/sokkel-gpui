@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use super::draw::{round, whole};
 use crate::{Satellite, parse_omm_csv, satellite_position};
 
-/// When the simulated elements were measured: midnight UTC on 20 November 2026.
+/// The time of the simulated elements: midnight UTC on 20 November 2026.
 pub const ORBIT_EPOCH: i64 = 1_795_132_800_000;
 
 /// A name, catalog number, designator, revolutions a day and eccentricity, and in degrees the
@@ -85,8 +85,9 @@ const ORBITS: [(&str, u32, &str, f64, f64, f64, f64, f64, f64); 12] = [
     ("RELAY", 90011, "2020-064A", 1.0027, 0.0002, 0.04, 88.0, 180.0, 142.6),
 ];
 
-/// A station and a handful of satellites in low and middle orbits, as the OMM elements a catalog
-/// publishes them in, in CSV, for [`parse_omm_csv`]; the station first.
+/// The simulated catalog as OMM elements in CSV, for [`parse_omm_csv`]. It is the form in which a
+/// catalog publishes them. The station is first, and then a few satellites in low and middle
+/// orbits.
 pub fn simulate_omm_csv() -> String {
     let mut csv = String::from(
         "OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,\
@@ -102,8 +103,8 @@ pub fn simulate_omm_csv() -> String {
     csv
 }
 
-/// Where the simulated station is at a moment, as a position service answers, for
-/// [`parse_station_position`](crate::parse_station_position).
+/// The position of the simulated station at a time, in the form of an answer from a position
+/// service, for [`parse_station_position`](crate::parse_station_position).
 pub fn simulate_station(at: i64) -> Value {
     static STATION: LazyLock<Satellite> = LazyLock::new(|| parse_omm_csv(&simulate_omm_csv()).swap_remove(0));
     let mut answer = json!({ "name": "station", "id": 25544, "units": "kilometers", "timestamp": at.div_euclid(1000) });

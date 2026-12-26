@@ -1,11 +1,11 @@
-//! Chapters as the seconds each starts at, in order: the one playing, where previous and next go, a
-//! chapter's span, where a seek lands, and the waveform under a span. What comes before the first
-//! chapter's start belongs to none.
+//! Chapters as their start times in seconds, in order. The module gives the current chapter, the
+//! targets of previous and next, and the range of a chapter. It also gives the target of a seek,
+//! and the waveform of a range. The time before the first chapter belongs to no chapter.
 
 /// How long into a chapter previous goes back to its start rather than to the chapter before.
 pub const RESTART_AFTER: f64 = 3.0;
 
-/// The chapter playing at `position`: the last one started by then.
+/// The chapter at `position`: the last one that has started.
 pub fn chapter_index(starts: &[f64], position: f64) -> Option<usize> {
     starts
         .iter()
@@ -14,15 +14,17 @@ pub fn chapter_index(starts: &[f64], position: f64) -> Option<usize> {
         .checked_sub(1)
 }
 
-/// Where chapter `index` starts and ends: at the next chapter's start, or at `duration` for the last.
+/// The start and the end of chapter `index`. The end is the start of the next chapter, or
+/// `duration` for the last one.
 pub fn chapter_span(starts: &[f64], index: usize, duration: f64) -> (f64, f64) {
     let start = starts.get(index).copied().unwrap_or(0.0);
     let end = starts.get(index + 1).copied().unwrap_or(duration);
     (start, start.max(end))
 }
 
-/// Where previous goes: the start of the chapter playing, or the start of the one before it within
-/// the first `RESTART_AFTER` seconds of a chapter. Before the first chapter, the start of what plays.
+/// The target of previous: the start of the current chapter. In the first `RESTART_AFTER` seconds
+/// of a chapter, it is the start of the chapter before it. Before the first chapter, it is the
+/// start of the media.
 pub fn previous_chapter_start(starts: &[f64], position: f64) -> f64 {
     match chapter_index(starts, position) {
         None => 0.0,
@@ -31,7 +33,8 @@ pub fn previous_chapter_start(starts: &[f64], position: f64) -> f64 {
     }
 }
 
-/// Where next goes: the start of the chapter after the one playing, or none in the last.
+/// The target of next: the start of the chapter after the current one, or `None` in the last
+/// chapter.
 pub fn next_chapter_start(starts: &[f64], position: f64) -> Option<f64> {
     starts
         .get(chapter_index(starts, position).map_or(0, |index| index + 1))

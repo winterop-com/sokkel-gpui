@@ -1,4 +1,4 @@
-//! Formulas in LaTeX, laid out by RaTeX after KaTeX's rules and painted in KaTeX's own faces.
+//! Formulas in LaTeX. RaTeX does the layout with KaTeX's rules, and the formulas use KaTeX's own fonts.
 
 use std::borrow::Cow;
 use std::collections::HashMap;

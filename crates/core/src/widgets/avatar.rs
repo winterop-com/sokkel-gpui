@@ -1,11 +1,11 @@
-//! A person as a badge of their picture, or of their initials on a wash of their color, after
-//! sokkel-ui's `PersonAvatar`: what a letter, a comment, a card and a call stand a person for with.
+//! A person as a badge with their picture, or with their initials on a light tint of their color, after sokkel-ui's
+//! `PersonAvatar`. A letter, a comment, a card and a call show a person with it.
 
 use gpui::{App, Hsla, ImageSource, ObjectFit, Pixels, Role, SharedString, Window, div, img, prelude::*, px};
 
 use crate::{KindColor, TextExt, TextRole, Weight, kind_of, tokens, word};
 
-/// Whether a person is around: here, away, or not signed in.
+/// Whether a person is present: here, away, or not signed in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Presence {
     Active,
@@ -13,7 +13,8 @@ pub enum Presence {
     Offline,
 }
 
-/// A small dot for whether a person is around: filled while active, a hollow ring otherwise.
+/// A small dot that shows whether a person is present. It is filled while the person is active, and a hollow ring
+/// otherwise.
 #[derive(IntoElement)]
 pub struct PresenceDot {
     presence: Presence,
@@ -32,7 +33,8 @@ impl PresenceDot {
         }
     }
 
-    /// The ground it stands on, which rings it so it reads as cut out; the page's without it.
+    /// The background behind the dot. It makes a ring around the dot, so that the dot looks cut out. The default is the
+    /// page's background.
     pub fn ground(mut self, ground: Hsla) -> Self {
         self.ground = Some(ground);
         self
@@ -82,7 +84,7 @@ impl RenderOnce for PresenceDot {
     }
 }
 
-/// 16, 20, 24, 32, 36, 64 and 96 across.
+/// The size: 16, 20, 24, 32, 36, 64 or 96 across.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AvatarSize {
     Xxs,
@@ -127,7 +129,7 @@ impl AvatarSize {
     }
 }
 
-/// The first letters of the first `count` words of a name, or of an address before its `@`.
+/// The first letters of the first `count` words of a name, or of the part of an address before its `@`.
 pub fn initials(name: &str, count: usize) -> String {
     name.split('@')
         .next()
@@ -171,25 +173,25 @@ impl PersonAvatar {
         }
     }
 
-    /// What a screen reader calls it, when not the name.
+    /// The name for a screen reader, if it is not the person's name.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
-    /// One or two letters in place of the name's first.
+    /// One or two letters that replace the first letters of the name.
     pub fn initials(mut self, letters: impl Into<SharedString>) -> Self {
         self.initials = Some(letters.into());
         self
     }
 
-    /// Its color, which follows from the name otherwise.
+    /// The color of the avatar. Without it, the color comes from the name.
     pub fn color(mut self, color: KindColor) -> Self {
         self.color = Some(color);
         self
     }
 
-    /// The person's picture, over the initials once it has loaded.
+    /// The person's picture. It replaces the initials after it loads.
     pub fn image(mut self, image: impl Into<Option<ImageSource>>) -> Self {
         self.image = image.into();
         self
@@ -200,26 +202,27 @@ impl PersonAvatar {
         self
     }
 
-    /// Any size across with letters of any size, for a picture that grows with its place.
+    /// Any size across, with letters of any size, for a picture that grows with its place.
     pub fn fit(mut self, side: Pixels, letters: Pixels) -> Self {
         self.size = AvatarSize::Xxl;
         self.fit = Some((side, letters));
         self
     }
 
-    /// A rounded square, as a message list's authors wear.
+    /// A rounded square, as for the authors in a message list.
     pub fn square(mut self) -> Self {
         self.square = true;
         self
     }
 
-    /// A dot at the corner for whether they are around.
+    /// Adds a dot at the corner that shows whether the person is present.
     pub fn presence(mut self, presence: impl Into<Option<Presence>>) -> Self {
         self.presence = presence.into();
         self
     }
 
-    /// The ground it stands on, which rings the presence dot; the page's without it.
+    /// The background behind the avatar, which makes the ring around the presence dot. The default is the page's
+    /// background.
     pub fn ground(mut self, ground: Hsla) -> Self {
         self.ground = Some(ground);
         self

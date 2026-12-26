@@ -1,5 +1,5 @@
-//! What many rows gave, kept while they live, so that a chart drawn every frame reads them once.
-//! Few rows are read again sooner than they are looked up.
+//! Keeps the results from many rows while the rows exist, so that a chart that is drawn on every
+//! frame reads them only one time. For few rows, a new read is faster than a lookup.
 
 use std::cell::RefCell;
 use std::collections::HashMap;

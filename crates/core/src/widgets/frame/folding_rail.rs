@@ -1,5 +1,5 @@
-//! Folding rail (sokkel-ui `FoldingRail`): main content with a rail beside it that resizes and
-//! folds to a strip, such as an editor's examples or a request builder's presets.
+//! Folding rail (sokkel-ui `FoldingRail`): main content with a rail beside it, such as the examples of an editor or the
+//! presets of a request builder. The user can resize the rail and fold it to a strip.
 
 use std::rc::Rc;
 
@@ -20,8 +20,8 @@ use crate::{
 const BESIDE: Pixels = px(768.0);
 const STRIP: Pixels = px(36.0);
 
-/// Give it the content as children and the rail's in [`FoldingRail::rail`]. Where its box is too
-/// narrow for both, the rail goes under the content and folds to a bar.
+/// The content and its rail. Give the content as children, and the content of the rail in [`FoldingRail::rail`]. If the
+/// container is too narrow for both, the rail goes below the content and folds to a bar.
 #[derive(IntoElement)]
 pub struct FoldingRail {
     id: ElementId,
@@ -41,7 +41,7 @@ pub struct FoldingRail {
 }
 
 impl FoldingRail {
-    /// `title` names the rail, in its head and down its strip.
+    /// `title` is the name of the rail, in its head and along its strip.
     pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -61,25 +61,26 @@ impl FoldingRail {
         }
     }
 
-    /// What the rail holds, which scrolls under its head.
+    /// The content of the rail, which scrolls below its head.
     pub fn rail(mut self, content: impl IntoElement) -> Self {
         self.rail.push(content.into_any_element());
         self
     }
 
-    /// Left of the content or right of it, where it stands without this.
+    /// The side of the content for the rail: `Left` or `Right`. The default is right.
     pub fn side(mut self, side: Side) -> Self {
         self.side = side;
         self
     }
 
-    /// A control in the rail's head before its fold button.
+    /// A control in the head of the rail, before its fold button.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
     }
 
-    /// Folded or not, held by the app with [`FoldingRail::on_folded_change`]; its own without it.
+    /// Whether the rail is folded, when the app controls it with [`FoldingRail::on_folded_change`]. Without it, the
+    /// component controls this itself.
     pub fn folded(mut self, folded: bool) -> Self {
         self.folded = Some(folded);
         self
@@ -95,7 +96,8 @@ impl FoldingRail {
         self
     }
 
-    /// Its width, held by the app with [`FoldingRail::on_size`]; its own without it.
+    /// The width, when the app controls it with [`FoldingRail::on_size`]. Without it, the component controls the width
+    /// itself.
     pub fn size(mut self, size: impl Into<Pixels>) -> Self {
         self.size = Some(size.into());
         self
@@ -106,7 +108,7 @@ impl FoldingRail {
         self
     }
 
-    /// The width it opens at and goes back to.
+    /// The width at the start, and after a reset.
     pub fn default_size(mut self, size: impl Into<Pixels>) -> Self {
         self.default_size = size.into();
         self
@@ -117,7 +119,7 @@ impl FoldingRail {
         self
     }
 
-    /// What its fold button, its strip and its edge say in place of their own words.
+    /// The words of its fold button, its strip and its edge, in place of the default words.
     pub fn words(
         mut self,
         fold: impl Into<SharedString>,

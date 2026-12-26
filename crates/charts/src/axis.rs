@@ -1,10 +1,14 @@
-//! The axes the kinds drawn along categories share, as ECharts lays out a category axis and a
-//! value axis in sokkel-ui's chart theme: the grid 4 in at the start and the foot and 10 at the
-//! end and the top, grown to hold the axis labels; the category axis' line in the border; the
-//! value axis' lines across in the grid color; labels in the muted ink at the chart's text size.
-//! Upright (categories along, values up) or sideways (categories down, values across), with the
-//! categories in bands (bars) or on the axis' ends (lines), and a second value axis on the right
-//! for a two-axis chart.
+//! The axes of the kinds that draw along categories. They have the layout of a category axis and a
+//! value axis of ECharts in the chart theme of sokkel-ui.
+//!
+//! - The grid has a space of 4 at the start and the bottom, and 10 at the end and the top. It grows
+//!   to contain the axis labels.
+//! - The line of the category axis has the border color, and the lines across from the value axis
+//!   have the grid color. The labels are in the muted text color, at the text size of the chart.
+//! - The axes are upright (categories along, values up) or sideways (categories down, values
+//!   across).
+//! - The categories are in bands (bars) or on the ends of the axis (lines).
+//! - A two-axis chart has a second value axis on the right.
 
 use gpui::Hsla;
 use sokkel_gpui::Tokens;

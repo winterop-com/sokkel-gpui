@@ -1,5 +1,5 @@
-//! Issue count (sokkel-design `parts/issue-count`): a form's issues as one control beside its verb,
-//! which opens a list that leads to each field.
+//! Issue count (sokkel-design `parts/issue-count`): the issues of a form as one control beside its button. It opens a
+//! list that leads to each field.
 
 use std::rc::Rc;
 
@@ -13,7 +13,7 @@ use crate::{
 
 type Go = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// One issue in a form's list: the field it belongs to, what it says, and how to go there.
+/// One issue in the list of a form: its field, its text, and the function that goes there.
 #[derive(Clone)]
 pub struct IssueEntry {
     label: SharedString,
@@ -35,7 +35,7 @@ impl IssueEntry {
     }
 }
 
-/// Draws nothing at zero.
+/// The count of issues. It shows nothing at zero.
 #[derive(IntoElement)]
 pub struct IssueCount {
     id: ElementId,
@@ -48,7 +48,7 @@ pub struct IssueCount {
 }
 
 impl IssueCount {
-    /// Two counts with nothing to open: a status.
+    /// Two counts with no list to open: only a status.
     pub fn new(id: impl Into<ElementId>, critical: usize, warning: usize) -> Self {
         Self {
             id: id.into(),
@@ -61,7 +61,7 @@ impl IssueCount {
         }
     }
 
-    /// The counts of these issues, which it opens.
+    /// The counts of these issues, with a list of them.
     pub fn of(id: impl Into<ElementId>, list: impl IntoIterator<Item = IssueEntry>) -> Self {
         let list: Vec<_> = list.into_iter().collect();
         let count = |tone| list.iter().filter(|entry| entry.issue.tone == tone).count();
@@ -71,7 +71,7 @@ impl IssueCount {
         }
     }
 
-    /// Whether the list is open, held by the app; pair it with [`IssueCount::on_open_change`].
+    /// Whether the list is open, when the app controls it. Use it together with [`IssueCount::on_open_change`].
     pub fn open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.open = open.into();
         self

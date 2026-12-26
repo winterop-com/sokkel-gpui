@@ -1,4 +1,4 @@
-//! A pipeline drawn small, for a list row, a card or a preview.
+//! A small drawing of a pipeline, for a list row, a card or a preview.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -35,7 +35,7 @@ fn ahead(status: &str) -> bool {
     matches!(status, "queued" | "pending" | "waiting" | "skipped" | "cancelled")
 }
 
-/// One step of a mini graph; a [`PipelineStep`] and a [`RunStep`] make one.
+/// One step of a mini graph. A [`PipelineStep`] and a [`RunStep`] can become one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MiniGraphStep {
     code: SharedString,
@@ -65,31 +65,31 @@ impl MiniGraphStep {
         self
     }
 
-    /// The codes of the steps it comes after.
+    /// The codes of the steps before this one.
     pub fn needs(mut self, needs: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.needs = needs.into_iter().map(Into::into).collect();
         self
     }
 
-    /// A run state, or one the app named with `set_statuses`, whose color fills its box.
+    /// A run state, or a state that the app added with `set_statuses`. Its color fills the box.
     pub fn status(mut self, status: impl Into<SharedString>) -> Self {
         self.status = Some(status.into());
         self
     }
 
-    /// It becomes many runs: a second box is drawn behind its own.
+    /// Marks a step that becomes many runs. A second box shows behind its own.
     pub fn fan_out(mut self) -> Self {
         self.fan_out = true;
         self
     }
 
-    /// The pipeline's data comes from it: its box is dashed and not filled.
+    /// Marks the step as a source of the data. Its box is dashed and has no fill.
     pub fn source(mut self) -> Self {
         self.source = true;
         self
     }
 
-    /// What pointing at it says in place of its name.
+    /// The text on hover, in place of the name.
     pub fn hint(mut self, hint: impl Into<SharedString>) -> Self {
         self.hint = Some(hint.into());
         self
@@ -128,18 +128,18 @@ impl From<&RunStep> for MiniGraphStep {
     }
 }
 
-/// How large a [`MiniGraph`] is drawn.
+/// The size of the drawing of a [`MiniGraph`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MiniScale {
-    /// It fills its box, a small pipeline drawn large.
+    /// Fills its box, so a small pipeline is drawn large.
     #[default]
     Fill,
-    /// Every pipeline at one scale, so a longer strip is a longer pipeline; only one too large for
-    /// its box is shrunk.
+    /// Draws every pipeline at one scale, so a longer strip is a longer pipeline. Only a pipeline
+    /// that is too large for its box is made smaller.
     Natural,
 }
 
-/// Where a [`MiniGraph`] stands in its box, along the way it reads.
+/// The position of a [`MiniGraph`] in its box, along its direction.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MiniAlign {
     #[default]
@@ -147,9 +147,9 @@ pub enum MiniAlign {
     Start,
 }
 
-/// A pipeline drawn small: a box for each step, filled in its state's color, and the edges between
-/// them. A still drawing with nothing to pan, zoom or press; pointing at a step names it. It is as
-/// wide as its box and 32 tall.
+/// A small drawing of a pipeline: a box for each step in the color of its state, and the edges
+/// between them. It has no pan, zoom or press, but a step shows its name on hover. It is as wide as
+/// its box, and its height is 32.
 #[derive(IntoElement)]
 pub struct MiniGraph {
     id: ElementId,
@@ -195,8 +195,8 @@ impl MiniGraph {
         self
     }
 
-    /// The least it is shrunk to at the natural scale along the way it reads, as a share of its
-    /// natural size: 0.5 on its own. A pipeline longer than that has its end cut off.
+    /// The minimum scale of a pipeline at the natural scale along its direction, as a share of its
+    /// natural size. The default is 0.5. The end of a longer pipeline is cut.
     pub fn least_scale(mut self, share: f32) -> Self {
         self.least = share;
         self
@@ -207,20 +207,20 @@ impl MiniGraph {
         self
     }
 
-    /// Leaves out an edge another path already implies, so a step that waits for everything before it
-    /// draws one line in place of a fan.
+    /// Removes an edge when another path already shows the same order. Thus a step that waits for
+    /// all steps before it has one line, and not one from each step.
     pub fn reduce(mut self) -> Self {
         self.reduce = true;
         self
     }
 
-    /// Its accessible name, such as the pipeline's.
+    /// The accessible name, such as the name of the pipeline.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
-    /// How tall it is, 32 on its own; `relative(1.0)` for all of its box.
+    /// The height. The default is 32. Use `relative(1.0)` for the full height of its box.
     pub fn height(mut self, height: impl Into<Length>) -> Self {
         self.height = height.into();
         self

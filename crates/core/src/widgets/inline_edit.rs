@@ -1,5 +1,5 @@
-//! Inline edit (sokkel-ui `InlineEdit`): a value shown as text that turns into its editor on a
-//! press, and back once it is saved.
+//! Inline edit (sokkel-ui `InlineEdit`): a value that shows as text. A press replaces it with its editor, and a save
+//! shows the text again.
 
 use std::rc::Rc;
 
@@ -16,7 +16,7 @@ use crate::{
     pressable, row, spinner, style_input, tokens, word,
 };
 
-/// A value of a kind an editor edits, a text where nothing is typed into one of its own.
+/// A value of a kind that an editor edits. It is a text if the editor has no type of its own.
 #[derive(Clone, Debug, PartialEq)]
 pub enum EditValue {
     Text(SharedString),
@@ -25,7 +25,7 @@ pub enum EditValue {
     Time(Option<SharedString>),
 }
 
-/// What a value is held as, for an [`InlineEdit`] of it.
+/// The type of a value in an [`InlineEdit`].
 pub trait Edited: Clone + PartialEq + 'static {
     fn hold(&self) -> EditValue;
     fn of(value: &EditValue) -> Self;
@@ -90,7 +90,8 @@ type Save<V> = Rc<dyn Fn(&V, &mut Window, &mut App)>;
 type Check<V> = Rc<dyn Fn(&V) -> Option<SharedString>>;
 type Leave = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 
-/// As wide as its room, so an editor opens where the value stood; a title is as wide as its words.
+/// The value and its editor. It is as wide as its container, so the editor opens at the place of the value. A title is
+/// as wide as its words.
 #[derive(IntoElement)]
 pub struct InlineEdit<V: Edited> {
     id: ElementId,
@@ -114,7 +115,7 @@ impl InlineEdit<SharedString> {
         Self::of(id, label, Kind::Line, value.into())
     }
 
-    /// Text of several lines, where Enter starts a new one.
+    /// Text of more than one line, where Enter starts a new line.
     pub fn lines(id: impl Into<ElementId>, label: impl Into<SharedString>, value: impl Into<SharedString>) -> Self {
         Self::of(id, label, Kind::Lines, value.into())
     }
@@ -169,55 +170,55 @@ impl<V: Edited> InlineEdit<V> {
         }
     }
 
-    /// In a page title's type, for [`crate::PageHeader::title_element`].
+    /// Shows the value in the type of a page title, for [`crate::PageHeader::title_element`].
     pub fn title(mut self) -> Self {
         self.title = true;
         self
     }
 
-    /// The value alone, with no way to edit it.
+    /// Shows only the value, with no way to edit it.
     pub fn read_only(mut self, read_only: bool) -> Self {
         self.read_only = read_only;
         self
     }
 
-    /// Leaving the editor drops what was typed rather than saving it.
+    /// Drops the typed value when the user leaves the editor. Without it, the value is saved.
     pub fn drops_on_leave(mut self) -> Self {
         self.drops = true;
         self
     }
 
-    /// Starts in its editor, for a thing just made that wants a name.
+    /// Starts in the editor, for a new thing that needs a name.
     pub fn editing(mut self, editing: bool) -> Self {
         self.opens = editing;
         self
     }
 
-    /// Said for no value, and in an empty editor.
+    /// The text when there is no value, and in an empty editor.
     pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
         self.placeholder = Some(words.into());
         self
     }
 
-    /// How the app's save stands: on its way, or refused and why.
+    /// The state of the app's save: in progress, or refused with the reason.
     pub fn state(mut self, state: CellSave) -> Self {
         self.state = state;
         self
     }
 
-    /// How the value is said at rest.
+    /// The text for the value at rest.
     pub fn display(mut self, say: impl Fn(&V) -> SharedString + 'static) -> Self {
         self.display = Some(Box::new(say));
         self
     }
 
-    /// Why a value is refused, before it is saved.
+    /// Why a value is refused, before the save.
     pub fn check<W: Into<SharedString>>(mut self, check: impl Fn(&V) -> Option<W> + 'static) -> Self {
         self.check = Some(Rc::new(move |value| check(value).map(Into::into)));
         self
     }
 
-    /// Hears the value as it is saved, by Enter, a choice, or leaving the editor.
+    /// Called with the value when the user saves it: with Enter, with a choice, or when they leave the editor.
     pub fn on_save(mut self, save: impl Fn(&V, &mut Window, &mut App) + 'static) -> Self {
         self.save = Some(Rc::new(save));
         self
@@ -728,7 +729,7 @@ fn start(
     });
 }
 
-/// A value no one edits, where and as an [`InlineEdit`] draws its own at rest, so it lines up with
+/// A value that the user cannot edit, with the look and the position of an [`InlineEdit`] at rest. It thus aligns with
 /// the editable rows around it.
 #[derive(IntoElement)]
 pub struct InlineValue(AnyElement);

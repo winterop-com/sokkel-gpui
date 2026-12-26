@@ -1,4 +1,4 @@
-//! An event moved or resized: by days and minutes, to a place on the grid, and from the keyboard.
+//! The move or the resize of an event: by days and minutes, to a place on the grid, and from the keyboard.
 
 use gpui::{Bounds, Pixels, Point, SharedString};
 
@@ -8,7 +8,7 @@ use crate::{CalendarEvent, Day, Zone};
 
 const MINUTE: i64 = 60_000;
 
-/// An event moved or resized: where it now starts and ends.
+/// An event that the user moved or resized, with its new start and end.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CalendarChange {
     /// The event's id.

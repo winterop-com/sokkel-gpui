@@ -1,5 +1,5 @@
-//! Tree select (sokkel-design `parts/tree-select`): a field that picks from a hierarchy, its list a
-//! tree under a search.
+//! Tree select (sokkel-design `parts/tree-select`): a field to choose from a hierarchy. Its list is a tree below a
+//! search field.
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -22,7 +22,8 @@ use crate::{
 /// Typing rests this long before the app hears what to search for.
 const PAUSE: Duration = Duration::from_millis(250);
 
-/// One choice closes the list; with [`TreeSelect::multiple`] the rows have boxes and it stays open.
+/// The field with its tree. A choice closes the list. With [`TreeSelect::multiple`], the rows have checkboxes, and the
+/// list stays open.
 #[derive(IntoElement)]
 pub struct TreeSelect {
     field: Field,
@@ -77,7 +78,7 @@ impl TreeSelect {
         }
     }
 
-    /// The ids chosen; one at most without [`TreeSelect::multiple`].
+    /// The selected ids. Without [`TreeSelect::multiple`], this is one id at most.
     pub fn value<I: Into<SharedString>>(mut self, ids: impl IntoIterator<Item = I>) -> Self {
         self.value = ids.into_iter().map(Into::into).collect();
         self
@@ -93,13 +94,14 @@ impl TreeSelect {
         self
     }
 
-    /// Nothing is a choice too: a Clear row leads the tree in place of the search's button.
+    /// The user can also choose nothing. A Clear row is then at the top of the tree, in place of the button of the
+    /// search.
     pub fn optional(mut self) -> Self {
         self.optional = true;
         self
     }
 
-    /// What puts the focus on the field from outside, as a form's issue count does.
+    /// The focus handle, for a part that moves the focus to the field, as the issue count of a form does.
     pub fn focus(mut self, handle: FocusHandle) -> Self {
         self.focus = Some(handle);
         self
@@ -110,13 +112,13 @@ impl TreeSelect {
         self
     }
 
-    /// The branches open from the start, beside those that lead to a choice.
+    /// The branches that are open at the start, in addition to those that lead to a selected node.
     pub fn default_expanded<I: Into<SharedString>>(mut self, ids: impl IntoIterator<Item = I>) -> Self {
         self.unfolded = ids.into_iter().map(Into::into).collect();
         self
     }
 
-    /// Open or shut as the app says; it is kept here without this.
+    /// Whether the list is open, when the app controls it. Without it, the field controls this itself.
     pub fn open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.open = open.into();
         self
@@ -137,20 +139,20 @@ impl TreeSelect {
         self
     }
 
-    /// The levels loaded so far, as [`Tree::loads`].
+    /// The levels that are loaded up to now, as in [`Tree::loads`].
     pub fn loads(mut self, loads: impl Into<Option<TreeLoads>>) -> Self {
         self.loads = loads.into();
         self
     }
 
-    /// Hears once that a node's children are wanted, and again after its retry.
+    /// Called one time when the tree needs the children of a node, and again after its retry button.
     pub fn on_load(mut self, load: impl Fn(&TreeNode, &mut Window, &mut App) + 'static) -> Self {
         self.load = Some(Rc::new(load));
         self
     }
 
-    /// The app answers the search itself, over the whole hierarchy: `hear` is told what is typed
-    /// once typing rests, and again after a retry, and `answer` is how that search stands.
+    /// The app itself answers the search, for the full hierarchy. `hear` is called with the typed text when the user
+    /// stops typing, and again after a retry. `answer` is the state of that search.
     pub fn search(
         mut self,
         answer: Option<TreeSearch>,
@@ -161,13 +163,13 @@ impl TreeSelect {
         self
     }
 
-    /// Where chosen nodes that are not loaded yet sit.
+    /// The places of selected nodes that are not loaded yet.
     pub fn trails(mut self, trails: impl IntoIterator<Item = TreeTrail>) -> Self {
         self.trails = trails.into_iter().collect();
         self
     }
 
-    /// Why a node cannot be chosen, or `None` when it can.
+    /// Why the user cannot choose a node, or `None` if they can.
     pub fn unavailable(mut self, reason: impl Fn(&TreeNode) -> Option<SharedString> + 'static) -> Self {
         self.unavailable = Some(Rc::new(reason));
         self

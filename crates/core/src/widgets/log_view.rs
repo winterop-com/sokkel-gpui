@@ -1,5 +1,5 @@
-//! Log view (sokkel-ui `LogView`): a log on the terminal's ground, its times, levels and sources in
-//! columns, with a bar to search it, pick its levels, fold its repeats and empty it.
+//! Log view (sokkel-ui `LogView`): a log on the background of the terminal, with its times, levels and sources in
+//! columns. A bar has the search, the levels, the fold of repeated lines and a button that empties the log.
 
 use std::{collections::HashMap, rc::Rc};
 
@@ -76,17 +76,18 @@ impl LogLevel {
 /// One line of a log.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LogLine {
-    /// When it was written, as a reader is told: `14:02:11.204`.
+    /// The time of the line, as the user reads it: `14:02:11.204`.
     pub at: Option<SharedString>,
     pub level: Option<LogLevel>,
-    /// Where it came from: a step, a service, a logger.
+    /// The source of the line: a step, a service or a logger.
     pub source: Option<SharedString>,
-    /// Its source is only named, where a log's others are pressed: the run itself among its steps.
+    /// Its source is only a name, where the user can press the sources of the other lines. An example is the run itself
+    /// among its steps.
     pub plain_source: bool,
-    /// A mark before the text, such as the item of a fan-out the line belongs to.
+    /// A mark before the text, such as the item of a fan-out for the line.
     pub item: Option<SharedString>,
     pub text: SharedString,
-    /// Said after the text as `key=value`.
+    /// Values after the text, as `key=value`.
     pub fields: Vec<(SharedString, SharedString)>,
 }
 
@@ -113,7 +114,7 @@ impl LogLine {
         self
     }
 
-    /// Its source leads nowhere, whatever [`LogView::on_source`] hears of the others.
+    /// The user cannot press its source, also if [`LogView::on_source`] is set for the others.
     pub fn plain_source(mut self) -> Self {
         self.plain_source = true;
         self
@@ -134,26 +135,25 @@ impl LogLine {
     }
 }
 
-/// A line as the log draws it: its place among them all, and how often it was written.
+/// A line as the log shows it: its position among all the lines, and the number of its repeats.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShownLine {
     pub index: usize,
     pub count: usize,
 }
 
-/// What picks the lines a log shows.
+/// The filter that selects the lines of a log.
 #[derive(Clone, Debug, Default)]
 pub struct LogFilter {
-    /// The levels hidden; a line with no level always shows.
+    /// The hidden levels. A line without a level always shows.
     pub hidden: Vec<LogLevel>,
-    /// Only the lines that hold this, whatever its case.
+    /// Shows only the lines that contain this text. Case has no effect.
     pub text: Option<String>,
-    /// Every repeat of a line folds into its first, which counts them.
+    /// Folds each repeat of a line into the first one, which shows the count.
     pub collapse: bool,
 }
 
-/// The lines a log shows. Repeats fold before the levels and the text pick, so a count is the whole
-/// log's.
+/// The lines that a log shows. The repeats fold before the filter by level and text, so a count is for the full log.
 pub fn shown_lines(lines: &[LogLine], filter: &LogFilter) -> Vec<ShownLine> {
     let mut shown: Vec<ShownLine> = Vec::new();
     for (index, line) in lines.iter().enumerate() {
@@ -193,7 +193,7 @@ struct LogState {
     collapse: bool,
 }
 
-/// Fills the height it is given.
+/// The log. It fills the height of its container.
 #[derive(IntoElement)]
 pub struct LogView {
     id: ElementId,
@@ -236,13 +236,13 @@ impl LogView {
         }
     }
 
-    /// Keeps the newest line in view as lines arrive, until the reader scrolls away from it.
+    /// Keeps the newest line in view when lines arrive, until the user scrolls away from it.
     pub fn follow(mut self, follow: bool) -> Self {
         self.follow = follow;
         self
     }
 
-    /// Long lines go on below instead of past the end.
+    /// Wraps long lines. Without it, they continue past the end.
     pub fn wrap(mut self) -> Self {
         self.wrap = true;
         self
@@ -253,67 +253,68 @@ impl LogView {
         self
     }
 
-    /// Square corners, for a log set edge to edge.
+    /// Square corners, for a log that goes from edge to edge.
     pub fn unframed(mut self) -> Self {
         self.framed = false;
         self
     }
 
-    /// A search field over the log, whose words are marked in its lines.
+    /// A search field above the log. The lines show a mark on its words.
     pub fn search(mut self, words: &Entity<InputState>) -> Self {
         self.search = Some(words.clone());
         self
     }
 
-    /// The search hides the lines without its words rather than marking them among all.
+    /// The search hides the lines that do not contain its words. Without it, all lines show, with marks on the words.
     pub fn filter(mut self) -> Self {
         self.filter = true;
         self
     }
 
-    /// The levels hidden; pair it with [`LogView::on_levels`].
+    /// The hidden levels. Use it together with [`LogView::on_levels`].
     pub fn hidden(mut self, levels: impl IntoIterator<Item = LogLevel>) -> Self {
         self.hidden = levels.into_iter().collect();
         self
     }
 
-    /// Hears the levels hidden from now on. Their toggles, each with its count, show with it.
+    /// Adds a toggle for each level, with its count. Called with the levels that are hidden after the change.
     pub fn on_levels(mut self, change: impl Fn(&Vec<LogLevel>, &mut Window, &mut App) + 'static) -> Self {
         self.on_levels = Some(Rc::new(change));
         self
     }
 
-    /// Repeats folded into one line with a count, held by the app; the log's own without it.
+    /// Whether repeated lines fold into one line with a count, when the app controls it. Without it, the log controls
+    /// this itself.
     pub fn collapse(mut self, collapse: bool) -> Self {
         self.collapse = Some(collapse);
         self
     }
 
-    /// Hears the toggle that folds repeats, which shows with it.
+    /// Adds the toggle that folds repeated lines. Called with the new state.
     pub fn on_collapse(mut self, turn: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.on_collapse = Some(Rc::new(turn));
         self
     }
 
-    /// A button that empties the log: the app drops its lines.
+    /// Adds a button that empties the log. The app must remove its lines.
     pub fn on_clear(mut self, clear: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.on_clear = Some(Rc::new(clear));
         self
     }
 
-    /// Makes each line's source a press, as a step's name opens the step.
+    /// Makes the source of each line a button, such as the name of a step that opens the step.
     pub fn on_source(mut self, open: impl Fn(&LogLine, &mut Window, &mut App) + 'static) -> Self {
         self.on_source = Some(Rc::new(open));
         self
     }
 
-    /// Hears a following log left by the reader, and caught up again.
+    /// Called when the user scrolls away from the newest line of a log that follows, and when they return to it.
     pub fn on_follow(mut self, turn: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.on_follow = Some(Rc::new(turn));
         self
     }
 
-    /// Said while there are no lines.
+    /// The text when there are no lines.
     pub fn empty(mut self, words: impl Into<SharedString>) -> Self {
         self.empty = Some(words.into());
         self

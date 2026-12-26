@@ -1,4 +1,5 @@
-//! The map's own buttons: small squares on the card's ground, lit while what they do is on.
+//! The buttons of the map. They are small squares with the background of the card, and they are lit
+//! while their function is on.
 
 use std::rc::Rc;
 
@@ -22,7 +23,7 @@ pub(crate) enum Joined {
     Last,
 }
 
-/// One of the map's buttons, named by a tooltip that opens away from its corner.
+/// One button of the map. A tooltip shows its name, and opens away from the corner of the button.
 #[derive(IntoElement)]
 pub struct MapButton {
     id: ElementId,
@@ -56,13 +57,13 @@ impl MapButton {
         }
     }
 
-    /// A button that is on or off.
+    /// Makes a button that is on or off.
     pub fn pressed(mut self, on: bool) -> Self {
         self.pressed = Some(on);
         self
     }
 
-    /// The corner it stands in.
+    /// The corner of the map for the button.
     pub fn corner(mut self, corner: MapCorner) -> Self {
         self.corner = corner;
         self

@@ -1,5 +1,5 @@
-//! No access (sokkel-design `parts/no-access`): the whole window for someone who is signed in but
-//! may not use the app, with who they are and the way out.
+//! No access (sokkel-design `parts/no-access`): a full window for a person who is signed in but has no permission to
+//! use the app. It shows the account and a sign-out button.
 
 use std::rc::Rc;
 
@@ -29,7 +29,7 @@ pub struct NoAccess {
 }
 
 impl NoAccess {
-    /// `account` is who they are signed in as.
+    /// `account` is the account of the signed-in person.
     pub fn new(id: impl Into<ElementId>, account: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -54,67 +54,67 @@ impl NoAccess {
         self
     }
 
-    /// The app's mark in the bar.
+    /// The mark of the app in the bar.
     pub fn mark(mut self, mark: impl IntoElement) -> Self {
         self.mark = Some(mark.into_any_element());
         self
     }
 
-    /// The app's name in the bar.
+    /// The name of the app in the bar.
     pub fn name(mut self, name: impl Into<SharedString>) -> Self {
         self.name = Some(name.into());
         self
     }
 
-    /// Under the account: its address, its team.
+    /// Text below the account: its address or its team.
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.detail = Some(detail.into());
         self
     }
 
-    /// The account's picture, in place of its initial.
+    /// The picture of the account, in place of its initial.
     pub fn image(mut self, image: impl Into<ImageSource>) -> Self {
         self.image = Some(image.into());
         self
     }
 
-    /// In place of "No access", such as "Not on this watch".
+    /// The title in place of "No access", such as "Not on this watch".
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
         self
     }
 
-    /// Over the account, in place of "Signed in as".
+    /// The words above the account, in place of "Signed in as".
     pub fn signed_in_as(mut self, words: impl Into<SharedString>) -> Self {
         self.signed_in_as = Some(words.into());
         self
     }
 
-    /// On the button, in place of "Sign out".
+    /// The words on the button, in place of "Sign out".
     pub fn sign_out_label(mut self, words: impl Into<SharedString>) -> Self {
         self.sign_out_label = Some(words.into());
         self
     }
 
-    /// Why, where the app knows more than the usual words.
+    /// The reason, if the app knows more than the default words tell.
     pub fn reason(mut self, reason: impl Into<SharedString>) -> Self {
         self.reason = Some(reason.into());
         self
     }
 
-    /// Over the title, a crossed shield without it.
+    /// The icon above the title. The default is a crossed shield.
     pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
         self.icon = icon.into().unwrap_or(icons::SHIELD_X);
         self
     }
 
-    /// Signing out is under way.
+    /// The sign-out is in progress.
     pub fn busy(mut self, busy: bool) -> Self {
         self.busy = busy;
         self
     }
 
-    /// One more way on, before Sign out: asking for access.
+    /// One more action before Sign out: a request for access.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.action = Some(action.into_any_element());
         self

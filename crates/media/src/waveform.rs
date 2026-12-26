@@ -1,5 +1,5 @@
-//! Waveform (sokkel-ui's `Waveform` primitive): how loud a sound is from start to end, as still
-//! bars about a line through the middle. A sound to seek in is an `AudioScrubber`.
+//! Waveform (sokkel-ui's `Waveform` primitive): the loudness of a sound from start to end, as still
+//! bars around a middle line. For a sound with seek, use an `AudioScrubber`.
 
 use std::rc::Rc;
 
@@ -8,7 +8,7 @@ use gpui::{App, Bounds, Hsla, IntoElement, Pixels, Window, canvas, fill, point, 
 /// How much of the height the loudest bar takes.
 const LOUDEST: f32 = 0.8;
 
-/// It fills the box it is put in, in the ink around it.
+/// A waveform that fills its box, in the text color around it.
 #[derive(IntoElement)]
 pub struct Waveform {
     levels: Rc<[f32]>,
@@ -19,7 +19,7 @@ pub struct Waveform {
 }
 
 impl Waveform {
-    /// Each of `levels` is from 0 to 1; as many bars are drawn as fit.
+    /// A waveform from `levels`, each from 0 to 1. It draws as many bars as fit.
     pub fn new(levels: impl Into<Rc<[f32]>>) -> Self {
         Self {
             levels: levels.into(),
@@ -30,19 +30,19 @@ impl Waveform {
         }
     }
 
-    /// How wide a bar is, and how far from the next.
+    /// The width of a bar, and the distance to the next one.
     pub fn bars(mut self, width: f32, gap: f32) -> Self {
         (self.bar, self.gap) = (width, gap);
         self
     }
 
-    /// Full to both ends, which otherwise fade out.
+    /// Removes the fade at both ends.
     pub fn no_fade(mut self) -> Self {
         self.fade = 0.0;
         self
     }
 
-    /// Every bar in the full ink, not a quieter one fainter.
+    /// Gives every bar the full text color. Without it, a quieter bar is fainter.
     pub fn flat(mut self) -> Self {
         self.shade = false;
         self

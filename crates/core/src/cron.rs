@@ -1,5 +1,5 @@
-//! Cron schedules of five fields: read, said in words and counted forward, as Vixie cron and cronie
-//! run them.
+//! Cron schedules of five fields. This module reads them, describes them in words and calculates
+//! the next runs, with the rules of Vixie cron and cronie.
 
 use std::collections::BTreeSet;
 
@@ -26,8 +26,9 @@ struct WeekdayRule {
     nth: Option<u8>,
 }
 
-/// A cron expression of five fields: minute, hour, day of the month, month, weekday. Names such as
-/// `mon` and `jan` are read, and in the day fields `?`, `L`, `LW`, `15W`, `5#2` and `5L`.
+/// A cron expression of five fields: minute, hour, day of the month, month, weekday. It can contain
+/// names such as `mon` and `jan`. The day fields can also contain `?`, `L`, `LW`, `15W`, `5#2` and
+/// `5L`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cron {
     minutes: Vec<u8>,
@@ -216,7 +217,7 @@ const MINUTE: i64 = 60_000;
 const DAYS_AHEAD: i32 = 366 * 8;
 
 impl Cron {
-    /// `None` for text that is no expression of five fields.
+    /// Reads an expression. It is `None` for text that is not an expression of five fields.
     pub fn parse(expression: &str) -> Option<Self> {
         let parts: Vec<&str> = expression.split_whitespace().collect();
         let [minute, hour, day, month, weekday] = parts[..] else {
@@ -268,10 +269,12 @@ impl Cron {
         }
     }
 
-    /// The next `count` moments after `from` it runs at, on `zone`'s wall clock; fewer when none come
-    /// within eight years. A time the clock skips in spring runs once, as the clock jumps. One it
-    /// passes twice in autumn runs at its first pass, and at both when the minute or the hour starts
-    /// with `*`.
+    /// The next `count` run times after `from`, on the wall clock of `zone`. There are fewer when
+    /// no more runs occur within eight years.
+    ///
+    /// A time that the clock skips in spring runs one time, when the clock changes. For a time that
+    /// occurs twice in autumn, the schedule runs the first time. It runs both times when the minute
+    /// or the hour starts with `*`.
     pub fn next_runs(&self, from: i64, count: usize, zone: &Zone) -> Vec<i64> {
         let mut runs: Vec<i64> = Vec::new();
         let (start, _) = on_clock(from, zone);
@@ -374,7 +377,7 @@ fn weekday(day: u8, cx: &App) -> SharedString {
 }
 
 impl Cron {
-    /// The schedule in the app's words: "At 02:00 on weekdays".
+    /// The schedule in the words of the app: "At 02:00 on weekdays".
     pub fn describe(&self, cx: &App) -> SharedString {
         let (time, recurs) = self.time_words(cx);
         let day = self.day_words(cx);

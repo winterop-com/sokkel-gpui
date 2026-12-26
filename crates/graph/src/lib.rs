@@ -1,5 +1,5 @@
-//! sokkel-ui's node graphs for gpui: a pipeline's steps, a run of them, and the canvas any graph
-//! stands on, laid out in ranks and fitted, panned and zoomed.
+//! The node graphs of sokkel-ui for gpui: the steps of a pipeline, a run of them, and the canvas
+//! for any graph. The canvas puts the nodes in ranks, and has a fit, a pan and a zoom.
 //!
 //! ```no_run
 //! use sokkel_gpui_graph::{GraphFrame, GraphNodeWords, GraphOptioned, PipelineGraph, PipelineStep};

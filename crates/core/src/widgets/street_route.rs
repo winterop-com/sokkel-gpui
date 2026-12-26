@@ -1,5 +1,5 @@
-//! Street route (sokkel-ui `StreetRoute`): art for a sign-in screen's brand pane: a few streets of
-//! a city drawn from a seed, and one route along them lit and flowing toward its end.
+//! Street route (sokkel-ui `StreetRoute`): art for the brand pane of a sign-in screen. It draws a few streets of a city
+//! from a seed. One bright route along them flows to its end.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -116,8 +116,8 @@ fn city(seed: u32, avenues: usize, streets: usize) -> City {
     }
 }
 
-/// Fills its box, cropped to it, centered. Its lit route flows and a marker travels it unless motion
-/// is reduced.
+/// The art fills its container, centered and cut at the edges. Its bright route flows, and a marker moves along it,
+/// unless the user asked for less motion.
 #[derive(IntoElement)]
 pub struct StreetRoute {
     seed: u32,
@@ -142,43 +142,43 @@ impl StreetRoute {
         }
     }
 
-    /// Which city and route, the same ones every time.
+    /// The seed of the city and the route. The same seed always gives the same result.
     pub fn seed(mut self, seed: u32) -> Self {
         self.seed = seed;
         self
     }
 
-    /// How many long avenues cross it, three at least.
+    /// The number of long avenues across the city. The minimum is three.
     pub fn avenues(mut self, count: usize) -> Self {
         self.avenues = count;
         self
     }
 
-    /// How many streets run about square to them, three at least.
+    /// The number of streets almost at right angles to the avenues. The minimum is three.
     pub fn streets(mut self, count: usize) -> Self {
         self.streets = count;
         self
     }
 
-    /// How many faint rings stand round the route's end.
+    /// The number of faint rings around the end of the route.
     pub fn rings(mut self, count: usize) -> Self {
         self.rings = count;
         self
     }
 
-    /// Whether the route is lit; without it only its two ends stand on the streets.
+    /// Whether the route shows. With false, only its two ends show on the streets.
     pub fn lit(mut self, lit: bool) -> Self {
         self.lit = lit;
         self
     }
 
-    /// Whether the lit route flows, a marker traveling it.
+    /// Whether the route flows, with a marker that moves along it.
     pub fn flow(mut self, flow: bool) -> Self {
         self.flow = flow;
         self
     }
 
-    /// The route's ink in place of the theme's primary.
+    /// The color of the route, in place of the theme's primary color.
     pub fn color(mut self, color: impl Into<Hsla>) -> Self {
         self.color = Some(color.into());
         self

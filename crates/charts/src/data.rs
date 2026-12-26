@@ -1,14 +1,16 @@
-//! What a chart reads, as sokkel-ui's charts data module (`@winterop-com/sokkel-ui-charts/data`):
-//! rows of named fields, a field read as a number or a label, the ways the values that fall in one
-//! place are combined into one figure, and the pivot that groups rows into categories and series.
-//! A chart of rows ([`crate::Chart`]) reads its rows through it, and an app can shape its own
-//! figures with it before it draws them.
+//! The data of a chart, as in the data module of sokkel-ui's charts
+//! (`@winterop-com/sokkel-ui-charts/data`).
+//!
+//! It has rows of named fields, and reads a field as a number or a label. It combines the values in
+//! one place into one figure, and its pivot groups rows into categories and series. A chart of rows
+//! ([`crate::Chart`]) reads its rows through this module. An app can also use it to prepare its own
+//! figures before it draws them.
 
 use std::collections::{HashMap, HashSet};
 
 use sokkel_gpui::numbers::{compact_in, number_to};
 
-/// One named run of figures, one per category; `None` leaves a gap.
+/// One named list of figures, with one for each category. `None` makes a gap.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Series {
     pub name: String,
@@ -28,7 +30,7 @@ impl Series {
     }
 }
 
-/// A value a row's field holds: text, a number, or none.
+/// The value of a field in a row: text, a number, or none.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Cell {
     Text(String),
@@ -60,7 +62,7 @@ impl Cell {
         matches!(self, Cell::Null)
     }
 
-    /// The cell as `String(value)` writes it, none as empty: what a CSV holds for it.
+    /// The cell as text from `String(value)`, for a CSV. An empty cell is an empty text.
     pub fn written(&self) -> String {
         match self {
             Cell::Text(text) => text.clone(),
@@ -94,8 +96,9 @@ impl From<String> for Cell {
     }
 }
 
-/// One row of the data a chart draws: named fields in the order they were set, as an object keeps
-/// its keys; setting a field it has changes it in its place.
+/// One row of the data of a chart. Its named fields stay in the order in which they were set, as
+/// the keys of an object. If the row already has a field, a new value replaces the old one in its
+/// place.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Row(pub Vec<(String, Cell)>);
 
@@ -121,7 +124,7 @@ impl Row {
     }
 }
 
-/// How the values that fall in one place are combined into one figure.
+/// How to combine the values in one place into one figure.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Aggregate {
     #[default]
@@ -134,8 +137,8 @@ pub enum Aggregate {
     P90,
 }
 
-/// A field's value as a number, or none where it is missing or not a number; a text is read as
-/// `Number(text)` reads it.
+/// The value of a field as a number, or `None` when it is missing or not a number. A text is read
+/// as with `Number(text)`.
 pub fn number_of(value: Option<&Cell>) -> Option<f64> {
     let number = match value? {
         Cell::Number(value) => *value,
@@ -149,7 +152,7 @@ pub fn number_of(value: Option<&Cell>) -> Option<f64> {
 /// The largest figure a chart draws.
 const LARGEST: f64 = 1e300;
 
-/// A field's value as a label: what a category, a series or a slice is called.
+/// The value of a field as a label: the name of a category, a series or a slice.
 pub fn label_of(value: Option<&Cell>) -> String {
     match value {
         Some(Cell::Text(text)) => text.clone(),
@@ -158,7 +161,7 @@ pub fn label_of(value: Option<&Cell>) -> String {
     }
 }
 
-/// The least and greatest of some numbers, or none when there are none.
+/// The smallest and the largest of the numbers, or `None` when there are none.
 pub fn extent(values: &[f64]) -> Option<(f64, f64)> {
     let mut low = f64::INFINITY;
     let mut high = f64::NEG_INFINITY;
@@ -173,7 +176,7 @@ pub fn extent(values: &[f64]) -> Option<(f64, f64)> {
     (low <= high).then_some((low, high))
 }
 
-/// The value at `at` (0 to 1) along sorted values, between two neighbours linearly.
+/// The value at `at` (0 to 1) in sorted values, with linear interpolation between two neighbors.
 pub fn quantile(sorted: &[f64], at: f64) -> Option<f64> {
     let last = sorted.len().checked_sub(1)?;
     let index = last as f64 * at;
@@ -181,8 +184,8 @@ pub fn quantile(sorted: &[f64], at: f64) -> Option<f64> {
     Some(sorted[low] + (sorted[high] - sorted[low]) * (index - low as f64))
 }
 
-/// The values combined into one figure; `Count` counts them, the rest need at least one. A value
-/// that is no number (NaN) is not in a `Min`, a `Max`, a `Median` or a `P90`.
+/// The values combined into one figure. `Count` counts them, and the others need a minimum of one
+/// value. `Min`, `Max`, `Median` and `P90` ignore a value that is not a number (NaN).
 pub fn aggregate(values: &[f64], how: Aggregate) -> Option<f64> {
     if how == Aggregate::Count {
         return Some(values.len() as f64);
@@ -204,8 +207,8 @@ pub fn aggregate(values: &[f64], how: Aggregate) -> Option<f64> {
     }
 }
 
-/// How the `index`th `y` field is combined: its own way where `how` lists one per field, the sum
-/// where none is given.
+/// How to combine the `index`th `y` field: its own way when `how` has one for each field, and the
+/// sum when `how` is empty.
 pub fn aggregate_at(how: &[Aggregate], index: usize) -> Aggregate {
     match how {
         [] => Aggregate::Sum,
@@ -214,8 +217,8 @@ pub fn aggregate_at(how: &[Aggregate], index: usize) -> Aggregate {
     }
 }
 
-/// The distinct labels of a field, in the order the rows first give them, or in `order` where it
-/// names them.
+/// The different labels of a field, in the order of the rows. The labels in `order` are first, in
+/// that order.
 pub fn distinct(rows: &[Row], field: &str, order: Option<&[String]>) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
@@ -238,7 +241,7 @@ pub(crate) fn ordered(found: Vec<String>, order: Option<&[String]>) -> Vec<Strin
     out
 }
 
-/// What a chart of categories draws: the categories along one axis and a series of figures for
+/// The data of a chart of categories: the categories along one axis, and a series of figures for
 /// each.
 #[derive(Clone, Debug)]
 pub struct Pivot {
@@ -252,23 +255,24 @@ pub struct PivotSpec<'a> {
     pub rows: &'a [Row],
     /// The field whose labels are the categories.
     pub x: &'a str,
-    /// The fields whose numbers are drawn, one series each; without one the rows are counted.
+    /// The fields whose numbers are drawn, with one series for each. Without a field, the rows are
+    /// counted.
     pub y: &'a [String],
-    /// The field whose labels split the rows into series.
+    /// The field whose labels divide the rows into series.
     pub series: Option<&'a str>,
-    /// How each group's values are combined, or one way for each `y` field in order; the sum when
-    /// none is given.
+    /// How to combine the values of each group, or one way for each `y` field in order. The default
+    /// is the sum.
     pub aggregate: &'a [Aggregate],
-    /// Categories in this order first, then any others as the rows give them.
+    /// The first categories, in this order. The others follow in the order of the rows.
     pub order: Option<&'a [String]>,
-    /// Series in this order first, then any others.
+    /// The first series, in this order. The others follow.
     pub series_order: Option<&'a [String]>,
-    /// What the one series is called where rows are counted; nothing without it.
+    /// The name of the one series when the rows are counted. Without it, the series has no name.
     pub count: Option<&'a str>,
 }
 
 impl<'a> PivotSpec<'a> {
-    /// The rows by `x`, counted, until more is said.
+    /// Counts the rows by `x`. The other fields can change this.
     pub fn new(rows: &'a [Row], x: &'a str) -> Self {
         Self {
             rows,
@@ -293,9 +297,11 @@ pub(crate) fn places(names: &[String]) -> HashMap<&str, usize> {
         .collect()
 }
 
-/// The rows grouped by category, and by series where `series` names a field, each group's `y`
-/// combined by `aggregate`: the sum where a `y` is given and the count where none is. Several `y`
-/// fields make one series each, each combined its own way where `aggregate` lists one per field.
+/// Groups the rows by category, and by series when `series` is a field. `aggregate` combines the
+/// `y` values of each group. The default is the sum with a `y` field, and the count without one.
+///
+/// Each of several `y` fields is one series. When `aggregate` has one way for each field, each
+/// series uses its own.
 pub fn pivot(spec: &PivotSpec) -> Pivot {
     let categories = distinct(spec.rows, spec.x, spec.order);
     // A category the order names more than once has a place for each: its nth row goes to its
@@ -360,8 +366,8 @@ pub fn pivot(spec: &PivotSpec) -> Pivot {
     }
 }
 
-/// Each category's figures as shares of that category's total, in percent; a negative figure is a
-/// negative share of the sizes added up, so no share passes 100.
+/// The figures of each category as shares of its total, in percent. The total is the sum of the
+/// absolute values, and a negative figure is a negative share. Thus no share is more than 100.
 pub fn as_shares(series: &[Series]) -> Vec<Series> {
     let totals: Vec<f64> = series.first().map_or_else(Vec::new, |first| {
         (0..first.values.len())
@@ -390,13 +396,13 @@ pub fn as_shares(series: &[Series]) -> Vec<Series> {
         .collect()
 }
 
-/// [`format_value_in`] American English.
+/// [`format_value_in`] in American English.
 pub fn format_value(value: f64, decimals: Option<usize>) -> String {
     format_value_in(value, decimals, ENGLISH)
 }
 
-/// A figure as a locale groups it, to `decimals` places: by default none for a whole figure or one
-/// of a hundred or more, else one.
+/// A figure with the groups of a locale and `decimals` places. The default is no decimals for a
+/// full number or for 100 and more, and one decimal for others.
 pub fn format_value_in(value: f64, decimals: Option<usize>, locale: &str) -> String {
     let places = decimals.unwrap_or(if value.abs() >= 100.0 || value.fract() == 0.0 {
         0
@@ -406,25 +412,25 @@ pub fn format_value_in(value: f64, decimals: Option<usize>, locale: &str) -> Str
     number_to(value, places..=places, locale)
 }
 
-/// [`format_number_in`] American English.
+/// [`format_number_in`] in American English.
 pub fn format_number(value: f64) -> String {
     format_number_in(value, ENGLISH)
 }
 
-/// A figure written for a tooltip or a label in a locale, as the web's `formatNumber`: grouped
-/// thousands, at most two decimals.
+/// A figure for a tooltip or a label in a locale, as `formatNumber` on the web. It has groups of
+/// thousands and a maximum of two decimals.
 pub fn format_number_in(value: f64, locale: &str) -> String {
     number_to(value, 0..=2, locale)
 }
 
-/// [`format_tick_in`] American English.
+/// [`format_tick_in`] in American English.
 pub fn format_tick(value: f64) -> String {
     format_tick_in(value, ENGLISH)
 }
 
-/// A figure written for a value axis' tick in a locale, as the web's `formatTick`: short from ten
-/// up, `1.2K` for 1,200, and with up to two decimals below, so the ticks of a small range never read
-/// the same.
+/// A figure for the tick of a value axis in a locale, as `formatTick` on the web. From ten and up
+/// it is short, `1.2K` for 1,200. Below ten, it has a maximum of two decimals, so that the ticks of
+/// a small range are always different.
 pub fn format_tick_in(value: f64, locale: &str) -> String {
     if value.abs() < 10.0 {
         format_number_in(value, locale)
@@ -449,8 +455,8 @@ fn trim(text: &str) -> &str {
     text.trim_matches(is_space)
 }
 
-/// A number as `String(number)` writes it: the fewest digits that read back as it, in figures up
-/// to 21 of them and with an exponent past that.
+/// A number as from `String(number)`: the fewest digits that give the same number when read. It has
+/// a maximum of 21 digits, and an exponent above that.
 pub fn number_to_string(value: f64) -> String {
     if value.is_nan() {
         return "NaN".to_owned();
@@ -486,9 +492,10 @@ pub fn number_to_string(value: f64) -> String {
     }
 }
 
-/// A text read as `Number(text)` reads it: spaces at its ends left out, nothing as 0, a decimal
-/// literal, `Infinity`, or a whole number in hexadecimal, octal or binary after `0x`, `0o` or
-/// `0b`; anything else is NaN.
+/// Reads a text as `Number(text)` does. It ignores spaces at the ends, and an empty text is 0.
+///
+/// The text can be a decimal number, `Infinity`, or a full number in hexadecimal, octal or binary
+/// after `0x`, `0o` or `0b`. Any other text is NaN.
 pub fn number_of_text(text: &str) -> f64 {
     let text = trim(text);
     if text.is_empty() {

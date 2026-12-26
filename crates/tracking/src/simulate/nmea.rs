@@ -55,20 +55,20 @@ impl Packed {
     }
 }
 
-/// What a vessel reports of where it is and how it goes.
+/// The position and the motion that a vessel reports.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AisPositionReport {
     pub mmsi: u32,
     pub position: Position,
-    /// Knots over ground.
+    /// The speed over ground, in knots.
     pub speed: f64,
-    /// Degrees true over ground.
+    /// The course over ground, in degrees from true north.
     pub course: f64,
-    /// Degrees true the bow points.
+    /// The direction of the bow, in degrees from true north.
     pub heading: Option<f64>,
-    /// 0 under way, 1 at anchor, 5 moored, 15 not defined.
+    /// The navigation status. 0 is under way, 1 is at anchor, 5 is moored, and 15 is not defined.
     pub status: u8,
-    /// The second of the minute the position was taken.
+    /// The second of the minute at which the position was measured.
     pub second: u8,
 }
 
@@ -101,24 +101,25 @@ pub fn encode_ais_position(report: &AisPositionReport) -> String {
     bits.sentences(0).swap_remove(0)
 }
 
-/// What a vessel says of itself.
+/// The static data that a vessel reports.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AisStaticReport {
     pub mmsi: u32,
     pub imo: u32,
     pub callsign: SharedString,
     pub name: SharedString,
-    /// The ITU ship type: 30 fishing, 50 pilot, 52 tug, 55 law enforcement, 60 passenger, 70 cargo.
+    /// The ITU ship type. 30 is fishing, 50 is pilot, 52 is tug, 55 is law enforcement, 60 is
+    /// passenger, and 70 is cargo.
     pub ship_type: u8,
-    /// In meters.
+    /// The length in meters.
     pub length: u32,
     pub beam: u32,
     pub draught: f64,
     pub destination: SharedString,
 }
 
-/// Static and voyage data (type 5) as two `!AIVDM` sentences under one sequence id, which tells a
-/// receiver the fragments of one message from another's sent at the same time.
+/// Static and voyage data (type 5) as two `!AIVDM` sentences with one sequence id. With the id, a
+/// receiver can identify the fragments of one message among other messages sent at the same time.
 pub fn encode_ais_static(report: &AisStaticReport, sequence: u32) -> Vec<String> {
     let mut bits = Packed::default();
     let (length, beam) = (f64::from(report.length), f64::from(report.beam));

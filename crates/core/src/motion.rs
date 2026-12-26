@@ -1,4 +1,4 @@
-//! What moves, eased.
+//! Values that change smoothly.
 
 use std::time::Instant;
 
@@ -36,8 +36,8 @@ impl Glide {
     }
 }
 
-/// `to`, eased there from where it stood when it last changed, by the clock the app's timers go by
-/// and in no fewer than six frames; at once where motion is reduced.
+/// Changes a value smoothly to `to`, from its position at the last change. It uses the clock of the
+/// app's timers and a minimum of six frames. With reduced motion, the value changes immediately.
 pub fn eased(id: impl Into<ElementId>, to: f32, window: &mut Window, cx: &mut App) -> f32 {
     let now = cx.background_executor().now();
     let glide = window.use_keyed_state(id, cx, |_, _| Glide {

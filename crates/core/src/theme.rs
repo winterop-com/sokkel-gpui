@@ -1,5 +1,4 @@
-//! The appearance the app wears and the tokens it resolves to, read once per part with
-//! [`tokens`].
+//! The appearance of the app and its tokens. Each part reads them one time with [`tokens`].
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -41,7 +40,7 @@ impl Zoom {
 /// looks and zoom steps that are gone.
 const KEPT: usize = 64;
 
-/// The app's appearance, as a global.
+/// The appearance of the app, as a global.
 pub struct Theme {
     appearance: Appearance,
     resolved: RefCell<HashMap<Key, Rc<Tokens>>>,
@@ -72,12 +71,12 @@ pub(crate) fn init(cx: &mut App) {
     set_appearance(Appearance::default(), cx);
 }
 
-/// What the app wears now.
+/// The current appearance of the app.
 pub fn appearance(cx: &App) -> &Appearance {
     &cx.global::<Theme>().appearance
 }
 
-/// Puts on another appearance, and draws every window again.
+/// Sets another appearance, and draws every window again.
 pub fn set_appearance(appearance: Appearance, cx: &mut App) {
     let preference = match appearance.motion {
         Motion::System => gpui_base::ReduceMotionPreference::System,
@@ -109,14 +108,16 @@ fn is_dark(system: WindowAppearance) -> bool {
     matches!(system, WindowAppearance::Dark | WindowAppearance::VibrantDark)
 }
 
-/// Draws as a phone does, or as a desktop does, whatever the window's width; `None` goes by it.
+/// Draws the app as on a phone or as on a desktop, for any window width. `None` uses the width of
+/// the window.
 pub fn set_phone(phone: Option<bool>, cx: &mut App) {
     cx.global_mut::<Theme>().phone = phone;
     cx.refresh_windows();
 }
 
-/// The same for one window, over what [`set_phone`] says of the app: a small window on a desktop is
-/// narrow and no phone. `None` goes by the app again.
+/// The same as [`set_phone`], but for one window. It has priority over the setting for the app. For
+/// example, a small window on a desktop is narrow but is not a phone. `None` uses the setting for
+/// the app again.
 pub fn set_window_phone(phone: Option<bool>, window: &mut Window, cx: &mut App) {
     let id = window.window_handle().window_id();
     let phones = &mut cx.global_mut::<Theme>().phones;
@@ -127,8 +128,8 @@ pub fn set_window_phone(phone: Option<bool>, window: &mut Window, cx: &mut App) 
     window.refresh();
 }
 
-/// The tokens here: the app's appearance (or the [`themed`] subtree's), in the scheme the window
-/// shows, at the window's width.
+/// The tokens at this place. They come from the appearance of the app (or of the [`themed`]
+/// subtree), the scheme of the window and the width of the window.
 pub fn tokens(window: &Window, cx: &App) -> Rc<Tokens> {
     let theme = cx.global::<Theme>();
     let key = Key {
@@ -161,10 +162,12 @@ pub(crate) fn zoom(cx: &App) -> Option<Zoom> {
     innermost(cx)
 }
 
-/// Draws `child` with its text, its heights and its spaces `by` times as large, whatever the page
-/// around it, as a wall that is read across a room is. gpui has no zoom of its own, so a part grows
-/// by its tokens: its text and its heights always do, the spaces it writes itself where it asks for
-/// them by [`Tokens::px`]. What the child opens over the page grows with it.
+/// Draws `child` with its text, heights and spaces `by` times as large, with no effect from the
+/// page around it. An example is a wall display that people read from a distance.
+///
+/// gpui has no zoom, so a part grows through its tokens. Its text and heights always grow. Its own
+/// spaces grow only when it gets them from [`Tokens::px`]. The layers that the child opens above
+/// the page also grow.
 pub fn zoomed(by: f32, child: impl IntoElement) -> Within<impl Clone + 'static> {
     within(Zoom::of(by), child)
 }
@@ -174,8 +177,8 @@ pub(crate) fn worn(cx: &App) -> Option<Appearance> {
     cx.global::<Theme>().worn.borrow().last().cloned()
 }
 
-/// Draws `child` in an appearance of its own, whatever the page around it wears, as a theme's
-/// preview does. What the child opens over the page wears it too.
+/// Draws `child` in its own appearance, with no effect from the page around it, as in the preview
+/// of a theme. The layers that the child opens above the page have the same appearance.
 pub fn themed(appearance: Appearance, child: impl IntoElement) -> Themed {
     Themed {
         appearance,
@@ -183,7 +186,7 @@ pub fn themed(appearance: Appearance, child: impl IntoElement) -> Themed {
     }
 }
 
-/// Draws `child` in the dark scheme of the theme it stands in, as what lies on a dark picture is.
+/// Draws `child` in the dark scheme of the current theme, as for controls on a dark picture.
 pub fn in_the_dark(child: impl IntoElement, cx: &App) -> Themed {
     let around = worn(cx).unwrap_or_else(|| appearance(cx).clone());
     let dark = Appearance {

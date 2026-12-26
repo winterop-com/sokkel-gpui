@@ -1,6 +1,6 @@
-//! Seconds as a player writes them.
+//! Seconds, in the format of a player.
 
-/// `0:40`, `12:05`, `1:02:09`.
+/// A length: `0:40`, `12:05`, `1:02:09`.
 pub fn format_length(seconds: f64) -> String {
     let whole = if seconds.is_finite() {
         seconds.max(0.0) as u64
@@ -15,7 +15,7 @@ pub fn format_length(seconds: f64) -> String {
     }
 }
 
-/// The time still to play, `\u{2212}2:44`.
+/// The time left, `\u{2212}2:44`.
 pub fn format_remaining(position: f64, duration: f64) -> String {
     let at = if position.is_finite() { position.max(0.0) } else { 0.0 };
     format!("\u{2212}{}", format_length(duration - at))

@@ -1,13 +1,16 @@
-//! What a finder follows through a video, as sokkel-ui's `lib/detections.ts` reads it: a detection's
-//! samples, where its box is at a moment (gliding between samples, holding after the last), the
-//! path behind it, the stretches it was seen in, and the square of the picture around a box.
+//! The things that a detector follows through a video, as in `lib/detections.ts` of sokkel-ui.
+//!
+//! The module has the samples of a detection and the position of its box at a moment. The box moves
+//! smoothly between samples and stays after the last one. It also has the path behind the box, the
+//! periods when the detection was seen, and the square part of the picture around a box.
 
 use gpui::Hsla;
 use serde::{Deserialize, Serialize};
 
 use crate::Tokens;
 
-/// Whose a tracked thing is, which colors it as a map colors its track: `track-<affiliation>`.
+/// The affiliation of a tracked thing. It sets the color, as for a track on a map:
+/// `track-<affiliation>`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TrackAffiliation {
@@ -19,10 +22,10 @@ pub enum TrackAffiliation {
 }
 
 impl TrackAffiliation {
-    /// Every affiliation, in the order a list groups them and a menu offers them.
+    /// All affiliations, in the order of the groups in a list and of the items in a menu.
     pub const ALL: [Self; 5] = [Self::Friend, Self::Hostile, Self::Neutral, Self::Unknown, Self::Pending];
 
-    /// The color token it is drawn in.
+    /// The color token of the affiliation.
     pub fn token(self) -> &'static str {
         match self {
             Self::Friend => "track-friend",
@@ -34,9 +37,11 @@ impl TrackAffiliation {
     }
 }
 
-/// Where a detection was at one moment of a video: `t` in seconds of the video, the box in shares
-/// of the picture's size from its top left corner (`x` and `w` of its width, `y` and `h` of its
-/// height, each from 0 to 1), and how sure the finder was, from 0 to 1.
+/// The position of a detection at one moment of a video.
+///
+/// `t` is in seconds of the video. The box is in shares of the picture's size from its top left
+/// corner: `x` and `w` of its width, `y` and `h` of its height, each from 0 to 1. The confidence of
+/// the detector is also from 0 to 1.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DetectionSample {
     pub t: f64,
@@ -65,8 +70,9 @@ impl DetectionSample {
     }
 }
 
-/// One thing a finder follows through a video, such as a person or a vehicle: its track's `id`,
-/// what it is (`label`), its affiliation, and where it was, as samples in the order of their times.
+/// One thing that a detector follows through a video, such as a person or a vehicle. It has the
+/// `id` of its track, its kind (`label`), its affiliation, and its positions as samples in time
+/// order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Detection {
     pub id: String,
@@ -95,18 +101,18 @@ impl Detection {
         self
     }
 
-    /// The color it is drawn in: its affiliation's track color, or `primary` without one.
+    /// The color of the detection: the track color of its affiliation, or `primary` without one.
     pub fn color(&self, t: &Tokens) -> Hsla {
         detection_color(t, self.affiliation)
     }
 }
 
-/// The color a detection of `affiliation` is drawn in: its track color, or `primary` without one.
+/// The color of a detection with this `affiliation`: its track color, or `primary` without one.
 pub fn detection_color(t: &Tokens, affiliation: Option<TrackAffiliation>) -> Hsla {
     t.color(affiliation.map_or("primary", TrackAffiliation::token))
 }
 
-/// A detection's box at one moment, and how sure the finder was there.
+/// The box of a detection at one moment, and the confidence of the detector there.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DetectionBox {
     pub x: f32,
@@ -117,14 +123,14 @@ pub struct DetectionBox {
 }
 
 impl DetectionBox {
-    /// Its center, in shares of the picture.
+    /// The center of the box, in shares of the picture.
     pub fn center(&self) -> (f32, f32) {
         (self.x + self.w / 2.0, self.y + self.h / 2.0)
     }
 }
 
-/// How long a box stays after its last sample, and the longest gap between two samples it glides
-/// across, in seconds.
+/// The time that a box stays after its last sample, and the longest gap between two samples across
+/// which it moves smoothly. Both are in seconds.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DetectionTiming {
     pub hold: f64,
@@ -137,9 +143,12 @@ impl Default for DetectionTiming {
     }
 }
 
-/// Where a detection is at `time`: between two samples no further apart than `gap` it glides from
-/// one to the next, after a sample it holds for `hold`, and before its first sample or once the hold
-/// is over it is nowhere (`None`).
+/// The box of a detection at `time`.
+///
+/// - Between two samples that are not more than `gap` apart, it moves smoothly from one to the
+///   next.
+/// - After a sample, it stays for `hold`.
+/// - Before its first sample and after `hold`, there is no box (`None`).
 pub fn detection_at(detection: &Detection, time: f64, timing: DetectionTiming) -> Option<DetectionBox> {
     let samples = &detection.samples;
     let next = samples.partition_point(|sample| sample.t <= time);
@@ -173,8 +182,8 @@ pub fn detection_at(detection: &Detection, time: f64, timing: DetectionTiming) -
     })
 }
 
-/// The centers a detection passed through in the `seconds` before `time`, oldest first and ending
-/// where it is now, for a trail behind it; empty while it is nowhere.
+/// The centers of a detection in the `seconds` before `time`, for a trail behind it. The oldest is
+/// first, and the last is the current position. It is empty while the detection has no box.
 pub fn detection_trail(detection: &Detection, time: f64, seconds: f64, timing: DetectionTiming) -> Vec<(f32, f32)> {
     let Some(now) = detection_at(detection, time, timing) else {
         return Vec::new();
@@ -197,7 +206,7 @@ pub fn detection_trail(detection: &Detection, time: f64, seconds: f64, timing: D
     points
 }
 
-/// A stretch of a video in which one detection was seen, in seconds.
+/// A period of a video in which one detection was seen, in seconds.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DetectionSpan {
     pub id: String,
@@ -207,8 +216,9 @@ pub struct DetectionSpan {
     pub end: f64,
 }
 
-/// The stretches in which each detection was seen: from a sample to the last one before a gap longer
-/// than `gap`, each held `hold` past its last sample, as `detection_at` shows them. Ordered by start.
+/// The periods in which each detection was seen, in the order of their start. A period goes from a
+/// sample to the last sample before a gap longer than `gap`, plus `hold`, as `detection_at` shows
+/// them.
 pub fn detection_spans(detections: &[Detection], timing: DetectionTiming) -> Vec<DetectionSpan> {
     let mut spans = Vec::new();
     for detection in detections {
@@ -238,9 +248,9 @@ pub fn detection_spans(detections: &[Detection], timing: DetectionTiming) -> Vec
     spans
 }
 
-/// The square part of a picture `aspect` wide for each unit tall that holds a box with `room` of it
-/// around (1.4 in sokkel-ui), in shares of the picture as the box is, centered on the box and kept
-/// inside the picture.
+/// The square part of a picture around a box, in shares of the picture, as for the box. `aspect` is
+/// the width of the picture divided by its height. `room` is the space for the box (1.4 in
+/// sokkel-ui). The square has the same center as the box, but stays inside the picture.
 pub fn crop_around(detection: &DetectionBox, aspect: f32, room: f32) -> DetectionBox {
     let side = ((detection.w * aspect).max(detection.h) * room).min(1.0);
     let w = (side / aspect).min(1.0);

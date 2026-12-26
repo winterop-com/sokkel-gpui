@@ -1,4 +1,4 @@
-//! Repeat field (sokkel-design `parts/repeat-field`): how an event repeats, as its form asks it.
+//! Repeat field (sokkel-design `parts/repeat-field`): how an event repeats, as a field in the form of the event.
 
 use std::rc::Rc;
 
@@ -17,8 +17,9 @@ type Tell = Rc<dyn Fn(Option<RepeatRule>, &mut Window, &mut App)>;
 const TOGGLE: f32 = 32.0;
 const COLUMN: f32 = 160.0;
 
-/// A select of the ready rules named from the event's first day and Custom; with Custom, every how
-/// many days, weeks, months or years and on which weekdays; then how it ends, and the rule in a line.
+/// A select with the common rules, whose names come from the first day of the event, and Custom. With Custom, the user
+/// sets the number of days, weeks, months or years, and the weekdays. Then come the end of the rule, and the rule in
+/// one line.
 #[derive(IntoElement)]
 pub struct RepeatField {
     id: ElementId,
@@ -32,7 +33,7 @@ pub struct RepeatField {
 }
 
 impl RepeatField {
-    /// `first` is the event's first day, which the ready rules are named from.
+    /// `first` is the first day of the event. The names of the common rules come from it.
     pub fn new(id: impl Into<ElementId>, first: Day) -> Self {
         Self {
             id: id.into(),
@@ -46,19 +47,19 @@ impl RepeatField {
         }
     }
 
-    /// The rule, none for an event that does not repeat.
+    /// The rule, or `None` for an event that does not repeat.
     pub fn value(mut self, rule: impl Into<Option<RepeatRule>>) -> Self {
         self.value = rule.into();
         self
     }
 
-    /// The weekday the toggles and the last day's calendar start on.
+    /// The first weekday of the toggles and of the calendar for the last day.
     pub fn week_start(mut self, week_start: WeekStart) -> Self {
         self.week_start = week_start;
         self
     }
 
-    /// The day the last day's calendar marks as today.
+    /// The day with the mark for today in the calendar for the last day.
     pub fn today(mut self, today: Day) -> Self {
         self.today = Some(today);
         self
@@ -69,7 +70,7 @@ impl RepeatField {
         self
     }
 
-    /// Why it cannot be changed now, said in a tooltip; it stays in the tab order.
+    /// Why the user cannot change the field now, in a tooltip. Tab still reaches the field.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self

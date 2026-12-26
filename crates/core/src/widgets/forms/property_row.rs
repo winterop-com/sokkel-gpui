@@ -1,5 +1,5 @@
-//! Property row (sokkel-design `parts/property-row`): a property's name in a label column and its
-//! control in the rest, so every control of a group starts at the same line.
+//! Property row (sokkel-design `parts/property-row`): the name of a property in a label column, and its control in the
+//! other space. Thus all the controls of a group align.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -14,7 +14,7 @@ use crate::{ControlSize, PaintExt, TextExt, TextRole, Tooltip, col, row, text::r
 #[derive(Clone, Copy)]
 struct LabelWidth(f32);
 
-/// Property rows stacked close, their label columns one width.
+/// Property rows with little space between them, and label columns of the same width.
 #[derive(IntoElement)]
 pub struct PropertyGroup {
     width: f32,
@@ -35,7 +35,7 @@ impl PropertyGroup {
         }
     }
 
-    /// The label column's width in steps of 4, 24 of them without it.
+    /// The width of the label column in steps of 4. The default is 24 steps.
     pub fn label_width(mut self, steps: f32) -> Self {
         self.width = steps;
         self
@@ -106,32 +106,32 @@ impl PropertyRow {
         }
     }
 
-    /// The name in the code face, for a setting's key.
+    /// Shows the name in the code face, for the key of a setting.
     pub fn mono(mut self) -> Self {
         self.mono = true;
         self
     }
 
-    /// Marked with a star.
+    /// Marks the property with a star.
     pub fn required(mut self, required: bool) -> Self {
         self.required = required;
         self
     }
 
-    /// What the property is, said in a tooltip over its name.
+    /// What the property is, in a tooltip on its name.
     pub fn explain(mut self, words: impl Into<Option<SharedString>>) -> Self {
         self.explain = words.into();
         self
     }
 
-    /// As tall as an extra small control, for a denser inspector.
+    /// As high as an extra small control, for an inspector with less space.
     pub fn dense(mut self) -> Self {
         self.dense = true;
         self
     }
 
-    /// The label is a handle to drag, for a control of the app's own; a bare number field that
-    /// scrubs brings its own.
+    /// Makes the label a handle that the user drags, for a control of the app's own. A bare number field that scrubs
+    /// has its own handle.
     pub fn scrub(mut self, scrub: Scrub) -> Self {
         self.scrub = Some(scrub);
         self

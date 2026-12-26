@@ -1,4 +1,5 @@
-//! Where a canvas looks: its pan and zoom, the view that fits a drawing, and what moves it.
+//! The view of a canvas: its pan and zoom, the view that fits a drawing, and the actions that move
+//! it.
 
 use gpui::{Bounds, Point, Size, point, size};
 
@@ -41,7 +42,7 @@ pub fn fit_direction(width: f32) -> GraphDirection {
     }
 }
 
-/// A pan, in the canvas's own pixels, and a zoom.
+/// The pan, in the canvas's own pixels, and the zoom.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GraphView {
     pub at: Point<f32>,
@@ -58,12 +59,12 @@ impl Default for GraphView {
 }
 
 impl GraphView {
-    /// Where a point of the graph is drawn on the canvas.
+    /// The point on the canvas for a point of the graph.
     pub fn on_canvas(&self, at: Point<f32>) -> Point<f32> {
         point(self.at.x + at.x * self.zoom, self.at.y + at.y * self.zoom)
     }
 
-    /// The point of the graph drawn at a point of the canvas.
+    /// The point of the graph for a point on the canvas.
     pub fn in_graph(&self, at: Point<f32>) -> Point<f32> {
         point((at.x - self.at.x) / self.zoom, (at.y - self.at.y) / self.zoom)
     }

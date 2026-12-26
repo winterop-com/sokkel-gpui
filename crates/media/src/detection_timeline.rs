@@ -1,5 +1,6 @@
-//! Detection timeline (sokkel-design `parts/detection-timeline`): where things were seen over a
-//! video, a lane per kind of thing, a playhead at the moment shown and the time along the foot.
+//! Detection timeline (sokkel-design `parts/detection-timeline`): the times in a video when things
+//! were seen. It has a lane for each kind of thing, a playhead at the current moment, and the time
+//! along the bottom.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -19,7 +20,7 @@ use crate::video_follow::name_of;
 /// How many steps Page Up and Page Down move.
 const PAGE: f64 = 10.0;
 
-/// A stretch something was seen in, in seconds of the video.
+/// A period when something was seen, in seconds of the video.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TimelineSpan {
     pub id: String,
@@ -27,7 +28,7 @@ pub struct TimelineSpan {
     pub affiliation: Option<TrackAffiliation>,
     pub start: f64,
     pub end: f64,
-    /// It calls for a look, and stands on the alerts' lane.
+    /// Whether it needs attention. It is then in the lane for alerts.
     pub alert: bool,
 }
 
@@ -70,32 +71,33 @@ impl DetectionTimeline {
         }
     }
 
-    /// How long the video is, in seconds. Nothing seeks, and no time is written, until it is known.
+    /// The length of the video, in seconds. Until it is known, there is no seek and no time shows.
     pub fn duration(mut self, seconds: f64) -> Self {
         self.duration = seconds;
         self
     }
 
-    /// The moment shown, in seconds.
+    /// The current moment, in seconds.
     pub fn time(mut self, time: impl Into<Option<f64>>) -> Self {
         self.time = time.into();
         self
     }
 
-    /// How far an arrow moves the playhead, in seconds.
+    /// The distance that an arrow key moves the playhead, in seconds.
     pub fn step(mut self, seconds: f64) -> Self {
         self.step = seconds;
         self
     }
 
-    /// Which labels get lanes, in this order; each one seen, in the order first seen, without.
+    /// The labels that have a lane, in this order. The default is all labels, in the order in which
+    /// they are first seen.
     pub fn labels(mut self, labels: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.labels = Some(labels.into_iter().map(Into::into).collect());
         self
     }
 
-    /// Makes spans buttons that seek to their start, a press on a lane seek to that moment, and the
-    /// playhead a slider the keys move.
+    /// Makes the spans buttons that seek to their start. A press on a lane seeks to that moment,
+    /// and the playhead is a slider for the keys.
     pub fn on_seek(mut self, seek: impl Fn(&f64, &mut Window, &mut App) + 'static) -> Self {
         self.seek = Some(Rc::new(seek));
         self

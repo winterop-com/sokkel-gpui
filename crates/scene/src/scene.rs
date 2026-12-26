@@ -1,5 +1,5 @@
-//! The scene as an app holds it: objects of shapes, each a primitive, a mesh or a group, after
-//! sokkel-ui's `SceneObject`, `SceneShape` and `SceneTransform`.
+//! The scene from an app. It has objects of shapes, and each shape is a primitive, a mesh or a
+//! group. It follows `SceneObject`, `SceneShape` and `SceneTransform` of sokkel-ui.
 
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::sync::{Arc, OnceLock};
@@ -8,30 +8,30 @@ use glam::{EulerRot, Mat4, Quat, Vec3};
 use gpui::{Rgba, SharedString, rgb};
 use sokkel_gpui::Tokens;
 
-/// What a shape is: a primitive at unit size, a mesh the app gives, or a group of shapes.
+/// The kind of a shape: a primitive with unit size, a mesh from the app, or a group of shapes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ShapeKind {
     /// A box of 1 on each side.
     #[default]
     Box,
-    /// A sphere half a unit round.
+    /// A sphere with a radius of half a unit.
     Sphere,
-    /// A cylinder half a unit round and one high.
+    /// A cylinder with a radius of half a unit and a height of one.
     Cylinder,
-    /// A cone half a unit round and one high, its point up.
+    /// A cone with a radius of half a unit and a height of one, with its point up.
     Cone,
-    /// A plane of 1 by 1 lying flat, seen from above.
+    /// A flat plane of 1 by 1. It is visible from above.
     Plane,
-    /// A torus of 0.35 with a tube of 0.15, lying in the XY plane.
+    /// A torus with a radius of 0.35 and a tube of 0.15, in the XY plane.
     Torus,
-    /// Drawn from the shape's `mesh`.
+    /// The triangles in the `mesh` of the shape.
     Mesh,
-    /// Drawn from the shape's `children`.
+    /// The shapes in the `children` of the shape.
     Group,
 }
 
 impl ShapeKind {
-    /// The kind's name as the web writes it (`box`, `sphere`, ...).
+    /// The name of the kind, as on the web (`box`, `sphere`, ...).
     pub fn name(self) -> &'static str {
         match self {
             Self::Box => "box",
@@ -46,8 +46,8 @@ impl ShapeKind {
     }
 }
 
-/// A mesh's triangles. A clone is the same mesh, so an app that makes one once and hands out clones
-/// has it read once, however often it draws.
+/// The triangles of a mesh. A clone is the same mesh. If an app makes a mesh one time and uses
+/// clones, the canvas reads it only one time.
 #[derive(Clone, Debug)]
 pub struct SceneMesh(Arc<MeshData>);
 
@@ -59,8 +59,8 @@ struct MeshData {
 }
 
 impl SceneMesh {
-    /// Corners of three numbers each, and the corners of each triangle by index, or in threes as
-    /// they come without.
+    /// A mesh from its corners, with three numbers for each. `indices` has the corners of each
+    /// triangle. Without it, each three corners in sequence are a triangle.
     pub fn new(positions: impl Into<Vec<f32>>, indices: impl Into<Option<Vec<u32>>>) -> Self {
         Self(Arc::new(MeshData {
             positions: positions.into(),
@@ -94,22 +94,22 @@ impl PartialEq for SceneMesh {
     }
 }
 
-/// One shape: its kind, where it stands in its parent, and its color.
+/// One shape: its kind, its position in its parent, and its color.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SceneShape {
     pub kind: ShapeKind,
-    /// Where it stands; at the origin by default.
+    /// The position. The default is the origin.
     pub position: [f32; 3],
-    /// How it is turned about X, Y and Z, in that order, in degrees.
+    /// The rotation about X, Y and Z, in that order, in degrees.
     pub rotation: [f32; 3],
-    /// How large it is along each axis; 1 by default.
+    /// The size along each axis. The default is 1.
     pub scale: [f32; 3],
-    /// A CSS color: a name (`firebrick`), a hex (`#b22222`) or a token as the web writes one
-    /// (`var(--primary)`); the muted foreground by default.
+    /// A CSS color: a name (`firebrick`), a hex (`#b22222`), or a token as on the web
+    /// (`var(--primary)`). The default is the muted foreground.
     pub color: Option<SharedString>,
     /// The triangles of a `Mesh`.
     pub mesh: Option<SceneMesh>,
-    /// The shapes of a `Group`, standing in it.
+    /// The shapes of a `Group`. Their positions are relative to the group.
     pub children: Vec<SceneShape>,
 }
 
@@ -172,7 +172,7 @@ impl SceneShape {
         self
     }
 
-    /// Its own transform.
+    /// The transform of the shape.
     pub fn transform(&self) -> SceneTransform {
         SceneTransform {
             position: self.position,
@@ -188,8 +188,8 @@ impl SceneShape {
     }
 }
 
-/// One object of the app's scene: a shape with an id, which picking, selecting and the handles name
-/// it by, and a name.
+/// One object in the scene of the app: a shape with an id and a name. Selection and the handles use
+/// the id.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SceneObject {
     pub id: SharedString,
@@ -206,7 +206,7 @@ impl SceneObject {
         }
     }
 
-    /// The object with `transform` as its own.
+    /// The object with the given `transform`.
     pub fn with_transform(mut self, transform: SceneTransform) -> Self {
         self.set_transform(transform);
         self
@@ -223,8 +223,8 @@ impl SceneObject {
     }
 }
 
-/// Where an object stands, how it is turned (degrees, about X, Y and Z in that order) and how large
-/// it is.
+/// The position, the rotation (in degrees, about X, Y and Z in that order) and the size of an
+/// object.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SceneTransform {
     pub position: [f32; 3],
@@ -243,8 +243,8 @@ impl Default for SceneTransform {
 }
 
 impl SceneTransform {
-    /// Whether two transforms are the same to a thousandth, so a drag that ends where it began is
-    /// no change, as the web's `sameTransform`.
+    /// Whether two transforms are the same, with a tolerance of one thousandth. Thus a drag that
+    /// ends at its start is not a change. It is the same as `sameTransform` on the web.
     pub fn same(&self, other: &SceneTransform) -> bool {
         let near = |a: &[f32; 3], b: &[f32; 3]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 0.001);
         near(&self.position, &other.position)

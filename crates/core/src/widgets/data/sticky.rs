@@ -1,17 +1,17 @@
-//! A head that stays at the top of what scrolls while its section passes under it.
+//! A head that stays at the top of a scroll area while its section scrolls below it.
 
 use gpui::{
     AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement, LayoutId, Pixels,
     Position, Style, Window, point, px, relative,
 };
 
-/// Lays `head` at the top of the `relative()` section it is put in, and holds it at the top of the
-/// scrolled view until the section's end pushes it out. Put it after what passes under it.
+/// Puts `head` at the top of its parent section, which must be `relative()`. The head stays at the top of the visible
+/// area until the end of the section moves it out. Put it after the content that scrolls below it.
 pub fn sticky(head: impl IntoElement) -> Sticky {
     Sticky(head.into_any_element())
 }
 
-/// What [`sticky`] gives.
+/// The element that [`sticky`] returns.
 pub struct Sticky(AnyElement);
 
 impl Element for Sticky {

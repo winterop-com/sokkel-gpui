@@ -1,6 +1,7 @@
-//! The kinds that draw a spread, a running total, stages or a figure against its bands, after
-//! sokkel-ui's `histogram`, `boxplot`, `waterfall`, `funnel` and `bullet` kinds and their legends:
-//! each reads its rows through [`crate::data`] and draws on the shared axes of [`crate::axis`].
+//! The kinds for a distribution, a running total, stages, or a figure against its bands. They
+//! follow the `histogram`, `boxplot`, `waterfall`, `funnel` and `bullet` kinds of sokkel-ui, with
+//! their legends. Each reads its rows through [`crate::data`] and draws on the shared axes of
+//! [`crate::axis`].
 
 use gpui::{Hsla, transparent_black};
 use sokkel_gpui::Tokens;
@@ -18,8 +19,8 @@ use crate::sheet::{Sheet, TipRow};
 use crate::spec::{ChartSpec, HistogramBins, Stack};
 use crate::ticks::steps_for;
 
-/// A spread of values: the furthest within one and a half box heights, the quartiles and the
-/// median, the values beyond, and how many there were, as the web's `spreadOf`.
+/// The distribution of some values, as `spreadOf` on the web. It has the quartiles, the median, the
+/// farthest values within one and a half box heights, the values outside them, and the count.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Spread {
     pub low: f64,
@@ -31,7 +32,8 @@ pub struct Spread {
     pub count: usize,
 }
 
-/// The spread of the finite ones of `values`, or `None` for none, as the web's `spreadOf`.
+/// The distribution of the finite numbers in `values`, or `None` when there are none, as `spreadOf`
+/// on the web.
 pub fn spread_of(values: &[f64]) -> Option<Spread> {
     let mut sorted: Vec<f64> = values.iter().copied().filter(|v| v.is_finite()).collect();
     sorted.sort_by(f64::total_cmp);

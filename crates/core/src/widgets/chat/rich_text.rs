@@ -1,5 +1,5 @@
-//! Words in more than one face in one wrapped text: code among prose, washes behind words, links
-//! that answer a press and the keyboard, all of it selectable with the texts around it.
+//! Words with different fonts and colors in one text that wraps. The text can contain code, a light tint behind words,
+//! and links that work with a press and the keyboard. The user can select all of it together with the texts around it.
 
 use std::cell::RefCell;
 use std::ops::Range;

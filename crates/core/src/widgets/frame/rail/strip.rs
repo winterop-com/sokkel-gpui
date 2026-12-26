@@ -1,4 +1,4 @@
-//! The rail as a strip: each place its icon over a short label, or its icon alone.
+//! The rail as a strip. Each place is its icon above a short label, or only its icon.
 
 use gpui::{AnyElement, App, Div, ElementId, Pixels, Role, Stateful, Window, div, prelude::*, px, transparent_black};
 

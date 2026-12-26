@@ -1,11 +1,10 @@
-//! Due text (sokkel-ui `DueText`): a date toned by how near it is, passed or today, with the whole
-//! date in its tooltip.
+//! Due text (sokkel-ui `DueText`): a date whose color shows if it is passed or today. The full date is in its tooltip.
 
 use gpui::{App, ElementId, Window, div, prelude::*};
 
 use crate::{Day, Icon, TextExt, Tooltip, Weight, icons, phrase, row, tokens, word};
 
-/// It has the size of the text around it.
+/// The date, in the size of the text around it.
 #[derive(IntoElement)]
 pub struct DueText {
     id: ElementId,
@@ -19,7 +18,7 @@ pub struct DueText {
 }
 
 impl DueText {
-    /// Without a day it says that there is none.
+    /// If there is no day, the text tells that there is none.
     pub fn new(id: impl Into<ElementId>, day: impl Into<Option<Day>>) -> Self {
         Self {
             id: id.into(),
@@ -33,25 +32,25 @@ impl DueText {
         }
     }
 
-    /// The day to count from; the app's own without one.
+    /// The current day for the count. The default is the app's own day.
     pub fn today(mut self, today: Day) -> Self {
         self.today = Some(today);
         self
     }
 
-    /// A day something expires on: written with its year, as it is often years off.
+    /// For a day when something expires. The date shows its year, because the day is often years ahead.
     pub fn expiry(mut self) -> Self {
         self.expiry = true;
         self
     }
 
-    /// How many days ahead still count as near; today alone without it.
+    /// The number of days ahead that are still near. By default, only today is near.
     pub fn near(mut self, days: i32) -> Self {
         self.near = days;
         self
     }
 
-    /// The thing is done, and its date never toned.
+    /// The thing is done, so its date never has a tone.
     pub fn done(mut self, done: bool) -> Self {
         self.done = done;
         self
@@ -62,7 +61,7 @@ impl DueText {
         self
     }
 
-    /// A warning mark in the icon's place while the date is toned.
+    /// Shows a warning mark in place of the icon while the date has a tone.
     pub fn alert(mut self) -> Self {
         self.alert = true;
         self

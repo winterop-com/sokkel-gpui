@@ -1,14 +1,14 @@
-//! Lyrics as lines, read from LRC or plain text. LRC times each line with one or more stamps before
-//! it, `[mm:ss.xx]`, and may carry tags such as `[ar:Ada]` and an `[offset:+250]` in milliseconds
-//! that moves every line earlier.
+//! Lyrics as lines, read from LRC or plain text. LRC gives the time of each line with one or more
+//! stamps before it, `[mm:ss.xx]`. It can contain tags such as `[ar:Ada]`, and an `[offset:+250]`
+//! in milliseconds that moves every line earlier.
 
 use std::collections::BTreeMap;
 
-/// One line, and the second it is sung at when the lyrics are timed.
+/// One line, and its start in seconds when the lyrics have times.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LyricLine {
     pub text: String,
-    /// Seconds from the start; none on untimed lyrics.
+    /// The number of seconds from the start. It is `None` in lyrics without times.
     pub time: Option<f64>,
 }
 
@@ -21,16 +21,16 @@ impl LyricLine {
     }
 }
 
-/// Lyrics read by [`parse_lyrics`].
+/// The lyrics from [`parse_lyrics`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ParsedLyrics {
-    /// Timed lines in the order they are sung; untimed ones in the order written, blank lines
-    /// between verses kept.
+    /// The lines. With times, they are in the order in which they are sung. Without times, they are
+    /// in the order of the text, with the blank lines between verses.
     pub lines: Vec<LyricLine>,
-    /// Whether the lines follow the music: some line is sung after the start.
+    /// Whether the lines have times, because at least one line is sung after the start.
     pub timed: bool,
-    /// The metadata tags, keyed in lower case: `ti` the title, `ar` the artist, `al` the album,
-    /// `length`, `offset` and the rest.
+    /// The metadata tags, with the keys in lower case: `ti` is the title, `ar` is the artist, `al`
+    /// is the album, then `length`, `offset` and the others.
     pub tags: BTreeMap<String, String>,
 }
 
@@ -161,11 +161,14 @@ fn settle(lines: Vec<LyricLine>) -> Vec<LyricLine> {
     kept
 }
 
-/// Lyrics read from `text`. A line may carry several stamps, `[00:12.00][01:30.00] the chorus`, and
-/// is sung at each of them. When some line is sung after the start the lyrics are timed: the
-/// stamped lines in the order they are sung, the `offset` tag applied, and unstamped lines left
-/// out. Otherwise they are untimed, every line in the order written, as a page to read; that covers
-/// plain text and LRC whose stamps are all at zero.
+/// Reads lyrics from `text`. A line can have several stamps, `[00:12.00][01:30.00] the chorus`, and
+/// is sung at each of them.
+///
+/// - When at least one line is sung after the start, the lyrics have times. The result has the
+///   lines with stamps in the order in which they are sung, with the `offset` tag applied. It does
+///   not include lines without stamps.
+/// - Otherwise the lyrics have no times, and every line is in the order of the text. This is the
+///   result for plain text, and for LRC whose stamps are all at zero.
 pub fn parse_lyrics(text: &str) -> ParsedLyrics {
     let mut tags = BTreeMap::new();
     let mut stamped: Vec<(String, f64, usize)> = Vec::new();
@@ -217,8 +220,8 @@ pub fn parse_lyrics(text: &str) -> ParsedLyrics {
     }
 }
 
-/// The line being sung at `position`: the last one started by then, or none before the first and
-/// on untimed lines.
+/// The line that is sung at `position`: the last one that has started. It is `None` before the
+/// first line, and for lines without times.
 pub fn lyric_line_at(lines: &[LyricLine], position: f64) -> Option<usize> {
     let mut found = None;
     for (index, line) in lines.iter().enumerate() {

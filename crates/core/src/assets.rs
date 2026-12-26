@@ -1,4 +1,4 @@
-//! The faces and icons the library draws with, compiled in.
+//! The fonts and icons of the library, compiled into the program.
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -22,8 +22,8 @@ pub(crate) fn lucide(name: &str) -> Option<(&'static str, &'static str)> {
     }
 }
 
-/// The library's icons as gpui asks for them. An app with assets of its own puts them in front:
-/// `Assets::with(MyAssets)`.
+/// The icons of the library, as an asset source for gpui. An app with its own assets puts them
+/// first: `Assets::with(MyAssets)`.
 pub struct Assets<S = ()>(S);
 
 impl Assets {

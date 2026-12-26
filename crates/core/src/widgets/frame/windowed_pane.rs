@@ -1,5 +1,5 @@
-//! Windowed pane (sokkel-ui `WindowedPane`): any pane, with a way to open the same content near the
-//! size of the window it is in, such as an editor with a reference beside it.
+//! Windowed pane (sokkel-ui `WindowedPane`): a pane with a button that opens the same content near the full size of the
+//! app's window. An example is an editor with a reference beside it.
 
 use std::rc::Rc;
 
@@ -14,7 +14,7 @@ use crate::{
     within, word,
 };
 
-/// Where a [`WindowedPane`]'s content is drawn.
+/// The place where the content of a [`WindowedPane`] is drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WindowedPlace {
     Pane,
@@ -28,8 +28,8 @@ struct Around {
     open: Act,
 }
 
-/// Opens the [`WindowedPane`] around it, for a pane that sets it in a head of its own (with
-/// [`WindowedPane::own_button`]). Draws nothing outside a pane, or in its window.
+/// A button that opens the [`WindowedPane`] around it, for a pane that has it in a head of its own (with
+/// [`WindowedPane::own_button`]). It shows nothing outside a pane, or in the pane's window.
 #[derive(IntoElement)]
 pub struct WindowedPaneButton {
     size: ControlSize,
@@ -55,7 +55,7 @@ impl WindowedPaneButton {
         self
     }
 
-    /// Its name, where "Expand" says too little.
+    /// Its name, if "Expand" does not tell enough.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
@@ -76,8 +76,8 @@ impl RenderOnce for WindowedPaneButton {
 
 type Content = Rc<dyn Fn(WindowedPlace, &mut Window, &mut App) -> AnyElement>;
 
-/// Fills the box it is given. While its window is open the pane says that its content stands there,
-/// unless it keeps it.
+/// The pane. It fills its container. While its window is open, the pane shows a text that its content is there, unless
+/// it keeps the content.
 #[derive(IntoElement)]
 pub struct WindowedPane {
     id: ElementId,
@@ -94,7 +94,7 @@ pub struct WindowedPane {
 }
 
 impl WindowedPane {
-    /// `content` draws what the pane holds, in the pane or in its window.
+    /// `content` draws the content of the pane, in the pane or in its window.
     pub fn new<E: IntoElement>(
         id: impl Into<ElementId>,
         title: impl Into<SharedString>,
@@ -115,47 +115,47 @@ impl WindowedPane {
         }
     }
 
-    /// What stands beside the content in the window only, such as a reference; under it where the
-    /// window is narrow.
+    /// Content beside the main content, only in the window, such as a reference. In a narrow window, it is below the
+    /// content.
     pub fn aside(mut self, aside: impl IntoElement) -> Self {
         self.aside = Some(aside.into_any_element());
         self
     }
 
-    /// The pane keeps its content while the window shows a copy: two editors over one
-    /// [`crate::SharedDocument`], say, which the content makes for the place it is asked for.
+    /// The pane keeps its content while the window shows a copy. An example is two editors of one
+    /// [`crate::SharedDocument`], where the content makes one editor for each place.
     pub fn keep_pane(mut self) -> Self {
         self.keep = true;
         self
     }
 
-    /// The content draws a [`WindowedPaneButton`] itself, where the pane has one in its corner.
+    /// The content draws a [`WindowedPaneButton`] itself. Without it, the pane has the button in its corner.
     pub fn own_button(mut self) -> Self {
         self.own_button = true;
         self
     }
 
-    /// The app's own window takes the whole screen while the pane's is open, and gives it back as it
-    /// closes, unless it had it before.
+    /// Makes the app's own window full screen while the pane's window is open. When it closes, the app's window goes
+    /// back, unless it was full screen before.
     pub fn fullscreen(mut self) -> Self {
         self.fullscreen = true;
         self
     }
 
-    /// What the button that closes the window says.
+    /// The words of the button that closes the window.
     pub fn close_label(mut self, words: impl Into<SharedString>) -> Self {
         self.close = Some(words.into());
         self
     }
 
-    /// Said in the pane's place while its content stands in the window.
+    /// The text in the pane while its content is in the window.
     pub fn away_words(mut self, words: impl Into<SharedString>) -> Self {
         self.away = Some(words.into());
         self
     }
 
-    /// Whether the window is open, held by the app with [`WindowedPane::on_open_change`]; its own
-    /// without it.
+    /// Whether the window is open, when the app controls it with [`WindowedPane::on_open_change`]. Without it, the pane
+    /// controls this itself.
     pub fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
         self

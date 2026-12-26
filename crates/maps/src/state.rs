@@ -1,4 +1,4 @@
-//! What a map keeps between frames: where it looks, what is chosen on it, and the moves under way.
+//! The state that a map keeps between frames: its view, its selection, and its current movements.
 
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -28,14 +28,14 @@ const WORLD: MapBounds = [-170.0, -56.0, 180.0, 75.0];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum MapEvent {
-    /// The view changed: by the reader's own hand, or by a flight or a fit.
+    /// The view changed: by the user, or by a flight or a fit.
     Moved {
         by_hand: bool,
     },
-    /// Something on the map was pressed, or nothing was.
+    /// The user pressed a thing on the map, or a place without a thing.
     Selected(Option<SharedString>),
     Basemap(SharedString),
-    /// It became a globe, or flat again.
+    /// The map became a globe, or became flat again.
     Globe(bool),
 }
 
@@ -113,7 +113,7 @@ struct Followed {
     kept: bool,
 }
 
-/// A map's own state, held by the app: `cx.new(|_| MapState::at((60.4, 5.3), 7.0))`.
+/// The state of a map, which the app holds: `cx.new(|_| MapState::at((60.4, 5.3), 7.0))`.
 pub struct MapState {
     epoch: Option<Instant>,
     start: Option<Camera>,
@@ -171,7 +171,7 @@ impl Default for MapState {
 }
 
 impl MapState {
-    /// A map that frames what its layers cover, or the world, until the reader moves it.
+    /// A map that fits its layers, or the world, until the user moves it.
     pub fn new() -> Self {
         Self {
             epoch: None,
@@ -210,12 +210,13 @@ impl MapState {
         }
     }
 
-    /// A map that starts at a place.
+    /// A map that starts at a position.
     pub fn at(center: Position, zoom: f64) -> Self {
         Self::looking(Camera::new(center, zoom))
     }
 
-    /// A map that starts at a view; one with a number that is none starts as [`MapState::new`] does.
+    /// A map that starts at a view. If a number of the view is not valid, the map starts as with
+    /// [`MapState::new`].
     pub fn looking(camera: Camera) -> Self {
         if !camera.is_finite() {
             return Self::new();
@@ -228,13 +229,13 @@ impl MapState {
         }
     }
 
-    /// Starts with this selected.
+    /// Starts with this thing selected.
     pub fn selecting(mut self, id: impl Into<SharedString>) -> Self {
         self.selected = Some(id.into());
         self
     }
 
-    /// Starts on this basemap, by its id.
+    /// Starts with this basemap, by its id.
     pub fn on_basemap(mut self, id: impl Into<SharedString>) -> Self {
         self.basemap = Some(id.into());
         self
@@ -247,7 +248,7 @@ impl MapState {
         self
     }
 
-    /// The deepest it goes to frame what it shows by itself: 14 without one.
+    /// The maximum zoom when the map fits its content automatically. The default is 14.
     pub fn fit_zoom(mut self, most: f64) -> Self {
         self.fit_zoom = most;
         self
@@ -257,7 +258,7 @@ impl MapState {
         self.camera
     }
 
-    /// The view as it was last drawn; none before it has had room.
+    /// The view when it was last drawn. It is `None` before the map has a size.
     pub fn projection(&self) -> Option<Projection> {
         (self.bounds.size.width > px(0.0) && self.bounds.size.height > px(0.0)).then(|| self.look(self.camera))
     }
@@ -279,7 +280,7 @@ impl MapState {
         }
     }
 
-    /// The id of the basemap chosen on the map, once one is.
+    /// The id of the basemap that the user chose on the map, after a choice.
     pub fn basemap(&self) -> Option<&SharedString> {
         self.basemap.as_ref()
     }
@@ -293,7 +294,7 @@ impl MapState {
         }
     }
 
-    /// Whether the map covers the window.
+    /// Whether the map fills the window.
     pub fn is_full(&self) -> bool {
         self.full
     }
@@ -303,8 +304,8 @@ impl MapState {
         cx.notify();
     }
 
-    /// A picture of the map as it is next drawn, for the app's own menu; the map's own button does the
-    /// same. It never comes while the map is not on the screen.
+    /// A picture of the map the next time it is drawn, for the app's own menu. The button of the
+    /// map does the same. The task never completes while the map is not on the screen.
     pub fn picture(&mut self, cx: &mut Context<Self>) -> Task<gpui::Result<MapImage>> {
         let (tell, told) = oneshot::channel();
         self.asked_for.push(tell);
@@ -312,12 +313,12 @@ impl MapState {
         cx.background_spawn(async move { Ok(told.await?) })
     }
 
-    /// Whether it is a globe, or on its way to one.
+    /// Whether the map is a globe, or changes to one now.
     pub fn is_globe(&self) -> bool {
         self.globe
     }
 
-    /// Rolls the map up into a globe, shown whole, or lays it flat again as near as it was.
+    /// Changes the map to a globe that shows in full, or back to a flat map with its previous zoom.
     pub fn set_globe(&mut self, globe: bool, cx: &mut Context<Self>) {
         if self.globe == globe {
             return;
@@ -357,7 +358,8 @@ impl MapState {
         now.duration_since(*self.epoch.get_or_insert(now)).as_secs_f64()
     }
 
-    /// Goes to a place over 900 ms, and stays; to `zoom` when given.
+    /// Goes to a position in 900 ms and stays there. If `zoom` has a value, the map also goes to
+    /// that zoom.
     pub fn fly_to(&mut self, center: Position, zoom: Option<f64>, cx: &mut Context<Self>) {
         let to = Camera {
             center,
@@ -367,9 +369,11 @@ impl MapState {
         self.fly(to, 0.9, Ease::InOut, cx);
     }
 
-    /// Brings a place into view, as an app does with what was picked in a list beside the map: goes to
-    /// it where it is out of view, near an edge or under what stands in a corner, or the map is further
-    /// out than `least`, and else stays where it is.
+    /// Brings a position into view, for example when the user chooses it in a list beside the map.
+    ///
+    /// The map goes to the position when it is out of view, near an edge or below the things in a
+    /// corner. It also goes there when its zoom is lower than `least`. Otherwise the map does not
+    /// move.
     pub fn reveal(&mut self, at: Position, least: f64, cx: &mut Context<Self>) {
         let map = self.look(self.bound_for());
         let edge = self.bounds.size.width.min(self.bounds.size.height) * 0.1;
@@ -381,7 +385,7 @@ impl MapState {
         }
     }
 
-    /// Goes to where `bounds` fill the map, and stays; no deeper than `most`.
+    /// Goes to the view where `bounds` fill the map, and stays there. The maximum zoom is `most`.
     pub fn frame(&mut self, bounds: MapBounds, pad: f32, most: f64, cx: &mut Context<Self>) {
         if !bounds.iter().all(|side| side.is_finite()) {
             return;
@@ -393,14 +397,14 @@ impl MapState {
         }
     }
 
-    /// Goes back to what it frames by itself, and keeps that framed from then on.
+    /// Goes back to the area that the map fits automatically, and keeps fitting it from then on.
     pub fn fit(&mut self, cx: &mut Context<Self>) {
         let home = self.home();
         self.fly(home, 0.4, Ease::InOut, cx);
         self.moved = false;
     }
 
-    /// Frames this from now on, in place of what its layers cover.
+    /// Fits these bounds from now on, in place of the layers.
     pub fn set_bounds(&mut self, bounds: Option<MapBounds>, cx: &mut Context<Self>) {
         let told = bounds.is_none_or(|bounds| bounds.iter().all(|side| side.is_finite()));
         if told && self.asked != bounds {
@@ -435,7 +439,7 @@ impl MapState {
         }
     }
 
-    /// Comes in, or backs out below zero, about the middle.
+    /// Zooms in around the center, or zooms out when `steps` is below zero.
     pub fn zoom_by(&mut self, steps: f64, cx: &mut Context<Self>) {
         self.by_hand(cx);
         let from = self.bound_for();

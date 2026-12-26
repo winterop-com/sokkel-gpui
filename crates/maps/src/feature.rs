@@ -1,5 +1,5 @@
-//! What data layers are given: points, lines and areas with a value, from an app's own data or from
-//! GeoJSON.
+//! The data for the data layers: points, lines and areas with a value, from an app's own data or
+//! from GeoJSON.
 
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -13,23 +13,24 @@ use crate::geodesy::{joined_bounds, shape_bounds, unbroken, wrap_longitude};
 use crate::zone::centroid;
 use crate::{MapBounds, MapValue, Position};
 
-/// One thing on the map: points, lines and areas that belong together, what they are called, and the
-/// value a scale colors them by.
+/// One thing on the map: points, lines and areas that belong together, their name, and the value
+/// that sets their color in a scale.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MapFeature {
-    /// Unique in its layer; what the map's selection names.
+    /// The id of the feature. It is unique in its layer, and the selection of the map uses it.
     pub id: SharedString,
     pub label: Option<SharedString>,
     pub value: MapValue,
-    /// What sizes it, where the layer sizes its points.
+    /// The value that sets its size, when the layer sizes its points.
     pub size: Option<f64>,
-    /// The thing it is a part of: whatever names the same thing is selected with it.
+    /// The id of the thing that the feature is a part of. All features with the same id are
+    /// selected together.
     pub group: Option<SharedString>,
     pub points: Vec<Position>,
     pub lines: Vec<Vec<Position>>,
-    /// Polygons, each its outline and then its holes, the rings open.
+    /// The polygons. Each is its outline and then its holes, as open rings.
     pub areas: Vec<Vec<Vec<Position>>>,
-    /// What a GeoJSON feature says of itself.
+    /// The properties of the GeoJSON feature.
     pub properties: Map<String, Value>,
 }
 
@@ -53,15 +54,15 @@ impl MapFeature {
         one
     }
 
-    /// One area inside an outline, closed or not.
+    /// One area inside an outline, which can be closed or open.
     pub fn area(id: impl Into<SharedString>, outline: impl IntoIterator<Item = Position>) -> Self {
         let mut one = Self::new(id);
         one.add_area(vec![outline.into_iter().collect()]);
         one
     }
 
-    /// A GeoJSON feature: its `id`, or the property `key` where it has none, and its `name` as its
-    /// label. What of its geometry cannot be read is left out.
+    /// Reads a GeoJSON feature. The id is its `id`, or the property `key` when it has none. The
+    /// label is its `name`. It ignores geometry that it cannot read.
     pub fn from_geojson(feature: &Value, key: Option<&str>) -> Option<Self> {
         let said = |value: &Value| match value {
             Value::String(text) => Some(text.clone().into()),
@@ -77,7 +78,7 @@ impl MapFeature {
         Some(one)
     }
 
-    /// The features of a GeoJSON collection that say who they are.
+    /// Reads the features of a GeoJSON collection that have an id.
     pub fn collection(text: &str, key: Option<&str>) -> Result<Vec<Self>> {
         let value: Value = serde_json::from_str(text).context("the features are no JSON")?;
         let features = value["features"].as_array().context("the collection has no features")?;
@@ -89,7 +90,7 @@ impl MapFeature {
         self
     }
 
-    /// What a scale colors it by.
+    /// The value that sets the color in a scale.
     pub fn value(mut self, value: impl Into<MapValue>) -> Self {
         self.value = value.into();
         self
@@ -168,7 +169,7 @@ impl MapFeature {
         }
     }
 
-    /// Whether nothing of it can be drawn.
+    /// Whether the feature has nothing to draw.
     pub fn is_empty(&self) -> bool {
         self.points.is_empty() && self.lines.is_empty() && self.areas.is_empty()
     }
@@ -183,8 +184,9 @@ impl MapFeature {
         joined_bounds(points.chain(lines).chain(areas))
     }
 
-    /// Where a card points at it: the middle of its largest area, inside it, or of its longest line, or
-    /// its first point.
+    /// The position for a card that points at the feature. It is the middle of its largest area,
+    /// always inside that area. Without areas, it is the middle position of the line with the most
+    /// positions, or the first point.
     pub fn anchor(&self) -> Option<Position> {
         let areas = self.areas.iter().map(|rings| (centroid(&rings[0]).0, rings));
         if let Some((_, rings)) = areas.max_by(|a, b| a.0.total_cmp(&b.0)) {
@@ -218,16 +220,16 @@ fn inside(rings: &[Vec<Position>]) -> Position {
     (lat, widest.map_or(lon, |[from, to]| (from + to) / 2.0))
 }
 
-/// The bounds of the features with these ids, to frame them by.
+/// The bounds of the features with these ids, to fit them on the map.
 pub fn bounds_of_ids(features: &[MapFeature], ids: impl IntoIterator<Item = impl AsRef<str>>) -> Option<MapBounds> {
     let ids: HashSet<String> = ids.into_iter().map(|id| id.as_ref().to_owned()).collect();
     let named = features.iter().filter(|one| ids.contains(one.id.as_ref()));
     joined_bounds(named.filter_map(MapFeature::bounds))
 }
 
-/// The world's countries: Natural Earth's at 1:110m, in the public domain. Each one's id is its ISO
-/// 3166-1 alpha-3 code (`NOR`), or Natural Earth's own for one with none, and its label its English
-/// name. The smallest countries and Antarctica are left out.
+/// The countries of the world, from Natural Earth at 1:110m, in the public domain. The id of each
+/// is its ISO 3166-1 alpha-3 code (`NOR`), or the code from Natural Earth when it has none. The
+/// label is its English name. The smallest countries and Antarctica are not included.
 pub fn world_countries() -> Rc<[MapFeature]> {
     thread_local! {
         static COUNTRIES: Rc<[MapFeature]> =

@@ -1,5 +1,4 @@
-//! Which lines a table draws and in which order: sorted, searched, grouped, as a tree, a page at a
-//! time.
+//! The lines of a table and their order, after the sort, the search, the groups, the tree and the pages.
 
 use std::any::Any;
 use std::collections::{HashMap, HashSet};

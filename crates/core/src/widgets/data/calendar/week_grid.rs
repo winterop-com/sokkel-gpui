@@ -1,5 +1,5 @@
-//! Days side by side with the hours running down (after sokkel-ui's `WeekGrid`): events split the
-//! width where they overlap, whole days lie in a strip on top, and empty time makes a new event.
+//! Days side by side with the hours from top to bottom (after sokkel-ui's `WeekGrid`). Events that overlap share the
+//! width. Full-day events are in a strip at the top, and empty time makes a new event.
 
 use std::cell::Cell;
 use std::collections::HashSet;
@@ -56,7 +56,7 @@ pub struct WeekGrid {
 }
 
 impl WeekGrid {
-    /// Days that follow each other. It fills the height it is given, and its hours scroll.
+    /// Days that follow each other. The grid fills the height of its container, and its hours scroll.
     pub fn new(
         id: impl Into<ElementId>,
         days: impl IntoIterator<Item = Day>,
@@ -86,87 +86,87 @@ impl WeekGrid {
 
     opens!();
 
-    /// Marks today, and draws a line across it at the time.
+    /// Marks today, and draws a line across it at the current time.
     pub fn now(mut self, now: impl Into<Option<i64>>) -> Self {
         self.now = now.into();
         self
     }
 
-    /// The zone its days and times are told in; the app's without one.
+    /// The time zone for the days and times. The default is the app's zone.
     pub fn zone(mut self, zone: Zone) -> Self {
         self.zone = Some(zone);
         self
     }
 
-    /// How tall an hour is.
+    /// The height of an hour.
     pub fn hour_height(mut self, height: impl Into<Pixels>) -> Self {
         self.hour = f32::from(height.into()).max(1.0);
         self
     }
 
-    /// The hour at the top as it is first drawn.
+    /// The hour at the top when the grid first shows.
     pub fn scroll_to_hour(mut self, hour: f32) -> Self {
         self.scroll_to = hour;
         self
     }
 
-    /// Hears a day's head pressed.
+    /// Called when the user presses the head of a day.
     pub fn on_select_day(mut self, select: impl Fn(&Day, &mut Window, &mut App) + 'static) -> Self {
         self.select_day = Some(Rc::new(select));
         self
     }
 
-    /// Hears an event dragged to another day or time, or moved with Alt and the arrows. The app
-    /// moves it.
+    /// Called when the user drags an event to another day or time, or moves it with Alt and the arrows. The app must
+    /// move the event.
     pub fn on_move(mut self, moved: impl Fn(&CalendarChange, &mut Window, &mut App) + 'static) -> Self {
         self.moved = Some(Rc::new(moved));
         self
     }
 
-    /// Hears an event's end dragged, or moved with Alt, Shift and the arrows.
+    /// Called when the user drags the end of an event, or moves it with Alt, Shift and the arrows.
     pub fn on_resize(mut self, resized: impl Fn(&CalendarChange, &mut Window, &mut App) + 'static) -> Self {
         self.resized = Some(Rc::new(resized));
         self
     }
 
-    /// Which events may be moved and resized; all of them without it.
+    /// Whether the user can move and resize an event. Without it, the user can change all the events.
     pub fn can_change(mut self, may: impl Fn(&CalendarEvent) -> bool + 'static) -> Self {
         self.may = Some(Rc::new(may));
         self
     }
 
-    /// The step a change goes by; a quarter of an hour without it.
+    /// The step of a change. The default is a quarter of an hour.
     pub fn snap(mut self, step: Duration) -> Self {
         self.step = (step.as_secs() / 60).max(1) as i64;
         self
     }
 
-    /// Hears a press or a drag on empty time, for a new event: a press gives an hour, a drag the
-    /// stretch it covers, and in the strip over the hours whole days.
+    /// Called when the user presses empty time or drags across it, for a new event. A press gives one hour, and a drag
+    /// gives the period that it covers. In the strip above the hours, both give full days.
     pub fn on_create(mut self, create: impl Fn(&CalendarSlot, &mut Window, &mut App) + 'static) -> Self {
         self.create = Some(Rc::new(create));
         self
     }
 
-    /// How long an event made by a press lasts, in place of an hour.
+    /// The length of an event that a press makes. The default is one hour.
     pub fn create_length(mut self, length: Duration) -> Self {
         self.create_minutes = (length.as_secs() / 60).max(1) as i64;
         self
     }
 
-    /// The working day: the hours outside it, and the days not worked, are shaded.
+    /// The working day. The grid shades the hours outside it and the days that are not working days.
     pub fn working_hours(mut self, working: WorkingHours) -> Self {
         self.working = Some(working);
         self
     }
 
-    /// The name of its zone, over the hours.
+    /// The name of the time zone, above the hours.
     pub fn zone_label(mut self, name: impl Into<SharedString>) -> Self {
         self.zone_label = Some(name.into());
         self
     }
 
-    /// A second zone, its hours in a gutter of their own before the first.
+    /// A second time zone. Its hours are in a column of their own before the first one.
     pub fn second_zone(mut self, name: impl Into<SharedString>, zone: Zone) -> Self {
         self.second = Some((name.into(), zone));
         self

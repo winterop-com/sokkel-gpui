@@ -1,5 +1,5 @@
-//! One thing a tracking console follows. Every reader of this crate gives tracks in this shape, so a
-//! map, a list and a filter take any of them alike.
+//! One object that a tracking console follows. Every reader in this crate gives tracks in this
+//! shape. Thus a map, a list and a filter can use all of them in the same way.
 
 use gpui::SharedString;
 use serde_json::{Map, Value};
@@ -8,40 +8,43 @@ use sokkel_gpui::{TrackAffiliation, TrackKind};
 /// A latitude and a longitude, in degrees.
 pub type Position = (f64, f64);
 
-/// Knots in meters a second.
+/// One knot in meters per second.
 pub const KNOT: f64 = 1852.0 / 3600.0;
 
-/// Feet in meters.
+/// One foot in meters.
 pub const FOOT: f64 = 0.3048;
 
-/// One thing followed. Units are SI: meters, meters a second, degrees, milliseconds since 1970.
+/// One object that a console follows. The units are SI: meters, meters per second, degrees,
+/// milliseconds since 1970.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Track {
-    /// Stable across updates: the same aircraft, vessel or host keeps its id.
+    /// The id of the track. It does not change between updates: the same aircraft, vessel or host
+    /// keeps its id.
     pub id: SharedString,
     pub position: Position,
-    /// Where it points, in degrees from true north, clockwise.
+    /// The direction of the object, in degrees from true north, clockwise.
     pub heading: Option<f64>,
-    /// Speed over ground, in meters a second.
+    /// The speed over ground, in meters per second.
     pub speed: Option<f64>,
-    /// In meters.
+    /// The altitude in meters.
     pub altitude: Option<f64>,
     pub affiliation: TrackAffiliation,
     pub kind: TrackKind,
-    /// What a map or a list writes beside it: a callsign, a vessel's name, a host.
+    /// The text beside the track on a map or in a list: a callsign, the name of a vessel, a host.
     pub label: Option<SharedString>,
-    /// Where it has been, oldest first.
+    /// The past positions, oldest first.
     pub trail: Vec<Position>,
-    /// When its position was last reported.
+    /// The time of the last report of the position.
     pub updated_at: Option<i64>,
-    /// Which feed it came from.
+    /// The feed that contained the track.
     pub source: Option<SharedString>,
-    /// What else the feed says of it, under sokkel-ui's names: `callsign`, `onGround`, `mmsi`.
+    /// The other data of the feed about the object, with the names of sokkel-ui: `callsign`,
+    /// `onGround`, `mmsi`.
     pub properties: Map<String, Value>,
 }
 
 impl Track {
-    /// A track of unknown affiliation.
+    /// A track with an unknown affiliation.
     pub fn new(id: impl Into<SharedString>, kind: TrackKind, position: Position) -> Self {
         Self {
             id: id.into(),
@@ -59,17 +62,17 @@ impl Track {
         }
     }
 
-    /// A property that is text.
+    /// The value of a property that is text.
     pub fn text(&self, property: &str) -> Option<&str> {
         self.properties.get(property)?.as_str()
     }
 
-    /// A property that is a number.
+    /// The value of a property that is a number.
     pub fn number(&self, property: &str) -> Option<f64> {
         self.properties.get(property)?.as_f64()
     }
 
-    /// Whether a property is there and true.
+    /// Whether a property is present and true.
     pub fn is(&self, property: &str) -> bool {
         self.properties.get(property) == Some(&Value::Bool(true))
     }

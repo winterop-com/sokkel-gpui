@@ -1,5 +1,5 @@
-//! A thing in a short list (after sokkel-ui's `Item`, which has no spec): a picture or an icon, a
-//! title over a line about it, and controls at its end.
+//! A thing in a short list (after sokkel-ui's `Item`, which has no spec). It has a picture or an icon, a title above a
+//! line about it, and controls at its end.
 
 use std::rc::Rc;
 
@@ -10,7 +10,7 @@ use crate::{Icon, TextExt, TextRole, Weight, col, focus, focus_outline, probe, r
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ItemVariant {
-    /// On the page's own ground.
+    /// On the background of the page.
     #[default]
     Plain,
     Outline,
@@ -45,13 +45,13 @@ impl Item {
         }
     }
 
-    /// Drawn in the title's place, such as the title with words in it marked.
+    /// An element in place of the title, such as the title with marked words.
     pub fn title_element(mut self, title: impl IntoElement) -> Self {
         self.title_element = Some(title.into_any_element());
         self
     }
 
-    /// The words under the title, two lines at most.
+    /// The words below the title, in two lines at most.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(
             div()
@@ -63,7 +63,7 @@ impl Item {
         self
     }
 
-    /// What stands under the title, as tall as it needs.
+    /// An element below the title, as high as it needs.
     pub fn description_element(mut self, words: impl IntoElement) -> Self {
         self.description = Some(words.into_any_element());
         self
@@ -74,7 +74,7 @@ impl Item {
         self
     }
 
-    /// A picture in the icon's place, at its own size.
+    /// A picture in place of the icon, at its own size.
     pub fn media(mut self, picture: impl IntoElement) -> Self {
         self.media = Some(picture.into_any_element());
         self
@@ -91,13 +91,13 @@ impl Item {
         self
     }
 
-    /// Closer set, for a side panel.
+    /// Less space between the parts, for a side panel.
     pub fn small(mut self) -> Self {
         self.small = true;
         self
     }
 
-    /// Opens it, from anywhere on it but its controls.
+    /// Opens the item, on a press at any place on it except its controls.
     pub fn on_click(mut self, click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.click = Some(Rc::new(click));
         self

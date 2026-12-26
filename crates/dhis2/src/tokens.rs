@@ -1,29 +1,35 @@
-//! What DHIS2's two expression languages share, as sokkel-ui-dhis2's `tokens.ts` reads them: one
-//! grammar, read a line at a time as a CodeMirror stream parser reads it. Each token is named by
-//! the highlight tag the web's editor colors it with: `variableName.special` for a data item in
-//! braces (`#{uid.uid}`, `A{name}`, `V{current_date}`) and for `[days]`, `variableName.function` for
-//! a known function, `keyword` for `and`, `or`, `not`, `in`, `distinct` and the `deGroup:` tags,
-//! `atom` for a wildcard, a reporting-rate metric and an upper-case word such as `SUM`, `bool`,
-//! `null`, `number` (a date such as `2026-6-30` too), `string`, `comment`, `operator`, `bracket`,
-//! `punctuation`, `invalid`, and `variableName` for every other name, a function or variable the
-//! language was not given among them.
+//! The common part of the two expression languages of DHIS2, as in `tokens.ts` of sokkel-ui-dhis2.
+//! One grammar reads one line at a time, as a CodeMirror stream parser does. The name of each token
+//! is the highlight tag from which the web's editor gets its color:
+//!
+//! - `variableName.special` for a data item in braces (`#{uid.uid}`, `A{name}`, `V{current_date}`)
+//!   and for `[days]`
+//! - `variableName.function` for a known function
+//! - `keyword` for `and`, `or`, `not`, `in`, `distinct` and the `deGroup:` tags
+//! - `atom` for a wildcard, the metric of a reporting rate and an upper-case word such as `SUM`
+//! - `bool`, `null`, and `number` (also for a date such as `2026-6-30`)
+//! - `string`, `comment`, `operator`, `bracket`, `punctuation` and `invalid`
+//! - `variableName` for every other name, which includes a function or variable that the language
+//!   does not know
 
 use std::collections::HashSet;
 
 use sokkel_gpui::{CodeTag, CodeToken};
 
-/// Where a line starts.
+/// The state at the start of a line.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ExpressionState {
-    /// Inside a block comment carried over from the line before.
+    /// Whether the line starts in a block comment from an earlier line.
     pub comment: bool,
-    /// Inside a data item's braces: the letters before its `{`, or none outside one.
+    /// The letters before the `{` of a data item, when the position is in its braces. In other
+    /// places, it is `None`.
     pub item: Option<String>,
-    /// The last token was a `.` after a value, so the next name may be a function written after it.
+    /// Whether the last token was a `.` after a value. The next name can then be a function after
+    /// that value.
     pub member: bool,
 }
 
-/// The names one reading knows.
+/// The names that one read knows.
 pub struct Known {
     functions: HashSet<String>,
     variables: HashSet<String>,
@@ -402,8 +408,8 @@ fn expression_token(stream: &mut Stream, state: &mut ExpressionState, known: &Kn
     Some("invalid")
 }
 
-/// Every token of a document in order, as the web's parser names them: byte ranges and tags,
-/// whitespace left out.
+/// Every token of a document in order, as the web's parser names them. Each has its byte range and
+/// its tag. The result does not include whitespace.
 pub fn read(text: &str, known: &Known) -> Vec<(usize, usize, &'static str)> {
     let mut state = ExpressionState::default();
     let mut out = Vec::new();
@@ -425,7 +431,8 @@ pub fn read(text: &str, known: &Known) -> Vec<(usize, usize, &'static str)> {
     out
 }
 
-/// The editor's tag for a web tag; none for a plain name, drawn in the text's ink.
+/// The tag of the editor for a tag of the web. It is `None` for a plain name, which has the text
+/// color.
 pub fn code_tag(tag: &str) -> Option<CodeTag> {
     Some(match tag {
         "variableName.special" => CodeTag::Variable,
@@ -442,7 +449,7 @@ pub fn code_tag(tag: &str) -> Option<CodeTag> {
     })
 }
 
-/// A document's tokens as the code editor colors them.
+/// The tokens of a document, as the code editor colors them.
 pub fn code_tokens(text: &str, known: &Known) -> Vec<CodeToken> {
     read(text, known)
         .into_iter()

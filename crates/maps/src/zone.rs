@@ -11,7 +11,8 @@ use crate::paint::{Sketch, Stroke, Tag, closed, distance_to, holds, lines, shape
 use crate::tone::ToneColors;
 use crate::{Drawn, LabelRank, MapBounds, MapFrame, MapHit, MapPart, MapStop, MapTone, Position};
 
-/// How a zone's inside is drawn: a light wash of its tone, diagonal lines in it, or nothing.
+/// The look of the inside of a zone: a light tint of its tone, diagonal lines in its tone, or
+/// nothing.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ZoneFill {
@@ -21,7 +22,7 @@ pub enum ZoneFill {
     None,
 }
 
-/// How a zone's edge is drawn: a line, or a dashed line.
+/// The look of the edge of a zone: a line, or a dashed line.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ZoneEdge {
@@ -30,31 +31,32 @@ pub enum ZoneEdge {
     Dashed,
 }
 
-/// One area on the map: a restricted water, a patrol box, an exercise area.
+/// One area on the map: restricted water, a patrol box, an exercise area.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Zone {
-    /// Unique among the layer's zones; what the map's selection names.
+    /// The id of the zone. It is unique among the zones of the layer, and the selection of the map
+    /// uses it.
     pub id: SharedString,
-    /// Its polygons, each its outline first and then its holes, as latitude and
-    /// longitude.
+    /// The polygons. Each is its outline and then its holes, as latitude and longitude.
     pub polygons: Vec<Vec<Vec<Position>>>,
     pub tone: MapTone,
-    /// How its inside and its edge are drawn, in place of the layer's.
+    /// The look of the inside and the edge of the zone, in place of that of the layer.
     pub fill: Option<ZoneFill>,
     pub edge: Option<ZoneEdge>,
-    /// Written at its middle.
+    /// The text at the middle of the zone.
     pub label: Option<SharedString>,
-    /// The thing it is a part of: whatever names the same thing is selected with it.
+    /// The id of the thing that the zone is a part of. All things with the same id are selected
+    /// together.
     pub group: Option<SharedString>,
 }
 
 impl Zone {
-    /// A zone inside one outline of positions (latitude, longitude), closed or not.
+    /// A zone inside one outline of positions (latitude, longitude), which can be closed or open.
     pub fn new(id: impl Into<SharedString>, outline: impl IntoIterator<Item = Position>) -> Self {
         Self::polygons(id, vec![vec![outline.into_iter().collect()]])
     }
 
-    /// A zone of polygons, each its outline and then its holes, as a GeoJSON multipolygon.
+    /// A zone of polygons. Each is its outline and then its holes, as in a GeoJSON multipolygon.
     pub fn polygons(id: impl Into<SharedString>, polygons: Vec<Vec<Vec<Position>>>) -> Self {
         Self {
             id: id.into(),
@@ -67,8 +69,8 @@ impl Zone {
         }
     }
 
-    /// A zone from a GeoJSON polygon or multipolygon geometry (its positions longitude first, as
-    /// GeoJSON writes them); none for any other.
+    /// A zone from a GeoJSON polygon or multipolygon geometry. As in GeoJSON, the longitude is
+    /// first in its positions. It is `None` for any other geometry.
     pub fn from_geojson(id: impl Into<SharedString>, geometry: &serde_json::Value) -> Option<Self> {
         let ring = |value: &serde_json::Value| -> Option<Vec<Position>> {
             value
@@ -140,7 +142,8 @@ impl Zone {
             .collect()
     }
 
-    /// Where its label stands: the middle of its outline's area, or of its largest part's.
+    /// The position of the label: the middle of the area inside the outline, or of the largest
+    /// part.
     pub fn center(&self) -> Option<Position> {
         self.readable()
             .iter()
@@ -171,9 +174,9 @@ pub(crate) fn centroid(ring: &[Position]) -> (f64, Position) {
     ((twice / 2.0).abs(), (x / (3.0 * twice), y / (3.0 * twice)))
 }
 
-/// Areas on the map, each in its tone: its inside a light wash, diagonal lines or nothing, inside a
-/// solid or a dashed edge, its label at its middle unless it would cover another. A press inside one
-/// selects it.
+/// Areas on the map, each in its tone. The inside is a light tint, diagonal lines or nothing, and
+/// the edge is solid or dashed. The label is at the middle, unless it would cover another label. A
+/// press inside a zone selects it.
 #[derive(Clone, Debug)]
 pub struct ZoneLayer {
     zones: Rc<[Zone]>,
@@ -206,13 +209,13 @@ impl ZoneLayer {
         }
     }
 
-    /// How each zone's inside is drawn unless the zone says.
+    /// The look of the inside of each zone, unless the zone sets it.
     pub fn fill(mut self, fill: ZoneFill) -> Self {
         self.fill = fill;
         self
     }
 
-    /// How each zone's edge is drawn unless the zone says.
+    /// The look of the edge of each zone, unless the zone sets it.
     pub fn edge(mut self, edge: ZoneEdge) -> Self {
         self.edge = edge;
         self
@@ -223,7 +226,7 @@ impl ZoneLayer {
         self
     }
 
-    /// `tone` drawn in `color` in place of its own.
+    /// Draws `tone` in `color` in place of its own color.
     pub fn color(mut self, tone: MapTone, color: Hsla) -> Self {
         self.colors.set(tone, color);
         self
@@ -239,13 +242,13 @@ impl ZoneLayer {
         self
     }
 
-    /// Whether zones answer the pointer.
+    /// Whether the zones react to the pointer.
     pub fn interactive(mut self, interactive: bool) -> Self {
         self.interactive = interactive;
         self
     }
 
-    /// A soft line in each zone's tone just outside its edge.
+    /// Whether each zone has a soft line in its tone directly outside its edge.
     pub fn glow(mut self, glow: bool) -> Self {
         self.glow = glow;
         self

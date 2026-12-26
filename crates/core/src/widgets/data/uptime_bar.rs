@@ -1,4 +1,4 @@
-//! Uptime bar (sokkel-ui `UptimeBar`): a thing's record over the last days, a bar a day.
+//! Uptime bar (sokkel-ui `UptimeBar`): the record of a service for the last days, with one bar for each day.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -19,15 +19,15 @@ use crate::{
 
 const GAP: f32 = 1.0;
 
-/// One day of a thing's record.
+/// One day in the record of a service.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UptimeDay {
     pub day: Day,
-    /// The share of the day it was up, 0 to 1, or `None` when nothing was measured.
+    /// The share of the day that the service was up, 0 to 1, or `None` if nothing was measured.
     pub uptime: Option<f64>,
-    /// The state it is drawn in, one the status map knows; by its uptime without one.
+    /// The state for the color of the bar, from the status map. Without it, the uptime sets the color.
     pub status: Option<SharedString>,
-    /// What happened that day, said while it is pointed at.
+    /// What happened on that day. It shows while the pointer is on the day.
     pub note: Option<SharedString>,
 }
 
@@ -52,19 +52,18 @@ impl UptimeDay {
     }
 }
 
-/// An uptime to two decimals, never rounded up: 0.99999 is `99.99%`.
+/// An uptime with two decimals, never rounded up: 0.99999 is `99.99%`.
 pub fn format_uptime(uptime: f64) -> String {
     format!("{}%", to_fixed((uptime * 10_000.0).floor() / 100.0, 2))
 }
 
-/// The share of the measured days' time that was up, `None` when none was measured.
+/// The share of the time that the service was up, for the measured days only. It is `None` if no day was measured.
 pub fn overall_uptime(days: &[UptimeDay]) -> Option<f64> {
     let measured: Vec<f64> = days.iter().filter_map(|day| day.uptime).collect();
     (!measured.is_empty()).then(|| measured.iter().sum::<f64>() / measured.len() as f64)
 }
 
-/// The color of a day by its uptime alone: good, a warning where a little was lost, critical past
-/// that.
+/// The color of a day from only its uptime: good, warning for a small loss, and critical for a larger one.
 pub fn uptime_color(uptime: Option<f64>, t: &Tokens) -> Hsla {
     match uptime {
         None => mix_oklab(t.color("muted-foreground"), t.color("card"), 0.22),
@@ -79,9 +78,9 @@ fn days_that_fit(width: Pixels, least: f32) -> usize {
     ((f32::from(width) + GAP) / (least + GAP)).floor().max(1.0) as usize
 }
 
-/// The oldest day at the start and today at the end. Pointing at a day, or going to it with the
-/// arrows, says its date, its uptime and its note under the bars; what is too narrow for every day
-/// shows the latest that fit.
+/// The bar, with the oldest day at the start and today at the end. The user puts the pointer on a day or goes to it
+/// with the arrows. Its date, its uptime and its note then show below the bars. If the bar is too narrow for all the
+/// days, it shows the latest that fit.
 #[derive(IntoElement)]
 pub struct UptimeBar {
     id: ElementId,
@@ -92,7 +91,7 @@ pub struct UptimeBar {
 }
 
 impl UptimeBar {
-    /// `label` says what the record is of: `api, the last 90 days`.
+    /// `label` tells what the record is about: `api, the last 90 days`.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>, days: impl Into<Rc<[UptimeDay]>>) -> Self {
         Self {
             id: id.into(),
@@ -103,13 +102,13 @@ impl UptimeBar {
         }
     }
 
-    /// The narrowest a day is drawn, 3 without it.
+    /// The minimum width of a day. The default is 3.
     pub fn min_bar_width(mut self, width: impl Into<Pixels>) -> Self {
         self.least = width.into().into();
         self
     }
 
-    /// Makes each day a press, such as to list its incidents.
+    /// Makes each day a button, such as to list its incidents.
     pub fn on_select(mut self, select: impl Fn(&UptimeDay, &mut Window, &mut App) + 'static) -> Self {
         self.select = Some(Rc::new(select));
         self

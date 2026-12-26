@@ -1,6 +1,6 @@
-//! Panels stacked on one shared category axis and zoomed together, as sokkel-ui's `linked` and
-//! `candlestick` kinds over its `kinds/panels.ts`: each panel a value axis of its own, the
-//! categories written once under the last, one pointer through them all, and one zoom.
+//! Stacked panels with one shared category axis and one zoom, as the `linked` and `candlestick`
+//! kinds of sokkel-ui with its `kinds/panels.ts`. Each panel has its own value axis. The categories
+//! show only below the last panel, and one pointer goes through all panels.
 
 use gpui::Hsla;
 
@@ -12,26 +12,26 @@ use crate::sheet::{End, Grip, Sheet, TipRow, View};
 use crate::spec::ChartSpec;
 use crate::ticks::value_ticks_in;
 
-/// How a linked chart's panel draws its series.
+/// The mark of the series in a panel of a linked chart.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PanelMark {
-    /// A line, as by default.
+    /// A line. This is the default.
     #[default]
     Line,
-    /// A line with the area under it filled.
+    /// A line with a fill below it.
     Area,
-    /// A bar per category.
+    /// A bar for each category.
     Bar,
 }
 
-/// How one of a linked chart's panels is drawn, as the web's `LinkedPanel`.
+/// The look of one panel of a linked chart, as `LinkedPanel` on the web.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LinkedPanel {
     pub mark: PanelMark,
-    /// The panel hangs from its top: its value axis runs down from zero, as rainfall hangs over a
-    /// river's flow.
+    /// Whether the panel hangs from its top. Its value axis then goes down from zero, as for
+    /// rainfall above the flow of a river.
     pub hang: bool,
-    /// Its share of the height against the others', 1 by default.
+    /// Its share of the height, relative to the other panels. The default is 1.
     pub weight: f32,
 }
 
@@ -64,34 +64,35 @@ impl LinkedPanel {
     }
 }
 
-/// Whether a linked chart's panels share one value scale, as the web's `scales`.
+/// Whether the panels of a linked chart share one value scale, as `scales` on the web.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scales {
-    /// One scale, so a panel's height compares with the others'.
+    /// One scale, so that the heights in different panels can be compared.
     Shared,
-    /// Each panel fitted to its own figures.
+    /// A scale for each panel that fits its own figures.
     Own,
 }
 
-/// The part of the category axis a zoom opens on, as the web's `zoom`.
+/// The part of the category axis at the start of a zoom, as `zoom` on the web.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Zoom {
-    /// From and to, in percent of the axis.
+    /// The start and the end, in percent of the axis.
     Share(f64, f64),
-    /// From the first category named to the second.
+    /// From the first category to the second, by name.
     Between(String, String),
 }
 
-/// Which fields a candlestick chart reads, as the web's `ChartOhlc`.
+/// The fields for a candlestick chart, as `ChartOhlc` on the web.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ohlc {
     pub open: String,
     pub high: String,
     pub low: String,
     pub close: String,
-    /// The field of each row's volume, drawn as a panel of bars under the candles.
+    /// The field with the volume of each row, drawn as a panel of bars below the candles.
     pub volume: Option<String>,
-    /// Bars with a tick left at the open and right at the close, in place of candles.
+    /// Whether to draw bars, with a tick on the left at the open and on the right at the close, in
+    /// place of candles.
     pub bars: bool,
 }
 
@@ -122,7 +123,7 @@ impl Ohlc {
     }
 }
 
-/// One category's open, high, low and close, and its volume where the rows give one.
+/// The open, high, low and close of one category, and its volume when the rows have one.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Candle {
     pub open: f64,
@@ -133,16 +134,17 @@ pub struct Candle {
 }
 
 impl Candle {
-    /// Whether it rose: it closed at or above its open.
+    /// Whether the close is at or above the open.
     pub fn rose(&self) -> bool {
         self.close >= self.open
     }
 }
 
-/// The rows as one candle per category of `x`, as the web's `candlesOf`: a category of several
-/// rows opens at its first row's open and closes at its last row's close, its high the highest
-/// and its low the lowest of them, and its volume their sum. A category with no row holding all
-/// four figures has none.
+/// The rows as one candle for each category of `x`, as `candlesOf` on the web.
+///
+/// For a category with several rows, the open is that of the first row, and the close is that of
+/// the last row. The high is the highest, the low is the lowest, and the volume is the sum. A
+/// category without a row that has all four figures has no candle.
 pub fn candles_of(
     rows: &[Row],
     x: &str,
@@ -190,8 +192,9 @@ pub fn candles_of(
     (categories, candles)
 }
 
-/// The mean of each figure and the `span - 1` before it, or none until `span` figures have come,
-/// as the web's `movingAverage`; a missing figure makes its windows' means none too.
+/// The mean of each figure and the `span - 1` figures before it, as `movingAverage` on the web. It
+/// is `None` until there are `span` figures. A missing figure also gives `None` for each mean that
+/// includes it.
 pub fn moving_average(values: &[Option<f64>], span: usize) -> Vec<Option<f64>> {
     let size = span.max(1);
     (0..values.len())

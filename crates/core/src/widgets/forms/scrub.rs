@@ -1,5 +1,5 @@
-//! A drag sideways that changes a number, after sokkel-ui's `useScrub`: a number field's label, a
-//! property row's label and a vector field's axis tags are such handles.
+//! A sideways drag that changes a number, after sokkel-ui's `useScrub`. The label of a number field, the label of a
+//! property row and the axis tags of a vector field are such handles.
 
 use std::rc::Rc;
 
@@ -13,8 +13,7 @@ use crate::widgets::values::decimals;
 /// How far a press must travel before it counts as a scrub, so a click on the handle stays a click.
 const SLOP: Pixels = px(3.0);
 
-/// How a drag moves a number: a `step` a pixel and the grid the value falls on, kept within `min`
-/// and `max`.
+/// How a drag changes a number: a `step` for each pixel, the grid for the value, and the limits `min` and `max`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScrubRange {
     pub step: f64,
@@ -72,7 +71,7 @@ struct Drag {
     moved: bool,
 }
 
-/// A number and how a drag changes it. Laid on a label or a tag by [`Scrub::on`].
+/// A number, and how a drag changes it. [`Scrub::on`] adds it to a label or a tag.
 #[derive(Clone)]
 pub struct Scrub {
     value: Option<f64>,
@@ -89,8 +88,8 @@ impl Scrub {
         }
     }
 
-    /// Makes `handle` the place to drag: a sideways arrow over it, each pixel a step, a tenth of one
-    /// with Shift. A press that does not move goes to `focus`.
+    /// Makes `handle` the place to drag, with a sideways arrow as its pointer. Each pixel is one step, or a tenth of a
+    /// step with Shift. A press without a move puts the focus on `focus`.
     pub fn on<E: StatefulInteractiveElement + ParentElement + Styled>(
         self,
         id: impl Into<ElementId>,

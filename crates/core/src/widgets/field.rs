@@ -1,6 +1,6 @@
-//! The frame every field shares (sokkel-design `parts/text-field`): the label row, the
-//! description, the control with its issue mark, the help. A problem is said by the mark, never by
-//! a line inserted under it, so a form never changes height.
+//! The frame of every field (sokkel-design `parts/text-field`): the label row, the description, the control with its
+//! issue mark, and the help. A mark shows a problem, never a new line below the field. Thus a form never changes its
+//! height.
 
 use std::rc::Rc;
 
@@ -17,9 +17,9 @@ use crate::{
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum IssueTone {
-    /// Allowed, but worth a look.
+    /// Permitted, but the user must look at it.
     Warning,
-    /// Refused: it stops the submit.
+    /// Refused. It prevents the submit.
     #[default]
     Critical,
 }
@@ -35,7 +35,7 @@ impl IssueTone {
 
 type Act = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// What is wrong with a value, and what puts it right.
+/// One problem with a value, and its correction.
 #[derive(Clone)]
 pub struct Issue {
     pub tone: IssueTone,
@@ -91,12 +91,12 @@ pub enum RequiredMark {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum IssuePlacement {
-    /// A mark at the control's end that opens the issues.
+    /// A mark at the end of the control, which opens the issues.
     #[default]
     Mark,
-    /// A line each under the control, for a narrow place where the mark has no room.
+    /// One line for each issue below the control, for a narrow place without space for the mark.
     Below,
-    /// Only the control's edge in the worst one's tone: what stands around it says them.
+    /// Only the edge of the control, in the tone of the worst issue. The content around the field must show the issues.
     Edge,
 }
 
@@ -109,8 +109,8 @@ pub(crate) enum Note {
     Part(Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>),
 }
 
-/// What every field takes. A field part holds one and implements [`Fielded`], which gives it the
-/// builder methods.
+/// The settings of every field. A field part contains one and implements [`Fielded`], which gives it the builder
+/// methods.
 #[derive(Clone)]
 pub struct Field {
     pub(crate) id: ElementId,
@@ -165,7 +165,7 @@ impl Field {
         }
     }
 
-    /// Cannot be used now, for whichever reason.
+    /// Whether the user cannot use the field now, for any reason.
     pub fn shut(&self) -> bool {
         self.disabled || self.reason.is_some()
     }
@@ -174,7 +174,7 @@ impl Field {
         self.issues.iter().map(|issue| issue.tone).max()
     }
 
-    /// The state of the control's paint: `text-field.base.<state>.control` and its kin.
+    /// The state for the paint of the control, as in `text-field.base.<state>.control`.
     pub fn state(&self, focused: bool) -> &'static str {
         match (self.shut(), self.tone(), focused) {
             (true, ..) => "disabled",
@@ -187,8 +187,8 @@ impl Field {
         }
     }
 
-    /// The control's name to a screen reader: the label, and that it is required, which the star
-    /// alone does not say.
+    /// The name of the control for a screen reader: the label, and that the field is required, which the star alone
+    /// does not tell.
     pub fn said(&self, cx: &App) -> SharedString {
         match self.required {
             true => format!("{}, {}", self.label, word(cx, "field.required")).into(),
@@ -200,7 +200,7 @@ impl Field {
         !self.issues.is_empty() && self.issue_placement == IssuePlacement::Mark
     }
 
-    /// The control's end padding: more while the issue mark or the spinner stands in it.
+    /// The padding at the end of the control. It is larger while the issue mark or the spinner is there.
     pub fn end_pad(&self, pad: Pixels) -> Pixels {
         match (self.marks(), self.busy) {
             (true, true) => px(64.0),
@@ -209,8 +209,8 @@ impl Field {
         }
     }
 
-    /// The painted box a value stands in: ground, edge, corner and ring for the field's state, one
-    /// control tall. The ring shows on any focus, as a browser's input does.
+    /// The painted box around a value, one control high. It has the background, edge, corner and ring for the state of
+    /// the field. The ring shows on any focus, as for an input in a browser.
     pub fn control(&self, focused: bool, t: &Tokens) -> Div {
         let paint = t.paint(&format!("text-field.base.{}.control", self.state(focused)));
         let radius = t.radius("control");
@@ -228,8 +228,8 @@ impl Field {
             .when_some(paint.ring, |c, (color, width)| c.child(halo(color, width, radius)))
     }
 
-    /// The whole field around `control`, which must be `relative()`: the mark is laid in its end.
-    /// A press on the label goes to `focus`.
+    /// The full field around `control`, which must be `relative()`, because the mark goes at its end. A press on the
+    /// label moves the focus to `focus`.
     pub fn frame(self, control: Div, focus: Option<FocusHandle>, window: &mut Window, cx: &mut App) -> Div {
         let t = tokens(window, cx);
         let shut = self.shut();
@@ -430,7 +430,7 @@ impl Field {
         mark(self.id.clone(), self.issues.clone(), (square, px(16.0)), held, t)
     }
 
-    /// A shut field's reason, said by a tooltip over the whole field.
+    /// Shows the reason of a disabled field in a tooltip on the full field.
     pub fn explain(&self, field: Div, window: &mut Window, cx: &mut App) -> gpui::AnyElement {
         explain((&self.id, &self.label), self.reason.clone(), field, window, cx)
     }
@@ -461,8 +461,8 @@ pub(crate) fn explain(
         .into_any_element()
 }
 
-/// The mark of what is wrong with something that is no field, such as a node of a graph: `square`
-/// across with an icon of `glyph`, and a press on it lists `issues`.
+/// The mark for the issues of a thing that is not a field, such as a node of a graph. The mark is `square` across, with
+/// an icon of the size `glyph`. A press on it lists `issues`.
 pub fn issue_mark<I: Into<ElementId>>(
     id: I,
     issues: Vec<Issue>,
@@ -613,8 +613,8 @@ pub(crate) fn halo(color: Hsla, width: Pixels, radius: Pixels) -> Div {
         .border_color(color)
 }
 
-/// A field around a control that is none of its own (sokkel-ui's `Field`), such as a
-/// [`crate::Segmented`]: its label, hint, words and issues, and the control as the app made it.
+/// A field around a control that has no field of its own (sokkel-ui's `Field`), such as a [`crate::Segmented`]. It has
+/// the label, the hint, the words and the issues, with the control that the app made.
 #[derive(IntoElement)]
 pub struct ControlField {
     field: Field,
@@ -643,36 +643,36 @@ impl RenderOnce for ControlField {
     }
 }
 
-/// The builder methods every field part shares.
+/// The builder methods of every field part.
 pub trait Fielded: Sized {
     fn field_mut(&mut self) -> &mut Field;
 
-    /// Drawn without its label, which still names it: for a field in a toolbar or a table.
+    /// Hides the label, for a field in a toolbar or a table. The label is still the name of the field.
     fn hide_label(mut self) -> Self {
         self.field_mut().hide_label = true;
         self
     }
 
-    /// Beside the label: a unit, a format, a default.
+    /// A hint beside the label: a unit, a format or a default.
     fn hint(mut self, hint: impl Into<SharedString>) -> Self {
         self.field_mut().hint = Some(hint.into());
         self
     }
 
-    /// The hint is a setting's key, in the code face.
+    /// The hint is the key of a setting, in the code face.
     fn key_hint(mut self, key: impl Into<SharedString>) -> Self {
         self.field_mut().hint = Some(key.into());
         self.field_mut().key_hint = true;
         self
     }
 
-    /// After the label and its hint: a word on the field itself, such as "Set by the server".
+    /// A note after the label and its hint, about the field itself, such as "Set by the server".
     fn note(mut self, words: impl Into<SharedString>) -> Self {
         self.field_mut().note = Some(Note::Words(words.into()));
         self
     }
 
-    /// A note the app draws: a badge, a link to the docs.
+    /// A note that the app draws: a badge, or a link to the docs.
     fn note_ui<E: IntoElement>(mut self, draw: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
         self.field_mut().note = Some(Note::Part(Rc::new(move |window, cx| {
             draw(window, cx).into_any_element()
@@ -685,19 +685,19 @@ pub trait Fielded: Sized {
         self
     }
 
-    /// Between the label and the control: what the question asks.
+    /// Text between the label and the control: what the field asks for.
     fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.field_mut().description = Some(words.into());
         self
     }
 
-    /// Under the control: what a right answer looks like.
+    /// Text below the control: what a correct answer looks like.
     fn help(mut self, words: impl Into<SharedString>) -> Self {
         self.field_mut().help = Some(words.into());
         self
     }
 
-    /// Under the help: what applies when it is left empty.
+    /// Text below the help: the value that applies if the field is empty.
     fn fallback(mut self, words: impl Into<SharedString>) -> Self {
         self.field_mut().fallback = Some(words.into());
         self
@@ -713,7 +713,7 @@ pub trait Fielded: Sized {
         self
     }
 
-    /// One critical issue, when there is one.
+    /// One critical issue, or no issue for `None`.
     fn error(mut self, error: Option<impl Into<SharedString>>) -> Self {
         self.field_mut().issues.extend(error.map(|text| Issue::critical(text)));
         self
@@ -724,8 +724,8 @@ pub trait Fielded: Sized {
         self
     }
 
-    /// The mark's issues are open from the start; with [`Fielded::on_issue_open_change`], they are
-    /// open or shut as the app says.
+    /// Whether the issues of the mark are open at the start. With [`Fielded::on_issue_open_change`], the app controls
+    /// whether they are open.
     fn issue_open(mut self, open: bool) -> Self {
         self.field_mut().issue_open = Some(open);
         self
@@ -746,7 +746,7 @@ pub trait Fielded: Sized {
         self
     }
 
-    /// Why it cannot be used now, said in a tooltip.
+    /// Why the user cannot use the field now, in a tooltip.
     fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.field_mut().reason = reason.into();
         self

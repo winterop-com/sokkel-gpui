@@ -1,5 +1,5 @@
-//! Task card (sokkel-design `parts/task-card`): one task on a board, its state, who does it to
-//! what, and what can be done about it.
+//! Task card (sokkel-design `parts/task-card`): one task on a board. It shows the state of the task, who does it, the
+//! thing that it is for, and its actions.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -39,7 +39,7 @@ impl TaskState {
     }
 }
 
-/// Who does a task or what it is done to: a name and a glyph.
+/// The person or thing that does a task, or the thing that the task is for: a name and a small symbol.
 pub struct TaskEnd {
     name: SharedString,
     glyph: Option<AnyElement>,
@@ -57,7 +57,7 @@ impl TaskEnd {
         self.glyph(icon.size(px(16.0)))
     }
 
-    /// A glyph of the app's own, such as a track's.
+    /// The app's own symbol, such as the symbol of a track.
     pub fn glyph(mut self, glyph: impl IntoElement) -> Self {
         self.glyph = Some(glyph.into_any_element());
         self
@@ -74,7 +74,7 @@ impl TaskEnd {
 
 type Act = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// One of a task's buttons.
+/// One of the buttons of a task.
 pub struct TaskAction {
     label: SharedString,
     icon: Option<Icon>,
@@ -109,7 +109,7 @@ impl TaskAction {
         self
     }
 
-    /// The one most likely wanted, drawn filled.
+    /// The most probable action, with a filled button.
     pub fn primary(mut self) -> Self {
         self.primary = true;
         self
@@ -120,25 +120,25 @@ impl TaskAction {
         self
     }
 
-    /// Asks first.
+    /// Asks this question before the action.
     pub fn confirm(mut self, question: impl Into<SharedString>) -> Self {
         self.confirm = Some(question.into());
         self
     }
 
-    /// What follows from it, under the question.
+    /// The effect of the action, below the question.
     pub fn confirm_detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.confirm_detail = Some(detail.into());
         self
     }
 
-    /// The answer's words, when not the action's own.
+    /// The words of the answer, if they are not the words of the action.
     pub fn confirm_label(mut self, label: impl Into<SharedString>) -> Self {
         self.confirm_label = Some(label.into());
         self
     }
 
-    /// Why it cannot be done now.
+    /// Why the action is not available now.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
@@ -191,37 +191,37 @@ impl TaskCard {
         self
     }
 
-    /// When it started, in milliseconds since the epoch: the elapsed time counts from here.
+    /// The start of the task, in milliseconds since the epoch. The elapsed time counts from here.
     pub fn started_at(mut self, at: impl Into<Option<i64>>) -> Self {
         self.started = at.into();
         self
     }
 
-    /// When it ended: the elapsed time stops here.
+    /// The end of the task. The elapsed time stops here.
     pub fn ended_at(mut self, at: impl Into<Option<i64>>) -> Self {
         self.ended = at.into();
         self
     }
 
-    /// The moment it counts to while it runs; the clock's without it.
+    /// The current time for a task in progress. The default is the time of the clock.
     pub fn now(mut self, now: impl Into<Option<i64>>) -> Self {
         self.now = now.into();
         self
     }
 
-    /// How long it has run, in place of when it started.
+    /// The elapsed time, in place of the start of the task.
     pub fn elapsed(mut self, time: Duration) -> Self {
         self.elapsed = Some(time.as_millis() as i64);
         self
     }
 
-    /// Who or what does it.
+    /// The person or thing that does the task.
     pub fn from(mut self, end: TaskEnd) -> Self {
         self.from = Some(end);
         self
     }
 
-    /// What it is done to.
+    /// The thing that the task is for.
     pub fn to(mut self, end: TaskEnd) -> Self {
         self.to = Some(end);
         self

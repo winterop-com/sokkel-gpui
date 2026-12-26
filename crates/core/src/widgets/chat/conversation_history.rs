@@ -1,4 +1,4 @@
-//! Conversation history (sokkel-ui `ConversationHistory`): the conversations beside a chat.
+//! Conversation history (sokkel-ui `ConversationHistory`): the list of conversations beside a chat.
 
 use std::rc::Rc;
 
@@ -22,7 +22,7 @@ pub struct ConversationEntry {
 }
 
 impl ConversationEntry {
-    /// `time` is when it was last active, in milliseconds since the epoch.
+    /// `time` is the time of the last activity, in milliseconds since the epoch.
     pub fn new(id: impl Into<SharedString>, title: impl Into<SharedString>, time: i64) -> Self {
         Self {
             id: id.into(),
@@ -67,11 +67,11 @@ struct Asked {
     deleting: Option<SharedString>,
 }
 
-/// The conversations newest first, under Pinned, Today and Earlier, with the current one marked. A
-/// conversation's menu renames it in place, pins it, and deletes it once a dialog has asked; the
-/// pin is also a button on its row. It fills the height it is given.
+/// The conversations with the newest first, below Pinned, Today and Earlier. The current one has a mark. The menu of a
+/// conversation renames it in its place, pins it, and deletes it after the user confirms in a dialog. The pin is also a
+/// button on its row. The list fills the height of its container.
 ///
-/// Without what hears a rename, a pin or a delete, that action is not offered.
+/// An action shows only if the app gives its function: rename, pin or delete.
 #[derive(IntoElement)]
 pub struct ConversationHistory {
     id: ElementId,
@@ -98,13 +98,13 @@ impl ConversationHistory {
         }
     }
 
-    /// The one shown in the chat.
+    /// The conversation that shows in the chat.
     pub fn current(mut self, id: impl Into<Option<SharedString>>) -> Self {
         self.current = id.into();
         self
     }
 
-    /// A column at a window's edge, with a rule at its end in place of a box around it.
+    /// Makes the list a column at the edge of a window. It has a vertical line at its end in place of a box around it.
     pub fn unframed(mut self) -> Self {
         self.framed = false;
         self
@@ -115,7 +115,7 @@ impl ConversationHistory {
         self
     }
 
-    /// Offers Rename, and hears the conversation and its new title.
+    /// Adds Rename. Called with the conversation and its new title.
     pub fn on_rename(
         mut self,
         rename: impl Fn(&(SharedString, SharedString), &mut Window, &mut App) + 'static,
@@ -124,13 +124,13 @@ impl ConversationHistory {
         self
     }
 
-    /// Offers Pin and Unpin, and hears the conversation and whether it is to be pinned.
+    /// Adds Pin and Unpin. Called with the conversation, and with true to pin it.
     pub fn on_pin(mut self, pin: impl Fn(&(SharedString, bool), &mut Window, &mut App) + 'static) -> Self {
         self.pin = Some(Rc::new(pin));
         self
     }
 
-    /// Offers Delete, and hears it once the dialog is answered.
+    /// Adds Delete. Called after the user confirms in the dialog.
     pub fn on_delete(mut self, delete: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.delete = Some(Rc::new(delete));
         self

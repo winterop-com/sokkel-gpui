@@ -1,5 +1,5 @@
-//! One-time code field (sokkel-design `parts/one-time-code-field`): a short code typed into its
-//! places.
+//! One-time code field (sokkel-design `parts/one-time-code-field`): a short code that the user types, with one box for
+//! each character.
 
 use std::ops::Range;
 use std::rc::Rc;
@@ -69,7 +69,7 @@ pub struct OneTimeCodeField {
 }
 
 impl OneTimeCodeField {
-    /// Six digits in one group.
+    /// A code of six digits in one group.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
             field: Field::new(id, label),
@@ -84,7 +84,7 @@ impl OneTimeCodeField {
         .issue_placement(IssuePlacement::Below)
     }
 
-    /// The code typed so far.
+    /// The part of the code that is typed.
     pub fn value(mut self, value: impl Into<SharedString>) -> Self {
         self.value = value.into();
         self
@@ -95,31 +95,31 @@ impl OneTimeCodeField {
         self
     }
 
-    /// How the places are grouped, a dash between: `[3, 3]`.
+    /// The number of characters in each group, with a dash between the groups: `[3, 3]`.
     pub fn groups(mut self, groups: impl IntoIterator<Item = usize>) -> Self {
         self.groups = groups.into_iter().collect();
         self
     }
 
-    /// Letters are taken too.
+    /// Also accepts letters.
     pub fn alphanumeric(mut self) -> Self {
         self.letters = true;
         self
     }
 
-    /// Takes the focus when it is first drawn.
+    /// Takes the focus when the field first shows.
     pub fn autofocus(mut self) -> Self {
         self.autofocus = true;
         self
     }
 
-    /// Told the code each time a character is typed, pasted or taken away.
+    /// Called with the code each time the user types, pastes or removes a character.
     pub fn on_change(mut self, change: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self
     }
 
-    /// Told the code once every place is filled, such as to send it.
+    /// Called with the code when every box is full, such as to send it.
     pub fn on_complete(mut self, complete: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.complete = Some(Rc::new(complete));
         self

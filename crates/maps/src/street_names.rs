@@ -1,5 +1,5 @@
-//! The names of streets, written along them. gpui draws a line of text only upright, so each letter
-//! is a small svg picture of its own, kept by gpui, that is laid on the street and turned with it.
+//! The names of streets, along the streets. gpui draws a line of text only upright. Thus each
+//! letter is a small svg picture, which gpui keeps, and it is put on the street and turned with it.
 
 use std::collections::HashMap;
 use std::ops::Range;

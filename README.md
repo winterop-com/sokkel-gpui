@@ -57,7 +57,7 @@ the app:
 
 ```toml
 [dependencies]
-sokkel-gpui = { git = "https://github.com/winterop-com/sokkel-gpui", tag = "v0.46.2" }
+sokkel-gpui = { git = "https://github.com/winterop-com/sokkel-gpui", tag = "v0.46.3" }
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["font-kit"] }
 
@@ -69,7 +69,7 @@ opt-level = 1
 - `gpui` and `gpui_platform` must have the versions that the [`Cargo.toml`](Cargo.toml) of the tag gives. gpui changes
   between its releases.
 - Each add-on is a dependency of its own from the same tag, such as
-  `sokkel-gpui-charts = { git = "https://github.com/winterop-com/sokkel-gpui", tag = "v0.46.2" }`.
+  `sokkel-gpui-charts = { git = "https://github.com/winterop-com/sokkel-gpui", tag = "v0.46.3" }`.
 - On Linux, install the packages that [`.github/workflows/ci.yml`](.github/workflows/ci.yml) installs.
 
 Then copy [`hello.rs`](crates/core/examples/hello.rs) to `src/main.rs`. Its `main` has the three things that every app

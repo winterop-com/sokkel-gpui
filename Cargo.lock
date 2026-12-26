@@ -143,7 +143,7 @@ dependencies = [
 
 [[package]]
 name = "analytics"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -631,7 +631,7 @@ checksum = "cd17eb909a8c6a894926bfcc3400a4bb0e732f5a57d37b1f14e8b29e329bace8"
 
 [[package]]
 name = "calendar"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -665,7 +665,7 @@ dependencies = [
 
 [[package]]
 name = "cameras"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "image",
@@ -680,7 +680,7 @@ dependencies = [
 
 [[package]]
 name = "casework"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "base64",
  "gpui",
@@ -765,7 +765,7 @@ dependencies = [
 
 [[package]]
 name = "chat"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -898,7 +898,7 @@ checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
 
 [[package]]
 name = "control"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "futures-channel",
  "gpui",
@@ -1196,7 +1196,7 @@ dependencies = [
 
 [[package]]
 name = "cut"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "image",
@@ -1212,7 +1212,7 @@ dependencies = [
 
 [[package]]
 name = "dashboard"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -1237,7 +1237,7 @@ checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
 name = "dataviz"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "miniz_oxide 0.9.1",
@@ -1252,7 +1252,7 @@ dependencies = [
 
 [[package]]
 name = "departures"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -1291,7 +1291,7 @@ dependencies = [
 
 [[package]]
 name = "dhis2"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -1557,7 +1557,7 @@ dependencies = [
 
 [[package]]
 name = "fhir"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "regex",
@@ -1607,7 +1607,7 @@ dependencies = [
 
 [[package]]
 name = "flights"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -2501,7 +2501,7 @@ dependencies = [
 
 [[package]]
 name = "harbor"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -3475,7 +3475,7 @@ checksum = "fc04a4c58212d57930a24bf47d3fa87485264a3a054e9c10e042eb373573ad3c"
 
 [[package]]
 name = "mail"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "image",
@@ -3567,7 +3567,7 @@ dependencies = [
 
 [[package]]
 name = "metrics"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -3610,7 +3610,7 @@ dependencies = [
 
 [[package]]
 name = "models"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -3655,7 +3655,7 @@ dependencies = [
 
 [[package]]
 name = "music"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -3737,7 +3737,7 @@ dependencies = [
 
 [[package]]
 name = "network"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -3782,7 +3782,7 @@ checksum = "0676bb32a98c1a483ce53e500a81ad9c3d5b3f7c920c28c24e9cb0980d0b5bc8"
 
 [[package]]
 name = "notes"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -4692,7 +4692,7 @@ dependencies = [
 
 [[package]]
 name = "podcast"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -5220,7 +5220,7 @@ dependencies = [
 
 [[package]]
 name = "records"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -5371,7 +5371,7 @@ dependencies = [
 
 [[package]]
 name = "runs"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -5492,7 +5492,7 @@ dependencies = [
 
 [[package]]
 name = "scene-editor"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "regex",
@@ -5844,7 +5844,7 @@ dependencies = [
 
 [[package]]
 name = "sokkel-gpui"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "anyhow",
  "entities",
@@ -5878,7 +5878,7 @@ dependencies = [
 
 [[package]]
 name = "sokkel-gpui-charts"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "image",
@@ -5889,7 +5889,7 @@ dependencies = [
 
 [[package]]
 name = "sokkel-gpui-dhis2"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde_json",
@@ -5898,7 +5898,7 @@ dependencies = [
 
 [[package]]
 name = "sokkel-gpui-dock"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -5909,14 +5909,14 @@ dependencies = [
 
 [[package]]
 name = "sokkel-gpui-fhir"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "sokkel-gpui",
 ]
 
 [[package]]
 name = "sokkel-gpui-graph"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "sokkel-gpui",
@@ -5925,7 +5925,7 @@ dependencies = [
 
 [[package]]
 name = "sokkel-gpui-maps"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "anyhow",
  "flate2",
@@ -5946,7 +5946,7 @@ dependencies = [
 
 [[package]]
 name = "sokkel-gpui-media"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "image",
@@ -5957,7 +5957,7 @@ dependencies = [
 
 [[package]]
 name = "sokkel-gpui-presentation"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "sokkel-gpui",
@@ -5966,7 +5966,7 @@ dependencies = [
 
 [[package]]
 name = "sokkel-gpui-scene"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "bytemuck",
  "glam",
@@ -5979,7 +5979,7 @@ dependencies = [
 
 [[package]]
 name = "sokkel-gpui-sound"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "cpal",
  "gpui",
@@ -5988,7 +5988,7 @@ dependencies = [
 
 [[package]]
 name = "sokkel-gpui-testkit"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "anyhow",
  "gpui",
@@ -6000,7 +6000,7 @@ dependencies = [
 
 [[package]]
 name = "sokkel-gpui-tracking"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "anyhow",
  "futures-lite",
@@ -6054,7 +6054,7 @@ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 
 [[package]]
 name = "status"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -6069,7 +6069,7 @@ dependencies = [
 
 [[package]]
 name = "storybook"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "anyhow",
  "gpui",
@@ -6152,7 +6152,7 @@ dependencies = [
 
 [[package]]
 name = "studio"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "jiff 1.1.1",
@@ -6274,7 +6274,7 @@ checksum = "c1bbb9f3c5c463a01705937a24fdabc5047929ac764b2d5b9cf681c1f5041ed5"
 
 [[package]]
 name = "tasks"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",
@@ -6368,7 +6368,7 @@ dependencies = [
 
 [[package]]
 name = "tidevann-shared"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "anyhow",
  "futures-channel",
@@ -6851,7 +6851,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "video"
-version = "0.46.2"
+version = "0.46.3"
 dependencies = [
  "gpui",
  "serde",

@@ -20,7 +20,8 @@ spec moves to its family's page. Their stories stand in `runs/`, `notes/`, `reco
 | `Timeline` | `Timeline` | |
 | `InlineEdit`, `InlineValue` | `InlineEdit` | |
 | `SavedViews` | `SavedViews` | |
-| `SignIn`, `FlowLines` | `SignIn` | It looks nothing up and keeps nothing itself: `on_server` tells the app an address once typing pauses and `probe` takes the answer, `SignInValues::kept_user` is the username to keep and `SignInState::recall` puts it back, `on_brand_width` tells the width dragged. |
+| `SignIn`, `FlowLines` | `SignIn` | sokkel-design has no spec for it. `identifier(SignInIdentifier::Email)` is the web's `identifier="email"`: what is no address is not sent, and as no browser says so here, the field does, in sign-up's words. It looks nothing up and keeps nothing itself: `on_server` tells the app an address once typing pauses and `probe` takes the answer, `SignInValues::kept_user` is the username to keep and `SignInState::recall` puts it back, `on_brand_width` tells the width dragged. |
+| `StreetRoute` | `StreetRoute` | Given to `SignIn::art`, as `FlowLines` is. A seed is the same city as on the web. The web's other two, `LevelBars` and `Contours`, are not built. |
 | `AccountMenu` | `AccountMenu` | |
 | `RelativeTime` | `RelativeTime` | English only: sokkel-design has no message for "3 min. ago" (`freshness.*` is worded otherwise). It counts from `now(cx)`, which `set_now` holds still in a test. |
 | `ThemePicker` | `ThemePicker` | `.settings(cx)` gives the rows of a settings section. |

@@ -1,7 +1,7 @@
 use gpui::{App, Context, Entity, Render, Window, div, point, prelude::*, px};
 use sokkel_gpui::{
-    Button, FlowLines, SettingsDialog, SettingsGroup, SettingsSection, SignIn, SignInAnswer, SignInMethod,
-    SignInServer, SignInState, SignInValues, ThemePicker, desktop, icons, tokens,
+    Button, FlowLines, SettingsDialog, SettingsGroup, SettingsSection, SignIn, SignInAnswer, SignInIdentifier,
+    SignInMethod, SignInServer, SignInState, SignInValues, StreetRoute, ThemePicker, desktop, icons, tokens,
 };
 
 use crate::stories::frame::window_buttons;
@@ -78,6 +78,23 @@ fn art(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         .child(div().flex_1().h_full().child(FlowLines::new().seed(8)))
 }
 
+/// Cities by their seeds, one of them with its route unlit, in boxes that crop them each their way.
+fn cities(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let ground = tokens(window, cx).color("brand-ground");
+    let boxes = [
+        StreetRoute::new(),
+        StreetRoute::new().seed(11).rings(1),
+        StreetRoute::new().seed(23).avenues(9).streets(7).lit(false),
+    ];
+    div()
+        .flex()
+        .size_full()
+        .gap(px(24.0))
+        .bg(ground)
+        .p(px(24.0))
+        .children(boxes.map(|art| div().flex_1().h_full().child(art)))
+}
+
 pub fn stories() -> Vec<Story> {
     vec![
         Story::new("Sign in", "Password", (1100.0, 760.0), |window, cx| {
@@ -95,6 +112,15 @@ pub fn stories() -> Vec<Story> {
         .act("shown", |s| s.click("Show the password")),
         Story::new("Sign in", "In a window", (1100.0, 480.0), in_a_window).light_only(),
         Story::new("Sign in", "In a narrow window", (600.0, 480.0), in_a_window).light_only(),
+        Story::new("Sign in", "Email", (1100.0, 760.0), |window, cx| {
+            let dress = |door: SignIn| door.remember().identifier(SignInIdentifier::Email);
+            door("ada", dress, window, cx)
+        })
+        .light_only()
+        .act("no address", |s| s.click("Sign in")),
+        Story::new("Sign in", "By a street route", (1100.0, 760.0), |window, cx| {
+            door("", |door| door.remember().art(StreetRoute::new().seed(11)), window, cx)
+        }),
         Story::new("Sign in", "Busy", (1100.0, 760.0), |window, cx| {
             door("ada", |door| door.busy(true), window, cx)
         })
@@ -152,6 +178,7 @@ pub fn stories() -> Vec<Story> {
         })
         .phone(),
         Story::new("Flow lines", "Seeds", (1000.0, 420.0), |_, cx| still(cx, art)),
+        Story::new("Street route", "Seeds", (1100.0, 420.0), |_, cx| still(cx, cities)),
         Story::new("Theme picker", "Rows", (456.0, 460.0), |_, cx| still(cx, picker)).act("open", |s| s.click("Theme")),
         Story::new("Theme picker", "Settings", (1000.0, 640.0), |_, cx| still(cx, settings)),
     ]

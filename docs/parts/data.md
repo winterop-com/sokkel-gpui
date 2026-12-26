@@ -17,7 +17,7 @@
 - board: built. A finger drags a card at once, as gpui has no drag after a hold.
 - board-item-panel: built; the activity is the app's own element.
 - sortable-grid: built.
-- status-wall: built.
+- status-wall: built. A view that shows one alone keeps the screen awake with `keep_awake` ([desktop.md](../desktop.md)).
 - agenda: built.
 - series-scope-dialog: built.
 - departure-board: built. `Departure::operator_mark` draws a mark in place of the operator's name; it is as wide as the app says.

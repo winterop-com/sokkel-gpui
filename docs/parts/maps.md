@@ -110,6 +110,7 @@ ones the map tells have an east past 180.
 | map-follow | Built (`MapFollow`). `on_release` is told once, by the drag or the press that let go. |
 | map-go-to | Built (`MapGoTo`). `placeholder` and `invalid` say what an app that `parse`s another reference system takes. |
 | map-layer-toggle | Built (`MapLayerToggle`). |
+| map-middle | Built (`MapMiddle`). The button is told in the app's own words; the app draws what was taken, as a point of its own. |
 | map-note | Built (`MapNote`). |
 | map-ruler | Built (`MapRuler`). |
 | map-search | Built (`MapSearch`, `MapPlace`). A newer query drops the older one's task, which stands for the web's abort signal. |

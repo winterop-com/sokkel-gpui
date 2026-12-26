@@ -6,8 +6,8 @@ use gpui::{Task, point, px};
 use sokkel_gpui::icons;
 use sokkel_gpui_maps::{
     Camera, CoordinateFormat, CoverageLayer, DistanceUnit, DrawnArea, MapArea, MapAreaShape, MapCompass, MapControls,
-    MapCoordinates, MapCorner, MapFollow, MapGoTo, MapLayerToggle, MapNote, MapPlace, MapRuler, MapSearch, MapState,
-    MapView, RangeRings, TrackLayer, bounds_of,
+    MapCoordinates, MapCorner, MapFeature, MapFollow, MapGoTo, MapLayerToggle, MapMiddle, MapNote, MapPlace, MapRuler,
+    MapSearch, MapState, MapView, PointLayer, Position, RangeRings, TrackLayer, bounds_of,
 };
 
 use super::fleet::{routes, watch_at};
@@ -202,6 +202,32 @@ pub fn stories() -> Vec<Story> {
         .act("dragged", |s| {
             s.drag(point(px(400.0), px(300.0)), point(px(480.0), px(330.0)))
         }),
+        Story::new("Map tools", "middle", ROOM, |_, cx| {
+            let taken: Rc<Cell<Option<Position>>> = Rc::default();
+            on_map(cx, MapState::at((60.6, 5.0), 6.0), move |map, _, _| {
+                let berth = taken.get().map(|at| MapFeature::point("berth", at).label("Your berth"));
+                let take = taken.clone();
+                plain(map)
+                    .with(PointLayer::new(berth.into_iter().collect::<Vec<_>>()).labels(true))
+                    .with(MapMiddle::new("Moor here").on_take(move |at, window, _| {
+                        take.set(Some(*at));
+                        window.refresh();
+                    }))
+                    .with(MapCoordinates::new())
+            })
+        })
+        .act("over", |s| s.hover("Moor here"))
+        .act("taken", |s| {
+            s.click("Moor here");
+            // moved on, so the mark is seen where it was left
+            s.press_at(point(px(300.0), px(300.0)), 1);
+            s.keys("right right up");
+        })
+        .act("by keyboard", |s| {
+            s.activate();
+            s.keys("tab");
+            s.keys("tab");
+        }),
         Story::new("Map tools", "go to", ROOM, |_, cx| {
             on_map(cx, MapState::at((60.6, 6.0), 5.0), |map, _, _| {
                 plain(map)
@@ -283,10 +309,19 @@ pub fn stories() -> Vec<Story> {
                     .with(MapRuler::new().default_active(true).default_points(HARBOR, JUNIPER))
                     .with(MapCompass::new())
                     .with(MapGoTo::new())
+                    .with(MapMiddle::new("Moor here"))
                     .with(MapNote::new("Night watch").icon(icons::MOON))
                     .with(MapCoordinates::new())
             })
         })
+        .light_only(),
+        Story::new("Map tools", "middle on a phone", (390.0, 560.0), |_, cx| {
+            on_map(cx, MapState::at((60.4, 5.2), 5.6), |map, _, _| {
+                map.basemap(coast())
+                    .with(MapMiddle::new("Moor here").corner(MapCorner::BottomLeft))
+            })
+        })
+        .phone()
         .light_only(),
         Story::new("Map tools", "phone", (390.0, 560.0), |_, cx| {
             on_map(cx, MapState::at((60.4, 5.2), 5.6), |map, _, _| {

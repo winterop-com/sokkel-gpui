@@ -3,7 +3,9 @@
 use std::rc::Rc;
 
 use gpui::{AnyElement, App, ClickEvent, Div, ElementId, Pixels, Role, SharedString, Window, div, prelude::*, px};
-use sokkel_gpui::{Icon, Paint, PaintExt, Side, Tokens, Tooltip, focus, focus_outline, probe, ring, tokens};
+use sokkel_gpui::{
+    Icon, Paint, PaintExt, Side, TextExt, TextRole, Tokens, Tooltip, focus, focus_outline, probe, ring, tokens,
+};
 
 use crate::MapCorner;
 
@@ -30,6 +32,7 @@ pub struct MapButton {
     open: Option<bool>,
     corner: MapCorner,
     joined: Joined,
+    worded: bool,
     click: Option<Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
 }
 
@@ -48,6 +51,7 @@ impl MapButton {
             open: None,
             corner: MapCorner::TopRight,
             joined: Joined::Alone,
+            worded: false,
             click: None,
         }
     }
@@ -61,6 +65,12 @@ impl MapButton {
     /// The corner it stands in.
     pub fn corner(mut self, corner: MapCorner) -> Self {
         self.corner = corner;
+        self
+    }
+
+    /// Its label stands beside its icon, in place of a tooltip.
+    pub(crate) fn worded(mut self) -> Self {
+        self.worded = true;
         self
     }
 
@@ -135,7 +145,15 @@ impl RenderOnce for MapButton {
             .when_some(self.pressed, |b, on| b.aria_toggled(on.into()))
             .when_some(self.open, |b, open| b.aria_expanded(open))
             .relative()
-            .square(side)
+            .map(|b| match self.worded {
+                true => b
+                    .h(side)
+                    .max_w_full()
+                    .px(px(10.0))
+                    .gap(px(6.0))
+                    .text_role(&t, TextRole::Action),
+                false => b.square(side),
+            })
             .flex()
             .items_center()
             .justify_center()
@@ -160,8 +178,13 @@ impl RenderOnce for MapButton {
             .when(focus.visible, |b| b.child(ring(focus_outline(&t), radius, px(1.0))))
             .child(probe(self.label.clone()))
             .child(self.icon);
+        if self.worded {
+            let words = div().min_w_0().truncate().child(self.label);
+            return button.child(words).into_any_element();
+        }
         Tooltip::new(self.label)
             .side(away(self.corner))
             .on(self.id, focus.visible, button, window, cx)
+            .into_any_element()
     }
 }

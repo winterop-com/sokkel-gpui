@@ -18,7 +18,10 @@ pub struct NoAccess {
     name: Option<SharedString>,
     detail: Option<SharedString>,
     image: Option<ImageSource>,
+    title: Option<SharedString>,
     reason: Option<SharedString>,
+    signed_in_as: Option<SharedString>,
+    sign_out_label: Option<SharedString>,
     icon: Icon,
     busy: bool,
     action: Option<AnyElement>,
@@ -35,7 +38,10 @@ impl NoAccess {
             name: None,
             detail: None,
             image: None,
+            title: None,
             reason: None,
+            signed_in_as: None,
+            sign_out_label: None,
             icon: icons::SHIELD_X,
             busy: false,
             action: None,
@@ -72,6 +78,24 @@ impl NoAccess {
         self
     }
 
+    /// In place of "No access", such as "Not on this watch".
+    pub fn title(mut self, title: impl Into<SharedString>) -> Self {
+        self.title = Some(title.into());
+        self
+    }
+
+    /// Over the account, in place of "Signed in as".
+    pub fn signed_in_as(mut self, words: impl Into<SharedString>) -> Self {
+        self.signed_in_as = Some(words.into());
+        self
+    }
+
+    /// On the button, in place of "Sign out".
+    pub fn sign_out_label(mut self, words: impl Into<SharedString>) -> Self {
+        self.sign_out_label = Some(words.into());
+        self
+    }
+
     /// Why, where the app knows more than the usual words.
     pub fn reason(mut self, reason: impl Into<SharedString>) -> Self {
         self.reason = Some(reason.into());
@@ -102,7 +126,9 @@ impl RenderOnce for NoAccess {
         let t = tokens(window, cx);
         let paint = |piece: &str| t.paint(&format!("no-access.base.rest.{piece}"));
         let surface = t.radius("surface");
-        let title = word(cx, "noAccess.title");
+        let title = self.title.unwrap_or_else(|| word(cx, "noAccess.title"));
+        let signed_in_as = self.signed_in_as.unwrap_or_else(|| word(cx, "noAccess.signedInAs"));
+        let leave = self.sign_out_label.unwrap_or_else(|| word(cx, "noAccess.signOut"));
         let letter = initials(&self.account, 1);
         let person = match self.image {
             Some(image) => img(image).size_full().rounded_full().into_any_element(),
@@ -136,7 +162,7 @@ impl RenderOnce for NoAccess {
                         div()
                             .text_role(&t, TextRole::Help)
                             .paint(paint("signedInAs"))
-                            .child(word(cx, "noAccess.signedInAs")),
+                            .child(signed_in_as),
                     )
                     .child(
                         div()
@@ -161,7 +187,7 @@ impl RenderOnce for NoAccess {
             .gap(px(8.0))
             .children(self.action)
             .child(
-                Button::new("sign-out", word(cx, "noAccess.signOut"))
+                Button::new("sign-out", leave)
                     .outline()
                     .icon(icons::LOG_OUT)
                     .busy(self.busy)

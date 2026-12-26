@@ -11,15 +11,15 @@ use gpui::{
 use crate::{Tokens, tokens};
 
 /// The art's box and a node's card in it.
-const WIDE: f32 = 720.0;
-const HIGH: f32 = 560.0;
+pub(super) const WIDE: f32 = 720.0;
+pub(super) const HIGH: f32 = 560.0;
 const NODE_W: f32 = 72.0;
 const NODE_H: f32 = 36.0;
 const COLUMNS: usize = 6;
 const DASH: f32 = 12.0;
 
 /// Numbers from 0 to 1, the same ones for the same seed.
-fn seeded(seed: u32) -> impl FnMut() -> f64 {
+pub(super) fn seeded(seed: u32) -> impl FnMut() -> f64 {
     let mut state = seed.max(1);
     move || {
         state = state.wrapping_add(0x6d2b_79f5);
@@ -181,8 +181,8 @@ fn curve(from: Point<f32>, to: Point<f32>) -> Vec<Point<f32>> {
         .collect()
 }
 
-/// The dashes of a line, moved `offset` along it.
-fn dashes(line: &[Point<f32>], offset: f32) -> Vec<Vec<Point<f32>>> {
+/// The dashes of a line, `on` long and `off` apart, moved `offset` along it.
+pub(super) fn dashes(line: &[Point<f32>], (on, off): (f32, f32), offset: f32) -> Vec<Vec<Point<f32>>> {
     let mut out = Vec::new();
     let mut dash: Vec<Point<f32>> = Vec::new();
     let mut walked = -offset;
@@ -192,8 +192,7 @@ fn dashes(line: &[Point<f32>], offset: f32) -> Vec<Vec<Point<f32>>> {
         let steps = length.ceil().max(1.0);
         for step in 0..steps as usize {
             let share = step as f32 / steps;
-            let on = (walked + length * share).rem_euclid(DASH * 2.0) < DASH;
-            if on {
+            if (walked + length * share).rem_euclid(on + off) < on {
                 dash.push(point(a.x + (b.x - a.x) * share, a.y + (b.y - a.y) * share));
             } else if !dash.is_empty() {
                 out.push(std::mem::take(&mut dash));
@@ -248,7 +247,7 @@ fn paint(bounds: Bounds<Pixels>, nodes: &[Node], edges: &[Edge], inks: &Inks, sh
         for edge in edges.iter().filter(|edge| edge.lit) {
             let points = points(edge);
             line(&points, 2.0, inks.lit.opacity(0.45), window);
-            for dash in dashes(&points, share * DASH * 2.0) {
+            for dash in dashes(&points, (DASH, DASH), share * DASH * 2.0) {
                 line(&dash, 2.0, inks.lit, window);
             }
         }
@@ -303,7 +302,7 @@ mod tests {
     #[test]
     fn dashes_cover_half_a_line() {
         let line = [point(0.0, 0.0), point(120.0, 0.0)];
-        let long: f32 = dashes(&line, 6.0)
+        let long: f32 = dashes(&line, (DASH, DASH), 6.0)
             .iter()
             .map(|dash| dash[dash.len() - 1].x - dash[0].x)
             .sum();

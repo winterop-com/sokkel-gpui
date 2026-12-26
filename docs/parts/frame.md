@@ -32,11 +32,13 @@ The parts an app stands in. Built unless a line says what is missing.
   a scrolling box of the app's own is named with `scrolls_in`.
 - refresh-control: built. A window of which nothing is to be seen does not refresh by itself; one that fell due runs as the window is seen again.
 - detail-pane: built. `DetailPane` takes no id: it holds nothing itself.
-- no-access: built. The web's `desktop` is the window's own to say ([desktop.md](../desktop.md)).
+- no-access: built. `title`, `reason`, `signed_in_as` and `sign_out_label` stand for the web's `words`. The web's `desktop` is the window's own to say ([desktop.md](../desktop.md)).
 - service-notice: built.
 - shell: built, as `Shell` with the pieces named below.
 - kiosk: built. Its figures are the `Stat`s themselves, drawn as tiles, and its actions are given one at a time. The
   room's scale is worked out from the window, and `zoomed` draws the frame at it: see below what that reaches.
+  `awake()` keeps the screen awake while the kiosk is drawn and its window is in sight; `keep_awake` does so for any
+  other view ([desktop.md](../desktop.md)).
 - prompt: built, as `PromptDialog` ([beyond.md](beyond.md)).
 
 Beside the parts: `Shell` with its phone layout (drawer, sheet, panel strip, place tabs), `ShellPage`,

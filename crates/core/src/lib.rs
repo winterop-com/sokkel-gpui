@@ -9,6 +9,7 @@
 
 pub mod ansi;
 mod assets;
+mod awake;
 mod clock;
 pub mod cron;
 pub mod dates;
@@ -50,6 +51,7 @@ pub mod words;
 mod work;
 
 pub use assets::Assets;
+pub use awake::{Awake, keep_awake};
 pub use clock::{clock, now, now_ms, set_now, set_today, set_zone, today, zone};
 pub use dates::{TimeFormat, Zone};
 pub use day::Day;

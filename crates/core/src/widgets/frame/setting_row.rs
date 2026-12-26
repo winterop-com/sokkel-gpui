@@ -4,7 +4,7 @@
 use gpui::{AnyElement, App, ElementId, Pixels, SharedString, Window, div, prelude::*, px};
 
 use super::own_width;
-use crate::{PaintExt, TextExt, TextRole, col, prose, row, spoken, tokens};
+use crate::{PaintExt, TextExt, TextRole, col, probe, prose, row, spoken, tokens};
 
 /// How wide a row must be for its control to stand at its end.
 const WIDE: Pixels = px(512.0);
@@ -115,9 +115,11 @@ impl RenderOnce for SettingRow {
             .children(self.error.map(|error| {
                 spoken("error", error.clone()).urgent(true).around(
                     div()
+                        .relative()
                         .mt(px(2.0))
                         .text_role(&t, TextRole::Help)
                         .paint(t.paint("settings-page.base.rest.rowError"))
+                        .child(probe(error.clone()))
                         .child(prose(error)),
                 )
             }));

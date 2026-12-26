@@ -24,6 +24,7 @@ The parts an app stands in. Built unless a line says what is missing.
 - hotkey-field: built. gpui 0.3 names a key and its modifiers and does not tell its place on the keyboard, so `KeyPress`
   has none. An app that registers keys by place asks the platform inside `on_record`, which runs while the system's own
   event is being handled. `on_recording` has no window to give, since a recording also ends as its window closes.
+  `record_at_start` records as the field is first drawn, for a hotkey just added.
 - key-caps: built.
 - server-menu: built; `on_recheck` is asked as the pointer or the focus comes to the face, before the tooltip shows.
 - notification-inbox: built.

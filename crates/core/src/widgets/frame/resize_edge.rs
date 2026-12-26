@@ -1,5 +1,5 @@
-//! The edge a panel is resized by: dragged, moved 16 a press with the arrows, sent to its limits
-//! with Home and End, and put back with a double click or Enter.
+//! The edge that resizes a panel. The user can drag it, or move it 16 for each press of an arrow. Home and End move it
+//! to its limits, and a double click or Enter puts it back.
 
 use std::rc::Rc;
 
@@ -26,8 +26,8 @@ fn held(size: Pixels, (least, most): (Pixels, Pixels)) -> Pixels {
     size.min(most).max(least).round()
 }
 
-/// The last child of the panel it resizes, which must be `relative()` and must not clip: its 8 wide
-/// target straddles that side.
+/// The edge. Make it the last child of the panel that it resizes. The panel must be `relative()` and must not clip,
+/// because the target is 8 wide and is on both sides of the panel's edge.
 #[derive(IntoElement)]
 pub struct ResizeEdge {
     id: ElementId,
@@ -69,13 +69,13 @@ impl ResizeEdge {
         self
     }
 
-    /// The size a double click or Enter puts back.
+    /// The size after a double click or Enter.
     pub fn reset(mut self, size: impl Into<Pixels>) -> Self {
         self.reset = Some(size.into());
         self
     }
 
-    /// The panel's side it stands along; a drag that way makes the panel larger.
+    /// The side of the panel for the edge. A drag in that direction makes the panel larger.
     pub fn side(mut self, side: Side) -> Self {
         self.side = side;
         self
@@ -86,27 +86,28 @@ impl ResizeEdge {
         self
     }
 
-    /// The panel is folded: the edge carries no size, and a pull outward, Enter, Space or the arrow
-    /// that grows it opens it.
+    /// The panel is folded, so the edge has no size. A drag outward, Enter, Space or the arrow that makes the panel
+    /// larger opens it.
     pub fn collapsed(mut self, collapsed: bool) -> Self {
         self.collapsed = collapsed;
         self
     }
 
-    /// Lets it fold the panel away, with a drag let go under half the narrowest or the arrow that
-    /// shrinks it pressed once more there, and open a folded one.
+    /// Lets the edge fold the panel and open a folded one. The panel folds when the user releases a drag below half of
+    /// the minimum size. It also folds when the panel has its minimum size and the user presses the arrow that makes it
+    /// smaller.
     pub fn on_collapsed_change(mut self, collapse: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.collapse = Some(Rc::new(collapse));
         self
     }
 
-    /// The pointer passes through it.
+    /// The edge works only from the keyboard, and the pointer goes through it.
     pub fn keyboard_alone(mut self, alone: bool) -> Self {
         self.keys_alone = alone;
         self
     }
 
-    /// False leaves it out of the tab order, for one of many beside a part with keys of its own.
+    /// Whether Tab reaches the edge. Use false for one of many edges beside a part that has keys of its own.
     pub fn tab_stop(mut self, stop: bool) -> Self {
         self.tab_stop = stop;
         self
@@ -118,7 +119,7 @@ impl ResizeEdge {
         self
     }
 
-    /// Told while a drag stands where letting go would fold it.
+    /// Called during a drag, with whether a release at that place would fold the panel.
     pub fn on_folding(mut self, folding: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.folding = Some(Rc::new(folding));
         self

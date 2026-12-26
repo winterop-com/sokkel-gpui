@@ -1,5 +1,5 @@
-//! Call bar (sokkel-design `parts/call-bar`): the controls of a call, floating over its picture or
-//! docked across its foot.
+//! Call bar (sokkel-design `parts/call-bar`): the controls of a call. The bar floats on top of the picture or is docked
+//! across its bottom.
 
 use std::rc::Rc;
 
@@ -16,7 +16,7 @@ use crate::{
     Tooltip, col, focus_outline, icons, listen, own_width, pressable, ring, row, shortcut_label, tokens, word,
 };
 
-/// The bar's menus and its reactions, one open at a time.
+/// The menus of the bar and its reactions. Only one is open at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CallBarMenu {
     Microphone,
@@ -25,7 +25,7 @@ pub enum CallBarMenu {
     More,
 }
 
-/// One list of devices, such as the microphones or the speakers, with the one in use.
+/// One list of devices, such as the microphones or the speakers, and the device in use.
 #[derive(Clone)]
 pub struct CallDevices {
     label: SharedString,
@@ -35,7 +35,7 @@ pub struct CallDevices {
 }
 
 impl CallDevices {
-    /// The devices by id and name; `select` hears the id of the one chosen.
+    /// The devices by id and name. `select` is called with the id of the chosen device.
     pub fn new<I: Into<SharedString>, N: Into<SharedString>>(
         label: impl Into<SharedString>,
         devices: impl IntoIterator<Item = (I, N)>,
@@ -57,8 +57,10 @@ impl CallDevices {
 
 type Turn = Hear<bool>;
 
-/// Each control is offered once the app says what it does. The bar goes by its own room: as that
-/// narrows, sharing and the hand move into More, then the devices.
+/// The bar of controls. Each control shows only if the app gives its action.
+///
+/// The width of the bar's own container controls what shows. As the container becomes narrower, the share and hand
+/// buttons move into More first, and then the devices.
 #[derive(IntoElement)]
 pub struct CallBar {
     id: ElementId,
@@ -102,19 +104,19 @@ impl CallBar {
         }
     }
 
-    /// Whether the microphone is muted, and what turns it: `change` hears whether to mute.
+    /// Whether the microphone is muted. `change` is called with the new state: true to mute.
     pub fn microphone(mut self, muted: bool, change: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.microphone = Some((muted, Rc::new(change)));
         self
     }
 
-    /// The microphones and speakers, from a chevron beside the microphone.
+    /// The microphones and speakers, in the menu of the chevron beside the microphone.
     pub fn microphones(mut self, lists: impl IntoIterator<Item = CallDevices>) -> Self {
         self.microphones = lists.into_iter().collect();
         self
     }
 
-    /// Whether the camera is off, and what turns it: `change` hears whether to turn it off.
+    /// Whether the camera is off. `change` is called with the new state: true to turn it off.
     pub fn camera(mut self, off: bool, change: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.camera = Some((off, Rc::new(change)));
         self
@@ -130,13 +132,13 @@ impl CallBar {
         self
     }
 
-    /// Offers the reactions; hears the emoji given.
+    /// Adds the reactions. Called with the chosen emoji.
     pub fn on_react(mut self, react: impl Fn(&PickedEmoji, &mut Window, &mut App) + 'static) -> Self {
         self.react = Some(Rc::new(react));
         self
     }
 
-    /// The reaction bar it opens, with its own reactions and full list.
+    /// The reaction bar that the reactions button opens, with its own reactions and full list.
     pub fn reactions(mut self, bar: ReactionBar) -> Self {
         self.reactions = bar;
         self
@@ -147,7 +149,7 @@ impl CallBar {
         self
     }
 
-    /// The app's own rows of the More menu.
+    /// The app's own rows in the More menu.
     pub fn more(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
         self.more = items.into_iter().collect();
         self
@@ -158,7 +160,7 @@ impl CallBar {
         self
     }
 
-    /// Which menu is open, held by the app; pair it with [`CallBar::on_open_menu_change`].
+    /// Which menu is open, when the app controls it. Use it together with [`CallBar::on_open_menu_change`].
     pub fn open_menu(mut self, menu: Option<CallBarMenu>) -> Self {
         self.open = Some(menu);
         self
@@ -177,18 +179,18 @@ impl CallBar {
         self
     }
 
-    /// A strip across the call's foot in place of a bar floating over it.
+    /// Makes the bar a strip across the bottom of the call. Without it, the bar floats on top of the call.
     pub fn docked(mut self) -> Self {
         self.docked = true;
         self
     }
 
-    /// Binds Mod+D to the microphone and Mod+E to the camera, in a text field too.
+    /// Binds Mod+D to the microphone and Mod+E to the camera. The keys also work in a text field.
     pub fn shortcuts(self) -> Self {
         self.shortcut_keys("mod-d", "mod-e")
     }
 
-    /// The app's own keys for the microphone and the camera; none for either leaves it unbound.
+    /// The app's own keys for the microphone and the camera. With none for one of them, that control has no key.
     pub fn shortcut_keys<'a>(
         mut self,
         microphone: impl Into<Option<&'a str>>,

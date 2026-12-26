@@ -1,25 +1,24 @@
-//! Bubble (sokkel-ui's primitive `bubble`): what somebody said, on a rounded ground as wide as its
-//! words.
+//! Bubble (sokkel-ui's primitive `bubble`): the words of a person, on a rounded background as wide as the words.
 
 use gpui::{AnyElement, App, Window, div, prelude::*, px, relative};
 
 use crate::widgets::show_more::RELAXED;
 use crate::{TextExt, TextRole, col, tokens};
 
-/// The ground a [`Bubble`] stands on.
+/// The background of a [`Bubble`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BubbleTone {
-    /// The accent: what stands out in the conversation.
+    /// The accent color, for what must be prominent in the conversation.
     #[default]
     Primary,
-    /// Quieter, such as a person's own side of a chat with a model.
+    /// A more muted background, such as for a person's own part of a chat with a model.
     Secondary,
     Muted,
     Outline,
     Destructive,
 }
 
-/// Its children one under another, no wider than four fifths of its room.
+/// Shows its children one below the other. It is not wider than four fifths of its container.
 #[derive(IntoElement)]
 pub struct Bubble {
     tone: BubbleTone,
@@ -36,7 +35,7 @@ impl Bubble {
         }
     }
 
-    /// At the end of its room, as the reader's own words stand.
+    /// Puts the bubble at the end of its container, as for the user's own words.
     pub fn end(mut self) -> Self {
         self.end = true;
         self

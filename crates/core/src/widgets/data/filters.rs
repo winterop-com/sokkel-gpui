@@ -1,5 +1,4 @@
-//! What a filter on a listing holds, how rows are matched against it, and how it is said (after
-//! sokkel-ui's `lib/filters`).
+//! The data of a filter on a list, the match of the rows, and the words for a filter (after sokkel-ui's `lib/filters`).
 
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -10,7 +9,7 @@ use crate::dates::short_day;
 use crate::numbers::number;
 use crate::{Day, Icon, SelectOption, locale, phrase, word};
 
-/// What a field holds, which decides the operators it offers and the editor it opens.
+/// The type of a field's values. It sets the operators and the editor of the field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FilterType {
     Text,
@@ -19,7 +18,7 @@ pub enum FilterType {
     Date,
 }
 
-/// Kept by its [`FilterOperator::key`].
+/// The comparison of a filter. To save an operator, use its [`FilterOperator::key`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FilterOperator {
@@ -36,7 +35,7 @@ pub enum FilterOperator {
 }
 
 impl FilterOperator {
-    /// Its name where filters are kept and its place in the catalog: `atMost`.
+    /// Its name in saved filters and in the catalog: `atMost`.
     pub fn key(self) -> &'static str {
         match self {
             Self::Is => "is",
@@ -66,7 +65,7 @@ impl FilterOperator {
 }
 
 impl FilterType {
-    /// The operators the type offers, the first the one a new filter starts with.
+    /// The operators of the type. A new filter starts with the first one.
     pub fn operators(self) -> &'static [FilterOperator] {
         use FilterOperator::*;
         match self {
@@ -78,8 +77,8 @@ impl FilterType {
     }
 }
 
-/// One filter: the field it is on, how it compares, and what with, as text: a number in plain
-/// decimals, a day as `YYYY-MM-DD`. `Between` holds its two ends, either empty for an open one.
+/// One filter: its field, its operator, and its values as text. A number is in plain decimals, and a day is
+/// `YYYY-MM-DD`. `Between` has two ends, and an empty one is open.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Filter {
     pub field: SharedString,
@@ -105,7 +104,7 @@ impl Filter {
         self.values.get(at).map_or("", |value| value.trim())
     }
 
-    /// Whether it says enough to filter by: a value, one end of a range, or a chosen value.
+    /// Whether the filter has sufficient data to work: a value, one end of a range, or a chosen value.
     pub fn complete(&self) -> bool {
         match self.operator {
             FilterOperator::OneOf | FilterOperator::NoneOf => self.values.iter().any(|value| !value.is_empty()),
@@ -114,7 +113,7 @@ impl Filter {
         }
     }
 
-    /// The filter moved to another operator, keeping what still fits.
+    /// The filter with another operator. It keeps the values that are still correct for the operator.
     pub fn with_operator(&self, operator: FilterOperator) -> Self {
         let range = |one: FilterOperator| one == FilterOperator::Between;
         let values = match (range(self.operator), range(operator)) {
@@ -133,7 +132,7 @@ impl Filter {
     }
 }
 
-/// A field's value in a row, as the matching reads it.
+/// The value of a field in a row, for the match.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FilterValue {
     Text(SharedString),
@@ -165,9 +164,13 @@ fn compared(value: &FilterValue, with: &str, kind: FilterType) -> Option<Orderin
     own.partial_cmp(&with.parse().ok()?)
 }
 
-/// Whether a row's value passes one filter: text without case, a set by any chosen value, a number
-/// or a day within a range with its ends, `After` and `Before` leaving the day itself out. A
-/// filter that does not say enough passes everything.
+/// Whether the value of a row passes one filter. The match depends on the type:
+///
+/// - For text, case has no effect.
+/// - A set matches any of the chosen values.
+/// - A number or a day matches a range with its two ends included. `After` and `Before` do not include the day itself.
+///
+/// Every value passes a filter that is not complete.
 pub fn matches_filter(value: &FilterValue, filter: &Filter, kind: FilterType) -> bool {
     use FilterOperator::*;
     if !filter.complete() {
@@ -220,7 +223,7 @@ pub fn matches_filter(value: &FilterValue, filter: &Filter, kind: FilterType) ->
 
 type Said = Rc<dyn Fn(&str) -> SharedString>;
 
-/// One field a listing filters on: what it is called, what it holds, and how a row gives it.
+/// One field for the filters of a list: its name, its type, and the function that gets its value from a row.
 pub struct FilterField<R> {
     pub(super) id: SharedString,
     pub(super) label: SharedString,
@@ -253,13 +256,13 @@ impl<R> FilterField<R> {
         }
     }
 
-    /// A set's values.
+    /// The values of a set.
     pub fn options(mut self, options: impl IntoIterator<Item = impl Into<SelectOption>>) -> Self {
         self.options = options.into_iter().map(Into::into).collect();
         self
     }
 
-    /// The operators offered in place of the type's own, the first the one a new filter starts with.
+    /// The operators in place of those of the type. A new filter starts with the first one.
     pub fn operators(mut self, operators: impl IntoIterator<Item = FilterOperator>) -> Self {
         self.operators = operators.into_iter().collect();
         self
@@ -270,13 +273,13 @@ impl<R> FilterField<R> {
         self
     }
 
-    /// A number's unit, on the chip and at the end of its field: `s`, `rows`.
+    /// The unit of a number, on the chip and at the end of its field: `s`, `rows`.
     pub fn unit(mut self, unit: impl Into<SharedString>) -> Self {
         self.unit = Some(unit.into());
         self
     }
 
-    /// How one of its values is said on the chip.
+    /// The text on the chip for one of the values.
     pub fn format(mut self, format: impl Fn(&str) -> SharedString + 'static) -> Self {
         self.format = Some(Rc::new(format));
         self
@@ -291,8 +294,7 @@ impl<R> FilterField<R> {
     }
 }
 
-/// The rows that pass every filter, in their order. A filter on a field that is not named here
-/// leaves the rows as they are.
+/// The rows that pass every filter, in their order. A filter on a field that is not in `fields` has no effect.
 pub fn filter_rows<'r, R>(rows: &'r [R], filters: &[Filter], fields: &[FilterField<R>]) -> Vec<&'r R> {
     let rules: Vec<(&Filter, &FilterField<R>)> = filters
         .iter()
@@ -306,7 +308,7 @@ pub fn filter_rows<'r, R>(rows: &'r [R], filters: &[Filter], fields: &[FilterFie
     rows.iter().filter(passes).collect()
 }
 
-/// Whether two lists of filters filter alike: the same complete filters, in any order.
+/// Whether two lists of filters have the same effect: the same complete filters, in any order.
 pub fn same_filters(a: &[Filter], b: &[Filter]) -> bool {
     let keys = |filters: &[Filter]| {
         let mut keys: Vec<_> = filters

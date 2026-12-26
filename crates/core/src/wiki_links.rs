@@ -1,27 +1,33 @@
-//! Links between notes and tags on them: `[[Note]]` links to the note of that name, `[[Note|the
-//! words shown]]` shows other words, `[[Note#Heading]]` points at a heading in it, and `#tag` tags
-//! the note. Neither is read inside code. Every place is a byte offset into the text.
+//! Links between notes, and tags on notes.
+//!
+//! - `[[Note]]` links to the note with that name.
+//! - `[[Note|the words shown]]` shows other words.
+//! - `[[Note#Heading]]` links to a heading in the note.
+//! - `#tag` adds a tag to the note.
+//!
+//! Links and tags in code are ignored. Every position is a byte offset into the text.
 
 use std::ops::Range;
 
 use crate::text::literal_ranges;
 
-/// One `[[link]]` in a text: the note it names, the heading after `#`, the words shown after `|`,
-/// and where it stands.
+/// One `[[link]]` in a text: the name of the note, the heading after `#`, the words after `|`, and
+/// its position.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WikiLink {
-    /// The note's name, trimmed: `Nightly export` in `[[Nightly export#Steps|the steps]]`.
+    /// The name of the note, without spaces at its ends: `Nightly export` in
+    /// `[[Nightly export#Steps|the steps]]`.
     pub target: String,
     pub heading: Option<String>,
-    /// The words drawn in the link's place, when they are not the name.
+    /// The words in place of the link, when they are not the name.
     pub label: Option<String>,
-    /// Where `[[` starts in the text.
+    /// The position of `[[` in the text.
     pub from: usize,
-    /// Where the text goes on after `]]`.
+    /// The position after `]]` in the text.
     pub to: usize,
 }
 
-/// The inside of one link, `Note#Heading|words`, read into its parts.
+/// The parts of the text inside one link, `Note#Heading|words`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkName {
     pub target: String,
@@ -29,7 +35,7 @@ pub struct LinkName {
     pub label: Option<String>,
 }
 
-/// One `#tag` in a text: the tag without its `#`, and where the `#` stands.
+/// One `#tag` in a text: the tag without its `#`, and the position of the `#`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TagMatch {
     pub tag: String,
@@ -117,7 +123,7 @@ fn without_spans(line: &str) -> String {
     out
 }
 
-/// One link's inside, `Note#Heading|words`, read into its parts.
+/// Reads the text inside one link, `Note#Heading|words`, into its parts.
 pub fn read_wiki_link(inside: &str) -> LinkName {
     let (name, label) = match inside.find('|') {
         Some(bar) => (&inside[..bar], Some(inside[bar + 1..].trim())),
@@ -170,8 +176,8 @@ fn without_links(text: &str) -> String {
     out
 }
 
-/// Every `[[link]]` in a text outside its code, in order, a link to nowhere (`[[#Heading]]`) left
-/// out.
+/// Each `[[link]]` in a text outside its code, in order. It ignores a link without a note
+/// (`[[#Heading]]`).
 pub fn wiki_links_in(text: &str) -> Vec<WikiLink> {
     link_ranges(&without_code(text))
         .into_iter()
@@ -198,8 +204,8 @@ fn in_tag(c: char) -> bool {
     c.is_alphanumeric() || matches!(c, '_' | '/' | '-')
 }
 
-/// Every `#tag` in a text outside its code and its links, in order. A heading's `# ` is not a tag,
-/// nor is `#1`.
+/// Each `#tag` in a text outside its code and its links, in order. The `# ` of a heading is not a
+/// tag, and `#1` is not a tag.
 pub fn tag_matches(text: &str) -> Vec<TagMatch> {
     let plain = without_links(&without_code(text));
     let mut found = Vec::new();
@@ -235,7 +241,7 @@ pub fn tag_matches(text: &str) -> Vec<TagMatch> {
     found
 }
 
-/// The tags of a text, each once, in the order they first appear, without their `#`.
+/// The tags of a text without their `#`, each one time, in the order of their first use.
 pub fn tags_in(text: &str) -> Vec<String> {
     let mut tags: Vec<String> = Vec::new();
     for found in tag_matches(text) {
@@ -246,8 +252,9 @@ pub fn tags_in(text: &str) -> Vec<String> {
     tags
 }
 
-/// The places a name is written in a text without being linked: whole words, in any case, outside
-/// code and outside `[[links]]`, for the mentions a note could turn into links.
+/// The places where a text contains a name without a link. It finds full words, in upper or lower
+/// case, outside code and outside `[[links]]`. Use it for the mentions that a note could change
+/// into links.
 pub fn mentions_of(text: &str, name: &str) -> Vec<Range<usize>> {
     let plain = without_links(&without_code(text));
     let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
@@ -256,9 +263,11 @@ pub fn mentions_of(text: &str, name: &str) -> Vec<Range<usize>> {
     found
 }
 
-/// The `[[link]]` being typed at the caret, if any: where its name starts and what is typed of it so
-/// far. The caret counts bytes. One after the end or inside a character goes back to the place
-/// before it.
+/// The `[[link]]` that the user types at the caret, if there is one: the start of its name, and the
+/// text of the name until now.
+///
+/// The caret is a number of bytes. A caret after the end or inside a character moves back to the
+/// nearest position before it.
 pub fn wiki_link_query(text: &str, caret: usize) -> Option<(usize, &str)> {
     let caret = text.floor_char_boundary(caret);
     let start = text[..caret].rfind('\n').map_or(0, |at| at + 1);

@@ -1,4 +1,4 @@
-//! The one search box: a glyph, the text, and a button that clears it once there is some.
+//! The one search box: an icon, the text, and a button that clears the text if there is some.
 
 use gpui::{App, ElementId, Entity, Focusable as _, KeyDownEvent, Role, SharedString, Window, div, prelude::*, px};
 use gpui_base::input::Input;
@@ -9,7 +9,7 @@ use crate::{
     word,
 };
 
-/// The app holds the text in an [`InputState`] and hears its `InputEvent`s.
+/// The search box. The app keeps the text in an [`InputState`] and gets its `InputEvent`s.
 #[derive(IntoElement)]
 pub struct SearchField {
     state: Entity<InputState>,
@@ -34,7 +34,7 @@ impl SearchField {
         }
     }
 
-    /// Its name to a screen reader, where the empty field only says "Search".
+    /// The name for a screen reader, if the empty field shows only "Search".
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
@@ -50,19 +50,19 @@ impl SearchField {
         self
     }
 
-    /// Why nothing can be searched now, said in a tooltip.
+    /// Why the user cannot search now, in a tooltip.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
     }
 
-    /// `Md` over a page's list, `Sm` in a dense bar such as a log's.
+    /// `Md` for the list of a page, and `Sm` for a bar with little space, such as that of a log.
     pub fn size(mut self, size: ControlSize) -> Self {
         self.size = size;
         self
     }
 
-    /// Whether `/` goes to it from anywhere in the window, as one field of a page does.
+    /// Whether `/` moves the focus here from any place in the window. Use it for only one field on a page.
     pub fn shortcut(mut self, shortcut: bool) -> Self {
         self.shortcut = shortcut;
         self

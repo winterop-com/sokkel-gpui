@@ -1,16 +1,16 @@
-//! Undo and redo for what an editor works on.
+//! Undo and redo for the data of an editor.
 
 use gpui::Keystroke;
 
-/// What a key press asks of a history.
+/// The action of a key press on a history.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HistoryKey {
     Undo,
     Redo,
 }
 
-/// What a key press asks of a history: Command or Control with Z undoes, with Shift and Z, or
-/// Control with Y, redoes; `None` for anything else.
+/// The action of a key press on a history. Command or Control with Z is undo. With Shift and Z, or
+/// Control with Y, it is redo. It is `None` for any other key.
 pub fn history_key(press: &Keystroke) -> Option<HistoryKey> {
     let held = press.modifiers;
     if !(held.platform || held.control) || held.alt {
@@ -24,7 +24,7 @@ pub fn history_key(press: &Keystroke) -> Option<HistoryKey> {
     }
 }
 
-/// A value with what it was before and what an undo took back.
+/// A value with its previous values, and the values that an undo removed.
 #[derive(Clone, Debug)]
 pub struct GraphHistory<T> {
     past: Vec<T>,
@@ -38,7 +38,7 @@ pub struct GraphHistory<T> {
 }
 
 impl<T: Clone + PartialEq> GraphHistory<T> {
-    /// A history of `value`, keeping at most 100 steps to undo.
+    /// A history of `value`, with a maximum of 100 steps to undo.
     pub fn new(value: T) -> Self {
         Self {
             past: Vec::new(),
@@ -50,13 +50,14 @@ impl<T: Clone + PartialEq> GraphHistory<T> {
         }
     }
 
-    /// Earlier values to start with, oldest first, as when a document is reopened with its history.
+    /// The previous values at the start, with the oldest first, for example when a document opens
+    /// again with its history.
     pub fn with_past(mut self, past: Vec<T>) -> Self {
         self.past = past;
         self
     }
 
-    /// The most steps kept to undo.
+    /// The maximum number of steps to undo.
     pub fn limit(mut self, limit: usize) -> Self {
         self.limit = limit.max(1);
         self
@@ -66,9 +67,9 @@ impl<T: Clone + PartialEq> GraphHistory<T> {
         &self.present
     }
 
-    /// Changes the value as one step to undo. A change that leaves the value as it was adds
-    /// nothing. Every change given the same `merge` key in a row, such as the keystrokes typed into
-    /// one field, is one step.
+    /// Changes the value as one step to undo. If the value stays the same, there is no step. All
+    /// changes in a row with the same `merge` key are one step, such as the typed characters in one
+    /// field.
     pub fn set(&mut self, value: T, merge: Option<&str>) {
         if value == self.present {
             return;
@@ -95,7 +96,7 @@ impl<T: Clone + PartialEq> GraphHistory<T> {
         self.set(next, merge);
     }
 
-    /// Takes back the last step; false when there was none.
+    /// Undoes the last step. It returns false when there is no step.
     pub fn undo(&mut self) -> bool {
         let Some(previous) = self.past.pop() else {
             return false;
@@ -106,7 +107,7 @@ impl<T: Clone + PartialEq> GraphHistory<T> {
         true
     }
 
-    /// Brings back the step an undo took; false when there was none.
+    /// Redoes the step of the last undo. It returns false when there is no step.
     pub fn redo(&mut self) -> bool {
         if self.future.is_empty() {
             return false;
@@ -126,7 +127,7 @@ impl<T: Clone + PartialEq> GraphHistory<T> {
         !self.future.is_empty()
     }
 
-    /// Starts over from `value`, with nothing to undo.
+    /// Starts again from `value`, with no steps to undo.
     pub fn reset(&mut self, value: T) {
         self.past.clear();
         self.future.clear();
@@ -135,13 +136,15 @@ impl<T: Clone + PartialEq> GraphHistory<T> {
         self.revision += 1;
     }
 
-    /// Changes on every undo, redo and reset: a form keyed on it shows the value they brought back.
+    /// A number that changes on every undo, redo and reset. A form with this number as its key
+    /// shows the new value.
     pub fn revision(&self) -> u64 {
         self.revision
     }
 
-    /// Answers an undo or a redo key; false for any other press. Hear it with `on_key_down` on what
-    /// holds the editor, so a text field in it keeps its own undo.
+    /// Does the undo or the redo of a key press. It returns false for any other key. Call it from
+    /// `on_key_down` on the element that contains the editor, so that a text field in the editor
+    /// keeps its own undo.
     pub fn answer(&mut self, press: &Keystroke) -> bool {
         match history_key(press) {
             Some(HistoryKey::Undo) => self.undo(),

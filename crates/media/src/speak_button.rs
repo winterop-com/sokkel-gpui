@@ -1,29 +1,30 @@
-//! A button that has a text read aloud.
+//! A button that reads a text aloud.
 
 use std::rc::Rc;
 
 use gpui::{App, ElementId, SharedString, Window, prelude::*};
 use sokkel_gpui::{Button, IconButton, Tooltip, icons, tokens, word};
 
-/// Where a reading stands.
+/// The state of the speech.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SpeakState {
     #[default]
     Idle,
-    /// Its sound is fetched or made.
+    /// The sound loads or is made.
     Loading,
     Playing,
     Failed,
 }
 
-/// What a press on a [`SpeakButton`] asks for.
+/// The request from a press on a [`SpeakButton`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SpeakPress {
-    /// Read it: fetch its sound, or play what was kept of it. After a failure it is fetched again.
+    /// Speak the text. Load its sound, or play a sound that the app kept. After a failure, load it
+    /// again.
     Speak,
-    /// Stop what plays, back at its start.
+    /// Stop the sound, and go back to its start.
     Stop,
-    /// Stop fetching.
+    /// Stop the load.
     Cancel,
 }
 
@@ -39,8 +40,8 @@ impl SpeakState {
 
 type Heard = Rc<dyn Fn(&SpeakPress, &mut Window, &mut App)>;
 
-/// An icon button, for a bar that shows under the pointer, or with its words, for a row of actions.
-/// The app has the sound and plays it, stopping the other sounds it plays.
+/// An icon button for a bar that shows at the pointer, or a button with words for a row of actions.
+/// The app has the sound and plays it, and stops its other sounds.
 #[derive(IntoElement)]
 pub struct SpeakButton {
     id: ElementId,
@@ -61,13 +62,13 @@ impl SpeakButton {
         }
     }
 
-    /// Drawn with its words.
+    /// Shows the words of the button.
     pub fn labeled(mut self) -> Self {
         self.labeled = true;
         self
     }
 
-    /// What it is called while it waits, in place of the catalog's word.
+    /// The name of the button before it plays, in place of the word from the catalog.
     pub fn speak(mut self, words: impl Into<SharedString>) -> Self {
         self.speak = Some(words.into());
         self

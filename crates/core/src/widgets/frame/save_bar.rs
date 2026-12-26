@@ -1,4 +1,4 @@
-//! Save bar (sokkel-ui `SaveBar`): the foot of a page whose edits are not yet saved.
+//! Save bar (sokkel-ui `SaveBar`): the bar at the bottom of a page that has unsaved changes.
 
 use gpui::{App, ClickEvent, Window, div, prelude::*, px};
 
@@ -8,9 +8,8 @@ use crate::{Button, ControlSize, row, tokens};
 
 type Press = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// How many edits are unsaved, with Discard and Save: a [`FormBar`], so it stands at the foot of
-/// the shell's page and a page has one. With no changes it draws nothing, so the page keeps its
-/// full height.
+/// The number of unsaved changes, with Discard and Save. It is a [`FormBar`], so it stays at the bottom of the shell's
+/// page, and a page has only one. Without changes, it shows nothing, so the page keeps its full height.
 #[derive(IntoElement)]
 pub struct SaveBar {
     count: usize,
@@ -41,13 +40,13 @@ impl SaveBar {
         self
     }
 
-    /// The edits are being saved: neither button can be pressed.
+    /// The app saves the changes now. The user cannot press the buttons.
     pub fn busy(mut self, busy: bool) -> Self {
         self.busy = busy;
         self
     }
 
-    /// At the foot of a sheet or a panel: the last thing in it, under what scrolls.
+    /// For the bottom of a sheet or a panel. Put the bar last in it, below the content that scrolls.
     pub fn in_panel(mut self) -> Self {
         self.in_panel = true;
         self

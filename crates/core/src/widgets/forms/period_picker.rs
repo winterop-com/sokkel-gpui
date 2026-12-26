@@ -1,5 +1,5 @@
-//! Period picker (sokkel-design `parts/period-picker`): the period a report is made for, one of the
-//! recent ones or any other by its id.
+//! Period picker (sokkel-design `parts/period-picker`): the period of a report. The user chooses one of the recent
+//! periods, or types the id of another one.
 
 use std::rc::Rc;
 
@@ -102,25 +102,25 @@ impl PeriodPicker {
         }
     }
 
-    /// The period's id, such as `2026W45`.
+    /// The id of the period, such as `2026W45`.
     pub fn value(mut self, value: impl Into<Option<SharedString>>) -> Self {
         self.value = value.into();
         self
     }
 
-    /// The day the newest period holds; the clock's without it.
+    /// A day in the newest period. The default is the day of the clock.
     pub fn today(mut self, today: Day) -> Self {
         self.today = Some(today);
         self
     }
 
-    /// How many recent periods are listed; the type's own number without it.
+    /// The number of recent periods in the list. The default depends on the type.
     pub fn count(mut self, count: impl Into<Option<usize>>) -> Self {
         self.count = count.into();
         self
     }
 
-    /// Its list open or shut as the app says; pair it with [`PeriodPicker::on_open_change`].
+    /// Whether the list is open, when the app controls it. Use it together with [`PeriodPicker::on_open_change`].
     pub fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
         self
@@ -141,13 +141,14 @@ impl PeriodPicker {
         self
     }
 
-    /// Told what is wrong with a typed id, and none once it is right, so a form can hold its submit.
+    /// Called with the issue of a typed id, and with `None` when the id is correct. A form can use it to prevent its
+    /// submit.
     pub fn on_issue(mut self, told: impl Fn(&Option<Issue>, &mut Window, &mut App) + 'static) -> Self {
         self.issue = Some(Rc::new(told));
         self
     }
 
-    /// What puts the focus on it, as a form's issue count does.
+    /// The focus handle, for a part that moves the focus here, as the issue count of a form does.
     pub fn focus(mut self, handle: FocusHandle) -> Self {
         self.focus = Some(handle);
         self

@@ -1,5 +1,5 @@
-//! Several options out of a searched list, each a chip in one field (after sokkel-ui's `AsyncSelect`
-//! with `multiple`, which has no spec).
+//! A field for more than one option from a list with a search. Each chosen option is a chip in the field (after
+//! sokkel-ui's `AsyncSelect` with `multiple`, which has no spec).
 
 use std::rc::Rc;
 
@@ -45,7 +45,7 @@ impl ChoicesField {
         }
     }
 
-    /// The options chosen, whole, as a list asked of the app may not hold them now.
+    /// The chosen options, with all of their data, because the list from the app possibly does not contain them now.
     pub fn value(mut self, options: impl IntoIterator<Item = SelectOption>) -> Self {
         self.value = Rc::new(options.into_iter().collect());
         self
@@ -56,7 +56,7 @@ impl ChoicesField {
         self
     }
 
-    /// The fewest characters the app is asked with.
+    /// The minimum number of characters before the field asks the app.
     pub fn least(mut self, characters: usize) -> Self {
         self.least = characters;
         self
@@ -67,13 +67,14 @@ impl ChoicesField {
         self
     }
 
-    /// Told the options as one is ticked, unticked or its chip removed.
+    /// Called with the options when the user selects or clears one, or removes its chip.
     pub fn on_change(mut self, change: impl Fn(&[SelectOption], &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self
     }
 
-    /// Offers to make what is typed where no option is called that; the option made is chosen.
+    /// Adds a row that creates an option from the typed text, if no option has that name. The new option is then
+    /// chosen.
     pub fn on_create(
         mut self,
         make: impl Fn(&SharedString, &mut App) -> Task<gpui::Result<SelectOption>> + 'static,

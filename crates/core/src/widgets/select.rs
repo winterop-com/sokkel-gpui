@@ -1,6 +1,6 @@
-//! Select (sokkel-design `parts/select`): a control that shows the chosen option and the list it
-//! opens. [`Select`] is the control alone, [`SelectField`] the control in a field. The list is
-//! [`OptionList`], which the other parts that pick from a list open too.
+//! Select (sokkel-design `parts/select`): a control that shows the chosen option, and the list that it opens.
+//! [`Select`] is only the control, and [`SelectField`] is the control in a field. The list is [`OptionList`], which
+//! other parts that pick from a list also use.
 
 use std::rc::Rc;
 
@@ -19,19 +19,19 @@ use crate::{
     rows_in_view, scroll_area, scroll_state, swatch, tokens,
 };
 
-/// What an option leads with.
+/// The element at the start of an option.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Lead {
     #[default]
     None,
     Icon(Icon),
-    /// A state's or a kind's color.
+    /// A dot in the color of a state or a kind.
     Dot(gpui::Hsla),
-    /// The theme's own colors, by its name.
+    /// The colors of a theme, by the name of the theme.
     Theme(SharedString),
-    /// Among options with a theme, the one without.
+    /// The option without a theme, among options that have one.
     NoTheme,
-    /// A small look at what it stands for.
+    /// A small picture of the thing that the option represents.
     Picture(LeadPicture),
 }
 
@@ -41,7 +41,7 @@ impl Lead {
     }
 }
 
-/// What draws a [`Lead::Picture`] or a [`SelectOption::row`].
+/// The function that draws a [`Lead::Picture`] or a [`SelectOption::row`].
 #[derive(Clone)]
 pub struct LeadPicture(pub(super) Rc<dyn Fn() -> AnyElement>);
 
@@ -103,14 +103,14 @@ impl SelectOption {
         self
     }
 
-    /// What a list shows in the label's place, such as a state as its chip. The label still names
-    /// the option, is searched and says it once it is chosen.
+    /// The element that a list shows in place of the label, such as the chip of a state. The label is still the name of
+    /// the option. The search uses it, and the control shows it after the choice.
     pub fn row<E: IntoElement>(mut self, draw: impl Fn() -> E + 'static) -> Self {
         self.row = Some(LeadPicture(Rc::new(move || draw().into_any_element())));
         self
     }
 
-    /// A quiet fact beside or under the label.
+    /// A muted fact beside or below the label.
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.detail = Some(detail.into());
         self
@@ -121,13 +121,13 @@ impl SelectOption {
         self
     }
 
-    /// The label its group stands under; options of one group follow each other.
+    /// The label above the group of the option. Options of one group must follow each other.
     pub fn group(mut self, label: impl Into<SharedString>) -> Self {
         self.group = Some(label.into());
         self
     }
 
-    /// Stands apart under a rule, without a group's name.
+    /// Separates the option from those above it with a line, without the name of a group.
     pub fn apart(mut self) -> Self {
         self.rule = true;
         self
@@ -142,8 +142,8 @@ impl<S: Into<SharedString>> From<S> for SelectOption {
     }
 }
 
-/// A theme's sample: its ground, ink, primary and third chart color, whatever the page wears.
-/// `None` draws the empty dashed box.
+/// A sample of a theme: its background, text color, primary color and third chart color, for any theme of the page.
+/// `None` draws the empty box with a dashed edge.
 #[derive(IntoElement)]
 pub struct ThemeSwatch(pub Option<SharedString>);
 
@@ -437,8 +437,8 @@ impl Laid {
     }
 }
 
-/// The rows of a select, and of what else picks from a list: the arrows, Home, End and typing move
-/// the highlight, Enter, Space or a press picks.
+/// The rows of a select, and of other parts that pick from a list. The arrows, Home, End and typed text move the
+/// highlight. Enter, Space or a press picks.
 #[derive(IntoElement)]
 pub struct OptionList {
     id: ElementId,
@@ -480,13 +480,13 @@ impl OptionList {
         self
     }
 
-    /// The details stand under the labels.
+    /// Puts the details below the labels.
     pub fn detail_below(mut self, below: bool) -> Self {
         self.below = below;
         self
     }
 
-    /// The details are ids: in the code face, right after the labels.
+    /// The details are ids, so they show in the code face, directly after the labels.
     pub fn codes(mut self, codes: bool) -> Self {
         self.codes = codes;
         self
@@ -497,13 +497,13 @@ impl OptionList {
         self
     }
 
-    /// The options as small as the text of the control they are chosen in.
+    /// Makes the options as small as the text of the control.
     pub fn small(mut self) -> Self {
         self.small = true;
         self
     }
 
-    /// The tallest it grows before it scrolls.
+    /// The maximum height. A longer list scrolls.
     pub fn max_height(mut self, height: Pixels) -> Self {
         self.height = height;
         self
@@ -515,7 +515,7 @@ impl OptionList {
         self
     }
 
-    /// What it hears its keys through: the popover's handle.
+    /// The focus handle for the keys of the list. Use the handle of the popover.
     pub fn focus(mut self, focus: FocusHandle) -> Self {
         self.focus = Some(focus);
         self
@@ -631,12 +631,12 @@ impl RenderOnce for OptionList {
 pub enum SelectVariant {
     #[default]
     Field,
-    /// A ghost button that shows the chosen value, for a bar or beside a heading.
+    /// A ghost button that shows the chosen value, for a bar or a place beside a heading.
     Quiet,
 }
 
-/// The control and its list alone, named by `label`: for a toolbar, a cell or a sentence. In a form
-/// take [`SelectField`], which has the label, help and issues around it, and is busy or required.
+/// Only the control and its list, with `label` as the name. Use it in a toolbar, a cell or a sentence. In a form, use
+/// [`SelectField`], which has the label, help and issues around it, and can be busy or required.
 #[derive(IntoElement)]
 pub struct Select {
     id: ElementId,
@@ -730,7 +730,7 @@ impl Select {
         self
     }
 
-    /// Its value in the small text of an inspector's rows.
+    /// Shows the value in the small text of an inspector's rows.
     pub fn fine(mut self) -> Self {
         self.fine = true;
         self
@@ -747,26 +747,26 @@ impl Select {
         self
     }
 
-    /// The list always opens under it. Without this one the pointer opens lies over it, the chosen
-    /// row level with the value, where there is room.
+    /// Always opens the list below the control. Without it, a list that opens with the pointer covers the control if
+    /// there is space. The chosen row is then at the height of the value.
     pub fn under(mut self) -> Self {
         self.under = true;
         self
     }
 
-    /// The details stand under the labels in the list.
+    /// Puts the details below the labels in the list.
     pub fn detail_below(mut self) -> Self {
         self.below = true;
         self
     }
 
-    /// The chosen option's detail shows in the control too.
+    /// Also shows the detail of the chosen option in the control.
     pub fn chosen_detail(mut self) -> Self {
         self.chosen_detail = true;
         self
     }
 
-    /// The details are ids: in the code face right after the labels, in the control too.
+    /// The details are ids, so they show in the code face, directly after the labels. This also applies to the control.
     pub fn codes(mut self) -> Self {
         self.codes = true;
         self.chosen_detail = true;
@@ -778,7 +778,7 @@ impl Select {
         self
     }
 
-    /// Its list opens to look through; nothing in it can be chosen.
+    /// The user can open the list to read it, but cannot choose anything in it.
     pub fn read_only(mut self, read_only: bool) -> Self {
         self.read_only = read_only;
         self
@@ -789,13 +789,13 @@ impl Select {
         self
     }
 
-    /// Why it cannot be used now, said in its tooltip; it stays in the tab order.
+    /// Why the user cannot use the control now, in its tooltip. Tab still reaches the control.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
     }
 
-    /// Its list open or shut as the app says; pair it with [`Select::on_open_change`].
+    /// Whether the list is open, when the app controls it. Use it together with [`Select::on_open_change`].
     pub fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
         self
@@ -816,8 +816,8 @@ impl Select {
         self
     }
 
-    /// The list is searched: over options held here, or asked of the app as the search is typed.
-    /// `change` hears the option picked in place of [`Select::on_change`].
+    /// Adds a search to the list. The options are all here, or the app gives them while the user types. `change` is
+    /// called with the picked option, in place of [`Select::on_change`].
     pub fn search(
         mut self,
         source: SearchSource<SelectOption>,
@@ -827,8 +827,9 @@ impl Select {
         self
     }
 
-    /// Offers, in a searched list, to make what is typed where no option is called that; `change` of
-    /// [`Select::search`] is told the option made. Shutting the list first leaves it unchosen.
+    /// Adds a row to a list with a search that creates an option from the typed text, if no option has that name. The
+    /// `change` of [`Select::search`] is called with the new option. If the user closes the list first, the option is
+    /// not chosen.
     pub fn on_create(
         mut self,
         make: impl Fn(&SharedString, &mut App) -> Task<gpui::Result<SelectOption>> + 'static,
@@ -837,7 +838,7 @@ impl Select {
         self
     }
 
-    /// The chosen option itself, for a searched list that may not have it.
+    /// The chosen option itself, for a list with a search that possibly does not contain it.
     pub fn chosen(mut self, option: impl Into<Option<SelectOption>>) -> Self {
         let option = option.into();
         self.value = option.as_ref().map(|option| option.value.clone());
@@ -1114,7 +1115,7 @@ impl RenderOnce for Select {
     }
 }
 
-/// A [`Select`] in a field: its label, help and issues around it, as wide as the field.
+/// A [`Select`] in a field, with its label, help and issues around it. It is as wide as the field.
 #[derive(IntoElement)]
 pub struct SelectField {
     field: Field,
@@ -1180,7 +1181,7 @@ impl SelectField {
         self
     }
 
-    /// As [`Select::open`].
+    /// The same as [`Select::open`].
     pub fn open(mut self, open: bool) -> Self {
         self.select = self.select.open(open);
         self
@@ -1196,13 +1197,13 @@ impl SelectField {
         self
     }
 
-    /// What puts the focus on it, as a form's issue count does.
+    /// The focus handle, for a part that moves the focus here, as the issue count of a form does.
     pub fn focus(mut self, handle: FocusHandle) -> Self {
         self.select.focus = Some(handle);
         self
     }
 
-    /// As [`Select::search`].
+    /// The same as [`Select::search`].
     pub fn search(
         mut self,
         source: SearchSource<SelectOption>,
@@ -1212,7 +1213,7 @@ impl SelectField {
         self
     }
 
-    /// As [`Select::on_create`].
+    /// The same as [`Select::on_create`].
     pub fn on_create(
         mut self,
         make: impl Fn(&SharedString, &mut App) -> Task<gpui::Result<SelectOption>> + 'static,
@@ -1221,7 +1222,7 @@ impl SelectField {
         self
     }
 
-    /// As [`Select::chosen`].
+    /// The same as [`Select::chosen`].
     pub fn chosen(mut self, option: impl Into<Option<SelectOption>>) -> Self {
         self.select = self.select.chosen(option);
         self

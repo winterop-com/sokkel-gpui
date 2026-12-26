@@ -1,5 +1,5 @@
-//! Download button (sokkel-ui `DownloadButton`): downloads something for keeping, and says how far
-//! it has come.
+//! Download button (sokkel-ui `DownloadButton`): downloads something that stays on the computer, and shows the
+//! progress.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -19,14 +19,14 @@ use crate::{
 /// How long a first press to remove waits for the second.
 const ARMED_FOR: Duration = Duration::from_secs(4);
 
-/// How far a download is.
+/// The progress of a download.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum DownloadProgress {
-    /// So many parts of so many.
+    /// The number of completed parts, and the number of all parts.
     Parts { count: usize, total: usize },
     /// A share from 0 to 1.
     Share(f32),
-    /// On its way, with no end known.
+    /// In progress, but the size is not known.
     Unknown,
 }
 
@@ -61,7 +61,7 @@ pub enum DownloadState {
     #[default]
     Idle,
     Running(DownloadProgress),
-    /// Held where it was stopped.
+    /// Stopped by the user. The value is the progress at that time.
     Paused(DownloadProgress),
     Kept,
 }
@@ -95,8 +95,12 @@ enum Compact {
     Always,
 }
 
-/// The app holds the state: idle it downloads, running it fills a ring beside how far it is, and
-/// kept it says so with a check and opens the copy, or removes it by a second press.
+/// The button of a download. The app controls the state:
+///
+/// - When it is idle, a press starts the download.
+/// - While it runs, it fills a ring beside the progress.
+/// - When the copy is kept, it shows this with a check. A press opens the copy, and another button removes it on a
+///   second press.
 #[derive(IntoElement)]
 pub struct DownloadButton {
     id: ElementId,
@@ -170,38 +174,37 @@ impl DownloadButton {
         self
     }
 
-    /// In place of Download and Kept, such as Export and Exported.
+    /// The words in place of Download and Kept, such as Export and Exported.
     pub fn words(mut self, download: impl Into<SharedString>, kept: impl Into<SharedString>) -> Self {
         self.words = (Some(download.into()), Some(kept.into()));
         self
     }
 
-    /// In place of how far it is, such as Queued for one that waits its turn.
+    /// The words in place of the progress, such as Queued for a download that waits.
     pub fn share_words(mut self, words: impl Into<SharedString>) -> Self {
         self.share_words = Some(words.into());
         self
     }
 
-    /// What is kept, said on hover: its size, where it is.
+    /// Facts about the copy, shown on hover: its size or its place.
     pub fn kept_detail(mut self, detail: impl Into<Option<SharedString>>) -> Self {
         self.kept_detail = detail.into();
         self
     }
 
-    /// Why the last download failed, said on hover of the idle button.
+    /// Why the last download failed, shown on hover of the idle button.
     pub fn error(mut self, error: impl Into<Option<SharedString>>) -> Self {
         self.error = error.into();
         self
     }
 
-    /// The icon alone, its words told to a screen reader. A download on its way still says how far
-    /// it is.
+    /// Shows only the icon. A screen reader still reads the words. A download in progress still shows its progress.
     pub fn compact(mut self) -> Self {
         self.compact = Compact::Always;
         self
     }
 
-    /// [`Self::compact`] on a phone, where its row has less room.
+    /// Uses [`Self::compact`] on a phone, where the row has less space.
     pub fn compact_on_phone(mut self) -> Self {
         self.compact = Compact::OnPhone;
         self

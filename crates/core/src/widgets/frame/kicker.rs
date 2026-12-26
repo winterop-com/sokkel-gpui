@@ -1,10 +1,10 @@
-//! Kicker (sokkel-design `parts/kicker`): the small line over a slide's headline.
+//! Kicker (sokkel-design `parts/kicker`): the small line above the headline of a slide.
 
 use gpui::{App, SharedString, Window, div, prelude::*, px};
 
 use crate::{PaintExt, TextExt, TextRole, Weight, tokens, tracked};
 
-/// What a line laid over a picture or a stage says by its ink.
+/// The meaning of a line on top of a picture or a stage, shown by its color.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum VideoOverlayTone {
     #[default]
@@ -15,7 +15,7 @@ pub enum VideoOverlayTone {
 }
 
 impl VideoOverlayTone {
-    /// The tone's name in the parts' paints.
+    /// The name of the tone in the paints of the parts.
     pub fn key(self) -> &'static str {
         match self {
             Self::Primary => "primary",
@@ -47,7 +47,7 @@ impl Kicker {
         self
     }
 
-    /// How large the stage it stands on is drawn.
+    /// The scale of the stage that the line is on.
     pub fn scale(mut self, scale: f32) -> Self {
         self.scale = scale;
         self

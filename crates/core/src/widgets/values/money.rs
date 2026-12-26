@@ -1,10 +1,10 @@
-//! Money (sokkel-design `parts/money`): a sum given in minor units, written in the locale.
+//! Money (sokkel-design `parts/money`): a sum in minor units, written in the form of the locale.
 
 use gpui::{App, Role, SharedString, Window, div, prelude::*, px};
 
 use crate::{MoneyDisplay, MoneyFormat, MoneySign, PaintExt, TextExt, locale, phrase, row, tokens};
 
-/// A sum in the text's own size and ink, in tabular figures and never broken across lines.
+/// A sum in the size and color of the text around it. Its digits have the same width, and it never breaks across lines.
 #[derive(IntoElement)]
 pub struct Money {
     value: i64,
@@ -14,7 +14,7 @@ pub struct Money {
 }
 
 impl Money {
-    /// `value` in whole minor units of `currency`, an ISO 4217 code: 7250 is 72.50 NOK.
+    /// `value` is in whole minor units of `currency`, an ISO 4217 code: 7250 is 72.50 NOK.
     pub fn new(value: i64, currency: impl Into<String>) -> Self {
         Self {
             value,
@@ -24,13 +24,13 @@ impl Money {
         }
     }
 
-    /// The sum this one replaces, struck through before it.
+    /// The old sum, with a line through it, before the new one.
     pub fn was(mut self, was: impl Into<Option<i64>>) -> Self {
         self.was = was.into();
         self
     }
 
-    /// The digits after the decimal mark: the currency's own when none are given.
+    /// The number of digits after the decimal mark. The default is that of the currency.
     pub fn exponent(mut self, exponent: impl Into<Option<u32>>) -> Self {
         self.format = self.format.exponent(exponent.into());
         self
@@ -46,13 +46,13 @@ impl Money {
         self
     }
 
-    /// A whole sum without its decimals.
+    /// Shows a sum without decimals if they are all zero.
     pub fn trim(mut self) -> Self {
         self.format = self.format.trim(true);
         self
     }
 
-    /// The locale it is written in; the app's by default.
+    /// The locale for the sum. The default is the app's locale.
     pub fn locale(mut self, locale: impl Into<SharedString>) -> Self {
         self.locale = Some(locale.into());
         self

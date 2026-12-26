@@ -1,5 +1,5 @@
-//! Board (sokkel-design `parts/board`): work items as cards in columns, or with lanes in a grid,
-//! moved by dragging and from the keyboard by their grips.
+//! Board (sokkel-design `parts/board`): work items as cards in columns, or in a grid with lanes. The user moves the
+//! cards by dragging, or from the keyboard with their grips.
 
 mod card;
 mod places;
@@ -29,8 +29,7 @@ use places::{BoardSpot, Way, ZonePlace, column_lands, landing, steer};
 
 const GAP: Pixels = px(12.0);
 
-/// A card's place: its column, its lane on a board with lanes, and where it stands among the other
-/// cards there.
+/// The place of a card: its column, its lane on a board with lanes, and its position among the other cards there.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BoardPlace {
     pub column: SharedString,
@@ -38,17 +37,17 @@ pub struct BoardPlace {
     pub index: usize,
 }
 
-/// A card's move from one place to another.
+/// The move of a card from one place to another.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BoardMove {
     pub id: SharedString,
     pub from: BoardPlace,
     pub to: BoardPlace,
-    /// The card it lands before; none at the end.
+    /// The card that will be directly after it, or `None` at the end.
     pub before: Option<SharedString>,
 }
 
-/// One column: its head, its cards, and an optional foot. With lanes, a column's head alone.
+/// One column: its head, its cards, and an optional foot. On a board with lanes, a column is only the head.
 pub struct BoardColumn {
     id: SharedString,
     title: SharedString,
@@ -90,43 +89,43 @@ impl BoardColumn {
         self
     }
 
-    /// The icon's own ink, such as the color of the state the column holds.
+    /// The color of the icon, such as the color of the state of the column's cards.
     pub fn icon_ink(mut self, ink: Hsla) -> Self {
         self.ink = Some(ink);
         self
     }
 
-    /// How many there are, when that is not the number of cards drawn.
+    /// The number of cards, if it is not the number of cards that show.
     pub fn count(mut self, count: usize) -> Self {
         self.count = Some(count);
         self
     }
 
-    /// How many the column should hold; the count warns past it.
+    /// The maximum number of cards that the column must have. The count shows a warning above it.
     pub fn limit(mut self, limit: usize) -> Self {
         self.limit = Some(limit);
         self
     }
 
-    /// What it says with no cards.
+    /// The text of a column without cards.
     pub fn empty(mut self, words: impl Into<SharedString>) -> Self {
         self.empty = Some(words.into());
         self
     }
 
-    /// Small controls at the head's end.
+    /// Small controls at the end of the head.
     pub fn actions(mut self, actions: impl IntoElement) -> Self {
         self.actions = Some(actions.into_any_element());
         self
     }
 
-    /// Under the cards, such as an "Add item" button.
+    /// Content below the cards, such as an "Add item" button.
     pub fn foot(mut self, foot: impl IntoElement) -> Self {
         self.foot = Some(foot.into_any_element());
         self
     }
 
-    /// Keeps its cards and its place: no card leaves or lands in it, and no column moves across it.
+    /// Locks the column and its cards. No card can leave it or drop in it, and no column can move across it.
     pub fn locked(mut self, locked: bool) -> Self {
         self.locked = locked;
         self
@@ -135,7 +134,7 @@ impl BoardColumn {
 
 type Fold = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
-/// A lane across the board: its head, and a cell for each column.
+/// A lane across the board: its head, and one cell for each column.
 pub struct BoardLane {
     id: SharedString,
     title: SharedString,
@@ -157,13 +156,13 @@ impl BoardLane {
         }
     }
 
-    /// The lane's cards in one column; a column without any is an empty cell.
+    /// The cards of the lane in one column. A column without cards is an empty cell.
     pub fn cell(mut self, column: impl Into<SharedString>, cards: impl IntoIterator<Item = BoardCard>) -> Self {
         self.cells.push((column.into(), cards.into_iter().collect()));
         self
     }
 
-    /// How many there are, when that is not the number of cards given.
+    /// The number of cards, if it is not the number of the given cards.
     pub fn count(mut self, count: usize) -> Self {
         self.count = Some(count);
         self
@@ -174,20 +173,20 @@ impl BoardLane {
         self
     }
 
-    /// Hears its fold button: whether it is to be folded.
+    /// Called when the user presses the fold button, with true to fold the lane.
     pub fn on_collapsed_change(mut self, fold: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.fold = Some(Rc::new(fold));
         self
     }
 }
 
-/// How a board's columns stand on its height.
+/// How the columns use the height of the board.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BoardAlign {
-    /// As tall as the board.
+    /// As high as the board.
     #[default]
     Stretch,
-    /// Each only as tall as its cards.
+    /// Each only as high as its cards.
     Start,
 }
 
@@ -195,7 +194,7 @@ type Moves = Rc<dyn Fn(&BoardMove, &mut Window, &mut App)>;
 type Takes = Rc<dyn Fn(&BoardMove) -> bool>;
 type ColumnMoves = Rc<dyn Fn(&Moved, &mut Window, &mut App)>;
 
-/// Cards in columns. It fills its container and scrolls in it.
+/// Cards in columns. The board fills its container and scrolls inside it.
 #[derive(IntoElement)]
 pub struct Board {
     id: ElementId,
@@ -224,7 +223,7 @@ impl Board {
         }
     }
 
-    /// Lays the board out as the columns' heads over lanes, which then hold the cards.
+    /// Shows the board as the heads of the columns above lanes. The lanes then contain the cards.
     pub fn lanes(mut self, lanes: impl IntoIterator<Item = BoardLane>) -> Self {
         self.lanes = Some(lanes.into_iter().collect());
         self
@@ -240,25 +239,25 @@ impl Board {
         self
     }
 
-    /// The day due dates are judged against; the clock's without it.
+    /// The current day for the due dates. The default is the day of the clock.
     pub fn today(mut self, today: Day) -> Self {
         self.today = Some(today);
         self
     }
 
-    /// Lets cards move. The board holds no order of its own: the app moves the card.
+    /// Lets the user move cards. The board does not keep an order itself, so the app must move the card.
     pub fn on_move(mut self, moved: impl Fn(&BoardMove, &mut Window, &mut App) + 'static) -> Self {
         self.on_move = Some(Rc::new(moved));
         self
     }
 
-    /// Whether a card may move so; without it any may, in and out of what is not locked.
+    /// Whether a move of a card is possible. Without it, every move is possible, except into or out of a locked place.
     pub fn can_drop(mut self, takes: impl Fn(&BoardMove) -> bool + 'static) -> Self {
         self.can_drop = Some(Rc::new(takes));
         self
     }
 
-    /// Lets columns move.
+    /// Lets the user move columns.
     pub fn on_column_move(mut self, moved: impl Fn(&Moved, &mut Window, &mut App) + 'static) -> Self {
         self.on_column_move = Some(Rc::new(moved));
         self

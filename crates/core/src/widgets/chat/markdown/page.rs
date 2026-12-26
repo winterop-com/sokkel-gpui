@@ -1,5 +1,5 @@
-//! What a text keeps between frames, and a long one drawn as rows of which only those in sight
-//! are laid out.
+//! The state that a text keeps between frames. A long text is divided into rows, and only the visible rows get a
+//! layout.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;

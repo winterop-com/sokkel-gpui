@@ -1,18 +1,18 @@
-//! What makes a canvas an editor, and what it tells of.
+//! The options that make a canvas an editor, and the events that it reports.
 
 use std::rc::Rc;
 
 use gpui::{App, Pixels, Point, SharedString, Window};
 
-/// A place on a canvas a gesture ended at: in the window, for what opens there, and in the graph's
-/// own points, for what is put there.
+/// The point on a canvas where a gesture ended. It is in the window, for a thing that opens there,
+/// and in the graph's own points, for a thing that the app puts there.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GraphPointer {
     pub window: Point<Pixels>,
     pub graph: Point<f32>,
 }
 
-/// An edge by its place among the links the graph was given, and the nodes it joins.
+/// An edge, by its place in the given links, and the nodes that it connects.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GraphEdgeRef {
     pub nth: usize,
@@ -20,31 +20,31 @@ pub struct GraphEdgeRef {
     pub target: SharedString,
 }
 
-/// What a gesture on an editor asks for. The canvas changes nothing itself: the app answers by
-/// handing it other nodes, edges and positions.
+/// The request from a gesture on an editor. The canvas itself changes nothing. The app answers with
+/// other nodes, edges and positions.
 #[derive(Clone, Debug, PartialEq)]
 pub enum GraphEvent {
-    /// An edge was drawn from one node's port to another's.
+    /// The user drew an edge from the port of one node to the port of another.
     Connect { source: SharedString, target: SharedString },
-    /// A connection was let go over a node it may not join, for the reason given.
+    /// The user dropped a connection on a node that it cannot connect to, for the given reason.
     Refuse {
         source: SharedString,
         target: SharedString,
         reason: SharedString,
     },
-    /// The chosen edge was deleted.
+    /// The user deleted the chosen edge.
     Disconnect(GraphEdgeRef),
-    /// The chosen nodes were deleted; their edges go with them and are not told apart.
+    /// The user deleted the chosen nodes. Their edges go with them and are not reported separately.
     Remove(Vec<SharedString>),
-    /// Boxes were moved, each with its corner now.
+    /// The user moved boxes. Each has the new position of its corner.
     Move(Vec<(SharedString, Point<f32>)>),
-    /// The add button at a node's output was pressed.
+    /// The user pressed the add button at the output of a node.
     Append { node: SharedString, at: GraphPointer },
-    /// The add button at an edge's middle was pressed.
+    /// The user pressed the add button at the middle of an edge.
     Insert { edge: GraphEdgeRef, at: GraphPointer },
-    /// A connection drawn from a node's output was let go over empty ground.
+    /// The user dropped a connection from the output of a node on the empty background.
     Drop { source: SharedString, at: GraphPointer },
-    /// A block dragged from a palette was let go over the canvas.
+    /// The user dropped a block from a palette on the canvas.
     DropItem { item: SharedString, at: GraphPointer },
 }
 
@@ -52,9 +52,9 @@ type Tell = Rc<dyn Fn(&GraphEvent, &mut Window, &mut App)>;
 type Refusal = Rc<dyn Fn(&str, &str) -> Option<SharedString>>;
 type Appends = Rc<dyn Fn(&str) -> bool>;
 
-/// Makes a canvas an editor: ports to connect, or from the keyboard C on a step, the arrows to the
-/// other end and Enter; and Delete to remove what is chosen. Each other
-/// gesture is one the app turns on.
+/// Makes a canvas an editor. It has ports to connect, and Delete removes the chosen items. With the
+/// keyboard, press C on a step, go to the other end with the arrow keys, and press Enter. The app
+/// turns on each other gesture.
 #[derive(Clone)]
 pub struct GraphEditing {
     pub(crate) tell: Tell,
@@ -79,43 +79,44 @@ impl GraphEditing {
         }
     }
 
-    /// Why an edge from a source to a target is refused, or `None` to allow it: asked while a
-    /// connection is drawn, and said beside the pointer.
+    /// The reason to refuse an edge from a source to a target, or `None` to allow it. The canvas
+    /// calls it while the user draws a connection, and shows the reason beside the pointer.
     pub fn refuse(mut self, refusal: impl Fn(&str, &str) -> Option<SharedString> + 'static) -> Self {
         self.refusal = Some(Rc::new(refusal));
         self
     }
 
-    /// An add button at a node's output while it is pointed at or chosen.
+    /// Adds an add button at the output of a node while the node is hovered or chosen.
     pub fn append(self) -> Self {
         self.append_where(|_| true)
     }
 
-    /// An add button only on the nodes this allows.
+    /// Adds an add button only on the nodes for which the function returns true.
     pub fn append_where(mut self, allowed: impl Fn(&str) -> bool + 'static) -> Self {
         self.appends = Some(Rc::new(allowed));
         self
     }
 
-    /// An add button at the middle of an edge pointed at or chosen.
+    /// Adds an add button at the middle of an edge that is hovered or chosen.
     pub fn insert(mut self) -> Self {
         self.insert = true;
         self
     }
 
-    /// Boxes are dragged, and moved with the arrow keys once chosen.
+    /// Lets the user drag boxes, and move chosen boxes with the arrow keys.
     pub fn moves(mut self) -> Self {
         self.moves = true;
         self
     }
 
-    /// Tells of a connection let go over empty ground, such as to add a step there.
+    /// Reports a connection that the user drops on the empty background, for example to add a step
+    /// there.
     pub fn drop_on_ground(mut self) -> Self {
         self.drop = true;
         self
     }
 
-    /// Takes a palette's blocks.
+    /// Accepts blocks from a palette.
     pub fn drop_items(mut self) -> Self {
         self.items = true;
         self

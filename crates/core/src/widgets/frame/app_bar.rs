@@ -1,13 +1,13 @@
-//! App bar (sokkel-ui `AppBar`): the bar along the top of a screen drawn without a
-//! [`crate::Shell`], in the look the shell gives its own.
+//! App bar (sokkel-ui `AppBar`): the bar at the top of a screen without a [`crate::Shell`], with the look of the
+//! shell's own bar.
 
 use gpui::{AnyElement, App, Window, div, prelude::*};
 
 use crate::{TopBar, desktop, tokens};
 
-/// A [`TopBar`] over a screen of its own, such as a public page. In a window without a title bar the
-/// window is dragged by it, and it leaves room for the window's buttons. Its children are drawn over
-/// it, such as a [`crate::LoadingBar`] along its foot.
+/// A [`TopBar`] above a screen of its own, such as a public page. In a window without a title bar, the user drags the
+/// window by this bar, and the bar has space for the window's buttons. The children are on top of the bar, such as a
+/// [`crate::LoadingBar`] at its bottom edge.
 #[derive(IntoElement)]
 pub struct AppBar {
     bar: TopBar,

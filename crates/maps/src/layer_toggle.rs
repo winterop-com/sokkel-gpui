@@ -8,7 +8,8 @@ use sokkel_gpui::Icon;
 use crate::control::Heard;
 use crate::{Drawn, MapButton, MapCorner, MapFrame, MapPart};
 
-/// Pressed while its layer is shown. The app draws the layer by what it hears here.
+/// A button that shows as pressed while its layer shows. The app draws the layer from the state
+/// that it gets here.
 #[derive(Clone)]
 pub struct MapLayerToggle {
     label: SharedString,
@@ -20,7 +21,7 @@ pub struct MapLayerToggle {
 }
 
 impl MapLayerToggle {
-    /// `label` is what the layer is called.
+    /// A toggle with the name of the layer, `label`, and its icon.
     pub fn new(label: impl Into<SharedString>, icon: Icon) -> Self {
         Self {
             label: label.into(),
@@ -32,13 +33,13 @@ impl MapLayerToggle {
         }
     }
 
-    /// Whether the layer is shown, held by the app.
+    /// Whether the layer shows, when the app controls it.
     pub fn visible(mut self, visible: bool) -> Self {
         self.visible = Some(visible);
         self
     }
 
-    /// Whether the layer is shown at first, when the button holds it.
+    /// Whether the layer shows at the start, when the button controls it.
     pub fn default_visible(mut self, visible: bool) -> Self {
         self.default_visible = visible;
         self

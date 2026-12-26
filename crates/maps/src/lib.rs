@@ -1,5 +1,5 @@
-//! A map and what is drawn on it, for sokkel-gpui: a small Web Mercator engine over raster tiles or
-//! drawn outlines, and sokkel-ui's layers and tools on it.
+//! A map and its layers for sokkel-gpui. It is a small Web Mercator engine for raster tiles or
+//! drawn outlines, with the layers and tools of sokkel-ui.
 //!
 //! ```no_run
 //! # fn view(cx: &mut gpui::App) -> impl gpui::IntoElement {

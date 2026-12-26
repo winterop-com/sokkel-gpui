@@ -1,4 +1,4 @@
-//! Money field (sokkel-design `parts/money-field`): a sum typed in, held in minor units.
+//! Money field (sokkel-design `parts/money-field`): a sum that the user types, kept in minor units.
 
 use std::rc::Rc;
 
@@ -8,7 +8,7 @@ use super::entry::{Entry, Typed, TypedField};
 use super::number_field::{Steps, key_steps, number_issue};
 use crate::{Field, Fielded, MoneyDisplay, MoneyFormat, Scrub, locale, money::within_places};
 
-/// The value, the bounds and the step are whole minor units: 7250 NOK is written `72.50`.
+/// The field. The value, the limits and the step are whole minor units: 7250 NOK shows as `72.50`.
 #[derive(IntoElement)]
 pub struct MoneyField {
     inner: TypedField<i64>,
@@ -39,37 +39,37 @@ impl MoneyField {
         }
     }
 
-    /// The digits after the decimal mark: the currency's own when none are given.
+    /// The number of digits after the decimal mark. The default is that of the currency.
     pub fn exponent(mut self, exponent: impl Into<Option<u32>>) -> Self {
         self.format = self.format.exponent(exponent.into());
         self
     }
 
-    /// How the currency is named beside the number.
+    /// The form of the currency beside the number.
     pub fn display(mut self, display: MoneyDisplay) -> Self {
         self.format = self.format.display(display);
         self
     }
 
-    /// The locale the sum is written and read in; the app's by default.
+    /// The locale to write and read the sum. The default is the app's locale.
     pub fn locale(mut self, locale: impl Into<SharedString>) -> Self {
         self.locale = Some(locale.into());
         self
     }
 
-    /// How far an arrow key moves the sum, in minor units: one whole unit by default.
+    /// The step of an arrow key, in minor units. The default is one whole unit.
     pub fn step(mut self, step: i64) -> Self {
         self.step = Some(step);
         self
     }
 
-    /// Minus and plus buttons at the frame's end.
+    /// Adds minus and plus buttons at the end of the frame.
     pub fn stepper(mut self) -> Self {
         self.stepper = true;
         self
     }
 
-    /// The label is a handle to drag, as [`crate::NumberField::scrub`].
+    /// Lets the user drag the label to change the sum, as [`crate::NumberField::scrub`] does.
     pub fn scrub(mut self) -> Self {
         self.scrub = true;
         self

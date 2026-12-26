@@ -1,4 +1,4 @@
-//! Answer column (sokkel-ui `AnswerColumn`): one model's answer to a prompt sent to several, as a
+//! Answer column (sokkel-ui `AnswerColumn`): the answer of one model to a prompt that goes to several models, as a
 //! column beside the others.
 
 use std::rc::Rc;
@@ -11,21 +11,21 @@ use super::writing::Press;
 use super::{CopyButton, MarkdownInlineCode, MarkdownView, UsageLine};
 use crate::{Chip, Icon, IconButton, PaneHeader, Problem, TextExt, TextRole, col, icons, scroll_area, tokens, word};
 
-/// Where a model's answer is.
+/// The state of a model's answer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AnswerStage {
-    /// Asked, and nothing written yet.
+    /// The model has the prompt, and has not written anything yet.
     #[default]
     Waiting,
     Streaming,
     Done,
-    /// Stopped part way, what was written kept.
+    /// Stopped before the end. The written text stays.
     Stopped,
     Failed,
 }
 
 impl AnswerStage {
-    /// Waited for or being written.
+    /// Whether the answer is waiting or in progress.
     pub fn going(self) -> bool {
         matches!(self, Self::Waiting | Self::Streaming)
     }
@@ -42,11 +42,17 @@ impl AnswerStage {
     }
 }
 
-/// The model in the code face over a short fact, the answer's state as a chip, then its thinking,
-/// the answer in Markdown and, pinned under them, what it cost. It fills the height it is given and
-/// the answer scrolls inside.
+/// One model's answer as a column. From the top, it shows:
 ///
-/// The answer is a model's, so its images are its alt text and address and nothing is fetched.
+/// - the model in the code face, above a short fact
+/// - the state of the answer, as a chip
+/// - the model's thinking
+/// - the answer in Markdown
+/// - the cost, fixed at the bottom
+///
+/// The column fills the height of its box, and the answer scrolls inside it.
+///
+/// The answer is model output, so its images show as their alt text and address, and nothing is fetched.
 #[derive(IntoElement)]
 pub struct AnswerColumn {
     id: ElementId,
@@ -63,7 +69,7 @@ pub struct AnswerColumn {
 }
 
 impl AnswerColumn {
-    /// `content` is the answer so far, as Markdown.
+    /// `content` is the answer up to now, as Markdown.
     pub fn new(
         id: impl Into<ElementId>,
         model: impl Into<SharedString>,
@@ -85,13 +91,13 @@ impl AnswerColumn {
         }
     }
 
-    /// A short fact under the model: its rounding and size.
+    /// A short fact below the model: its rounding and size.
     pub fn detail(mut self, detail: impl Into<Option<SharedString>>) -> Self {
         self.detail = detail.into();
         self
     }
 
-    /// The model's thinking before the answer, as Markdown: open while it is written, folded after.
+    /// The model's thinking before the answer, as Markdown. It is open while the model writes it, and folds after that.
     pub fn reasoning(mut self, text: impl Into<SharedString>) -> Self {
         self.reasoning = text.into();
         self
@@ -102,25 +108,25 @@ impl AnswerColumn {
         self
     }
 
-    /// Why it failed, in a sentence.
+    /// Why the answer failed, in a sentence.
     pub fn problem(mut self, why: impl Into<Option<SharedString>>) -> Self {
         self.problem = why.into();
         self
     }
 
-    /// Offers Stop while the answer is waited for or written.
+    /// Adds Stop while the answer is waiting or in progress.
     pub fn on_stop(mut self, stop: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.stop = Some(Rc::new(stop));
         self
     }
 
-    /// Offers Run again once the answer has ended.
+    /// Adds Run again after the answer ends.
     pub fn on_retry(mut self, retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.retry = Some(Rc::new(retry));
         self
     }
 
-    /// Offers Remove, which takes the column away.
+    /// Adds Remove, which removes the column.
     pub fn on_remove(mut self, remove: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.remove = Some(Rc::new(remove));
         self

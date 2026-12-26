@@ -1,4 +1,4 @@
-//! The texts of a page of which only some rows are drawn, for a selection that runs over the rest.
+//! The texts of a page that draws only some of its rows, for a selection that includes the other rows.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;

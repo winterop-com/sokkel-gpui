@@ -1,6 +1,6 @@
-//! What a vector tile holds, read from its bytes: Mapbox Vector Tiles in the OpenMapTiles schema, of
-//! which only what a street map draws is kept. The bytes come from outside, so every count and
-//! length in them is held to a limit.
+//! Reads the content of a vector tile from its bytes: Mapbox Vector Tiles in the OpenMapTiles
+//! schema. It keeps only the data that a street map draws. The bytes come from outside, so every
+//! count and length in them has a limit.
 
 use std::io::Read as _;
 use std::sync::Arc;
@@ -19,14 +19,15 @@ const STREETS: usize = 20_000;
 const TAGS: usize = 1_024;
 const LETTERS: usize = 80;
 
-/// How grand a road is, the plainest first, as they are drawn over each other.
+/// The class of a road, with the smallest roads first. Larger roads are drawn on top of smaller
+/// roads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum RoadClass {
-    /// For those on foot.
+    /// A path for pedestrians.
     Path,
     /// A minor street, a service road or a track.
     Street,
-    /// A road that carries traffic through a town or between towns.
+    /// A road for traffic through a town or between towns.
     Main,
     Motorway,
 }

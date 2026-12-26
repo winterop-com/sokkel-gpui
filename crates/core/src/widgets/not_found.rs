@@ -1,4 +1,4 @@
-//! Not found (sokkel-ui `NotFound`): the page for an address none of the app's pages answers.
+//! Not found (sokkel-ui `NotFound`): the page for an address that no page of the app has.
 
 use gpui::{App, ClickEvent, ElementId, SharedString, Window, prelude::*};
 
@@ -12,7 +12,7 @@ pub struct NotFound {
 }
 
 impl NotFound {
-    /// `address` is what leads nowhere, as the reader knows it.
+    /// `address` is the address that does not exist, in the form that the user knows.
     pub fn new(id: impl Into<ElementId>, address: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -21,7 +21,7 @@ impl NotFound {
         }
     }
 
-    /// The way back to the app's first page.
+    /// Opens the first page of the app.
     pub fn on_home(mut self, home: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.home = Some(Box::new(home));
         self

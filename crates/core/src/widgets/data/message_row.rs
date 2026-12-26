@@ -1,4 +1,4 @@
-//! Message row (sokkel-ui `MessageRow`): one message, or one conversation, in a list of them.
+//! Message row (sokkel-ui `MessageRow`): one message, or one conversation, in a list.
 
 use std::rc::Rc;
 
@@ -11,17 +11,17 @@ use crate::{
     literal_ranges, marked_text, own_width, phrase, probe, ring, row, tokens, word,
 };
 
-/// How much room a row takes.
+/// The space that a row uses.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MessageRowDensity {
-    /// Sender, subject and text each on a line.
+    /// The sender, the subject and the text each have a line.
     #[default]
     Comfortable,
-    /// Everything on one line.
+    /// All of the content is on one line.
     Compact,
 }
 
-/// A label a message carries.
+/// A label on a message.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MessageLabel {
     label: SharedString,
@@ -36,7 +36,7 @@ impl MessageLabel {
         }
     }
 
-    /// Of its dot.
+    /// The color of its dot.
     pub fn color(mut self, color: impl Into<Option<Hsla>>) -> Self {
         self.color = color.into();
         self
@@ -45,9 +45,9 @@ impl MessageLabel {
 
 type Toggle = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
-/// Who a message is from, its subject, a line of its text and when it came, with marks for unread,
-/// starred, attached files and the messages in its thread. The checkbox and the star are drawn only
-/// where they do something.
+/// The sender of a message, its subject, a line of its text and its time. Marks show if it is unread, has a star or has
+/// attached files, and the number of messages in its thread. The checkbox and the star show only if the app gives their
+/// actions.
 #[derive(IntoElement)]
 pub struct MessageRow {
     id: ElementId,
@@ -71,7 +71,7 @@ pub struct MessageRow {
 }
 
 impl MessageRow {
-    /// `time` is when it came, as it is to be read: `09:42`, `Yesterday`, `Nov 3`.
+    /// `time` is the time of the message, as the user reads it: `09:42`, `Yesterday`, `Nov 3`.
     pub fn new(
         id: impl Into<ElementId>,
         from: impl Into<SharedString>,
@@ -100,7 +100,7 @@ impl MessageRow {
         }
     }
 
-    /// The start of the text, kept to one line.
+    /// The start of the text, on one line.
     pub fn snippet(mut self, snippet: impl Into<SharedString>) -> Self {
         self.snippet = Some(snippet.into());
         self
@@ -116,13 +116,13 @@ impl MessageRow {
         self
     }
 
-    /// Whether files came with it.
+    /// Whether the message has attached files.
     pub fn attachment(mut self, attachment: bool) -> Self {
         self.attachment = attachment;
         self
     }
 
-    /// How many messages the thread holds; shown from two.
+    /// The number of messages in the thread. It shows from two.
     pub fn count(mut self, count: usize) -> Self {
         self.count = count;
         self
@@ -133,7 +133,7 @@ impl MessageRow {
         self
     }
 
-    /// The reading pane shows it.
+    /// The message shows in the reading pane.
     pub fn open(mut self, open: bool) -> Self {
         self.open = open;
         self
@@ -159,13 +159,13 @@ impl MessageRow {
         self
     }
 
-    /// Marks these words wherever they stand, and starts the text shortly before the first of them.
+    /// Marks these words in all places, and starts the text a short distance before the first of them.
     pub fn highlight(mut self, words: impl Into<SharedString>) -> Self {
         self.highlight = words.into();
         self
     }
 
-    /// What it carries to a place elsewhere on the page, such as a folder in the rail.
+    /// The data that the user can drag from the row to another place on the page, such as a folder in the rail.
     pub fn drag(mut self, drag: impl Into<Option<DragData>>) -> Self {
         self.drag = drag.into();
         self

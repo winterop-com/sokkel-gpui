@@ -1,4 +1,4 @@
-//! A pipeline's steps as a graph, each after the steps it needs.
+//! The steps of a pipeline as a graph, each after the steps that it needs.
 
 use gpui::{App, ElementId, Point, SharedString, Window, prelude::*};
 
@@ -7,7 +7,7 @@ use crate::cycles::StepNeeds;
 use crate::edge::GraphLink;
 use crate::node::{GraphNode, GraphNodeWords};
 
-/// One step of a pipeline: its code, the codes of the steps it needs, and what its box says
+/// One step of a pipeline: its code, the codes of the steps that it needs, and the words of its box
 /// ([`GraphNodeWords`]).
 #[derive(Clone)]
 pub struct PipelineStep {
@@ -23,7 +23,7 @@ impl PipelineStep {
         }
     }
 
-    /// The codes of the steps it comes after.
+    /// The codes of the steps before this one.
     pub fn needs(mut self, needs: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.needs = needs.into_iter().map(Into::into).collect();
         self
@@ -52,7 +52,7 @@ impl StepNeeds for PipelineStep {
     }
 }
 
-/// The edges of a set of steps: one from every step a step needs, to it.
+/// The edges of some steps. There is one from each needed step to the step that needs it.
 pub fn step_links<S: StepNeeds>(steps: &[S]) -> Vec<GraphLink> {
     let links = steps.iter().flat_map(|step| {
         let code = SharedString::from(step.code().to_owned());
@@ -63,7 +63,7 @@ pub fn step_links<S: StepNeeds>(steps: &[S]) -> Vec<GraphLink> {
     links.collect()
 }
 
-/// A pipeline's steps, each after the steps it needs.
+/// The steps of a pipeline, each after the steps that it needs.
 #[derive(IntoElement)]
 pub struct PipelineGraph {
     id: ElementId,
@@ -84,13 +84,13 @@ impl PipelineGraph {
         }
     }
 
-    /// The chosen steps, by code; an `Option` for one or none.
+    /// The chosen steps, by code. Use an `Option` for one or none.
     pub fn selected(mut self, codes: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.selected = codes.into_iter().map(Into::into).collect();
         self
     }
 
-    /// Where steps were moved to, by code, over where the layout put them.
+    /// The new positions of moved steps, by code, in place of those from the layout.
     pub fn positions(mut self, positions: impl IntoIterator<Item = (impl Into<SharedString>, Point<f32>)>) -> Self {
         self.positions = positions.into_iter().map(|(code, at)| (code.into(), at)).collect();
         self

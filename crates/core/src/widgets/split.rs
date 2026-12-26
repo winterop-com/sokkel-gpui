@@ -6,7 +6,7 @@ use crate::parts::own_width;
 
 const GAP: Pixels = px(24.0);
 
-/// How wide a [`Split`]'s aside stands beside the main content.
+/// The width of a [`Split`]'s aside beside the main content.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AsideWidth {
     Sm,
@@ -17,9 +17,8 @@ pub enum AsideWidth {
     Third,
 }
 
-/// Details, help or a summary beside what they are about, each its own height. Where the split's own
-/// box is too narrow for both, the aside goes under the main content, or over it with
-/// [`Split::at_start`].
+/// Details, help or a summary beside the content that they are about. Each side has its own height. If the container is
+/// too narrow for both, the aside goes below the main content, or above it with [`Split::at_start`].
 #[derive(IntoElement)]
 pub struct Split {
     id: ElementId,
@@ -45,7 +44,7 @@ impl Split {
         self
     }
 
-    /// The aside before the main content.
+    /// Puts the aside before the main content.
     pub fn at_start(mut self) -> Self {
         self.start = true;
         self

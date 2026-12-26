@@ -1,4 +1,5 @@
-//! Bars, lines, areas and steps: a series each across the categories, side by side or stacked.
+//! Bars, lines, areas and steps: one for each series across the categories, side by side or
+//! stacked.
 
 use gpui::Hsla;
 

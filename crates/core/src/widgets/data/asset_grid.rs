@@ -1,4 +1,4 @@
-//! Asset grid (sokkel-design `parts/asset-grid`): a project's assets as tiles or as a list.
+//! Asset grid (sokkel-design `parts/asset-grid`): the assets of a project as tiles or as a list.
 
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -183,7 +183,7 @@ pub struct AssetGrid {
 }
 
 impl AssetGrid {
-    /// `label` says what the assets are, such as the folder they are in.
+    /// `label` tells what the assets are, such as the name of their folder.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>, assets: impl Into<Rc<Vec<Asset>>>) -> Self {
         Self {
             id: id.into(),
@@ -204,31 +204,31 @@ impl AssetGrid {
         }
     }
 
-    /// The assets chosen, held by the app; pair it with [`Self::on_select`].
+    /// The selected assets, when the app controls them. Use it together with [`Self::on_select`].
     pub fn selected<I: Into<SharedString>>(mut self, ids: impl IntoIterator<Item = I>) -> Self {
         self.selected = Some(ids.into_iter().map(Into::into).collect());
         self
     }
 
-    /// The assets chosen at the start.
+    /// The assets that are selected at the start.
     pub fn default_selected<I: Into<SharedString>>(mut self, ids: impl IntoIterator<Item = I>) -> Self {
         self.first_selected = ids.into_iter().map(Into::into).collect();
         self
     }
 
-    /// Hears the ids chosen, in the order shown.
+    /// Called with the selected ids, in the order on the screen.
     pub fn on_select(mut self, select: impl Fn(&[SharedString], &mut Window, &mut App) + 'static) -> Self {
         self.select = Some(Rc::new(select));
         self
     }
 
-    /// Tiles or a list, held by the app; pair it with [`Self::on_view_change`].
+    /// Tiles or a list, when the app controls the view. Use it together with [`Self::on_view_change`].
     pub fn view(mut self, view: AssetView) -> Self {
         self.view = Some(view);
         self
     }
 
-    /// The view at the start, which a switch in the bar changes.
+    /// The view at the start. The user changes it with a switch in the bar.
     pub fn default_view(mut self, view: AssetView) -> Self {
         self.first_view = view;
         self.switchable = true;
@@ -241,19 +241,19 @@ impl AssetGrid {
         self
     }
 
-    /// The narrowest a tile gets before a row holds one fewer; 88 without it.
+    /// The minimum width of a tile. Below it, a row shows one tile fewer. The default is 88.
     pub fn tile_size(mut self, width: impl Into<Pixels>) -> Self {
         self.tile = width.into().max(px(1.0));
         self
     }
 
-    /// Opens an asset, by a double click or Enter; in the list, by a press on its row.
+    /// Opens an asset on a double click or Enter. In the list, a press on the row opens it.
     pub fn on_open(mut self, open: impl Fn(&Asset, &mut Window, &mut App) + 'static) -> Self {
         self.open = Some(Rc::new(open));
         self
     }
 
-    /// An asset drags out as a [`DragData`] of the kind `asset`.
+    /// Lets the user drag an asset to another place, as a [`DragData`] of the kind `asset`.
     pub fn draggable(mut self) -> Self {
         self.draggable = true;
         self
@@ -265,7 +265,7 @@ impl AssetGrid {
         self
     }
 
-    /// In place of the words said while there are no assets.
+    /// The text when there are no assets, in place of the default words.
     pub fn empty(mut self, words: impl Into<SharedString>) -> Self {
         self.empty = Some(words.into());
         self

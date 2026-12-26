@@ -1,5 +1,6 @@
-//! Dashboard arrange (sokkel-design `parts/dashboard-arrange`): a dashboard whose panels the reader
-//! moves by a grip, sizes, removes and adds from a palette, by pointer and by keyboard.
+//! Dashboard arrange (sokkel-design `parts/dashboard-arrange`): a dashboard whose panels the user
+//! can change. The user moves a panel by a grip, sets its size, removes it, or adds one from a
+//! palette, with the pointer or the keyboard.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -18,7 +19,7 @@ use sokkel_gpui::{
 use super::grid::{DashboardGrid, PanelSpan};
 use crate::panels::Arranged;
 
-/// A panel's place in an arranged dashboard. The order of the list is the order drawn.
+/// The place of a panel in an arranged dashboard. The order of the list is the order of the panels.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DashboardItem {
     pub id: SharedString,
@@ -31,13 +32,13 @@ impl DashboardItem {
     }
 }
 
-/// A kind of panel the palette offers.
+/// A kind of panel in the palette.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DashboardWidget {
     pub id: SharedString,
     pub label: SharedString,
     pub icon: Option<Icon>,
-    /// How wide a new panel of its kind starts.
+    /// The width of a new panel of this kind.
     pub span: PanelSpan,
 }
 
@@ -154,8 +155,8 @@ type Layouts = Rc<dyn Fn(&[DashboardItem], &mut Window, &mut App)>;
 type Adds = Rc<dyn Fn(&DashboardWidget, usize, &mut Window, &mut App)>;
 type Configures = Rc<dyn Fn(&DashboardItem, &mut Window, &mut App)>;
 
-/// A dashboard of `layout`, its panels drawn by the app. The library's panels hold the tools in
-/// their heads by themselves.
+/// A dashboard with the layout `layout`, whose panels the app draws. The panels of the library show
+/// the tools in their heads automatically.
 #[derive(IntoElement)]
 pub struct DashboardArrange {
     id: ElementId,
@@ -176,7 +177,7 @@ pub struct DashboardArrange {
 }
 
 impl DashboardArrange {
-    /// `label` is what a panel's tools call it.
+    /// A dashboard to arrange. `label` gives the name of a panel for its tools.
     pub fn new<E: IntoElement>(
         id: impl Into<ElementId>,
         layout: &[DashboardItem],
@@ -202,13 +203,14 @@ impl DashboardArrange {
         }
     }
 
-    /// Off, it is a plain dashboard.
+    /// Whether the user can arrange the panels. When it is off, this is a plain dashboard.
     pub fn arranging(mut self, arranging: bool) -> Self {
         self.arranging = arranging;
         self
     }
 
-    /// The kinds of panel to add, and what hears one added at a place in the layout.
+    /// The kinds of panel that the user can add. The function is called with a new panel and its
+    /// place in the layout.
     pub fn palette(
         mut self,
         widgets: impl IntoIterator<Item = DashboardWidget>,
@@ -219,19 +221,19 @@ impl DashboardArrange {
         self
     }
 
-    /// What the palette holds, for a screen reader.
+    /// The name of the palette, for a screen reader.
     pub fn palette_label(mut self, words: impl Into<SharedString>) -> Self {
         self.palette_label = Some(words.into());
         self
     }
 
-    /// Said in the place after the last panel while arranging.
+    /// The text in the place after the last panel, while the user arranges the panels.
     pub fn end_words(mut self, words: impl Into<SharedString>) -> Self {
         self.end = Some(words.into());
         self
     }
 
-    /// The widths a panel's size menu offers; no menu without any.
+    /// The widths in the size menu of a panel. Without widths, there is no menu.
     pub fn spans(mut self, spans: impl IntoIterator<Item = PanelSpan>) -> Self {
         self.spans = spans.into_iter().collect();
         self
@@ -247,19 +249,19 @@ impl DashboardArrange {
         self
     }
 
-    /// Opens a panel's options from a button in its head.
+    /// Adds a button in the head of a panel that opens its options.
     pub fn on_configure(mut self, configure: impl Fn(&DashboardItem, &mut Window, &mut App) + 'static) -> Self {
         self.configure = Some(Rc::new(configure));
         self
     }
 
-    /// Which panels have options, every one without it.
+    /// Which panels have options. The default is every panel.
     pub fn configurable(mut self, configurable: impl Fn(&DashboardItem) -> bool + 'static) -> Self {
         self.configurable = Rc::new(configurable);
         self
     }
 
-    /// Hears the layout after a panel is moved, sized or removed.
+    /// Called with the layout after the user moves, sizes or removes a panel.
     pub fn on_change(mut self, change: impl Fn(&[DashboardItem], &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

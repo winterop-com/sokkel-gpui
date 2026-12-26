@@ -1,6 +1,6 @@
-//! A JSON Schema (2020-12) read, after sokkel-ui's `code/schema.ts`: its references followed, a
-//! type in a few words, and the schemas a place in a document may follow. One comes from outside,
-//! and may refer to itself or double at each step, so every walk through it has a limit.
+//! Reads a JSON Schema (2020-12), after sokkel-ui's `code/schema.ts`. It follows the references, gives a type in a few
+//! words, and finds the schemas that apply to a place in a document. A schema comes from outside. It can refer to
+//! itself or double at each step, so every walk through it has a limit.
 
 use std::borrow::Cow;
 use std::cell::Cell;

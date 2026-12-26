@@ -1,4 +1,4 @@
-//! The words of a podcast, an interview or a talk as they are said.
+//! The words of a podcast, an interview or a talk, at the time when they are spoken.
 
 use std::rc::Rc;
 
@@ -12,7 +12,7 @@ use sokkel_gpui::{
 
 use crate::follow::{Following, follower};
 
-/// One line: what was said, from the second it starts, and who said it.
+/// One line: its text, its start in seconds, and the speaker.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TranscriptLine {
     pub start: f64,
@@ -29,22 +29,22 @@ impl TranscriptLine {
         }
     }
 
-    /// Who speaks, written over the line where it changes.
+    /// The speaker. The name shows above the line when the speaker changes.
     pub fn speaker(mut self, speaker: impl Into<SharedString>) -> Self {
         self.speaker = Some(speaker.into());
         self
     }
 }
 
-/// The line said at `position`: the last one begun by then.
+/// The line at `position`: the last one that has started.
 pub fn transcript_line_at(lines: &[TranscriptLine], position: f64) -> Option<usize> {
     lines.iter().rposition(|line| line.start <= position)
 }
 
 type Seek = Rc<dyn Fn(&f64, &mut Window, &mut App)>;
 
-/// Fills the box it is put in and scrolls within it. The line said now is inked and kept in the
-/// middle, never while the reader scrolls or for a few seconds after.
+/// A transcript that fills its box and scrolls inside it. The current line has the text color and
+/// stays in the middle. It does not move while the user scrolls, or for a few seconds after that.
 #[derive(IntoElement)]
 pub struct Transcript {
     id: ElementId,
@@ -65,13 +65,13 @@ impl Transcript {
         }
     }
 
-    /// Seconds from the start of what plays.
+    /// The number of seconds from the start of the item.
     pub fn position(mut self, seconds: f64) -> Self {
         self.position = seconds;
         self
     }
 
-    /// Whether the line said now is kept in the middle.
+    /// Whether the current line stays in the middle.
     pub fn follow(mut self, follow: bool) -> Self {
         self.follow = follow;
         self

@@ -1,5 +1,4 @@
-//! API playground (sokkel-ui `ApiPlayground`): send one request to a server and read exactly what
-//! it answers.
+//! API playground (sokkel-ui `ApiPlayground`): sends one request to a server and shows exactly what the server answers.
 
 use std::fmt::Write as _;
 use std::rc::Rc;
@@ -21,7 +20,7 @@ use crate::{
     spinner, tokens, word,
 };
 
-/// A query parameter as typed.
+/// A query parameter, as the user types it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApiParam {
     pub name: SharedString,
@@ -37,7 +36,7 @@ impl ApiParam {
     }
 }
 
-/// One request: its path under the server's base, and a body for a method that sends one.
+/// One request: its path below the base of the server, and a body for a method that sends one.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApiRequest {
     pub method: SharedString,
@@ -74,8 +73,8 @@ impl ApiRequest {
         self.method != "GET"
     }
 
-    /// The path with its parameters as a query, each name and value encoded. It always starts with
-    /// `/`, so after a base it stays under the base: `@host/x` cannot name another host.
+    /// The path with its parameters as a query, with each name and value encoded. It always starts with `/`, so after a
+    /// base it stays below the base: `@host/x` cannot name another host.
     pub fn target(&self) -> String {
         let mut target = match self.path.starts_with('/') {
             true => self.path.to_string(),
@@ -90,12 +89,12 @@ impl ApiRequest {
         target
     }
 
-    /// The whole address it goes to.
+    /// The full address of the request.
     pub fn address(&self, base: &str) -> String {
         format!("{}{}", base.trim_end_matches('/'), self.target())
     }
 
-    /// It as a curl command, with the headers every request carries and its body sent as written.
+    /// The request as a curl command, with the headers of every request, and with its body as written.
     pub fn curl(&self, base: &str, headers: &[(SharedString, SharedString)]) -> String {
         // a method that is no plain word is quoted too, so it cannot run as a second command
         let method = match !self.method.is_empty() && self.method.chars().all(|c| c.is_ascii_alphabetic()) {
@@ -134,26 +133,25 @@ fn encode(text: &str, to: &mut String) {
     }
 }
 
-/// What a server answered.
+/// The answer of a server.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApiAnswer {
     pub status: u16,
     /// The status in words, such as `Not Found`.
     pub words: SharedString,
-    /// From the sending to the whole answer.
+    /// The time from the start of the request to the end of the answer.
     pub took: Duration,
     pub body: SharedString,
 }
 
-/// A request sent and what came of it: the answer, or why nothing answered.
+/// A sent request and its result: the answer, or why there was no answer.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApiSent {
     pub request: ApiRequest,
     pub answer: Result<ApiAnswer, SharedString>,
 }
 
-/// A request the server offers as a starting point, which fills the builder and is never sent by
-/// itself.
+/// A request that the server gives as a start. It fills the builder, and is never sent automatically.
 #[derive(Clone, Debug)]
 pub struct ApiPreset {
     id: SharedString,
@@ -170,14 +168,14 @@ impl ApiPreset {
         }
     }
 
-    /// What it asks for, in a sentence.
+    /// What the request asks for, in a sentence.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(words.into());
         self
     }
 }
 
-/// Presets under a heading, such as the server's reads.
+/// Presets below a heading, such as the read requests of the server.
 #[derive(Clone, Debug)]
 pub struct ApiPresetGroup {
     title: SharedString,
@@ -200,7 +198,7 @@ impl ApiPresetGroup {
     }
 }
 
-/// A parameter a path answers to.
+/// A parameter that a path accepts.
 #[derive(Clone, Debug)]
 pub struct ApiParamHint {
     name: SharedString,
@@ -224,7 +222,7 @@ impl ApiParamHint {
 type Send = Rc<dyn Fn(&ApiRequest, &mut Window, &mut App) -> Task<Result<ApiAnswer, SharedString>>>;
 type OnSent = Rc<dyn Fn(&ApiSent, &mut Window, &mut App)>;
 
-/// The request as it is built, which the app makes once and holds.
+/// The request that the user builds. The app makes this state one time and keeps it.
 pub struct ApiPlaygroundState {
     method: SharedString,
     path: Entity<InputState>,
@@ -291,7 +289,7 @@ impl ApiPlaygroundState {
         cx.notify();
     }
 
-    /// The request as it would be sent now: a GET carries no body.
+    /// The request as a send would give it now. A GET has no body.
     pub fn request(&self, cx: &App) -> ApiRequest {
         let params = self.params.iter().map(|(name, value)| ApiParam {
             name: name.read(cx).value(),
@@ -307,7 +305,7 @@ impl ApiPlaygroundState {
         ApiRequest { body, ..request }
     }
 
-    /// Puts a request in the builder, which sends nothing.
+    /// Puts a request in the builder. It does not send the request.
     pub fn fill(&mut self, request: &ApiRequest, window: &mut Window, cx: &mut Context<Self>) {
         self.method = request.method.clone();
         self.path
@@ -512,8 +510,9 @@ fn completed(
         .child(field)
 }
 
-/// The app sends: it answers with the status, the time and the body, so a fake backend and a real
-/// server both serve. The server's own requests stand beside the builder in a rail that folds.
+/// A builder for requests, and their answers. The app sends the request, and gives back the status, the time and the
+/// body. Thus a fake backend and a real server both work. The server's own requests are beside the builder, in a rail
+/// that folds.
 #[derive(IntoElement)]
 pub struct ApiPlayground {
     state: Entity<ApiPlaygroundState>,
@@ -531,7 +530,7 @@ pub struct ApiPlayground {
 }
 
 impl ApiPlayground {
-    /// `base` is the address the paths are under.
+    /// `base` is the address above the paths.
     pub fn new(
         state: &Entity<ApiPlaygroundState>,
         base: impl Into<SharedString>,
@@ -553,7 +552,7 @@ impl ApiPlayground {
         }
     }
 
-    /// The methods offered: GET and POST without it. Every one but GET sends a body.
+    /// The methods that the user can choose. The default is GET and POST. Every method except GET sends a body.
     pub fn methods(mut self, methods: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.methods = methods.into_iter().map(Into::into).collect();
         self
@@ -564,25 +563,25 @@ impl ApiPlayground {
         self
     }
 
-    /// Dresses the presets' rail: its width and whether it is folded, where the app keeps them.
+    /// Changes the rail of the presets: its width and whether it is folded, if the app controls them.
     pub fn rail(mut self, dress: impl FnOnce(FoldingRail) -> FoldingRail + 'static) -> Self {
         self.rail = Some(Box::new(dress));
         self
     }
 
-    /// The parameters a path answers to, offered as chips that add them.
+    /// The parameters that a path accepts, shown as chips. A press on a chip adds the parameter.
     pub fn param_hints(mut self, hints: impl Fn(&str) -> Vec<ApiParamHint> + 'static) -> Self {
         self.hints = Some(Rc::new(hints));
         self
     }
 
-    /// A header every request carries, written into the curl command.
+    /// A header of every request. The curl command includes it.
     pub fn header(mut self, name: impl Into<SharedString>, value: impl Into<SharedString>) -> Self {
         self.headers.push((name.into(), value.into()));
         self
     }
 
-    /// A sentence under the path, such as what every request carries.
+    /// A sentence below the path, such as what every request includes.
     pub fn note(mut self, words: impl Into<SharedString>) -> Self {
         self.note = Some(words.into());
         self
@@ -594,7 +593,7 @@ impl ApiPlayground {
         self
     }
 
-    /// The requests sent before, the newest first, which the app keeps.
+    /// The earlier requests, with the newest first. The app keeps them.
     pub fn history(mut self, sent: impl IntoIterator<Item = ApiSent>) -> Self {
         self.history = sent.into_iter().collect();
         self

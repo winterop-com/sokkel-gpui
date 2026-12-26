@@ -1,4 +1,4 @@
-//! File preview (sokkel-ui `FilePreview`): what a file holds, drawn for its kind.
+//! File preview (sokkel-ui `FilePreview`): shows the content of a file in the form for its kind.
 
 use std::rc::Rc;
 
@@ -13,9 +13,14 @@ use crate::{FileKind, PaintExt, TextExt, TextRole, Tokens, col, phrase, row, scr
 /// How tall a text, a tree or a picture grows before it scrolls or shrinks.
 const TALLEST: f32 = 448.0;
 
-/// A picture whole on a checkered ground that opens over the window, a CSV as a table of its first
-/// rows, JSON as a tree, and text and code as a block. Any other kind, or one whose content is not
-/// given, says that it has no preview.
+/// The content of a file:
+///
+/// - A picture shows complete on a checkered background, and opens above the window.
+/// - A CSV shows as a table of its first rows.
+/// - JSON shows as a tree.
+/// - Text and code show as a block.
+///
+/// For any other kind, or if the app does not give the content, a text tells that there is no preview.
 #[derive(IntoElement)]
 pub struct FilePreview {
     id: ElementId,
@@ -47,33 +52,34 @@ impl FilePreview {
         self
     }
 
-    /// What a table, JSON, text or code holds.
+    /// The content of a table, JSON, text or code.
     pub fn text(mut self, text: impl Into<SharedString>) -> Self {
         self.text = Some(text.into());
         self
     }
 
-    /// The highlighting, in place of the one the file's name says.
+    /// The language for the highlighting, in place of the one from the name of the file.
     pub fn language(mut self, language: CodeLanguage) -> Self {
         self.language = Some(language);
         self
     }
 
-    /// How many rows of a CSV the table shows; the rest of the file is not read.
+    /// The maximum number of CSV rows in the table. The rest of the file is not read.
     pub fn max_rows(mut self, rows: usize) -> Self {
         self.rows = rows;
         self
     }
 
-    /// The most bytes of the text read. Of a longer one the start is shown, and that is said.
+    /// The maximum number of bytes of the text. If the text is longer, only its start shows, with a line that tells
+    /// this.
     pub fn max_length(mut self, bytes: usize) -> Self {
         self.length = bytes;
         self
     }
 }
 
-/// The cells of a CSV text, its first `limit` rows: commas part them, and double quotes hold commas,
-/// lines and doubled quotes.
+/// The cells of a CSV text, from its first `limit` rows. Commas separate the cells. Double quotes can contain commas,
+/// line breaks and doubled quotes.
 pub fn parse_csv(text: &str, limit: usize) -> Vec<Vec<String>> {
     let (mut rows, mut row, mut cell) = (Vec::new(), Vec::new(), String::new());
     let mut quoted = false;

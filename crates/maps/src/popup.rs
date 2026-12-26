@@ -1,4 +1,4 @@
-//! A card that points at a place on the map, as sokkel-ui's `MapPopup` draws it.
+//! A card that points at a place on the map, as `MapPopup` of sokkel-ui.
 
 use std::rc::Rc;
 
@@ -31,9 +31,9 @@ struct Row {
     color: Option<MapColor>,
 }
 
-/// A card over the map: a title, rows of names and values, and an action. It sits above its place, or
-/// below where there is no room above, and stays inside the map as the map moves. It is gone while
-/// its place is out of view.
+/// A card on top of the map, with a title, rows of names and values, and an action. It is above its
+/// place, or below it when there is no room above. It stays inside the map when the map moves. It
+/// does not show while its place is out of view.
 pub struct MapPopup {
     title: SharedString,
     description: Option<SharedString>,
@@ -57,7 +57,8 @@ impl MapPopup {
         }
     }
 
-    /// Pointing at a feature, in the middle of an area; not drawn when it lies nowhere.
+    /// A card that points at a feature. In an area, it points at the middle. The card is not drawn
+    /// when the feature has no position.
     pub fn of(title: impl Into<SharedString>, feature: &MapFeature) -> Self {
         Self {
             at: feature.anchor(),
@@ -70,7 +71,7 @@ impl MapPopup {
         self
     }
 
-    /// One more line: what a value is called, and the value.
+    /// Adds a row with the name of a value and the value.
     pub fn row(mut self, label: impl Into<SharedString>, value: impl Into<SharedString>) -> Self {
         self.rows.push(Row {
             label: label.into(),
@@ -80,7 +81,7 @@ impl MapPopup {
         self
     }
 
-    /// The same, with the color the value is drawn in on the map.
+    /// The same as `row`, with the color of the value on the map.
     pub fn keyed_row(
         mut self,
         label: impl Into<SharedString>,
@@ -95,7 +96,7 @@ impl MapPopup {
         self
     }
 
-    /// What stands under its rows.
+    /// Adds an element below the rows.
     pub fn child(mut self, child: impl IntoElement) -> Self {
         self.child = Some(child.into_any_element());
         self
@@ -106,7 +107,7 @@ impl MapPopup {
         self
     }
 
-    /// Gives it a button that closes it, which Escape does too.
+    /// Adds a button that closes the card. Escape also closes it.
     pub fn on_close(mut self, close: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.close = Some(Rc::new(close));
         self

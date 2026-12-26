@@ -1,5 +1,5 @@
-//! Reading code: the languages and their tokens, JSON and YAML documents with the place of each
-//! value, a JSON Schema's check and its words, folds, brackets and links. Nothing here draws.
+//! The parts that read code: the languages and their tokens, and JSON and YAML documents with the place of each value.
+//! Also here are the JSON Schema check and its words, folds, brackets and links. Nothing here draws.
 
 pub(crate) mod check;
 pub(crate) mod complete;
@@ -20,7 +20,7 @@ use gpui::App;
 use crate::IssueTone;
 use crate::plugins::{self, PluginLanguage};
 
-/// The language a document is read and colored in.
+/// The language of a document, which sets how it is read and colored.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum CodeLanguage {
     Json,
@@ -36,12 +36,13 @@ pub enum CodeLanguage {
     Text,
     /// A language of the app's own.
     Custom(&'static CustomLanguage),
-    /// A language an installed plugin gives, by its name; plain text while none does.
+    /// A language that an installed plugin gives, by its name. It is plain text while no plugin gives it.
     Plugin(&'static str),
 }
 
 impl CodeLanguage {
-    /// The language a fenced code block's info string names (`jq`, `sh`, `json`), if one is read.
+    /// The language that the info string of a fenced code block names (`jq`, `sh`, `json`), or `None` if it is not
+    /// known here.
     pub fn named(info: &str) -> Option<Self> {
         let name = info.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
         Some(match name.as_str() {
@@ -58,8 +59,8 @@ impl CodeLanguage {
         })
     }
 
-    /// The language a media type is written in, such as a JSON Schema's `contentMediaType`: an
-    /// installed plugin's by the types it names, else one read here, else text.
+    /// The language of a media type, such as a JSON Schema's `contentMediaType`. An installed plugin that names the
+    /// type comes first, then a language that is read here, then plain text.
     pub fn for_media_type(media_type: &str, cx: &App) -> Self {
         let written = media_type.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
         plugins::language_written_as(&written, cx).unwrap_or_else(|| Self::written_as(&written))
@@ -86,7 +87,7 @@ impl CodeLanguage {
         }
     }
 
-    /// The tokens of `text`, in order, never overlapping.
+    /// The tokens of `text`, in order. They never overlap.
     pub fn tokens(self, text: &str, cx: &App) -> Vec<CodeToken> {
         match self.plugin(cx) {
             Some(plugin) => plugin.tokens(text),
@@ -103,7 +104,7 @@ impl CodeLanguage {
     }
 }
 
-/// A language the app reads itself: its name and what finds its tokens.
+/// A language that the app reads itself: its name and the function that finds its tokens.
 #[derive(Debug)]
 pub struct CustomLanguage {
     pub name: &'static str,
@@ -139,7 +140,7 @@ impl CodeToken {
     }
 }
 
-/// How bad a mark or a problem is.
+/// The severity of a mark or a problem.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MarkTone {
     Error,

@@ -1,5 +1,5 @@
-//! What stands on a map: layers drawn over its ground, tools that take its presses, and what waits
-//! in its corners. All are [`MapPart`]s, given to [`MapView::with`](crate::MapView::with).
+//! The parts on a map: layers above its background, tools that use its presses, and the things in
+//! its corners. All are [`MapPart`]s, which [`MapView::with`](crate::MapView::with) adds.
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -32,7 +32,8 @@ impl MapCorner {
     }
 }
 
-/// Whose labels keep clear of whose: a layer's stay off those of every rank before its own.
+/// The priority of the labels of a layer. The labels of a layer do not cover the labels of the
+/// ranks before its own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum LabelRank {
     Track,
@@ -65,17 +66,17 @@ impl Crowd {
     }
 }
 
-/// A frame of the map, as each part is given it.
+/// The state of the map for one frame. Each part gets it.
 pub struct MapFrame {
     pub map: Projection,
-    /// The tokens the map wears: the dark scheme's over a dark ground.
+    /// The tokens of the map. On a dark background, they are those of the dark scheme.
     pub t: Rc<Tokens>,
     pub state: Entity<MapState>,
     pub selected: Option<SharedString>,
     pub hovered: Option<SharedString>,
-    /// Where the pointer is over the map, while nothing is dragged.
+    /// The position of the pointer on the map, while there is no drag.
     pub pointer: Option<Point<Pixels>>,
-    /// Seconds on the map's own clock, which a layer's motion runs on.
+    /// The time of the map's own clock in seconds. The motion of a layer uses it.
     pub now: f64,
     /// Whether motion is off.
     pub still: bool,
@@ -84,12 +85,12 @@ pub struct MapFrame {
 }
 
 impl MapFrame {
-    /// Draws the next frame too, for a layer that moves.
+    /// Also draws the next frame, for a layer that moves.
     pub fn keep_moving(&mut self) {
         self.moving = true;
     }
 
-    /// Whether something is selected, by itself or with the thing it is a part of.
+    /// Whether a thing is selected, itself or with the thing that it is a part of.
     pub fn is_selected(&self, id: &str, group: Option<&SharedString>) -> bool {
         let selected = self.selected.as_deref();
         selected.is_some() && (selected == Some(id) || selected == group.map(AsRef::as_ref))
@@ -112,7 +113,7 @@ impl MapFrame {
 
 pub(crate) type Grab = Rc<dyn Fn(&MapPress, &mut Window, &mut App)>;
 
-/// What lies under the pointer.
+/// The thing below the pointer.
 #[derive(Clone)]
 pub struct MapHit {
     pub id: SharedString,
@@ -122,7 +123,7 @@ pub struct MapHit {
 }
 
 impl MapHit {
-    /// A press selects it.
+    /// A thing that a press selects.
     pub fn new(id: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -132,27 +133,27 @@ impl MapHit {
         }
     }
 
-    /// The thing it is a part of, which a press selects in its place.
+    /// The thing that this is a part of. A press selects that thing in place of this one.
     pub fn group(mut self, group: impl Into<Option<SharedString>>) -> Self {
         self.group = group.into();
         self
     }
 
-    /// A press does this in place of selecting it.
+    /// Does this on a press, and does not select the thing.
     pub fn act(mut self, act: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.act = Some(Rc::new(act));
         self
     }
 
-    /// It is taken by hand: this hears the press on it through to its end, and the map stays where it
-    /// is. A press that goes nowhere is still one that selects it.
+    /// Lets the user move the thing. The function is called with the press on it until the press
+    /// ends, and the map does not move. A press without movement selects the thing.
     pub fn grab(mut self, grab: impl Fn(&MapPress, &mut Window, &mut App) + 'static) -> Self {
         self.grab = Some(Rc::new(grab));
         self
     }
 }
 
-/// A thing on the map the keyboard goes to: its name, and a point on the screen a press finds it at.
+/// A thing on the map for the keyboard: its name, and a point on the screen where a press finds it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapStop {
     pub id: SharedString,
@@ -167,13 +168,13 @@ pub enum PressPhase {
     End,
 }
 
-/// A press on the map, as a tool that takes them hears it.
+/// A press on the map, for a tool that uses the presses.
 #[derive(Clone, Copy, Debug)]
 pub struct MapPress {
     pub phase: PressPhase,
     pub at: Point<Pixels>,
     pub position: Position,
-    /// Whether it has gone far enough to be a drag.
+    /// Whether the press moved sufficiently to be a drag.
     pub dragged: bool,
     pub modifiers: Modifiers,
 }
@@ -181,7 +182,7 @@ pub struct MapPress {
 type Paint = Box<dyn FnOnce(&mut Window, &mut App)>;
 type Ink = Box<dyn FnOnce(&mut Brush)>;
 
-/// What a part draws on a frame, and what it answers.
+/// The things that a part draws on a frame, and its reactions to the user.
 #[derive(Default)]
 pub struct Drawn {
     pub(crate) ink: Option<Ink>,
@@ -209,99 +210,105 @@ impl Drawn {
         self
     }
 
-    /// Painted over the ground and the layers given before it, on the screen: a picture of the map
-    /// has the crate's own layers alone.
+    /// Paints on the screen, above the background and the earlier layers. A picture of the map
+    /// contains only the layers of this crate.
     pub fn paint(mut self, paint: impl FnOnce(&mut Window, &mut App) + 'static) -> Self {
         self.paint = Some(Box::new(paint));
         self
     }
 
-    /// Painted over every layer, as labels are.
+    /// Paints above every layer, as for labels.
     pub fn over(mut self, paint: impl FnOnce(&mut Window, &mut App) + 'static) -> Self {
         self.over = Some(Box::new(paint));
         self
     }
 
-    /// An element over all else on the map, its corners too, placed `absolute()` as a child is.
+    /// Adds an element above everything else on the map, also its corners. It has the position
+    /// `absolute()`, as a child.
     pub fn top(mut self, child: impl IntoElement) -> Self {
         self.top.push(child.into_any_element());
         self
     }
 
-    /// Elements over the map, placed `absolute()` from its top left corner.
+    /// Adds an element above the map. It has the position `absolute()`, from the top left corner of
+    /// the map.
     pub fn child(mut self, child: impl IntoElement) -> Self {
         self.elements.push(child.into_any_element());
         self
     }
 
-    /// Stacked in a corner after what is there already.
+    /// Adds an element to a corner, after the elements that are already there.
     pub fn corner(mut self, corner: MapCorner, child: impl IntoElement) -> Self {
         self.corners.push((corner, child.into_any_element()));
         self
     }
 
-    /// What of it lies under a point on the screen.
+    /// Gives the thing of this part at a point on the screen.
     pub fn hit(mut self, hit: impl Fn(Point<Pixels>) -> Option<MapHit> + 'static) -> Self {
         self.hit = Some(Rc::new(hit));
         self
     }
 
-    /// Where of it the keyboard goes: Tab comes from the map to one of them, the arrows go on to the
-    /// next that way, and Enter presses it, which [`Drawn::hit`] answers.
+    /// Adds the things that the keyboard can go to. Tab goes from the map to one of them, and the
+    /// arrow keys go to the next one in that direction. Enter presses it, and [`Drawn::hit`]
+    /// answers this press.
     pub fn stops(mut self, stops: impl IntoIterator<Item = MapStop>) -> Self {
         self.stops.extend(stops);
         self
     }
 
-    /// Takes every press on the map from now on, under a crosshair, in place of the map's own.
+    /// Takes every press on the map from now on, with a crosshair, in place of the map's own
+    /// reaction.
     pub fn takes(mut self, press: impl Fn(&MapPress, &mut Window, &mut App) + 'static) -> Self {
         self.press = Some(Rc::new(press));
         self
     }
 
-    /// Takes where the map is pressed, under a crosshair, in place of selecting; a drag still moves
-    /// the map.
+    /// Takes the position of a press on the map, with a crosshair, in place of the selection. A
+    /// drag still moves the map.
     pub fn taps(mut self, tap: impl Fn(Position, &mut Window, &mut App) + 'static) -> Self {
         self.tap = Some(Rc::new(tap));
         self
     }
 
-    /// Hears a key pressed while the map has the focus, and Escape also from its controls; true when
-    /// the key was its to take.
+    /// Called with a key while the map has the focus, and with Escape also while its controls have
+    /// it. Return true when the part used the key.
     pub fn keys(mut self, take: impl Fn(&str, &mut Window, &mut App) -> bool + 'static) -> Self {
         self.keys = Some(Rc::new(take));
         self
     }
 
-    /// Drawn again whenever the pointer moves over the map.
+    /// Draws the part again each time the pointer moves on the map.
     pub fn watches(mut self) -> Self {
         self.watches = true;
         self
     }
 }
 
-/// Something that stands on a map. It is made anew each frame, as elements are, and keeps what it
-/// must with `window.use_keyed_state`.
+/// A thing on a map. It is made again on each frame, as elements are. It keeps its state with
+/// `window.use_keyed_state`.
 pub trait MapPart: 'static {
     fn draw(self: Box<Self>, frame: &mut MapFrame, window: &mut Window, cx: &mut App) -> Drawn;
 
-    /// What the map frames when it fits.
+    /// The area that the map shows when it fits its content.
     fn bounds(&self) -> Option<MapBounds> {
         None
     }
 
-    /// How many of the things it was given cannot be read and are not drawn, said under the map.
+    /// The number of given things that the part cannot read and does not draw. The note below the
+    /// map shows it.
     fn unreadable(&self) -> usize {
         0
     }
 
-    /// Which labels its own keep clear of.
+    /// The rank of its labels, which must not cover the labels of earlier ranks.
     fn rank(&self) -> LabelRank {
         LabelRank::default()
     }
 }
 
-/// Puts anything in a corner of the map, stacked after what is there: a legend, a card.
+/// Puts an element in a corner of the map, after the elements that are already there, such as a
+/// legend or a card.
 pub struct MapOverlay {
     corner: MapCorner,
     child: AnyElement,

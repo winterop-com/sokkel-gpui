@@ -1,5 +1,5 @@
-//! Sortable grid (sokkel-design `parts/sortable-grid`): cards the reader puts in order, by
-//! dragging them or from the keyboard.
+//! Sortable grid (sokkel-design `parts/sortable-grid`): cards that the user puts in order, with a drag or from the
+//! keyboard.
 
 use std::rc::Rc;
 
@@ -14,9 +14,9 @@ use crate::{Moved, PaintExt, Sorting, focus, focus_outline, phrase, probe, ring,
 
 const GAP: f32 = 12.0;
 
-/// Where a card stands as it is drawn.
+/// The position of a card, given to the function that draws it.
 pub struct SortableCell {
-    /// Its place in the grid, from 0.
+    /// The place of the card in the grid, counted from 0.
     pub place: usize,
     pub dragged: bool,
     /// The copy that follows the pointer.
@@ -25,7 +25,7 @@ pub struct SortableCell {
 }
 
 impl SortableCell {
-    /// The grip of a grid [`SortableGrid::by_grip`], which the card draws where it wants it.
+    /// The grip, for a grid with [`SortableGrid::by_grip`]. The card draws it at the place that it chooses.
     pub fn grip(&mut self) -> Option<AnyElement> {
         self.grip.take()
     }
@@ -33,8 +33,8 @@ impl SortableCell {
 
 type Draw = Rc<dyn Fn(&mut SortableCell, &mut Window, &mut App) -> AnyElement>;
 
-/// One card of a [`SortableGrid`]: its key, stable across moves, what it is called, and how it is
-/// drawn.
+/// One card of a [`SortableGrid`]: its key, which stays the same after a move, its name, and the function that draws
+/// it.
 #[derive(Clone)]
 pub struct SortableItem {
     key: SharedString,
@@ -69,7 +69,7 @@ pub struct SortableGrid {
 }
 
 impl SortableGrid {
-    /// `label` says what the grid is.
+    /// `label` tells what the grid contains.
     pub fn new(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,
@@ -87,25 +87,25 @@ impl SortableGrid {
         }
     }
 
-    /// Moves the card at one place to another; the grid draws the order it is given.
+    /// Called when the user moves a card from one place to another. The grid shows the order that the app gives.
     pub fn on_move(mut self, moved: impl Fn(&Moved, &mut Window, &mut App) + 'static) -> Self {
         self.moved = Some(Rc::new(moved));
         self
     }
 
-    /// Picked up by a grip each card draws ([`SortableCell::grip`]), not by the whole card.
+    /// The user drags a card by the grip that the card draws ([`SortableCell::grip`]), not by the full card.
     pub fn by_grip(mut self) -> Self {
         self.by_grip = true;
         self
     }
 
-    /// The least width of a cell; as many stand side by side as fit.
+    /// The minimum width of a cell. A row has as many cells as fit.
     pub fn min_item_width(mut self, width: impl Into<Pixels>) -> Self {
         self.least = width.into();
         self
     }
 
-    /// What a place outside the grid takes its cards as ([`DragData::kind`]).
+    /// The kind of the cards for a drop place outside the grid ([`DragData::kind`](crate::DragData::kind)).
     pub fn kind(mut self, kind: impl Into<SharedString>) -> Self {
         self.kind = kind.into();
         self

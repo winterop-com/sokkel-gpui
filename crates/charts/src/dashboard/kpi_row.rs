@@ -1,11 +1,11 @@
-//! KPI row (sokkel-ui `KpiRow`): the key figures across a dashboard's top.
+//! KPI row (sokkel-ui `KpiRow`): the key figures at the top of a dashboard.
 
 use gpui::{App, ElementId, IntoElement, Window, div, prelude::*, px};
 use sokkel_gpui::parts::{own_width, side_fades};
 use sokkel_gpui::{Stat, row, scroll_state, tokens};
 
-/// Figures in one box with a rule between each two. On a phone they stand two to a line, the last of
-/// an odd number across the whole of its own, unless the row scrolls there.
+/// Figures in one box, with a line between them. On a phone there are two figures in a row, unless
+/// the row scrolls there. If the number is odd, the last figure fills its own row.
 #[derive(IntoElement)]
 pub struct KpiRow {
     figures: Vec<Stat>,
@@ -20,9 +20,10 @@ impl KpiRow {
         }
     }
 
-    /// On a phone every figure on one short line, a size down and without its note or trend, that
-    /// scrolls sideways under faded ends, so what stands under it starts high; the web's
-    /// `phone="scroll"`. `id` is what its place is kept by.
+    /// On a phone, shows all figures on one short line that scrolls sideways, with fades at its
+    /// ends. The figures are one size smaller, without their note or trend. Thus the content below
+    /// starts higher on the page. It is the same as `phone="scroll"` on the web. `id` identifies
+    /// the scroll position.
     pub fn scroll_on_phone(mut self, id: impl Into<ElementId>) -> Self {
         self.scrolls = Some(id.into());
         self

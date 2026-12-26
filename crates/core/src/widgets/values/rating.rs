@@ -1,4 +1,4 @@
-//! Rating (sokkel-design `parts/rating`): stars given, or stars to give.
+//! Rating (sokkel-design `parts/rating`): stars that show a rating, or stars that the user chooses.
 
 use std::rc::Rc;
 
@@ -22,7 +22,7 @@ pub struct Rating {
 }
 
 impl Rating {
-    /// Five stars, none of them given.
+    /// Five stars, with none chosen.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -36,7 +36,7 @@ impl Rating {
         }
     }
 
-    /// How many are given; shown, that may be a fraction.
+    /// The number of chosen stars. If the rating only shows, this can be a fraction.
     pub fn value(mut self, stars: f64) -> Self {
         self.value = stars;
         self
@@ -47,7 +47,7 @@ impl Rating {
         self
     }
 
-    /// Stars 14 across, for a table or a line of text.
+    /// Stars with a width of 14, for a table or a line of text.
     pub fn small(mut self) -> Self {
         self.small = true;
         self
@@ -58,13 +58,14 @@ impl Rating {
         self
     }
 
-    /// Why it cannot be changed now, said in a tooltip; it stays in the tab order.
+    /// Why the user cannot change the rating now, in a tooltip. Tab still reaches the rating.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
     }
 
-    /// Makes it a choice, told the stars picked, or none when the picked star is pressed again.
+    /// Lets the user choose. Called with the number of chosen stars, or with zero when the user presses the chosen star
+    /// again.
     pub fn on_change(mut self, change: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

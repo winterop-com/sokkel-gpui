@@ -1,4 +1,4 @@
-//! Values of an answer that may be anything.
+//! Reads the values of an answer that can have any shape.
 
 use jiff::{Timestamp, civil::DateTime, tz::TimeZone};
 use serde_json::Value;

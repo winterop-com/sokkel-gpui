@@ -1,4 +1,4 @@
-//! What an event is (after sokkel-ui's `EventDetails`), for its popover or a dialog.
+//! The details of an event (after sokkel-ui's `EventDetails`), for its popover or a dialog.
 
 use std::rc::Rc;
 
@@ -10,13 +10,13 @@ use crate::{
     icons, phrase, row, tokens, word,
 };
 
-/// How someone asked to an event has answered.
+/// The answer of a person who has an invitation to an event.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum EventReply {
     Accepted,
     Tentative,
     Declined,
-    /// Not yet.
+    /// No answer yet.
     #[default]
     Unanswered,
 }
@@ -33,18 +33,18 @@ impl EventReply {
         }
     }
 
-    /// The reply as a list of people says it: `Going`, `Not answered`.
+    /// The words of the reply in a list of people: `Going`, `Not answered`.
     pub fn label(self, cx: &App) -> SharedString {
         word(cx, &format!("eventDetails.{}", self.key()))
     }
 }
 
-/// Someone at an event.
+/// A person at an event.
 #[derive(Clone)]
 pub struct EventPerson {
     pub name: SharedString,
     pub image: Option<ImageSource>,
-    /// With one, the people are listed with what each has answered.
+    /// The person's answer. If it is given, the list shows the answer of each person.
     pub reply: Option<EventReply>,
     pub organizer: bool,
 }
@@ -69,7 +69,7 @@ impl EventPerson {
         self
     }
 
-    /// The one who made the event, listed first.
+    /// The person who made the event, first in the list.
     pub fn organizer(mut self) -> Self {
         self.organizer = true;
         self
@@ -78,8 +78,8 @@ impl EventPerson {
 
 type Answer = Rc<dyn Fn(&EventReply, &mut Window, &mut App)>;
 
-/// An event's color and title over when it is, a line for each fact about it, where it is and who
-/// comes; then notes, the reader's own answer and actions.
+/// The details of an event: its color and title above its time, a line for each fact about it, its place and its
+/// people. Then come notes, the user's own answer and actions.
 #[derive(IntoElement)]
 pub struct EventDetails {
     event: CalendarEvent,
@@ -112,19 +112,19 @@ impl EventDetails {
         }
     }
 
-    /// The zone its times are told in; the app's without one.
+    /// The time zone for the times. The default is the app's zone.
     pub fn zone(mut self, zone: Zone) -> Self {
         self.zone = Some(zone);
         self
     }
 
-    /// Its title in the code face, as a job's name.
+    /// Shows the title in the code face, as for the name of a job.
     pub fn code(mut self) -> Self {
         self.code = true;
         self
     }
 
-    /// A line with its own icon: the calendar, a run's state, a host.
+    /// A line with its own icon: the calendar, the state of a run, or a host.
     pub fn fact(mut self, icon: Icon, content: impl IntoElement) -> Self {
         self.facts.push((icon, content.into_any_element()));
         self
@@ -140,19 +140,19 @@ impl EventDetails {
         self
     }
 
-    /// How many people show before the rest are counted, in place of five.
+    /// The number of people that show before the list counts the others. The default is five.
     pub fn people_shown(mut self, most: usize) -> Self {
         self.shown = most;
         self
     }
 
-    /// The reader's own answer, asked for with [`Self::on_reply`].
+    /// The user's own answer. [`Self::on_reply`] adds the question.
     pub fn reply(mut self, reply: EventReply) -> Self {
         self.reply = reply;
         self
     }
 
-    /// Asks the reader whether they come, and hears the answer.
+    /// Asks the user if they come to the event. Called with the answer.
     pub fn on_reply(mut self, answer: impl Fn(&EventReply, &mut Window, &mut App) + 'static) -> Self {
         self.answer = Some(Rc::new(answer));
         self
@@ -163,7 +163,7 @@ impl EventDetails {
         self
     }
 
-    /// A control at the foot.
+    /// A control at the bottom.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self

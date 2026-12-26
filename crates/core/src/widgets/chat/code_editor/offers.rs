@@ -1,5 +1,5 @@
-//! The words an editor offers at the caret: a link being typed, the app's own, the language's and
-//! the schema's; and which of them match what is typed.
+//! The words that an editor suggests at the caret, and the filter for those that match the typed text. The words come
+//! from the names for a link, the app, the language and the schema.
 
 use std::rc::Rc;
 
@@ -11,7 +11,7 @@ use super::super::code::edit::{self, Offsets};
 use super::super::code::{CodeLanguage, CodeToken, complete, highlight};
 use crate::wiki_links::wiki_link_query;
 
-/// What an offered word is, told by its icon.
+/// The kind of a suggested word. Its icon shows the kind.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum CompletionKind {
     #[default]
@@ -27,16 +27,16 @@ pub enum CompletionKind {
     Link,
 }
 
-/// A word offered while typing.
+/// A word that the editor suggests while the user types.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CodeCompletion {
     pub label: SharedString,
     pub kind: CompletionKind,
     /// A few words beside the label, such as a signature.
     pub detail: Option<SharedString>,
-    /// What the word does, shown beside the list.
+    /// The description of the word, shown beside the list.
     pub info: Option<SharedString>,
-    /// The text put in, when it is not the label.
+    /// The text to insert, if it is not the label.
     pub apply: Option<SharedString>,
 }
 

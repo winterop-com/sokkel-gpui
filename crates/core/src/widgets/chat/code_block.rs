@@ -1,5 +1,5 @@
-//! Code that is read, not edited: [`CodeText`] in the `code-*` inks, and [`CodeBlock`], its frame
-//! with a title, line numbers and a copy.
+//! Code to read, not to edit. [`CodeText`] is code in the `code-*` colors. [`CodeBlock`] puts a frame around it, with a
+//! title, line numbers and a copy button.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -86,7 +86,7 @@ fn code_text(
     text
 }
 
-/// Highlighted code with no frame around it, in the size of a text role.
+/// Highlighted code without a frame, in the size of a text role.
 #[derive(IntoElement)]
 pub struct CodeText {
     id: ElementId,
@@ -117,7 +117,7 @@ impl CodeText {
         self
     }
 
-    /// Long lines go on below instead of past the end.
+    /// Wraps long lines. Without this, they continue past the end.
     pub fn wrap(mut self) -> Self {
         self.wrap = true;
         self
@@ -134,7 +134,7 @@ impl RenderOnce for CodeText {
     }
 }
 
-/// A press that copies `text` and says so for a moment.
+/// A button that copies `text`, and shows for a moment that it did.
 #[derive(IntoElement)]
 pub struct CopyButton {
     id: ElementId,
@@ -162,7 +162,7 @@ impl CopyButton {
         self
     }
 
-    /// What it says before and after the press, where "Copy" alone does not tell what is copied.
+    /// The words before and after the press, where "Copy" alone does not tell what the button copies.
     pub fn words(mut self, copy: impl Into<SharedString>, copied: impl Into<SharedString>) -> Self {
         self.words = Some((copy.into(), copied.into()));
         self
@@ -170,8 +170,8 @@ impl CopyButton {
 }
 
 impl CopyButton {
-    /// Says its words beside `icon`, among other buttons with words: as high as the small ones
-    /// unless a `size` after this says otherwise.
+    /// Shows the words beside `icon`, for a place among other buttons with words. The button is as high as the small
+    /// ones, unless a later `size` sets another height.
     pub fn labeled(mut self, icon: Icon) -> Self {
         self.labeled = Some(icon);
         self.size = ControlSize::Sm;
@@ -259,8 +259,8 @@ pub(super) fn code_frame(t: &Tokens, focused: bool, critical: bool) -> Div {
         )
 }
 
-/// Code in a frame of its own: scrolled sideways where its lines are long, with a copy over its
-/// corner under the pointer.
+/// Code in a frame of its own. Long lines scroll sideways, and a copy button shows at the corner while the pointer is
+/// on the frame.
 #[derive(IntoElement)]
 pub struct CodeBlock {
     id: ElementId,
@@ -302,7 +302,7 @@ impl CodeBlock {
         self
     }
 
-    /// A line over the code, its copy at the end of it.
+    /// A line above the code, with the copy button at its end.
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
         self
@@ -313,7 +313,7 @@ impl CodeBlock {
         self
     }
 
-    /// An error's output, in the critical ink.
+    /// Shows the code in the critical color, for the output of an error.
     pub fn critical(mut self) -> Self {
         self.critical = true;
         self
@@ -329,13 +329,13 @@ impl CodeBlock {
         self
     }
 
-    /// Numbers its lines from `first`. Lines that wrap are not numbered.
+    /// Numbers the lines from `first`. Lines that wrap have no numbers.
     pub fn line_numbers(mut self, first: usize) -> Self {
         self.start_line = Some(first);
         self
     }
 
-    /// Scrolls past this height.
+    /// The maximum height. Higher code scrolls.
     pub fn max_height(mut self, height: f32) -> Self {
         self.max_height = Some(height);
         self

@@ -1,5 +1,5 @@
-//! Timeline (sokkel-ui `Timeline`): events in the order they happened, on a rail, each marked in
-//! the color of the state it left things in.
+//! Timeline (sokkel-ui `Timeline`): events in the order of their times, along a line. The mark of each event has the
+//! color of the state after it.
 
 use gpui::{AnyElement, App, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
@@ -31,37 +31,37 @@ impl TimelineEvent {
         }
     }
 
-    /// When it happened, as a reader is told: `14:02:11`, or a [`crate::RelativeTime`].
+    /// The time of the event, as the user reads it: `14:02:11`, or a [`crate::RelativeTime`].
     pub fn at(mut self, at: impl IntoElement) -> Self {
         self.at = Some(at.into_any_element());
         self
     }
 
-    /// A quiet line under the title.
+    /// A muted line below the title.
     pub fn detail(mut self, detail: impl IntoElement) -> Self {
         self.detail = Some(detail.into_any_element());
         self
     }
 
-    /// What stands under the event at full size, such as an answer or a card.
+    /// Content below the event at full size, such as an answer or a card.
     pub fn content(mut self, content: impl IntoElement) -> Self {
         self.content = Some(content.into_any_element());
         self
     }
 
-    /// The state the event left things in, by its name in the status map.
+    /// The state after the event, by its name in the status map.
     pub fn tone(mut self, status: impl Into<SharedString>) -> Self {
         self.tone = status.into();
         self
     }
 
-    /// In place of the dot.
+    /// An icon in place of the dot.
     pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
         self.icon = icon.into();
         self
     }
 
-    /// The icon turns while the event is under way.
+    /// Turns the icon while the event is in progress.
     pub fn turning(mut self, turning: bool) -> Self {
         self.turning = turning;
         self

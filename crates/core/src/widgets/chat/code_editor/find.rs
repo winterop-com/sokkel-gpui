@@ -1,4 +1,4 @@
-//! The find and replace bar over an editor's text.
+//! The find and replace bar on top of the text of an editor.
 
 use gpui::{App, Context, Div, Entity, Focusable as _, Role, SharedString, Subscription, Window, div, prelude::*, px};
 use gpui_base::input::{Input, InputEvent, InputState};

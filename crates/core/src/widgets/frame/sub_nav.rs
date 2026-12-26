@@ -1,5 +1,5 @@
-//! Sub nav (sokkel-design `parts/sub-nav`): the second column beside the rail, resized by its end
-//! edge and folded away by a drag well past its narrowest.
+//! Sub nav (sokkel-design `parts/sub-nav`): the second column beside the rail. The user resizes it by its end edge, and
+//! folds it with a drag far below its minimum width.
 
 use std::rc::Rc;
 
@@ -11,7 +11,7 @@ use crate::{
     widgets::values::Change, word,
 };
 
-/// The window's width a column is drawn from.
+/// The width of the window from which a column shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SubNavFrom {
     Always,
@@ -81,7 +81,7 @@ impl SubNav {
         self
     }
 
-    /// Its name to a screen reader, where it has no title.
+    /// The name for a screen reader, if it has no title.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
@@ -92,19 +92,20 @@ impl SubNav {
         self
     }
 
-    /// A control at the top row's end.
+    /// A control at the end of the top row.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
     }
 
-    /// The window's width it is drawn from; below it the page reaches the same places another way.
+    /// The width of the window from which the column shows. Below it, the page must give another way to the same
+    /// places.
     pub fn from(mut self, from: SubNavFrom) -> Self {
         self.from = from;
         self
     }
 
-    /// Its width, held by the app; without it the column holds its own.
+    /// The width, when the app controls it. Without it, the column controls its width itself.
     pub fn size(mut self, size: impl Into<Option<Pixels>>) -> Self {
         self.size = size.into();
         self
@@ -130,7 +131,7 @@ impl SubNav {
         self
     }
 
-    /// Open or folded, held by the app; without it the column holds its own.
+    /// Whether the column is open, when the app controls it. Without it, the column controls this itself.
     pub fn open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.open = open.into();
         self
@@ -141,7 +142,7 @@ impl SubNav {
         self
     }
 
-    /// Lets its edge fold it away; the app needs a toggle of its own to bring it back.
+    /// Lets the edge fold the column. The app needs a toggle of its own to open it again.
     pub fn on_open_change(mut self, opens: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.opens = Some(Rc::new(opens));
         self

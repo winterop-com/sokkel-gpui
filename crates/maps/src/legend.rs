@@ -1,4 +1,4 @@
-//! The key to a map's colors, as sokkel-ui's `MapLegend` draws it.
+//! The key to the colors of a map, as `MapLegend` of sokkel-ui.
 
 use gpui::{App, Hsla, Pixels, Role, SharedString, Window, canvas, div, fill, pattern_slash, prelude::*, px, relative};
 use sokkel_gpui::numbers::number;
@@ -17,16 +17,16 @@ use crate::{
 /// The width of a map under which its legend starts as a button.
 const NARROW: f32 = 480.0;
 
-/// What a legend's swatches stand for.
+/// The meaning of the swatches of a legend.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LegendShape {
     #[default]
     Area,
     Point,
     Line,
-    /// A point drawn as a square.
+    /// A point with the shape of a square.
     Square,
-    /// A point drawn as a diamond.
+    /// A point with the shape of a diamond.
     Diamond,
 }
 
@@ -40,7 +40,7 @@ impl From<TrackMark> for LegendShape {
     }
 }
 
-/// A line of a legend keyed by its own color.
+/// A line of a legend with its own color.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LegendEntry {
     label: SharedString,
@@ -63,25 +63,26 @@ impl LegendEntry {
         }
     }
 
-    /// The color of its swatch's edge, for what the map draws with an outline of its own.
+    /// The color of the edge of the swatch, for a thing that the map draws with its own outline.
     pub fn edge(mut self, edge: impl Into<MapColor>) -> Self {
         self.edge = Some(edge.into());
         self
     }
 
-    /// How much of its color its inside carries, as a layer washes an area; the edge has all of it.
+    /// The opacity of the inside of the swatch, as in the tint of an area in a layer. The edge has
+    /// the full color.
     pub fn fill(mut self, share: f32) -> Self {
         self.fill = Some(share);
         self
     }
 
-    /// In place of the legend's own shape.
+    /// The shape of this swatch, in place of the shape of the legend.
     pub fn shape(mut self, shape: impl Into<LegendShape>) -> Self {
         self.shape = Some(shape.into());
         self
     }
 
-    /// A line for areas drawn without a scale, as a boundary layer washes and outlines them.
+    /// A line for areas without a scale, with the tint and outline of a boundary layer.
     pub fn emphasis(label: impl Into<SharedString>, one: AreaEmphasis) -> Self {
         let (color, share) = one.wash();
         Self::new(label, color)
@@ -90,7 +91,7 @@ impl LegendEntry {
             .shape(LegendShape::Area)
     }
 
-    /// A line for a kind of zone, as a zone layer draws it.
+    /// A line for a kind of zone, with the look of a zone layer.
     pub fn zone(label: impl Into<SharedString>, tone: MapTone, fill: ZoneFill) -> Self {
         Self {
             fill: Some(if fill == ZoneFill::Solid { 0.18 } else { 0.0 }),
@@ -100,7 +101,7 @@ impl LegendEntry {
         }
     }
 
-    /// A line for each affiliation in its color, in the order [`affiliation_counts`] counts them.
+    /// A line for each affiliation in its color, in the order of [`affiliation_counts`].
     pub fn affiliations(cx: &App) -> Vec<Self> {
         let all = TrackAffiliation::ALL.into_iter();
         all.map(|one| Self::new(affiliation_name(one, cx), one.token()).shape(LegendShape::Point))
@@ -124,7 +125,7 @@ impl LegendEntry {
     }
 }
 
-/// How many of the tracks are of each affiliation, in the order of [`LegendEntry::affiliations`].
+/// The number of tracks of each affiliation, in the order of [`LegendEntry::affiliations`].
 pub fn affiliation_counts(tracks: &[Track]) -> Vec<usize> {
     let of = |one| tracks.iter().filter(|track| track.affiliation == one).count();
     TrackAffiliation::ALL.into_iter().map(of).collect()
@@ -202,12 +203,12 @@ impl Swatch {
     }
 }
 
-/// The key to a map's colors: in a card of its own in a corner of the map it is given to, or bare in
-/// a panel that frames it already.
+/// The key to the colors of a map. It is in its own card in a corner of the map, or without a frame
+/// in a panel that already has one.
 ///
-/// Categories are a list of swatches. A scale with breaks is a stepped ramp with its breaks under
-/// it, or the same list with each class written out. On a map narrower than 480 it starts as a
-/// button that opens it.
+/// Categories are a list of swatches. A scale with breaks is a ramp in steps with its breaks below
+/// it, or the same list with the range of each class as text. On a map narrower than 480, the
+/// legend starts as a button that opens it.
 #[derive(Clone, IntoElement)]
 pub struct MapLegend {
     title: Option<SharedString>,
@@ -257,7 +258,7 @@ impl MapLegend {
         self
     }
 
-    /// A line under the title, such as the period or the unit.
+    /// A line below the title, such as the period or the unit.
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
         self
@@ -268,43 +269,43 @@ impl MapLegend {
         self
     }
 
-    /// Lines keyed by their own colors, after the scale's classes or in place of a scale.
+    /// Lines with their own colors, after the classes of the scale or in place of a scale.
     pub fn entries(mut self, entries: impl IntoIterator<Item = LegendEntry>) -> Self {
         self.entries = entries.into_iter().collect();
         self
     }
 
-    /// Writes each class of a scale with breaks on a line, in place of the ramp.
+    /// Shows each class of a scale with breaks on its own line, in place of the ramp.
     pub fn listed(mut self) -> Self {
         self.listed = true;
         self
     }
 
-    /// Words under the two ends of a ramp, such as "Fewer" and "More".
+    /// The words below the two ends of a ramp, such as "Fewer" and "More".
     pub fn captions(mut self, low: impl Into<SharedString>, high: impl Into<SharedString>) -> Self {
         self.captions = Some((low.into(), high.into()));
         self
     }
 
-    /// What its swatches stand for; areas without.
+    /// The meaning of the swatches. The default is areas.
     pub fn shape(mut self, shape: impl Into<LegendShape>) -> Self {
         self.shape = shape.into();
         self
     }
 
-    /// Adds the swatch things with no value are drawn in.
+    /// Adds the swatch for things without a value.
     pub fn no_data(mut self) -> Self {
         self.no_data = Some(None);
         self
     }
 
-    /// The same, called something other than "No data".
+    /// The same as `no_data`, with a label other than "No data".
     pub fn no_data_label(mut self, label: impl Into<SharedString>) -> Self {
         self.no_data = Some(Some(label.into()));
         self
     }
 
-    /// How many things each line stands for, in their order.
+    /// The number of things for each line, in the order of the lines.
     pub fn counts(mut self, counts: impl IntoIterator<Item = usize>) -> Self {
         self.counts = counts.into_iter().collect();
         self
@@ -315,25 +316,25 @@ impl MapLegend {
         self
     }
 
-    /// Whether it has a card of its own.
+    /// Whether the legend has its own card.
     pub fn framed(mut self, framed: bool) -> Self {
         self.framed = framed;
         self
     }
 
-    /// Whether it starts as a button on a narrow map.
+    /// Whether the legend starts as a button on a narrow map.
     pub fn collapses(mut self, collapses: bool) -> Self {
         self.collapses = collapses;
         self
     }
 
-    /// How wide its card is; 224 without.
+    /// The width of the card. The default is 224.
     pub fn width(mut self, width: impl Into<Pixels>) -> Self {
         self.width = width.into();
         self
     }
 
-    /// The corner of the map it stands in; the bottom left without.
+    /// The corner of the map for the legend. The default is the bottom left.
     pub fn corner(mut self, corner: MapCorner) -> Self {
         self.corner = corner;
         self

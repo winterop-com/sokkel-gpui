@@ -1,4 +1,5 @@
-//! A press followed wherever the pointer goes, for a slider's track, a color's plane and strips.
+//! A press that the part follows to any place of the pointer. The track of a slider, and the plane and the strips of a
+//! color, use it.
 
 use std::rc::Rc;
 
@@ -14,18 +15,18 @@ pub enum DragPhase {
     End,
 }
 
-/// Where a drag stands.
+/// The current state of a drag.
 #[derive(Clone, Copy, Debug)]
 pub struct DragAt {
     pub phase: DragPhase,
     pub position: Point<Pixels>,
-    /// The area's own box.
+    /// The box of the area.
     pub bounds: Bounds<Pixels>,
     pub modifiers: Modifiers,
 }
 
 impl DragAt {
-    /// How far across and down the area the pointer is, 0 to 1 and never past its edges.
+    /// The position of the pointer across and down the area, from 0 to 1 and never past its edges.
     pub fn share(&self) -> (f32, f32) {
         let part = |at: Pixels, start: Pixels, length: Pixels| {
             if length <= Pixels::ZERO {
@@ -43,8 +44,8 @@ impl DragAt {
 
 type Heard = Rc<dyn Fn(&DragAt, &mut Window, &mut App)>;
 
-/// Lies over the `relative()` box it is put in and tells `heard` of each press in it, every move
-/// until the release, also outside the box, and the release.
+/// An area that covers its `relative()` parent. It calls `heard` for each press in it, for each move until the release,
+/// also outside the box, and for the release.
 pub fn drag_area(
     id: impl Into<ElementId>,
     window: &mut Window,

@@ -1,5 +1,5 @@
-//! The dashboard around its panels: the grid they stand in, rows that fold, the bar of variables
-//! over it, and the reader's own arrangement.
+//! The dashboard around its panels: the grid, the rows that collapse, the bar of variables at the
+//! top, and the user's own layout.
 
 mod arrange;
 mod edit;

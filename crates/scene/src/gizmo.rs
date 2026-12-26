@@ -1,4 +1,4 @@
-//! `axis-gizmo`: the axes of a 3D viewport, turned as its camera is.
+//! `axis-gizmo`: the axes of a 3D viewport, turned as its camera.
 
 use std::rc::Rc;
 
@@ -16,9 +16,11 @@ const REACH: f32 = 26.0;
 
 const AXES: [(&str, &str); 3] = [("axis-x", "X"), ("axis-y", "Y"), ("axis-z", "Z")];
 
-/// X, Y and Z on a round face, turned as the camera is, the far ends faint. Pressing an end looks
-/// down it, and the view's name stands under the face. Over a [`crate::SceneCanvas`] it follows the
-/// canvas's camera and turns it; elsewhere it holds the view itself, or follows `view`.
+/// The axes X, Y and Z on a round face, turned as the camera. The far ends are faint. A press on an
+/// end turns the view to that axis. The name of the view is below the face.
+///
+/// On top of a [`crate::SceneCanvas`], the gizmo follows the camera of the canvas and turns it. In
+/// other places, it controls the view itself, or follows `view`.
 #[derive(IntoElement)]
 pub struct AxisGizmo {
     id: ElementId,
@@ -43,7 +45,7 @@ impl AxisGizmo {
         }
     }
 
-    /// The view named under it, held by the app, which hears [`Self::on_change`].
+    /// The view with its name below the gizmo, when the app controls it with [`Self::on_change`].
     pub fn view(mut self, view: SceneView) -> Self {
         self.view = Some(view);
         self
@@ -54,19 +56,20 @@ impl AxisGizmo {
         self
     }
 
-    /// The camera's turn, which turns the axes; without it the canvas's, or the view's own.
+    /// The turn of the camera, which turns the axes. The default is that of the canvas, or of the
+    /// gizmo's own view.
     pub fn orientation(mut self, orientation: Orientation) -> Self {
         self.orientation = Some(orientation);
         self
     }
 
-    /// Hides the view's name under the face.
+    /// Hides the name of the view below the face.
     pub fn hide_label(mut self) -> Self {
         self.hide_label = true;
         self
     }
 
-    /// 56 across when small, else 72.
+    /// Sets the size. The face is 56 wide when small, and 72 at the other sizes.
     pub fn size(mut self, size: ControlSize) -> Self {
         self.size = size;
         self

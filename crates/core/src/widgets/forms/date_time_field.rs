@@ -1,5 +1,5 @@
-//! Date and time field (sokkel-ui `DateTimeField`): both typed as one, with a calendar and a list of
-//! times beside it to pick from.
+//! Date and time field (sokkel-ui `DateTimeField`). The user types both as one text, or chooses them in a calendar with
+//! a list of times beside it.
 
 use std::rc::Rc;
 
@@ -15,9 +15,9 @@ use crate::{
     word,
 };
 
-/// Its value is a moment on the wall clock, `YYYY-MM-DDTHH:mm`, or `YYYY-MM-DDTHH:mm:ss` with
-/// [`DateTimeField::seconds`]; with [`DateTimeField::instant`] the app holds milliseconds since the
-/// epoch instead.
+/// The field for a day and a time. Its value is a time on the wall clock, `YYYY-MM-DDTHH:mm`, or `YYYY-MM-DDTHH:mm:ss`
+/// with [`DateTimeField::seconds`]. With [`DateTimeField::instant`], the app keeps milliseconds since the epoch
+/// instead.
 #[derive(IntoElement)]
 pub struct DateTimeField {
     inner: TypedField<SharedString>,
@@ -33,13 +33,13 @@ pub struct DateTimeField {
     open_change: Option<Change<bool>>,
 }
 
-/// A moment as `zone`'s wall clock shows it: `2026-11-09T02:00`, as [`DateTimeField`] holds one.
+/// A moment on the wall clock of `zone`: `2026-11-09T02:00`, which is the value of a [`DateTimeField`].
 pub fn wall_clock(at: i64, zone: &Zone) -> SharedString {
     let (day, minutes) = on_clock(at, zone);
     format!("{day}T{:02}:{:02}", minutes / 60, minutes % 60).into()
 }
 
-/// The moment a wall clock's `2026-11-09T02:00`, or `2026-11-09T02:00:30`, stands for in `zone`.
+/// The moment for the wall clock text `2026-11-09T02:00` or `2026-11-09T02:00:30` in `zone`.
 pub fn wall_instant(wall: &str, zone: &Zone) -> Option<i64> {
     let (day, clock) = parts(wall)?;
     let mut figures = clock.split(':').map(|part| part.parse::<i64>().ok());
@@ -81,37 +81,37 @@ impl DateTimeField {
         }
     }
 
-    /// How the day is read and written, `YYYY-MM-DD` without it.
+    /// The format to read and write the day. The default is `YYYY-MM-DD`.
     pub fn format(mut self, format: impl Into<SharedString>) -> Self {
         self.format = format.into();
         self
     }
 
-    /// The time on the 12-hour clock.
+    /// Shows the time on the 12-hour clock.
     pub fn twelve_hour(mut self) -> Self {
         self.twelve = true;
         self
     }
 
-    /// The time takes seconds.
+    /// Adds seconds to the time.
     pub fn seconds(mut self) -> Self {
         self.seconds = true;
         self
     }
 
-    /// The minutes between the times offered, 30 without it.
+    /// The minutes between the times in the list. The default is 30.
     pub fn step(mut self, minutes: u32) -> Self {
         self.step = minutes;
         self
     }
 
-    /// The zone's name after the moment, as words only.
+    /// The name of the time zone after the value. These are only words, and have no effect on the value.
     pub fn zone(mut self, name: impl Into<SharedString>) -> Self {
         self.inner.suffix = Some(name.into());
         self
     }
 
-    /// The value as milliseconds since the epoch, read and written on `zone`'s wall clock.
+    /// The value as milliseconds since the epoch. The field reads and writes it on the wall clock of `zone`.
     pub fn instant(
         self,
         zone: Zone,
@@ -128,13 +128,14 @@ impl DateTimeField {
         })
     }
 
-    /// In place of the shape a moment is typed in, such as `yyyy-mm-dd hh:mm`.
+    /// The text in the empty field, in place of the format for the value, such as `yyyy-mm-dd hh:mm`.
     pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
         self.placeholder = Some(words.into());
         self
     }
 
-    /// The day marked as today, which a time picked first lands on; the clock's without it.
+    /// The day with the mark for today. If the user chooses a time first, the value gets this day. The default is the
+    /// day of the clock.
     pub fn today(mut self, today: Day) -> Self {
         self.today = Some(today);
         self
@@ -145,7 +146,7 @@ impl DateTimeField {
         self
     }
 
-    /// Whether the picker is open, held by the app; pair it with [`DateTimeField::on_open_change`].
+    /// Whether the picker is open, when the app controls it. Use it together with [`DateTimeField::on_open_change`].
     pub fn open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.open = open.into();
         self

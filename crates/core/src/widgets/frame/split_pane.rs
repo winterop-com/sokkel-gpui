@@ -1,5 +1,5 @@
-//! Two panes sharing a box with a rule between them that drags (after sokkel-ui's `SplitPane`,
-//! which has no spec).
+//! Two panes that share a box, with a line between them that the user drags (after sokkel-ui's `SplitPane`, which has
+//! no spec).
 
 use std::rc::Rc;
 
@@ -9,17 +9,17 @@ use crate::widgets::values::Change;
 use crate::within::{innermost, within};
 use crate::{ResizeEdge, Side, tokens, word};
 
-/// What a split does once it is narrow.
+/// The behavior of a split when it is narrow.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SplitNarrow {
-    /// Sets its panes one over the other.
+    /// Puts the panes one above the other.
     #[default]
     Stack,
-    /// Shows one of them.
+    /// Shows only one of them.
     Only(SplitSide),
 }
 
-/// One of a split's two panes.
+/// One of the two panes of a split.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SplitSide {
     First,
@@ -30,14 +30,14 @@ pub enum SplitSide {
 #[derive(Clone, Copy)]
 struct Alone(Option<SplitSide>);
 
-/// Which of its panes the split around what is drawn now shows alone, `None` while it shows both:
-/// for a way back that stands in the second pane only while the first is out of sight.
+/// The pane that shows alone in the split around the caller, or `None` while both show. Use it for a back button that
+/// is in the second pane only while the first is not visible.
 pub fn split_alone(cx: &App) -> Option<SplitSide> {
     innermost::<Alone>(cx).and_then(|alone| alone.0)
 }
 
-/// It fills the box it is given, a flex column's child or one of a set height. What may be taller
-/// than its pane scrolls itself.
+/// The split. It fills its container, which must be a flex column or have a set height. Content that can be higher than
+/// its pane must scroll itself.
 #[derive(IntoElement)]
 pub struct SplitPane {
     id: ElementId,
@@ -74,26 +74,26 @@ impl SplitPane {
         }
     }
 
-    /// The first pane over the second, not beside it.
+    /// Puts the first pane above the second, not beside it.
     pub fn down(mut self) -> Self {
         self.down = true;
         self
     }
 
-    /// The first pane's part of the split, 0 to 1, held by the app; without it the split holds its
-    /// own.
+    /// The share of the first pane, from 0 to 1, when the app controls it. Without it, the split controls the share
+    /// itself.
     pub fn share(mut self, share: impl Into<Option<f32>>) -> Self {
         self.share = share.into();
         self
     }
 
-    /// The share it starts at, and a double click on the rule puts back; half without it.
+    /// The share at the start, and after a double click on the line. The default is half.
     pub fn default_share(mut self, share: f32) -> Self {
         self.default_share = share;
         self
     }
 
-    /// The least and the most of the split the first pane takes, 0.2 and 0.8 without it.
+    /// The minimum and the maximum share of the first pane. The defaults are 0.2 and 0.8.
     pub fn limits(mut self, least: f32, most: f32) -> Self {
         self.limits = (least, most);
         self
@@ -104,31 +104,31 @@ impl SplitPane {
         self
     }
 
-    /// Whether the rule drags.
+    /// Whether the user can drag the line.
     pub fn resizable(mut self, resizable: bool) -> Self {
         self.resizable = resizable;
         self
     }
 
-    /// What it does once its own box is narrower than [`SplitPane::narrow_below`].
+    /// The behavior when the container is narrower than [`SplitPane::narrow_below`].
     pub fn narrow(mut self, narrow: SplitNarrow) -> Self {
         self.narrow = narrow;
         self
     }
 
-    /// 640 without it.
+    /// The width below which the split is narrow. The default is 640.
     pub fn narrow_below(mut self, width: impl Into<Pixels>) -> Self {
         self.narrow_below = width.into();
         self
     }
 
-    /// One pane alone at any width.
+    /// Shows only this pane at any width.
     pub fn only(mut self, side: impl Into<Option<SplitSide>>) -> Self {
         self.only = side.into();
         self
     }
 
-    /// What the rule is called to a screen reader.
+    /// The name of the line for a screen reader.
     pub fn label(mut self, words: impl Into<gpui::SharedString>) -> Self {
         self.label = Some(words.into());
         self

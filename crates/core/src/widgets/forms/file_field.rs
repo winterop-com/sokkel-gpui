@@ -1,5 +1,5 @@
-//! File field (sokkel-ui `FileField`): a button with the files beside it, as a message being written
-//! takes, or a zone to drop them on in a form.
+//! File field (sokkel-ui `FileField`). It is a button with the files beside it, as for a message, or a drop zone in a
+//! form.
 
 use std::rc::Rc;
 
@@ -14,28 +14,28 @@ use crate::{
     TextExt, TextRole, Tokens, Weight, col, icons, phrase, row, tokens,
 };
 
-/// Why a file is not taken.
+/// Why a file is refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileRefusal {
     Type,
-    /// Larger than the most a file may be.
+    /// The file is larger than the maximum size.
     Size,
-    /// Past the most files at once.
+    /// There are more files than the maximum number.
     Count,
 }
 
-/// What a field holds the files brought to it to.
+/// The limits of a field for its files.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FileLimits {
-    /// Endings (`.csv`), types (`application/pdf`) and families (`image/*`); every file with none.
+    /// Endings (`.csv`), types (`application/pdf`) and families (`image/*`). If it is empty, every file is accepted.
     pub accept: Vec<SharedString>,
-    /// In bytes.
+    /// The maximum size in bytes.
     pub max_size: Option<u64>,
     pub max_files: Option<usize>,
 }
 
 impl FileLimits {
-    /// The files taken where `held` are held already, and the rest, each with why.
+    /// The accepted files, when the app has `held` files already, and the refused files, each with the reason.
     pub fn check(&self, files: Vec<BroughtFile>, held: usize) -> (Vec<BroughtFile>, Vec<(BroughtFile, FileRefusal)>) {
         let (mut taken, mut refused) = (Vec::new(), Vec::new());
         for file in files {
@@ -119,7 +119,7 @@ impl FileLimits {
     }
 }
 
-/// A file the field holds, as the app keeps it.
+/// A file in the field. The app keeps it.
 #[derive(Clone)]
 pub struct HeldFile {
     id: SharedString,
@@ -129,7 +129,7 @@ pub struct HeldFile {
 }
 
 impl HeldFile {
-    /// `size` in bytes.
+    /// `size` is in bytes.
     pub fn new(id: impl Into<SharedString>, name: impl Into<SharedString>, size: u64) -> Self {
         Self {
             id: id.into(),
@@ -143,7 +143,7 @@ impl HeldFile {
         &self.id
     }
 
-    /// Drawn small in the file's chip.
+    /// A small picture in the chip of the file.
     pub fn image(mut self, image: impl Into<Option<ImageSource>>) -> Self {
         self.image = image.into();
         self
@@ -153,9 +153,9 @@ impl HeldFile {
 type Add = Rc<dyn Fn(&Vec<BroughtFile>, &mut Window, &mut App)>;
 type Remove = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
-/// A button that opens the file picker with the files held as chips after it, or a
-/// [`FileField::zone`]. It takes files dropped on it too, and says a file it does not take under it
-/// until that is dismissed or the next come.
+/// A button that opens the file picker, with the files as chips after it, or a [`FileField::zone`]. The field also
+/// accepts files from a drop. If it refuses a file, it shows this below until the user dismisses it or adds the next
+/// files.
 #[derive(IntoElement)]
 pub struct FileField {
     id: ElementId,
@@ -193,19 +193,19 @@ impl FileField {
         self
     }
 
-    /// Between a zone's label and the zone: what the question asks.
+    /// Text between the label of a zone and the zone: what the field asks for.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(words.into());
         self
     }
 
-    /// The types taken as they are said, such as "CSV or YAML"; else their names in a row.
+    /// The accepted types in words, such as "CSV or YAML". The default is their names in a row.
     pub fn kinds(mut self, words: impl Into<SharedString>) -> Self {
         self.kinds = Some(words.into());
         self
     }
 
-    /// With at most one file, one brought takes the place of the one held.
+    /// The limits of the field. If the maximum is one file, a new file replaces the old one.
     pub fn limits(mut self, limits: FileLimits) -> Self {
         self.limits = limits;
         self
@@ -216,26 +216,26 @@ impl FileField {
         self
     }
 
-    /// A field of a form: its label over a zone the files are dropped on, which says the limits, and
-    /// the files held listed under it.
+    /// Makes it a field of a form. Its label is above a zone where the user drops files, the zone shows the limits, and
+    /// a list below it shows the files.
     pub fn zone(mut self) -> Self {
         self.zone = true;
         self
     }
 
-    /// Why the files will not do as a whole, such as none chosen; a zone's mark says it.
+    /// A problem with all of the files together, such as no chosen file. The mark of a zone shows it.
     pub fn error(mut self, error: Option<impl Into<SharedString>>) -> Self {
         self.error = error.map(Into::into);
         self
     }
 
-    /// Hears the files picked or dropped that are within the limits.
+    /// Called with the picked or dropped files that are within the limits.
     pub fn on_add(mut self, add: impl Fn(&Vec<BroughtFile>, &mut Window, &mut App) + 'static) -> Self {
         self.add = Some(Rc::new(add));
         self
     }
 
-    /// Hears a file's id; no remove buttons without it.
+    /// Called with the id of a file. Without it, there are no remove buttons.
     pub fn on_remove(mut self, remove: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.remove = Some(Rc::new(remove));
         self

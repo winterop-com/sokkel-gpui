@@ -1,4 +1,4 @@
-//! One album, film or episode in a grid: the cover first, then its title and a line under it.
+//! One album, film or episode in a grid: the cover, then the title and a line below it.
 
 use std::rc::Rc;
 
@@ -22,7 +22,7 @@ enum Cover {
     Element(AnyElement),
 }
 
-/// A press on the card opens it; a button that plays it stands over the cover on hover.
+/// A card. A press on the card opens it. On hover, a button on top of the cover plays the item.
 #[derive(IntoElement)]
 pub struct MediaCard {
     id: ElementId,
@@ -42,7 +42,7 @@ pub struct MediaCard {
 }
 
 impl MediaCard {
-    /// Its cover is drawn from the title until it is given one.
+    /// A card with a title. Without another cover, it has a drawn cover from the title.
     pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Self {
         let title = title.into();
         Self {
@@ -63,13 +63,13 @@ impl MediaCard {
         }
     }
 
-    /// Who made it, and when, or which episode it is.
+    /// The maker and the year, or the number of the episode.
     pub fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
         self.subtitle = Some(subtitle.into().into_any_element());
         self
     }
 
-    /// A line of the app's own under the title, such as a [`sokkel_gpui::MetaLine`].
+    /// The app's own line below the title, such as a [`sokkel_gpui::MetaLine`].
     pub fn subtitle_element(mut self, subtitle: impl IntoElement) -> Self {
         self.subtitle = Some(subtitle.into_any_element());
         self
@@ -80,44 +80,44 @@ impl MediaCard {
         self
     }
 
-    /// Something of the app's own in the cover's place, which it fills, such as a sound's
-    /// [`crate::Waveform`].
+    /// The app's own element in place of the cover, which it fills, such as the [`crate::Waveform`]
+    /// of a sound.
     pub fn cover_element(mut self, cover: impl IntoElement) -> Self {
         self.cover = Cover::Element(cover.into_any_element());
         self
     }
 
-    /// A video: a wide cover, and a title of up to two lines.
+    /// Makes this a video, with a wide cover and a title of a maximum of two lines.
     pub fn wide(mut self) -> Self {
         self.wide = true;
         self
     }
 
-    /// The cover beside the words, as in a list of what plays next.
+    /// Puts the cover beside the words, as in a list of the next items.
     pub fn beside(mut self) -> Self {
         self.beside = true;
         self
     }
 
-    /// How many lines the title may take.
+    /// The maximum number of lines of the title.
     pub fn title_lines(mut self, lines: usize) -> Self {
         self.lines = Some(lines);
         self
     }
 
-    /// It is the one playing now.
+    /// Whether this is the current item.
     pub fn playing(mut self, playing: bool) -> Self {
         self.playing = playing;
         self
     }
 
-    /// A short mark on the cover's corner, such as a video's length.
+    /// A short mark in the corner of the cover, such as the length of a video.
     pub fn badge(mut self, badge: impl Into<SharedString>) -> Self {
         self.badge = Some(badge.into());
         self
     }
 
-    /// How much of it was watched or heard, from 0 to 1.
+    /// The share of the item that the user has watched or heard, from 0 to 1.
     pub fn progress(mut self, share: f32) -> Self {
         self.progress = Some(share);
         self
@@ -128,7 +128,7 @@ impl MediaCard {
         self
     }
 
-    /// What it carries when it is dragged to a place elsewhere on the page.
+    /// The data of a drag of the card to another place on the page.
     pub fn drag(mut self, data: DragData) -> Self {
         self.drag = Some(data);
         self
@@ -139,7 +139,7 @@ impl MediaCard {
         self
     }
 
-    /// Plays it without opening it.
+    /// Called to play the item without opening it.
     pub fn on_play(mut self, play: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.play = Some(Rc::new(play));
         self
@@ -416,7 +416,7 @@ fn own_press(control: impl IntoElement) -> Div {
         .child(control)
 }
 
-/// Media cards in as many columns as fit, each as wide as the others.
+/// Media cards in as many columns as fit, all with the same width.
 #[derive(IntoElement)]
 pub struct MediaGrid {
     id: ElementId,
@@ -437,19 +437,19 @@ impl MediaGrid {
         }
     }
 
-    /// The covers are a video's.
+    /// Makes the covers wide, as for videos.
     pub fn wide(mut self) -> Self {
         self.wide = true;
         self
     }
 
-    /// The narrowest a card is drawn.
+    /// The minimum width of a card.
     pub fn min(mut self, min: impl Into<Pixels>) -> Self {
         self.min = Some(min.into());
         self
     }
 
-    /// What the grid holds, for a screen reader.
+    /// A description of the content of the grid, for a screen reader.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self

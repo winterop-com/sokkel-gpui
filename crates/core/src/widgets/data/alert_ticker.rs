@@ -12,7 +12,7 @@ use gpui_base::animation::cubic_bezier;
 use super::press;
 use crate::{Icon, PaintExt, TextExt, TextRole, dot, focus, live, phrase, probe, row, tokens, word};
 
-/// How much an alert weighs.
+/// The importance of an alert.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AlertTone {
     Critical,
@@ -20,7 +20,7 @@ pub enum AlertTone {
     Good,
     #[default]
     Info,
-    /// Of no weight.
+    /// Of no importance.
     Quiet,
 }
 
@@ -62,7 +62,7 @@ impl Alert {
         self
     }
 
-    /// When it happened, as the app says it.
+    /// The time of the alert, in the app's own words.
     pub fn when(mut self, when: impl Into<SharedString>) -> Self {
         self.when = Some(when.into());
         self
@@ -91,7 +91,7 @@ pub struct AlertTicker {
 }
 
 impl AlertTicker {
-    /// `label` says what the strip shows; the alerts are the latest first.
+    /// `label` tells what the strip shows. The alerts have the latest first.
     pub fn new(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,
@@ -110,7 +110,7 @@ impl AlertTicker {
         }
     }
 
-    /// How long each alert is shown; zero holds the first.
+    /// How long each alert shows. With zero, the first alert stays.
     pub fn interval(mut self, interval: Duration) -> Self {
         self.interval = interval;
         self
@@ -121,7 +121,7 @@ impl AlertTicker {
         self
     }
 
-    /// The alert shown, held by the app, which hears the next with [`Self::on_index_change`].
+    /// The alert that shows, when the app controls it. The next one comes to the app through [`Self::on_index_change`].
     pub fn index(mut self, index: usize) -> Self {
         self.index = Some(index);
         self
@@ -137,7 +137,7 @@ impl AlertTicker {
         self
     }
 
-    /// Makes the alert shown a button, called with its id.
+    /// Makes the current alert a button. Called with the id of the alert.
     pub fn on_select(mut self, select: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.select = Some(Rc::new(select));
         self

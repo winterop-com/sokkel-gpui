@@ -1,4 +1,4 @@
-//! The parts. What the others build on stands here; the rest stand in a folder by family.
+//! The parts. This folder has the parts that other parts use. The other parts are in a folder for each family.
 
 mod account_menu;
 mod ansi_text;

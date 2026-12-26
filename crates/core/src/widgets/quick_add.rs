@@ -1,5 +1,5 @@
-//! Quick add (sokkel-ui `QuickAdd`): the field at the top of a list that adds a row, emptied for
-//! the next one.
+//! Quick add (sokkel-ui `QuickAdd`): the field at the top of a list that adds a row. It then becomes empty for the next
+//! one.
 
 use std::rc::Rc;
 
@@ -23,9 +23,9 @@ struct Adding {
     _heard: Subscription,
 }
 
-/// The app holds the text in an [`InputState`]. Enter, or the button at the end, tells `on_add`
-/// what is typed, and the field empties: at once, or once `adding` is over where the app takes its
-/// time. What the app has `refused`, or `check` does, stays with the reason in the mark at the end.
+/// The field. The app keeps the text in an [`InputState`]. Enter, or the button at the end, calls `on_add` with the
+/// text, and the field becomes empty. If the app needs time, the field becomes empty when `adding` ends. If the app
+/// sets `refused`, or `check` refuses the text, the text stays, and the mark at the end has the reason.
 #[derive(IntoElement)]
 pub struct QuickAdd {
     state: Entity<InputState>,
@@ -52,7 +52,7 @@ impl QuickAdd {
         }
     }
 
-    /// What the empty field says, and its name to a screen reader.
+    /// The text in the empty field, which is also its name for a screen reader.
     pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
         self.placeholder = Some(words.into());
         self
@@ -63,7 +63,7 @@ impl QuickAdd {
         self
     }
 
-    /// The app is adding it: the text stays, read only.
+    /// The app adds the text now. The text stays, read only.
     pub fn adding(mut self, adding: bool) -> Self {
         self.adding = adding;
         self
@@ -74,19 +74,19 @@ impl QuickAdd {
         self
     }
 
-    /// Why the app did not take the last one; none again once another is added.
+    /// Why the app refused the last text. Set it to `None` again when another text is added.
     pub fn refused(mut self, why: impl Into<Option<SharedString>>) -> Self {
         self.refused = why.into();
         self
     }
 
-    /// Why a text is refused, before the app hears of it.
+    /// Why a text is refused, before the app gets it.
     pub fn check<W: Into<SharedString>>(mut self, check: impl Fn(&str) -> Option<W> + 'static) -> Self {
         self.check = Some(Rc::new(move |text| check(text).map(Into::into)));
         self
     }
 
-    /// Hears the text to add, trimmed and never empty.
+    /// Called with the text to add, without spaces at its ends and never empty.
     pub fn on_add(mut self, add: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.add = Some(Rc::new(add));
         self

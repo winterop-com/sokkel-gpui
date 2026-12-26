@@ -1,5 +1,4 @@
-//! Code field (sokkel-ui `CodeField`): the field a thing's code is typed in, such as
-//! `nightly-export`.
+//! Code field (sokkel-ui `CodeField`): the field for the code of a thing, such as `nightly-export`.
 
 use std::rc::Rc;
 
@@ -8,8 +7,8 @@ use gpui_base::input::{InputEvent, InputState, Position};
 
 use crate::{Field, Fielded, TextField, widgets::values::Change, word};
 
-/// What typing makes of a code before it is checked: lower case, and spaces and underscores as
-/// hyphens. "Nightly Export" becomes `nightly-export`; nothing typed on purpose is taken away.
+/// The change to a typed code before its check: lower case, and hyphens for spaces and underscores. "Nightly Export"
+/// becomes `nightly-export`. It never removes a character that the user typed on purpose.
 pub fn normalize_code(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut apart = false;
@@ -25,7 +24,7 @@ pub fn normalize_code(text: &str) -> String {
     out
 }
 
-/// Why a code is refused, as the one thing to change; none for a code, and for none yet.
+/// Why a code is refused, as the one thing to change. It is `None` for a correct code and for an empty one.
 pub fn code_problem(code: &str, cx: &App) -> Option<SharedString> {
     let first = code.chars().next()?;
     if !first.is_ascii_lowercase() {
@@ -112,8 +111,8 @@ pub(super) fn line(
     line
 }
 
-/// It shapes what is typed into a code as it goes, says nothing while the value is fine, and names
-/// the one thing to change when it is not. Required unless told otherwise.
+/// The field for a code. It changes the text into a code while the user types. It shows nothing while the value is
+/// correct, and names the one thing to change if it is not. The field is required by default.
 #[derive(IntoElement)]
 pub struct CodeField {
     field: Field,
@@ -142,7 +141,7 @@ impl CodeField {
         self
     }
 
-    /// Told the code as it is typed, shaped; [`code_problem`] says whether it is one.
+    /// Called with the changed code while the user types. [`code_problem`] tells whether the code is correct.
     pub fn on_change(mut self, change: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

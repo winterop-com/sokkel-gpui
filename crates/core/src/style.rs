@@ -1,12 +1,12 @@
-//! Putting a part's resolved paint and the tokens' shapes on an element.
+//! Puts the resolved paint of a part and the shapes of the tokens on an element.
 
 use gpui::{Div, ElementId, FocusHandle, Pixels, SharedString, Styled, Window, div, prelude::*, px};
 
 use crate::{Outline, Paint, Tokens};
 
 pub trait PaintExt: Styled + Sized {
-    /// The paint's ground, edge, ink and opacity. A field the paint leaves to the surroundings
-    /// changes nothing; the edge shows where the element has a border width.
+    /// Sets the background, border color, text color and opacity of the paint. A field without a
+    /// value changes nothing. The border shows only when the element has a border width.
     fn paint(mut self, paint: Paint) -> Self {
         if let Some(ground) = paint.ground {
             self = self.bg(ground);
@@ -23,17 +23,17 @@ pub trait PaintExt: Styled + Sized {
         self
     }
 
-    /// A corner by role, such as `control` or `surface`.
+    /// Sets a corner by its role, such as `control` or `surface`.
     fn corner(self, t: &Tokens, role: &str) -> Self {
         self.rounded(t.radius(role))
     }
 
-    /// A box shadow by token, such as `pop`.
+    /// Sets a box shadow by its token, such as `pop`.
     fn elevation(self, t: &Tokens, key: &str) -> Self {
         self.shadow(t.elevation(key))
     }
 
-    /// Exactly this square, in any row.
+    /// Sets a square of exactly this size, in any row.
     fn square(self, side: Pixels) -> Self {
         self.flex_none().size(side)
     }
@@ -41,7 +41,7 @@ pub trait PaintExt: Styled + Sized {
 
 impl<E: Styled> PaintExt for E {}
 
-/// A row, its children centered on it.
+/// A row whose children are centered on it.
 pub fn row() -> Div {
     div().flex().flex_row().items_center()
 }
@@ -51,8 +51,8 @@ pub fn col() -> Div {
     div().flex().flex_col()
 }
 
-/// A part's keyboard focus: its handle, and whether to draw its ring, which only the keyboard
-/// brings.
+/// The keyboard focus of a part: its handle, and whether to draw its ring. Only the keyboard shows
+/// the ring.
 #[derive(Clone)]
 pub struct Focus {
     pub handle: FocusHandle,
@@ -60,14 +60,14 @@ pub struct Focus {
 }
 
 impl Focus {
-    /// The focus of a handle the part was given.
+    /// The focus of a handle that the part received.
     pub fn of(handle: FocusHandle, window: &Window) -> Self {
         let visible = handle.is_focused(window) && window.last_input_was_keyboard();
         Self { handle, visible }
     }
 }
 
-/// The focus of the part named `id` here, kept from frame to frame.
+/// The focus of the part with the name `id`. It stays from frame to frame.
 pub fn focus(id: impl Into<ElementId>, window: &mut Window, cx: &mut gpui::App) -> Focus {
     let key = ElementId::from((id.into(), "focus"));
     let handle = window
@@ -77,8 +77,9 @@ pub fn focus(id: impl Into<ElementId>, window: &mut Window, cx: &mut gpui::App) 
     Focus::of(handle, window)
 }
 
-/// The focus ring of a part whose corner is `radius` and whose border is `border` wide: an absolute
-/// child, so the part must be `relative()` and must not clip its children.
+/// The focus ring of a part. `radius` is the corner of the part, and `border` is the width of its
+/// border. The ring is an absolute child, so the part must be `relative()` and must not clip its
+/// children.
 pub fn ring(outline: Outline, radius: Pixels, border: Pixels) -> Div {
     let out = outline.offset + outline.width;
     div()
@@ -89,7 +90,7 @@ pub fn ring(outline: Outline, radius: Pixels, border: Pixels) -> Div {
         .border_color(outline.color)
 }
 
-/// The ring every part without a paint of its own wears: `ring`, at the tokens' width and offset.
+/// The ring of every part without its own paint: `ring`, with the width and offset from the tokens.
 pub fn focus_outline(t: &Tokens) -> Outline {
     Outline {
         color: t.color("ring"),
@@ -98,8 +99,8 @@ pub fn focus_outline(t: &Tokens) -> Outline {
     }
 }
 
-/// Records where `name` is drawn, for a test to hover or press it by name; draws nothing.
-/// The library's pressable parts do it themselves with their accessible name.
+/// Records the place of `name`, so that a test can hover or press it by name. It draws nothing. The
+/// pressable parts of the library do this themselves with their accessible name.
 pub fn probe(name: impl Into<SharedString>) -> impl IntoElement {
     let name = name.into();
     gpui::canvas(
@@ -114,7 +115,7 @@ pub fn probe(name: impl Into<SharedString>) -> impl IntoElement {
     .inset_0()
 }
 
-/// Where the named parts of the last frames are, when a test has set it.
+/// The places of the named parts in the last frames, when a test has set this global.
 #[derive(Default)]
 pub struct Probe(pub Vec<(SharedString, gpui::Bounds<Pixels>)>);
 

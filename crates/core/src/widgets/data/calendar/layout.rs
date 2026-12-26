@@ -1,4 +1,4 @@
-//! Where a calendar's events stand: side by side in a day where they overlap, and in rows over it.
+//! The positions of a calendar's events: side by side in a day where they overlap, and in rows above the day.
 
 use crate::dates::{at_clock, on_clock};
 use crate::{CalendarEvent, Day, WeekStart, Zone};
@@ -6,8 +6,8 @@ use crate::{CalendarEvent, Day, WeekStart, Zone};
 /// The minutes of a day.
 pub(super) const DAY: i64 = 24 * 60;
 
-/// A stretch of empty time pressed or dragged on a calendar, for a new event: when a timed one
-/// starts and ends, or the midnights of a whole-day one's first and last day.
+/// An empty period on a calendar that the user pressed or dragged across, for a new event. For an event with times, it
+/// has the start and the end. For a full-day event, it has the midnights of the first and the last day.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CalendarSlot {
     pub start: i64,
@@ -25,14 +25,14 @@ impl CalendarSlot {
     }
 }
 
-/// The working day, outside of which a week grid shades the hours.
+/// The working day. A week grid shades the hours outside it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WorkingHours {
-    /// The hour it starts, as 8, or 8.5 for half past.
+    /// The hour of the start, such as 8, or 8.5 for half past eight.
     pub start: f32,
-    /// The hour it ends.
+    /// The hour of the end.
     pub end: f32,
-    /// The weekdays worked, 0 for Sunday, as a [`RepeatRule`](crate::RepeatRule) counts them.
+    /// The working days, with 0 for Sunday, as in a [`RepeatRule`](crate::RepeatRule).
     pub days: Vec<u32>,
 }
 
@@ -51,7 +51,8 @@ impl WorkingHours {
         self
     }
 
-    /// The stretches of a day outside it, in hours from midnight: all of a day not worked.
+    /// The periods of a day outside the working hours, in hours from midnight. For a day that is not a working day,
+    /// this is the full day.
     pub fn off(&self, day: Day) -> Vec<(f32, f32)> {
         if !self.days.contains(&((day.weekday() + 1) % 7)) {
             return vec![(0.0, 24.0)];
@@ -77,21 +78,21 @@ pub(super) fn stretch_of(anchor: f32, at: f32, step: i64) -> (i64, i64) {
     }
 }
 
-/// A timed event placed in a day's column.
+/// An event with times, at its position in the column of a day.
 #[derive(Clone, Debug)]
 pub struct PlacedEvent<'a> {
     pub event: &'a CalendarEvent,
-    /// Minutes from the day's midnight on the wall clock, kept inside the day.
+    /// Minutes from the day's midnight on the wall clock, limited to the day.
     pub from: i64,
     pub to: i64,
-    /// The lane it stands in, and how many lanes the events it overlaps with share.
+    /// The lane of the event, and the number of lanes that the events which overlap share.
     pub lane: usize,
     pub lanes: usize,
 }
 
-/// The timed events that touch `day`. Those that overlap, directly or through others, split the
-/// width between them, each in the first lane that is free when it starts. One shorter than
-/// `least` minutes is laid out as if it lasted that long, which is how tall it is drawn.
+/// The events with times that touch `day`. Events that overlap, directly or through others, share the width between
+/// them. Each one gets the first lane that is free when it starts. An event shorter than `least` minutes gets the
+/// layout of an event of that length, because that is its height on the screen.
 pub fn layout_day<'a>(events: &'a [CalendarEvent], day: Day, least: i64, zone: &Zone) -> Vec<PlacedEvent<'a>> {
     let (midnight, next) = (at_clock(day, 0, zone), at_clock(day.plus(1), 0, zone));
     let minute = |at: i64| on_clock(at, zone).1;
@@ -134,8 +135,7 @@ pub fn layout_day<'a>(events: &'a [CalendarEvent], day: Day, least: i64, zone: &
     touching
 }
 
-/// A whole-day event placed on a strip of days: the first of them it is on, how many it spans, and
-/// its row.
+/// A full-day event on a strip of days: the first day that it is on, the number of days, and its row.
 #[derive(Clone, Debug)]
 pub struct PlacedSpan<'a> {
     pub event: &'a CalendarEvent,
@@ -144,7 +144,7 @@ pub struct PlacedSpan<'a> {
     pub row: usize,
 }
 
-/// The whole-day events that touch `days`, which follow each other, each in the first row with room.
+/// The full-day events that touch `days`, each in the first row with space. The days must follow each other.
 pub fn layout_spans<'a>(events: &'a [CalendarEvent], days: &[Day], zone: &Zone) -> Vec<PlacedSpan<'a>> {
     let Some(first) = days.first() else {
         return Vec::new();
@@ -176,13 +176,13 @@ pub fn layout_spans<'a>(events: &'a [CalendarEvent], days: &[Day], zone: &Zone) 
     spans
 }
 
-/// The days of the week that holds `day`.
+/// The days of the week that contains `day`.
 pub fn week_of(day: Day, start: WeekStart) -> Vec<Day> {
     let first = day.plus(-start.place(day));
     (0..7).map(|at| first.plus(at)).collect()
 }
 
-/// The days a month's grid shows, in whole weeks. A month is counted as [`Day::month`] counts it.
+/// The days in the grid of a month, in full weeks. The number of the month is the one from [`Day::month`].
 pub fn month_days(month: i32, start: WeekStart) -> Vec<Day> {
     let first = week_of(Day::first_of(month), start)[0];
     let last = Day::first_of(month + 1).plus(-1);

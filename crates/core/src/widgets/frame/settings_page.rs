@@ -1,5 +1,5 @@
-//! Settings page (sokkel-design `parts/settings-page`): an app's settings filling the room they are
-//! given, such as a window of their own, and the card its rows stand on.
+//! Settings page (sokkel-design `parts/settings-page`): the settings of an app that fill their container, such as a
+//! window of their own. The card for its rows is also here.
 
 use std::rc::Rc;
 
@@ -12,7 +12,7 @@ use crate::{Button, InputState, PaintExt, TextExt, TextRole, col, desktop, probe
 /// The width of its own it needs for the list and a section beside each other.
 const BOTH: Pixels = px(560.0);
 
-/// Dense settings on one quiet card, ruled apart. A [`Setting`](crate::Setting) is taken as it is.
+/// Dense settings on one quiet card, with lines between them. You can give it a [`Setting`](crate::Setting) directly.
 #[derive(IntoElement)]
 pub struct SettingCard {
     rows: Vec<SettingRow>,
@@ -48,8 +48,8 @@ impl RenderOnce for SettingCard {
 
 type Click = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// Settings in the page itself, from the same groups as a [`SettingsDialog`](crate::SettingsDialog).
-/// Give it a box with a height, such as a window.
+/// The settings in the page itself, from the same groups as a [`SettingsDialog`](crate::SettingsDialog). Its container
+/// must have a height, such as a window.
 #[derive(IntoElement)]
 pub struct SettingsPage {
     id: ElementId,
@@ -74,26 +74,26 @@ impl SettingsPage {
 
     pane_options!();
 
-    /// Its title over it all, for a window of its own. Without a title bar the window is moved by
-    /// it, and it makes room for the window's buttons.
+    /// Shows the title above all the content, for a window of its own. In a window without a title bar, the user moves
+    /// the window by it, and it has space for the window's buttons.
     pub fn head(mut self) -> Self {
         self.head = true;
         self
     }
 
-    /// The dialog's rows on the page itself, in place of dense ones in a card.
+    /// Shows the rows of the dialog on the page itself, in place of dense rows in a card.
     pub fn ruled(mut self) -> Self {
         self.ruled = true;
         self
     }
 
-    /// Adds Done, which closes the window it fills.
+    /// Adds Done, which closes the window of the page.
     pub fn on_done(mut self, done: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.done = Some(Rc::new(done));
         self
     }
 
-    /// That the settings could not be kept, in the footer's place.
+    /// Shows in place of the footer that the app could not save the settings.
     pub fn foot_error(mut self, words: impl Into<Option<SharedString>>) -> Self {
         self.error = words.into();
         self

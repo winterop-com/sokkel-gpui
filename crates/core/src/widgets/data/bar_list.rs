@@ -1,5 +1,4 @@
-//! Labeled bars (after sokkel-ui's `BarList`, which has no spec): how large each of a few things is
-//! beside the others.
+//! Bars with labels (after sokkel-ui's `BarList`, which has no spec). They compare the sizes of a few things.
 
 use std::rc::Rc;
 
@@ -9,7 +8,7 @@ use super::pieces::{Lettering, whole};
 use crate::widgets::values::Change;
 use crate::{TextExt, TextRole, Weight, col, numbers::locale_number, probe, row, text_width, tokens};
 
-/// One bar: what it is called and its value.
+/// One bar: its label and its value.
 #[derive(Clone, Debug)]
 pub struct BarItem {
     id: SharedString,
@@ -31,19 +30,19 @@ impl BarItem {
         }
     }
 
-    /// What names it to [`BarList::active`], its label without it.
+    /// The id of the bar for [`BarList::active`]. The default is its label.
     pub fn id(mut self, id: impl Into<SharedString>) -> Self {
         self.id = id.into();
         self
     }
 
-    /// The bar the answer is, in the accent.
+    /// Marks the bar as the answer, with the accent color.
     pub fn chosen(mut self, chosen: bool) -> Self {
         self.chosen = chosen;
         self
     }
 
-    /// Said after the value, such as the counts behind a share.
+    /// Text after the value, such as the counts behind a share.
     pub fn note(mut self, note: impl Into<Option<SharedString>>) -> Self {
         self.note = note.into();
         self
@@ -52,8 +51,8 @@ impl BarItem {
 
 type Format = Rc<dyn Fn(f64) -> SharedString>;
 
-/// Each value is a share from 0 to 1 and written as a percent, unless [`BarList::max`] says what a
-/// full bar stands for. The labels, the bars and the values each stand in a column.
+/// The list of bars. Each value is a share from 0 to 1 and shows as a percent, unless [`BarList::max`] sets the value
+/// of a full bar. The labels, the bars and the values each have their own column.
 #[derive(IntoElement)]
 pub struct BarList {
     id: ElementId,
@@ -66,7 +65,7 @@ pub struct BarList {
 }
 
 impl BarList {
-    /// `label` is the list's name to a screen reader.
+    /// `label` is the name of the list for a screen reader.
     pub fn new(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,
@@ -89,19 +88,19 @@ impl BarList {
         self
     }
 
-    /// How a value is written.
+    /// The text for a value.
     pub fn format<S: Into<SharedString>>(mut self, format: impl Fn(f64) -> S + 'static) -> Self {
         self.format = Some(Rc::new(move |value| format(value).into()));
         self
     }
 
-    /// The bar on a wash, such as the one whose place beside the list the pointer is on.
+    /// The bar with a light tint behind it. An example is the bar for the place beside the list that the pointer is on.
     pub fn active(mut self, id: impl Into<Option<SharedString>>) -> Self {
         self.active = id.into();
         self
     }
 
-    /// Hears the bar under the pointer, and none as it leaves.
+    /// Called with the bar below the pointer, and with `None` when the pointer leaves.
     pub fn on_active_change(mut self, hover: impl Fn(&Option<SharedString>, &mut Window, &mut App) + 'static) -> Self {
         self.hover = Some(Rc::new(hover));
         self

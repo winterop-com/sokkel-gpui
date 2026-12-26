@@ -1,5 +1,5 @@
 //! Moving things on a map (sokkel-design `parts/track-layer`): their symbols, trails and names, the
-//! light round them, and the counts dense ones gather into.
+//! light around them, and the counts for many tracks in one place.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -17,7 +17,7 @@ use crate::tone::ToneColors;
 use crate::zone::small;
 use crate::{Drawn, LabelRank, MapBounds, MapColor, MapFrame, MapHit, MapPart, MapStop, Position, TrackMotion};
 
-/// A small shape that marks a track, such as one carrying a load.
+/// A small shape that marks a track, such as one with a load.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TrackMark {
     Circle,
@@ -50,24 +50,27 @@ impl TrackMark {
 /// One moving thing on the map.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Track {
-    /// Unique among the layer's tracks; what the map's selection names.
+    /// The id of the track. It is unique among the tracks of the layer, and the selection of the
+    /// map uses it.
     pub id: SharedString,
-    /// Where it is now.
+    /// The current position of the track.
     pub position: Position,
-    /// Which way it is going, in degrees from north; drawn pointing north without one.
+    /// The direction of movement, in degrees from north. Without it, the symbol points north.
     pub heading: Option<f32>,
-    /// How fast it goes over the ground, in meters a second: with a heading, the layer moves it
-    /// on between reports.
+    /// The speed over the ground, in meters per second. With a heading, the layer moves the track
+    /// between reports.
     pub speed: Option<f64>,
     pub affiliation: TrackAffiliation,
     pub kind: TrackKind,
-    /// Written beside the symbol.
+    /// The text beside the symbol.
     pub label: Option<SharedString>,
-    /// Where it has been, oldest first.
+    /// The previous positions, with the oldest first.
     pub trail: Vec<Position>,
-    /// The band it falls in, such as an altitude band, which the layer's `bands` may color.
+    /// The band of the track, such as an altitude band. The `bands` of the layer can give it a
+    /// color.
     pub band: Option<SharedString>,
-    /// A small shape at the symbol's upper right, for what the track is beyond its kind.
+    /// A small shape at the upper right of the symbol, for information in addition to the kind of
+    /// the track.
     pub mark: Option<TrackMark>,
 }
 
@@ -98,7 +101,7 @@ impl Track {
         self
     }
 
-    /// Meters a second over the ground.
+    /// The speed over the ground, in meters per second.
     pub fn speed(mut self, meters_a_second: f64) -> Self {
         self.speed = Some(meters_a_second);
         self
@@ -109,7 +112,7 @@ impl Track {
         self
     }
 
-    /// Its past positions, oldest first.
+    /// The previous positions, with the oldest first.
     pub fn trail(mut self, trail: impl IntoIterator<Item = Position>) -> Self {
         self.trail = trail.into_iter().collect();
         self
@@ -126,20 +129,21 @@ impl Track {
     }
 }
 
-/// The light and the scaling a track layer draws beyond its symbols, each on by default.
+/// The light effects and the scale of a track layer, in addition to its symbols. Each is on by
+/// default.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TrackEffects {
-    /// A soft glow under each symbol, in its color.
+    /// A soft glow below each symbol, in its color.
     pub glow: bool,
-    /// A halo that breathes slowly around the selected track.
+    /// A halo around the selected track that slowly grows and shrinks.
     pub halo: bool,
-    /// A ring that spreads and fades where a track first appears.
+    /// A ring that grows and fades where a track first shows.
     pub ripple: bool,
-    /// A slow, strong pulse under each hostile track.
+    /// A slow, strong pulse below each hostile track.
     pub pulse: bool,
-    /// Trails that fade along their length; an even line without.
+    /// Trails that fade along their length. Without it, a trail is an even line.
     pub fade: bool,
-    /// Symbols a little smaller far out and a little larger close in.
+    /// Symbols that are slightly smaller at a low zoom and slightly larger at a high zoom.
     pub scale: bool,
 }
 
@@ -168,12 +172,12 @@ impl Default for TrackEffects {
     }
 }
 
-/// How nearby tracks gather into counted clusters.
+/// How tracks near each other combine into clusters with a count.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TrackCluster {
-    /// How near tracks gather, in pixels.
+    /// The distance at which tracks combine, in pixels.
     pub radius: f32,
-    /// The deepest zoom that clusters; closer in every track stands alone.
+    /// The maximum zoom with clusters. At a higher zoom, every track is separate.
     pub max_zoom: f64,
 }
 
@@ -186,10 +190,12 @@ impl Default for TrackCluster {
     }
 }
 
-/// Moving things on a map: each a symbol for its kind turned to its heading, ringed in the card over
-/// a soft glow, its name beside it and its trail behind it. One with a speed and a heading keeps
-/// moving between reports and settles onto each new one; any other glides to where it is. A press on
-/// one makes it the map's selection.
+/// Moving things on a map. Each has a symbol for its kind, turned to its heading, with a ring in
+/// the card color and a soft glow below. Its name is beside it, and its trail is behind it.
+///
+/// A track with a speed and a heading moves between reports, and then goes smoothly to the position
+/// of each new report. Any other track moves smoothly to its new position. A press on a track
+/// selects it.
 #[derive(Clone, Debug)]
 pub struct TrackLayer {
     tracks: Rc<[Track]>,
@@ -207,7 +213,7 @@ pub struct TrackLayer {
 }
 
 impl TrackLayer {
-    /// The tracks as they are reported now.
+    /// A layer with the tracks of the current report.
     pub fn new(tracks: impl IntoIterator<Item = Track>) -> Self {
         Self {
             tracks: tracks.into_iter().collect(),
@@ -235,20 +241,21 @@ impl TrackLayer {
         self
     }
 
-    /// The symbol's size, square; its size at zoom 6 when it scales.
+    /// The width and height of the symbol. When the symbol scales, this is its size at zoom 6.
     pub fn size(mut self, size: f32) -> Self {
         self.size = size;
         self
     }
 
-    /// `affiliation` drawn in `color` in place of its own.
+    /// Draws `affiliation` in `color` in place of its own color.
     pub fn color(mut self, affiliation: TrackAffiliation, color: Hsla) -> Self {
         self.colors.set(affiliation.into(), color);
         self
     }
 
-    /// Colors by band, in order: a track whose band is named is painted in its color, its trail too
-    /// for the first eight. A color named by its token follows a map that is darker than its page.
+    /// The colors of the bands, in order. A track whose band has a color here is drawn in that
+    /// color. For the first eight bands, this includes the trail. A color with the name of a token
+    /// is correct also on a map that is darker than its page.
     pub fn bands(mut self, bands: impl IntoIterator<Item = (impl Into<SharedString>, impl Into<MapColor>)>) -> Self {
         self.bands = bands
             .into_iter()
@@ -257,19 +264,19 @@ impl TrackLayer {
         self
     }
 
-    /// Gathers nearby tracks into counts.
+    /// Combines tracks near each other into counts.
     pub fn cluster(mut self, cluster: impl Into<Option<TrackCluster>>) -> Self {
         self.cluster = cluster.into();
         self
     }
 
-    /// How tracks are moved on between reports; `None` leaves each where it was reported.
+    /// How tracks move between reports. With `None`, each track stays where it was reported.
     pub fn motion(mut self, motion: impl Into<Option<TrackMotion>>) -> Self {
         self.motion = motion.into();
         self
     }
 
-    /// How long a track that is not moved on glides to a new report.
+    /// The time in which a track without motion between reports goes to its new position.
     pub fn transition(mut self, transition: Duration) -> Self {
         self.transition = transition;
         self
@@ -285,7 +292,7 @@ impl TrackLayer {
         self
     }
 
-    /// Whether tracks answer the pointer.
+    /// Whether the tracks react to the pointer.
     pub fn interactive(mut self, interactive: bool) -> Self {
         self.interactive = interactive;
         self

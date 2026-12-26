@@ -1,4 +1,4 @@
-//! Steps slide (sokkel-design `parts/steps-slide`): numbered steps told one by one.
+//! Steps slide (sokkel-design `parts/steps-slide`): numbered steps that show one by one.
 
 use gpui::{App, Role, SharedString, Window, accesskit::AriaCurrent, div, prelude::*};
 use sokkel_gpui::{PaintExt, TextRole, Weight, col, noted, row, tokens};
@@ -9,16 +9,16 @@ use crate::lines::Lines;
 use crate::motion::mixed;
 use sokkel_gpui::eased;
 
-/// How the steps after the current one are drawn.
+/// How the slide draws the steps after the current one.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum StepsLater {
     #[default]
     Dimmed,
-    /// Left out in their places, so the list does not move as they come in.
+    /// Hides the steps in their places, so the list does not move when they appear.
     Hidden,
 }
 
-/// Where a step stands against the one being told.
+/// The state of a step relative to the current one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepState {
     Done,
@@ -26,7 +26,8 @@ pub enum StepState {
     Later,
 }
 
-/// The state of each of `count` steps while the one at `current` is told; all done without one.
+/// The state of each of `count` steps while the step at `current` is the current one. Without a
+/// current step, every step is done.
 pub fn step_states(count: usize, current: Option<usize>) -> Vec<StepState> {
     (0..count)
         .map(|index| match current {
@@ -68,7 +69,7 @@ impl StepsSlide {
         self
     }
 
-    /// The step being told, from 0, in place of the deck's own.
+    /// The current step, counted from 0, in place of the step of the deck.
     pub fn step(mut self, step: usize) -> Self {
         self.step = Some(step);
         self

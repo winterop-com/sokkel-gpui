@@ -1,5 +1,5 @@
-//! Image lightbox (sokkel-ui `ImageLightbox`): a picture that opens over the whole window, to zoom
-//! into and to go on from to the next.
+//! Image lightbox (sokkel-ui `ImageLightbox`): a picture that opens on top of the full window. The user can zoom into
+//! it and go to the next one.
 
 use gpui::{
     App, ElementId, Entity, ImageSource, KeyDownEvent, MouseButton, MouseMoveEvent, MouseUpEvent, ObjectFit, Pixels,
@@ -15,7 +15,7 @@ use crate::{
     focus_outline, icons, in_the_dark, over_window, phrase, probe, ring, row, tokens, word,
 };
 
-/// One picture a lightbox goes between.
+/// One of the pictures in a lightbox.
 #[derive(Clone)]
 pub struct LightboxImage {
     source: ImageSource,
@@ -32,16 +32,18 @@ impl LightboxImage {
         }
     }
 
-    /// What was found in it, each in a box over it as an [`crate::ImageAnnotations`] draws them.
+    /// The things that were found in the picture, each in a box on it, as in an [`crate::ImageAnnotations`].
     pub fn boxes(mut self, boxes: impl IntoIterator<Item = ImageBox>) -> Self {
         self.boxes = boxes.into_iter().collect();
         self
     }
 }
 
-/// A picture that opens over the window when pressed. Open, the wheel, a pinch or the buttons zoom
-/// into it and a drag moves it; the arrow keys, a swipe and the buttons at its sides go to the
-/// others. Escape, its close button and a press on the ground around the picture close it.
+/// A picture that opens on top of the window on a press.
+///
+/// - The wheel, a pinch or the buttons zoom into the open picture, and a drag moves it.
+/// - The arrow keys, a swipe and the buttons at its sides go to the other pictures.
+/// - Escape, the close button and a press on the background around the picture close it.
 #[derive(IntoElement)]
 pub struct ImageLightbox {
     id: ElementId,
@@ -76,46 +78,47 @@ impl ImageLightbox {
         }
     }
 
-    /// The pictures to go between once open, this one among them at `index`. What the page shows
-    /// stays its own, such as a smaller copy.
+    /// The pictures in the open lightbox, with this one at `index`. The picture on the page can be different, such as a
+    /// smaller copy.
     pub fn images(mut self, images: impl IntoIterator<Item = LightboxImage>, index: usize) -> Self {
         self.images = images.into_iter().collect();
         self.index = index;
         self
     }
 
-    /// Of the picture on the page, whose height follows.
+    /// The width of the picture on the page. Its height comes from the width.
     pub fn width(mut self, width: impl Into<Pixels>) -> Self {
         self.width = Some(width.into());
         self
     }
 
-    /// The picture on the page is as wide as its container, and its height follows.
+    /// Makes the picture on the page as wide as its container. Its height comes from the width.
     pub fn fill(mut self) -> Self {
         self.fill = true;
         self
     }
 
-    /// What was found in the picture, in boxes over it on the page and open. Give it a width, or
-    /// [`ImageLightbox::fill`].
+    /// The things that were found in the picture, in boxes on it, both on the page and in the open lightbox. It needs a
+    /// width or [`ImageLightbox::fill`].
     pub fn boxes(mut self, boxes: impl IntoIterator<Item = ImageBox>) -> Self {
         self.image = self.image.boxes(boxes);
         self
     }
 
-    /// Each box's tag starts with its place among them, from 1.
+    /// Starts each tag with the position of its box among them, counted from 1.
     pub fn numbered(mut self) -> Self {
         self.numbered = true;
         self
     }
 
-    /// The picture on the page is whole within this height and the room there is.
+    /// The maximum height of the picture on the page. The full picture shows within this height and the available
+    /// width.
     pub fn max_height(mut self, height: impl Into<Pixels>) -> Self {
         self.max_height = Some(height.into());
         self
     }
 
-    /// Open, it stands on a checkered ground, on which its clear parts show.
+    /// Shows the open picture on a checkered background, which is visible through its transparent parts.
     pub fn checkered(mut self) -> Self {
         self.checkered = true;
         self

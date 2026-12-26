@@ -1,4 +1,4 @@
-//! A map as a picture to keep, with who its data comes from in the corner.
+//! A map as a picture to save, with the credits of its data in the corner.
 
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -12,8 +12,8 @@ use sokkel_gpui::{TextRole, Tokens};
 
 use crate::paint::{Mark, Tag};
 
-/// A map as it is on the screen: its ground and its layers, without the labels and the controls over
-/// them, as the web's. [`MapState::picture`](crate::MapState::picture) makes one.
+/// A map as it is on the screen: its background and its layers, without the labels and the controls
+/// on top, as on the web. [`MapState::picture`](crate::MapState::picture) makes one.
 #[derive(Clone, Debug)]
 pub struct MapImage {
     svg: String,
@@ -72,7 +72,7 @@ impl MapImage {
         }
     }
 
-    /// The picture as a PNG, as fine as the screen it was on.
+    /// The picture as a PNG, with the resolution of the screen.
     pub fn png(&self, cx: &App) -> gpui::Result<Vec<u8>> {
         let renderer = cx.svg_renderer();
         let parsed = renderer.parse_svg(self.svg.as_bytes())?;
@@ -81,8 +81,8 @@ impl MapImage {
         png_of(renderer.render_parsed(&parsed, exact)?.as_ref())
     }
 
-    /// Asks where to, offering the home folder and `name` with its ending, and writes the PNG: the
-    /// path, or `None` where the reader left it.
+    /// Asks the user for a place, with the home folder and `name` with its extension as the
+    /// suggestion, and writes the PNG. The result is the path, or `None` when the user cancels.
     pub fn save(&self, name: &str, cx: &App) -> Task<gpui::Result<Option<PathBuf>>> {
         match self.png(cx) {
             Ok(bytes) => save_file(&format!("{name}.png"), bytes, cx),

@@ -39,38 +39,38 @@ impl AttachmentFile {
         }
     }
 
-    /// A short fact under the name: `CSV, 2.1 MB`.
+    /// A short fact below the name: `CSV, 2.1 MB`.
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.detail = Some(detail.into());
         self
     }
 
-    /// Draws the icon of its kind; a document's without it.
+    /// The kind of the file, which sets its icon. The default is the icon of a document.
     pub fn kind(mut self, kind: FileKind) -> Self {
         self.kind = Some(kind);
         self
     }
 
-    /// A picture in the icon's place.
+    /// A picture in place of the icon.
     pub fn image(mut self, image: impl Into<ImageSource>) -> Self {
         self.image = Some(image.into());
         self
     }
 
-    /// A recording, played by the app's player on a line under its name; it does not open.
+    /// A recording, with the app's player on a line below its name. The file does not open.
     pub fn audio(mut self, player: impl IntoElement) -> Self {
         self.player = Some(player.into_any_element());
         self.kind = Some(FileKind::Audio);
         self
     }
 
-    /// Still on its way up, its share done from 0 to 1 when that is known.
+    /// The upload is in progress. The value is the completed part from 0 to 1, if the app knows it.
     pub fn uploading(mut self, progress: Option<f32>) -> Self {
         self.upload = Some(progress);
         self
     }
 
-    /// What it carries to a place elsewhere on the page.
+    /// The data that the user can drag from the file to another place on the page.
     pub fn drag(mut self, drag: impl Into<Option<DragData>>) -> Self {
         self.drag = drag.into();
         self
@@ -79,8 +79,8 @@ impl AttachmentFile {
 
 type Act = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
-/// Files side by side, each with its icon, its name and a detail, on more lines where the row runs
-/// out of room.
+/// Files side by side, each with its icon, its name and a detail. The list uses more lines if one row does not have
+/// sufficient space.
 #[derive(IntoElement)]
 pub struct AttachmentList {
     id: ElementId,
@@ -110,25 +110,25 @@ impl AttachmentList {
         self
     }
 
-    /// Takes a file off by its id, while it waits to be sent.
+    /// Removes a file by its id, before the message is sent.
     pub fn on_remove(mut self, remove: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.remove = Some(Rc::new(remove));
         self
     }
 
-    /// Stops a file's upload; one still uploading has no button without it.
+    /// Stops the upload of a file. Without it, a file has no button during its upload.
     pub fn on_cancel(mut self, cancel: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.cancel = Some(Rc::new(cancel));
         self
     }
 
-    /// Opens a file by its id, by a press on it.
+    /// Opens a file by its id, on a press on the file.
     pub fn on_open(mut self, open: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.open = Some(Rc::new(open));
         self
     }
 
-    /// Saves a file by its id, from a button of its own.
+    /// Saves a file by its id. This adds a button.
     pub fn on_download(mut self, download: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.download = Some(Rc::new(download));
         self

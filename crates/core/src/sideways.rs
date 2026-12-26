@@ -1,12 +1,15 @@
-//! Words on their side, for a strip too narrow for them.
+//! Text turned on its side, for a strip that is too narrow for it.
 
 use gpui::{IntoElement, SharedString, Styled, TransformationMatrix, canvas, px};
 
 use crate::{TextSpec, Tokens};
 
-/// One line of words turned a quarter, read downward, or upward with `up`: `spec` high across and
-/// as long as the words down, in the ink around it. gpui's own glyphs stand upright, so it is drawn
-/// as a picture, in the reading face's regular cut.
+/// One line of text with a quarter turn. It reads downward, or upward with `up`. Its width is the
+/// height of `spec`, and its height is the length of the text. It has the color of the text around
+/// it.
+///
+/// gpui cannot turn its glyphs, so the text is drawn as a picture, in the regular weight of the
+/// reading font.
 pub fn sideways<W: Into<SharedString>>(
     words: W,
     spec: TextSpec,

@@ -1,5 +1,5 @@
-//! Agenda (sokkel-design `parts/agenda`): several days' events as one list, each day under a head
-//! that stays in view.
+//! Agenda (sokkel-design `parts/agenda`): the events of several days as one list. Each day has a head that stays in
+//! view.
 
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -17,7 +17,7 @@ use crate::{
 
 const TIMES: f32 = 48.0;
 
-/// Something on a calendar, its times in milliseconds since the epoch.
+/// An event on a calendar. Its times are in milliseconds since the epoch.
 #[derive(Clone, Debug)]
 pub struct CalendarEvent {
     pub id: SharedString,
@@ -26,9 +26,9 @@ pub struct CalendarEvent {
     pub end: i64,
     pub detail: Option<SharedString>,
     pub color: KindColor,
-    /// It lasts whole days, from the day of its start to the day of its end.
+    /// The event lasts full days, from the day of its start to the day of its end.
     pub all_day: bool,
-    /// Struck through and quiet, as one declined.
+    /// Shows the event muted and with a line through it, as for an event that the user declined.
     pub muted: bool,
 }
 
@@ -51,7 +51,7 @@ impl CalendarEvent {
         self
     }
 
-    /// Its calendar's color.
+    /// The color of the event's calendar.
     pub fn color(mut self, color: KindColor) -> Self {
         self.color = color;
         self
@@ -68,7 +68,7 @@ impl CalendarEvent {
     }
 }
 
-/// The events of `day`: those that last it whole first, then the others by when they start.
+/// The events of `day`. Those that last the full day are first, and then the others in the order of their start.
 pub fn events_on<'a>(events: &'a [CalendarEvent], day: Day, zone: &Zone) -> Vec<&'a CalendarEvent> {
     let falls = |event: &&CalendarEvent| {
         let (first, _) = on_clock(event.start, zone);
@@ -94,7 +94,7 @@ pub struct Agenda {
 }
 
 impl Agenda {
-    /// The days it lists, in order. The app scrolls it.
+    /// The days in the list, in order. The app scrolls the list.
     pub fn new(
         id: impl Into<ElementId>,
         days: impl IntoIterator<Item = Day>,
@@ -111,19 +111,19 @@ impl Agenda {
         }
     }
 
-    /// Says Today and Tomorrow, and draws a line at the time.
+    /// Shows the words Today and Tomorrow, and draws a line at the current time.
     pub fn now(mut self, now: impl Into<Option<i64>>) -> Self {
         self.now = now.into();
         self
     }
 
-    /// The zone its days and times are told in; the app's without one.
+    /// The time zone for the days and times. The default is the app's zone.
     pub fn zone(mut self, zone: Zone) -> Self {
         self.zone = Some(zone);
         self
     }
 
-    /// Lists the days with nothing on them too.
+    /// Also lists the days without events.
     pub fn show_empty_days(mut self) -> Self {
         self.empty_days = true;
         self
@@ -235,7 +235,7 @@ impl RenderOnce for Agenda {
     }
 }
 
-/// One day on a phone (sokkel-ui's `DayAgenda`): its events as a list, with a line at the time.
+/// One day on a phone (sokkel-ui's `DayAgenda`): its events as a list, with a line at the current time.
 #[derive(IntoElement)]
 pub struct DayAgenda {
     id: ElementId,
@@ -247,7 +247,7 @@ pub struct DayAgenda {
 }
 
 impl DayAgenda {
-    /// The app scrolls it.
+    /// The app scrolls the list.
     pub fn new(id: impl Into<ElementId>, day: Day, events: impl Into<Rc<Vec<CalendarEvent>>>) -> Self {
         Self {
             id: id.into(),
@@ -259,13 +259,13 @@ impl DayAgenda {
         }
     }
 
-    /// Draws a line at the time, on its day.
+    /// Draws a line at the current time, if it is on this day.
     pub fn now(mut self, now: impl Into<Option<i64>>) -> Self {
         self.now = now.into();
         self
     }
 
-    /// The zone its day and times are told in; the app's without one.
+    /// The time zone for the day and the times. The default is the app's zone.
     pub fn zone(mut self, zone: Zone) -> Self {
         self.zone = Some(zone);
         self

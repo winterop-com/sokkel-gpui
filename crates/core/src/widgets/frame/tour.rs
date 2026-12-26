@@ -1,6 +1,6 @@
-//! Tour (sokkel-design `parts/tour`): a page shown one part at a time, each cut out of a dimmed
-//! page with a card beside it. Mark a part with [`tour_target`], and draw the [`Tour`] at the end
-//! of the window's root while it is open.
+//! Tour (sokkel-design `parts/tour`): shows a page one part at a time. The page is dim except for the part, and a card
+//! is beside the part. Mark a part with [`tour_target`], and draw the [`Tour`] at the end of the window's root while it
+//! is open.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -50,8 +50,8 @@ struct Targets(HashMap<(WindowId, SharedString), Spot>);
 
 impl Global for Targets {}
 
-/// Marks the box it is a child of, which must be `relative()`, as a part a tour can show. The
-/// [`crate::scroll_area`]s around it, the shell's among them, scroll to it as its step comes.
+/// Marks its parent box, which must be `relative()`, as a part that a tour can show. When its step comes, each
+/// [`crate::scroll_area`] around it scrolls to it, with the shell's own scroll area included.
 pub fn tour_target(name: impl Into<SharedString>) -> TourTarget {
     TourTarget {
         name: name.into(),
@@ -66,7 +66,7 @@ pub struct TourTarget {
 }
 
 impl TourTarget {
-    /// The app's own scrolling box around it.
+    /// The app's own scroll area around the part.
     pub fn scrolls_in(mut self, scroll: &ScrollHandle) -> Self {
         self.scrolls = Some(scroll.clone());
         self
@@ -113,7 +113,7 @@ pub struct TourStep {
 }
 
 impl TourStep {
-    /// Without a target its card stands in the middle of the dimmed page.
+    /// A step. If it has no target, its card is in the center of the dim page.
     pub fn new(title: impl Into<SharedString>, body: impl Into<SharedString>) -> Self {
         Self {
             title: title.into(),
@@ -124,19 +124,20 @@ impl TourStep {
         }
     }
 
-    /// The part it is about, by the name [`tour_target`] gave it.
+    /// The part for the step, by its name from [`tour_target`].
     pub fn target(mut self, name: impl Into<SharedString>) -> Self {
         self.target = Some(name.into());
         self
     }
 
-    /// Where the card stands from it, under it without this; it flips where there is no room.
+    /// The side of the part for the card. The default is below the part. If there is no space, the card goes to the
+    /// opposite side.
     pub fn side(mut self, side: Side) -> Self {
         self.side = side;
         self
     }
 
-    /// The part takes presses, the rest of the page still none.
+    /// The user can press the part. The other content of the page still accepts no press.
     pub fn interactive(mut self) -> Self {
         self.interactive = true;
         self
@@ -165,19 +166,19 @@ impl Tour {
         }
     }
 
-    /// Asked to close when it is done, skipped or left with Escape; the app stops drawing it.
+    /// Called when the tour asks to close: at its end, on a skip, or on Escape. The app must then stop drawing it.
     pub fn on_close(mut self, close: impl Fn(&DialogClose, &mut Window, &mut App) + 'static) -> Self {
         self.close = Rc::new(close);
         self
     }
 
-    /// The step shown, from 0, held by the app; without it the tour holds its own.
+    /// The current step, counted from 0, when the app controls it. Without it, the tour controls the step itself.
     pub fn step(mut self, step: impl Into<Option<usize>>) -> Self {
         self.step = step.into();
         self
     }
 
-    /// The step it starts at.
+    /// The step at the start.
     pub fn default_step(mut self, step: usize) -> Self {
         self.default_step = step;
         self

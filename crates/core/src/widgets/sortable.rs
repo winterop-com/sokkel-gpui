@@ -1,5 +1,5 @@
-//! Things the reader puts in order by dragging, the rest moving aside to show where one lands, or
-//! by the arrow keys: what a repeated group's rows and a sortable grid's cards share.
+//! Items that the user puts in order with a drag or with the arrow keys. During a drag, the other items move to show
+//! the new place. The rows of a repeated group and the cards of a sortable grid use this.
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -15,8 +15,8 @@ use crate::parts::home_focus;
 use crate::within::around;
 use crate::{DragData, DragPreview, IconButton, focus, icons, phrase, spoken, tokens};
 
-/// What a thing's move from one place of its list to another tells the app: its key, the place it
-/// had, and the place it takes once it is out of the old one.
+/// The move of an item from one place of its list to another: its key, its old place and its new place. The new place
+/// is counted after the item leaves the old one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Moved {
     pub id: SharedString,
@@ -58,8 +58,8 @@ struct Carried {
     to: usize,
 }
 
-/// The order of an area's things for one frame, made anew in each render: draw them as
-/// [`Sorting::order`] says, each in [`Sorting::item`], in an [`Sorting::area`].
+/// The order of the items of an area for one frame. Make a new one in each render. Draw the items in the order of
+/// [`Sorting::order`], each in [`Sorting::item`], in one [`Sorting::area`].
 #[derive(Clone)]
 pub struct Sorting {
     id: ElementId,
@@ -131,7 +131,7 @@ fn step(key: &str, grid: bool) -> isize {
 }
 
 impl Sorting {
-    /// The things by their keys, which stay with them as they move, and their names.
+    /// The items, by their names and their keys. A key stays with its item when the item moves.
     pub fn new(
         id: impl Into<ElementId>,
         items: impl IntoIterator<Item = (SharedString, SharedString)>,
@@ -187,13 +187,13 @@ impl Sorting {
         self
     }
 
-    /// The things stand in rows of several, not one under the other.
+    /// The items are in rows of more than one, not one below the other.
     pub fn grid(mut self) -> Self {
         self.grid = true;
         self
     }
 
-    /// What a place outside takes the things as, with `on_drop::<DragData>`.
+    /// The kind of the items for a place outside that accepts them with `on_drop::<DragData>`.
     pub fn kind(mut self, kind: impl Into<SharedString>) -> Self {
         self.kind = Some(kind.into());
         self
@@ -224,13 +224,13 @@ impl Sorting {
         order
     }
 
-    /// Whether the thing at a place is being moved: it stands faded where it will land.
+    /// Whether the user moves the item at a place now. The item is faint at its new place.
     pub fn moving(&self, at: usize, cx: &App) -> bool {
         let held = self.state.read(cx).held.as_ref();
         self.carried(cx).is_some_and(|(from, _)| from == at) || held.is_some_and(|held| held.key == self.items[at].0)
     }
 
-    /// Where the thing at a place is drawn, for the next one carried.
+    /// Marks the place where the item is drawn, for the next drag.
     pub fn item(&self, at: usize, el: Div) -> Div {
         let (state, fresh, off) = (self.state.clone(), self.fresh, self.off[at]);
         el.relative().left(off.x).top(off.y).child(
@@ -251,7 +251,7 @@ impl Sorting {
         )
     }
 
-    /// What holds the things: it hears one carried over them and let go.
+    /// The container of the items. It gets the drag above them and its release.
     pub fn area(&self, el: Div, cx: &App) -> Stateful<Div> {
         let said = self.state.read(cx).said.clone();
         let (state, sorting, fresh) = (self.state.clone(), self.clone(), self.fresh);
@@ -401,9 +401,12 @@ impl Sorting {
         });
     }
 
-    /// Makes `el`, which has or holds what takes `focus`, what the thing at a place is dragged by.
-    /// With the focus on it an arrow moves the thing a place, Space or Enter picks it up and puts it
-    /// down, and Escape puts it back.
+    /// Makes `el` the handle that drags the item at a place. `el` must have or contain the element that takes `focus`.
+    /// While it has the focus, these keys work:
+    ///
+    /// - An arrow moves the item one place.
+    /// - Space or Enter picks the item up and puts it down.
+    /// - Escape puts the item back.
     pub fn handle(&self, at: usize, el: Stateful<Div>, focus: &FocusHandle) -> Stateful<Div> {
         self.handle_as(at, el, focus, |data, _, offset, window, cx| {
             DragPreview::new(data, offset, window, cx)
@@ -472,7 +475,7 @@ impl Sorting {
             })
     }
 
-    /// The button a thing is dragged by, for one with controls of its own.
+    /// The button that drags an item, for an item with controls of its own.
     pub fn grip(&self, at: usize, window: &mut Window, cx: &mut App) -> AnyElement {
         let (key, label) = (self.key(at), &self.items[at].1);
         let focus = focus((key.clone(), "grip"), window, cx).handle;

@@ -1,5 +1,5 @@
-//! Dock layout (sokkel-design `parts/dock-layout`): an editor's workspace of panes around its
-//! documents.
+//! Dock layout (sokkel-design `parts/dock-layout`): the workspace of an editor, with panes around
+//! its documents.
 
 use std::rc::Rc;
 
@@ -23,7 +23,7 @@ use crate::{
     },
 };
 
-/// One panel a dock layout can hold.
+/// One panel of a dock layout.
 pub struct DockPanel {
     id: SharedString,
     title: SharedString,
@@ -45,7 +45,8 @@ impl DockPanel {
         }
     }
 
-    /// Stands for the panel in a folded pane's strip, and on its tab when the titles do not fit.
+    /// Sets the icon of the panel. It shows in the strip of a folded pane, and on the tab when the
+    /// titles do not fit.
     pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
         self.icon = icon.into();
         self
@@ -56,39 +57,40 @@ impl DockPanel {
         self
     }
 
-    /// The content is as tall as the pane and no taller, for one that scrolls by itself, such as a
-    /// log or a chat over its composer.
+    /// Makes the content as tall as the pane. Use it for content that scrolls by itself, such as a
+    /// log, or a chat above its composer.
     pub fn fill(mut self) -> Self {
         self.fill = true;
         self
     }
 
-    /// A button that acts on the panel, in its pane's header while it is shown.
+    /// Adds a button that acts on the panel. It is in the header of the pane while the panel shows.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
     }
 }
 
-/// How wide the bottom pane is.
+/// The width of the bottom pane.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DockBottomSpan {
-    /// Under the documents alone, between the side panes.
+    /// Only below the documents, between the side panes.
     #[default]
     Documents,
-    /// Across the whole workspace, under the side panes too, as a video editor's timeline.
+    /// Across the full workspace, also below the side panes, as the timeline of a video editor.
     Full,
 }
 
 type Change = Rc<dyn Fn(&DockLayoutValue, &mut Window, &mut App)>;
 type Dispatch = Rc<dyn Fn(DockAction, &mut Window, &mut App)>;
 
-/// Panes on the left, the right and the bottom around the documents, its children: each a strip of
-/// panels. It fills the box it is given.
+/// Panes on the left, the right and the bottom around the documents, which are the children. Each
+/// pane is a strip of panels. The layout fills its box.
 ///
-/// A tab is dragged onto another tab, a pane, a folded strip or an empty side's edge; Space or Enter
-/// on the shown tab picks it up for the arrows. A double click on a tab gives its pane the whole
-/// workspace until Escape, and the pane's menu does every move without dragging.
+/// The user can drag a tab onto another tab, a pane, a folded strip or the edge of an empty side.
+/// Space or Enter on the current tab picks it up, and the arrow keys then move it. A double click
+/// on a tab gives its pane the full workspace until Escape. The menu of the pane does every move
+/// without a drag.
 #[derive(IntoElement)]
 pub struct DockLayout {
     id: ElementId,
@@ -115,27 +117,29 @@ impl DockLayout {
         }
     }
 
-    /// The layout, held by the app; without it the part holds its own.
+    /// The layout, when the app controls it. Without it, the part controls its own layout.
     pub fn value(mut self, value: impl Into<DockLayoutInput>) -> Self {
         self.value = Some(value.into());
         self
     }
 
-    /// Remembers the layout under a name while the app holds none, over the one it starts with:
-    /// every dock layout of the name shows it, and the app's
+    /// Stores the layout under a name while the app does not control it. The stored layout replaces
+    /// the one at the start. Every dock layout with the name shows it, and the app's
     /// [`set_memory`](sokkel_gpui::set_memory) keeps it between runs.
     pub fn remember(mut self, name: impl std::fmt::Display) -> Self {
         self.remember = Some(format!("dock-layout.{name}"));
         self
     }
 
-    /// The layout at the start, such as the one the app saved; else every panel stands on the left.
+    /// The layout at the start, such as one that the app saved. Without it, every panel is on the
+    /// left.
     pub fn default_value(mut self, value: impl Into<DockLayoutInput>) -> Self {
         self.default_value = Some(value.into());
         self
     }
 
-    /// Hears every change, made whole. It serializes to the web's JSON, for the app to keep.
+    /// Called with the full layout on every change. It serializes to the JSON of the web, so that
+    /// the app can store it.
     pub fn on_change(mut self, change: impl Fn(&DockLayoutValue, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

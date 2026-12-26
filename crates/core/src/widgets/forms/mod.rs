@@ -1,4 +1,4 @@
-//! The parts for pickers of dates and records, and what a form is built of.
+//! The pickers for dates and records, and the parts of a form.
 
 mod code_field;
 mod component_section;

@@ -1,8 +1,9 @@
-//! Satellites as tracks, worked out from their orbits: the mean elements CelesTrak and Space-Track
-//! publish as OMM, in JSON or in CSV, propagated with SGP4 to where the satellite is at any time, so
-//! one fetch of elements places a satellite for days.
+//! Satellites as tracks, calculated from their orbits. CelesTrak and Space-Track publish the mean
+//! elements of an orbit as OMM, in JSON or in CSV. SGP4 calculates from them the position of the
+//! satellite at any time. Thus one request for the elements gives the positions of a satellite for
+//! days.
 //!
-//! A satellite's position is the point under it, with its height over the WGS84 ellipsoid.
+//! The position of a satellite is the point below it, with its height above the WGS84 ellipsoid.
 
 use std::f64::consts::TAU;
 use std::sync::Arc;
@@ -16,7 +17,7 @@ use crate::geo::wrapped;
 use crate::json::{instant, number, text};
 use crate::{EARTH_RADIUS, Position, Track, bearing, distance};
 
-/// One satellite and its orbit, as its elements have it.
+/// One satellite and its orbit, from its elements.
 #[derive(Clone)]
 pub struct Satellite {
     /// The NORAD catalog number.
@@ -24,11 +25,11 @@ pub struct Satellite {
     pub name: SharedString,
     /// The international designator, such as `1998-067A`.
     pub designator: Option<SharedString>,
-    /// When its elements were measured; a position far from it is less sure.
+    /// The time of the elements. A position far from this time is less accurate.
     pub epoch: i64,
-    /// How long one revolution takes.
+    /// The time of one revolution.
     pub period: Duration,
-    /// How far its orbit tilts from the equator, in degrees.
+    /// The angle between the orbit and the equator, in degrees.
     pub inclination: f64,
     pub eccentricity: f64,
     /// The epoch to the microsecond, in milliseconds.
@@ -37,14 +38,14 @@ pub struct Satellite {
     orbit: Option<Arc<sgp4::Constants>>,
 }
 
-/// Where a satellite is at one time.
+/// The position of a satellite at one time.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SatellitePosition {
-    /// The point under it.
+    /// The point below the satellite.
     pub position: Position,
-    /// Its height over the WGS84 ellipsoid, in meters.
+    /// The height above the WGS84 ellipsoid, in meters.
     pub altitude: f64,
-    /// Its speed along its orbit, in meters a second.
+    /// The speed along the orbit, in meters per second.
     pub velocity: f64,
 }
 
@@ -54,8 +55,8 @@ fn numeric(value: &Value) -> Option<f64> {
     read.filter(|read| read.is_finite())
 }
 
-/// The satellites of an OMM answer: an array of records, or one record. A record without a catalog
-/// number, an epoch or one of the elements SGP4 needs is skipped.
+/// Reads the satellites of an OMM answer, which is an array of records or one record. The function
+/// ignores a record without a catalog number, an epoch or one of the elements that SGP4 needs.
 pub fn parse_omm(answer: &Value) -> Vec<Satellite> {
     match answer {
         Value::Array(rows) => rows.iter().filter_map(satellite).collect(),
@@ -117,8 +118,8 @@ fn csv_fields(line: &str) -> Vec<String> {
     fields
 }
 
-/// The satellites of an OMM answer in CSV: a line of field names, then a line for each satellite. It
-/// holds what the JSON holds at a third of the size, and is the form CelesTrak asks its readers to take.
+/// Reads the satellites of an OMM answer in CSV: a line of field names, then a line for each satellite. The CSV has
+/// the same data as the JSON at one third of the size, and CelesTrak asks its users to use it.
 pub fn parse_omm_csv(csv: &str) -> Vec<Satellite> {
     let mut lines = csv.lines().filter(|line| !line.trim().is_empty()).map(csv_fields);
     let Some(names) = lines.next() else {
@@ -144,8 +145,8 @@ fn sidereal(at: f64) -> f64 {
     (seconds.to_radians() / 240.0).rem_euclid(TAU)
 }
 
-/// Where a satellite is at a time in milliseconds since 1970; none when SGP4 gives no position for
-/// it, as for an orbit that has decayed.
+/// The position of a satellite at a time, in milliseconds since 1970. It is `None` when SGP4 gives
+/// no position, for example for an orbit that has decayed.
 pub fn satellite_position(satellite: &Satellite, at: i64) -> Option<SatellitePosition> {
     let minutes = (at as f64 - satellite.exact_epoch) / 60_000.0;
     let state = satellite
@@ -178,9 +179,9 @@ pub fn satellite_position(satellite: &Satellite, at: i64) -> Option<SatellitePos
 /// How far ahead a satellite is placed again, in milliseconds, to read which way the point under it moves.
 const AHEAD: i64 = 1000;
 
-/// The satellites as tracks of the source `omm` at a time, skipping any SGP4 cannot place. A
-/// track's heading and speed are those of the point under the satellite, over the ground; its speed
-/// along its orbit is the property `velocity`.
+/// The satellites as tracks of the source `omm` at a time. The function ignores a satellite for
+/// which SGP4 gives no position. The heading and the speed of a track are those of the point below
+/// the satellite, over the ground. The speed along the orbit is the property `velocity`.
 pub fn satellite_tracks(satellites: &[Satellite], at: i64) -> Vec<Track> {
     satellites
         .iter()
@@ -211,9 +212,9 @@ fn satellite_track(satellite: &Satellite, at: i64) -> Option<Track> {
     Some(track)
 }
 
-/// A path as lines that never cross the antimeridian: where two positions in a row are more than
-/// half the world apart in longitude, the line ends on one side and the next starts on the other at
-/// the same latitude, so a map draws no line back across the whole world.
+/// A path as lines that never cross the antimeridian. When two positions in sequence are more than
+/// half the world apart in longitude, the line ends on one side. The next line starts on the other
+/// side at the same latitude. Thus a map does not draw a line back across the full world.
 pub fn split_at_antimeridian(path: &[Position]) -> Vec<Vec<Position>> {
     let mut lines = Vec::new();
     let mut line = Vec::<Position>::new();
@@ -241,23 +242,23 @@ pub fn split_at_antimeridian(path: &[Position]) -> Vec<Vec<Position>> {
     lines
 }
 
-/// The path the point under a satellite draws over the ground, before and after a time, as lines
-/// split at the antimeridian. Both meet where the satellite is at that time.
+/// The path over the ground of the point below a satellite, before and after a time, as lines split
+/// at the antimeridian. The two paths meet at the position of the satellite at that time.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GroundTrack {
-    /// Where it has been, oldest first.
+    /// The past path, oldest first.
     pub past: Vec<Vec<Position>>,
-    /// Where it goes.
+    /// The future path.
     pub future: Vec<Vec<Position>>,
 }
 
-/// A satellite's ground track round a time, one revolution each way.
+/// The ground track of a satellite around a time, with one revolution in each direction.
 pub fn ground_track(satellite: &Satellite, at: i64) -> GroundTrack {
     ground_track_within(satellite, at, satellite.period, satellite.period)
 }
 
-/// A satellite's ground track as far back as `before` and as far ahead as `after`, in steps of a
-/// 180th of a revolution.
+/// The ground track of a satellite, for the time `before` and the time `after`, in steps of 1/180
+/// of a revolution.
 pub fn ground_track_within(satellite: &Satellite, at: i64, before: Duration, after: Duration) -> GroundTrack {
     let millis = |span: Duration| span.as_secs_f64() * 1000.0;
     let step = (millis(satellite.period) / 180.0).max(1000.0);
@@ -278,8 +279,9 @@ pub fn ground_track_within(satellite: &Satellite, at: i64, before: Duration, aft
     }
 }
 
-/// How far along the ground a satellite at an altitude is in view from, in meters from the point
-/// under it: to where it stands `elevation` degrees over the horizon, 0 for the horizon itself.
+/// The distance along the ground from which a satellite at an altitude is in view, in meters from
+/// the point below it. The limit is the place where the satellite is `elevation` degrees above the
+/// horizon, and 0 is the horizon itself.
 pub fn horizon_range(altitude: f64, elevation: f64) -> f64 {
     if !altitude.is_finite() || altitude <= 0.0 {
         return 0.0;
@@ -289,19 +291,20 @@ pub fn horizon_range(altitude: f64, elevation: f64) -> f64 {
     angle.max(0.0) * EARTH_RADIUS
 }
 
-/// How far from the point under a satellite's track it stands `elevation` degrees over the horizon,
-/// in meters: the circle it is in view from. None for a track without a height.
+/// The radius of the circle on the ground from which the satellite of a track is in view, in meters
+/// from the point below it. The limit is the place where the satellite is `elevation` degrees above
+/// the horizon. It is `None` for a track without a height.
 pub fn footprint(track: &Track, elevation: f64) -> Option<f64> {
     let altitude = track.altitude.filter(|altitude| *altitude > 0.0)?;
     Some(horizon_range(altitude, elevation))
 }
 
-/// The International Space Station's catalog number.
+/// The catalog number of the International Space Station.
 pub const STATION_ID: &str = "25544";
 
-/// The International Space Station's position as a track, read from what wheretheiss.at
-/// (`/v1/satellites/25544`) or Open Notify (`/iss-now.json`) answers with. The first gives the height
-/// and the speed along the orbit as well, the second the point alone.
+/// The position of the International Space Station as a track, from the answer of wheretheiss.at
+/// (`/v1/satellites/25544`) or Open Notify (`/iss-now.json`). The first also gives the height and
+/// the speed along the orbit. The second gives only the point.
 pub fn parse_station_position(answer: &Value) -> Option<Track> {
     let (point, source) = match answer.get("iss_position") {
         Some(point) => (point, "open-notify"),

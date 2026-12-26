@@ -1,6 +1,6 @@
-//! sokkel-ui's parts for sound and video, for gpui: timelines to look back at and to cut on,
-//! cameras, what a finder sees in a picture, and players. Playing is the app's: a part is given
-//! frames as images and the position as a number.
+//! The parts of sokkel-ui for sound and video, for gpui. There are timelines for playback and for
+//! editing, cameras, detections in a picture, and players. The app plays the media: it gives a part
+//! the frames as images, and the position as a number.
 
 mod artwork;
 mod camera_control;

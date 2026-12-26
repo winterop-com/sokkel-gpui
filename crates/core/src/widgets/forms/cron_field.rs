@@ -1,5 +1,5 @@
-//! Cron field (sokkel-ui `CronField`): a schedule typed as a cron expression, read back in words
-//! under it with the next runs it makes.
+//! Cron field (sokkel-ui `CronField`): a schedule that the user types as a cron expression. Below it are the words for
+//! the schedule and its next runs.
 
 use std::rc::Rc;
 
@@ -16,8 +16,9 @@ use crate::{
 /// The words a schedule is read back in: the app's own, or [`Cron::describe`]'s.
 type Describe = Rc<dyn Fn(&str, &App) -> Option<SharedString>>;
 
-/// Presets fill the expression in one press. What does not read, or what the app's server refuses,
-/// gets the issue mark, and the list of runs keeps its rows, so the field never changes height.
+/// The field for a cron expression. A press on a preset fills in the expression. An expression that is not correct, or
+/// that the app's server refuses, gets the issue mark. The list of runs keeps its rows, so the field never changes its
+/// height.
 #[derive(IntoElement)]
 pub struct CronField {
     field: Field,
@@ -63,7 +64,7 @@ impl CronField {
         self
     }
 
-    /// Told the expression as it is typed or picked from the presets.
+    /// Called with the expression when the user types it or chooses a preset.
     pub fn on_change(mut self, change: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self
@@ -75,39 +76,38 @@ impl CronField {
         self
     }
 
-    /// The moment the runs are counted from, in milliseconds since the epoch; now without it.
+    /// The time to count the runs from, in milliseconds since the epoch. The default is the current time.
     pub fn from(mut self, at: i64) -> Self {
         self.from = Some(at);
         self
     }
 
-    /// How many runs are listed, 5 without it; none lists none.
+    /// The number of runs in the list. The default is 5, and 0 shows no list.
     pub fn count(mut self, count: usize) -> Self {
         self.count = count;
         self
     }
 
-    /// The zone the expression is read in, the app's without it. Its name stands beside the label.
+    /// The time zone for the expression. The default is the app's zone. Its name shows beside the label.
     pub fn zone(mut self, zone: Zone) -> Self {
         self.zone = Some(zone);
         self
     }
 
-    /// Other words for the zone; empty ones draw none.
+    /// Other words for the time zone. An empty text shows nothing.
     pub fn zone_label(mut self, words: impl Into<SharedString>) -> Self {
         self.zone_label = Some(words.into());
         self
     }
 
-    /// The next runs as the app's server counts them, in place of the field's own reading. From then
-    /// on the server's verdict is the field's: an expression it takes is right, whatever the field
-    /// makes of it.
+    /// The next runs from the app's server, in place of those that the field finds itself. The field then uses the
+    /// result of the server. If the server accepts an expression, it is correct, also if the field cannot read it.
     pub fn runs(mut self, runs: impl Into<Option<Vec<i64>>>) -> Self {
         self.runs = runs.into();
         self
     }
 
-    /// The app is asking its server: the field's own runs show muted, and it says no issue of its own.
+    /// The app waits for its server. The field's own runs show muted, and the field shows no issue of its own.
     pub fn runs_pending(mut self, pending: bool) -> Self {
         self.pending = pending;
         self
@@ -119,25 +119,25 @@ impl CronField {
         self
     }
 
-    /// A saved schedule: its expression, words and runs, with nothing to type in.
+    /// Shows a saved schedule: its expression, words and runs. The user cannot type in it.
     pub fn read_only(mut self, read_only: bool) -> Self {
         self.read_only = read_only;
         self
     }
 
-    /// It will not run: words say so where the runs stood.
+    /// The schedule does not run. Words in the place of the runs tell this.
     pub fn paused(mut self, paused: bool) -> Self {
         self.paused = paused;
         self
     }
 
-    /// An expression one press fills in, by its name: "Nightly".
+    /// An expression that one press fills in, with its name: "Nightly".
     pub fn preset(mut self, label: impl Into<SharedString>, expression: impl Into<SharedString>) -> Self {
         self.presets.push((label.into(), expression.into()));
         self
     }
 
-    /// Words of the app's own for an expression, none for one it cannot read.
+    /// The app's own words for an expression, or `None` for one that the app cannot read.
     pub fn describe(mut self, words: impl Fn(&str, &App) -> Option<SharedString> + 'static) -> Self {
         self.describe = Some(Rc::new(words));
         self

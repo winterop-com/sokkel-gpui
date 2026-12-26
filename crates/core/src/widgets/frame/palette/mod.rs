@@ -1,6 +1,6 @@
-//! Command palette (sokkel-design `parts/command-palette`): one search over everything an app can
-//! do. Draw it while it is open, as a [`Dialog`](crate::Dialog) is, or in the page itself, as the
-//! whole of a launcher's window.
+//! Command palette (sokkel-design `parts/command-palette`): one search for all the actions of an app. Draw it only
+//! while it is open, as for a [`Dialog`](crate::Dialog). You can also draw it in the page itself, as the full window of
+//! a launcher.
 
 mod commands;
 mod launcher;
@@ -32,7 +32,7 @@ use crate::{
     word,
 };
 
-/// The strip along the palette's foot: the app at its start, the keys the palette answers at its end.
+/// The strip along the bottom of the palette, with the app at its start and the palette's keys at its end.
 #[derive(Clone, Default)]
 pub struct PaletteFoot {
     mark: Option<Icon>,
@@ -57,20 +57,19 @@ impl PaletteFoot {
         self
     }
 
-    /// The keys that open this palette, as a [`crate::Shortcut`] is written, in place of `mod-k`.
+    /// The keys that open this palette, in the form of a [`crate::Shortcut`], in place of `mod-k`.
     pub fn keys(mut self, keys: impl Into<SharedString>) -> Self {
         self.keys = Some(keys.into());
         self
     }
 
-    /// What stands beside those keys in place of "Command palette", for a palette that is another
-    /// thing: "Files", "Runs".
+    /// The words beside those keys in place of "Command palette", for a palette with another purpose: "Files", "Runs".
     pub fn words(mut self, words: impl Into<SharedString>) -> Self {
         self.words = Some(words.into());
         self
     }
 
-    /// Another key the app answers and what it does, before the palette's own: "Save", `mod-s`.
+    /// Another key of the app and its action, before the palette's own keys: "Save", `mod-s`.
     pub fn hint(mut self, words: impl Into<SharedString>, keys: impl Into<SharedString>) -> Self {
         self.hints.push((words.into(), keys.into()));
         self
@@ -117,19 +116,19 @@ impl CommandPalette {
         }
     }
 
-    /// Asked to close, also once a command is chosen; the app stops drawing it.
+    /// Called when the palette asks to close, also after the user chooses a command. The app must then stop drawing it.
     pub fn on_close(mut self, close: impl Fn(&DialogClose, &mut Window, &mut App) + 'static) -> Self {
         self.close = Rc::new(close);
         self
     }
 
-    /// The app's own search, whose results stand under the commands.
+    /// The app's own search. Its results show below the commands.
     pub fn search(mut self, search: impl Into<Option<PaletteSearch>>) -> Self {
         self.search = search.into();
         self
     }
 
-    /// What the search holds as it opens.
+    /// The text in the search field at the start.
     pub fn default_query(mut self, query: impl Into<SharedString>) -> Self {
         self.query = query.into();
         self
@@ -145,13 +144,13 @@ impl CommandPalette {
         self
     }
 
-    /// `Sm` without it; `Md` or `Lg` for a chooser whose rows say more.
+    /// The width of the palette. The default is `Sm`. Use `Md` or `Lg` for rows with more text.
     pub fn width(mut self, width: DialogWidth) -> Self {
         self.width = width;
         self
     }
 
-    /// A line over the search saying what is chosen.
+    /// A line above the search field that tells what the user chooses.
     pub fn description(mut self, words: impl Into<SharedString>) -> Self {
         self.description = Some(words.into());
         self
@@ -162,25 +161,25 @@ impl CommandPalette {
         self
     }
 
-    /// Its name to a screen reader, where it is not the app's command palette.
+    /// The name for a screen reader, if the palette is not the command palette of the app.
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
         self
     }
 
-    /// What it says where nothing matches.
+    /// The text when nothing matches.
     pub fn empty(mut self, words: impl Into<SharedString>) -> Self {
         self.empty = Some(words.into());
         self
     }
 
-    /// Labels and hints take more lines rather than end cut short.
+    /// Lets labels and hints use more lines. Without it, long ones are cut.
     pub fn wrap(mut self) -> Self {
         self.wrap = true;
         self
     }
 
-    /// How long a running command holds it, `busy-release` without it.
+    /// The time that a command in progress keeps the palette open. The default is `busy-release`.
     pub fn busy_release(mut self, release: Duration) -> Self {
         self.release = Some(release);
         self

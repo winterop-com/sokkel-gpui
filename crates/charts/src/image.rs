@@ -1,4 +1,4 @@
-//! A chart as a picture to keep, with its title and legend in it.
+//! A chart as a picture to save, with its title and legend in it.
 
 use std::path::PathBuf;
 
@@ -19,8 +19,9 @@ pub enum ChartFormat {
     Png,
 }
 
-/// A chart drawn whole, as it is on the screen with nothing pointed at. An SVG names the theme's
-/// faces, and is written in others where it is opened without them; a PNG has them in it.
+/// A complete drawing of a chart, as on the screen without a pointer on it. An SVG only contains
+/// the names of the fonts of the theme. If a computer does not have them, it shows other fonts. A
+/// PNG contains the text as drawn with the fonts.
 #[derive(Clone, Debug)]
 pub struct ChartImage {
     svg: String,
@@ -28,8 +29,8 @@ pub struct ChartImage {
 }
 
 impl ChartImage {
-    /// `spec` drawn `room` large in the window's theme, under `title` unless it is empty and over
-    /// its legend where it lists more than one thing.
+    /// Draws `spec` at the size `room` in the theme of the window. The `title` is above the chart
+    /// unless it is empty. The legend is below the chart when it has more than one entry.
     pub fn new(
         kind: ChartKind,
         spec: &ChartSpec,
@@ -111,7 +112,7 @@ impl ChartImage {
         &self.svg
     }
 
-    /// The picture's pixels, `scale` of them to each of the chart's.
+    /// The picture as a PNG, with `scale` pixels for each pixel of the chart.
     pub fn png(&self, scale: f32, cx: &App) -> gpui::Result<Vec<u8>> {
         let renderer = cx.svg_renderer();
         let parsed = renderer.parse_svg(self.svg.as_bytes())?;
@@ -132,7 +133,7 @@ impl ChartImage {
         Ok(png)
     }
 
-    /// What a file of `format` holds, a PNG at two pixels to one.
+    /// The bytes of a file in `format`. A PNG has two pixels for each pixel of the chart.
     pub fn bytes(&self, format: ChartFormat, cx: &App) -> gpui::Result<Vec<u8>> {
         match format {
             ChartFormat::Svg => Ok(self.svg.clone().into_bytes()),
@@ -141,7 +142,7 @@ impl ChartImage {
     }
 }
 
-/// A chart its reader asked to keep.
+/// A chart that the user wants to save.
 #[derive(Clone, Debug)]
 pub struct ChartExport {
     pub image: ChartImage,
@@ -149,8 +150,9 @@ pub struct ChartExport {
 }
 
 impl ChartExport {
-    /// Asks where to, offering the home folder and `name` with the format's ending, and writes it:
-    /// the path, or `None` where the reader left it.
+    /// Asks the user for a place, with the home folder and `name` with the extension of the format
+    /// as the suggestion, and writes the file. The result is the path, or `None` when the user
+    /// cancels.
     pub fn save(&self, name: &str, cx: &App) -> Task<gpui::Result<Option<PathBuf>>> {
         let bytes = match self.image.bytes(self.format, cx) {
             Ok(bytes) => bytes,

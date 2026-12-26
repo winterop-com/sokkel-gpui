@@ -1,10 +1,10 @@
-//! The order a console groups tracks in.
+//! The order of the groups of tracks in a console.
 
 use sokkel_gpui::TrackAffiliation;
 
 use crate::Track;
 
-/// The order tracks are grouped in, most pressing first.
+/// The order of the groups of tracks, with the most urgent first.
 pub const AFFILIATION_ORDER: [TrackAffiliation; 5] = [
     TrackAffiliation::Hostile,
     TrackAffiliation::Unknown,
@@ -13,7 +13,8 @@ pub const AFFILIATION_ORDER: [TrackAffiliation; 5] = [
     TrackAffiliation::Friend,
 ];
 
-/// The tracks of each affiliation that has any, in [`AFFILIATION_ORDER`], each group in the tracks' own order.
+/// The tracks in groups by affiliation, in [`AFFILIATION_ORDER`]. The tracks in a group keep their order. There is no
+/// group for an affiliation without tracks.
 pub fn group_by_affiliation(tracks: &[Track]) -> Vec<(TrackAffiliation, Vec<&Track>)> {
     AFFILIATION_ORDER
         .into_iter()
@@ -25,7 +26,8 @@ pub fn group_by_affiliation(tracks: &[Track]) -> Vec<(TrackAffiliation, Vec<&Tra
         .collect()
 }
 
-/// Puts tracks in [`AFFILIATION_ORDER`]; those of one affiliation keep their order.
+/// Sorts tracks by affiliation, in [`AFFILIATION_ORDER`]. The tracks of one affiliation keep their
+/// order.
 pub fn sort_by_affiliation(tracks: &mut [Track]) {
     tracks.sort_by_key(|track| AFFILIATION_ORDER.iter().position(|each| *each == track.affiliation));
 }

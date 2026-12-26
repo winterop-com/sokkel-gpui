@@ -1,6 +1,6 @@
-//! What opens over the page: things attached to a trigger, and layers over the whole window.
-//! [`attach`] and [`over_window`] place and stack them; [`Popover`] adds opening, focus and
-//! dismissal, and is what menus and pickers stand on.
+//! The layers that open above the page: popups attached to a trigger, and layers above the full
+//! window. [`attach`] and [`over_window`] place and stack them. [`Popover`] adds the open state,
+//! the focus and the ways to close. Menus and pickers use it.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -17,7 +17,7 @@ use crate::parts::keep_focus;
 use crate::within::{Round, is_round, within};
 use crate::{DialogState, TextExt, TextRole, row, themed, tokens};
 
-/// How high a layer stands over the page, by the tokens' own numbers.
+/// The height of a layer above the page, with the numbers of the tokens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layer {
     Drawer,
@@ -54,16 +54,17 @@ pub enum Align {
     End,
 }
 
-/// Where a popup stands by its trigger.
+/// The place of a popup beside its trigger.
 #[derive(Clone, Copy, Debug)]
 pub struct Place {
-    /// Moved to the other side when there is more room there and too little here.
+    /// The side of the trigger. The popup uses the opposite side when there is not sufficient room
+    /// here and more room there.
     pub side: Side,
     pub align: Align,
     pub gap: Pixels,
-    /// Moved along the side from where `align` puts it.
+    /// The distance that the popup moves along the side, from its position for `align`.
     pub shift: Pixels,
-    /// Kept clear of the window's edge.
+    /// The minimum distance to the edge of the window.
     pub margin: Pixels,
 }
 
@@ -166,7 +167,7 @@ impl Place {
     }
 }
 
-/// What a popup is built with: its trigger's box, and the window it must fit in.
+/// The room for a popup: the box of its trigger, and the window that must contain it.
 #[derive(Clone, Copy, Debug)]
 pub struct Room {
     pub trigger: Bounds<Pixels>,
@@ -174,7 +175,7 @@ pub struct Room {
 }
 
 impl Room {
-    /// The most height a popup can have on the roomier of its trigger's two sides.
+    /// The maximum height of a popup, on the side of the trigger with the most room.
     pub fn height(&self, place: &Place) -> Pixels {
         let above = self.trigger.top();
         let below = self.window.height - self.trigger.bottom();
@@ -189,8 +190,8 @@ impl Room {
 
 type Build = Box<dyn FnOnce(&Room, &mut Window, &mut App) -> AnyElement>;
 
-/// Draws `trigger` where it is laid out, and over the page beside it whatever [`Attach::popup`]
-/// builds. It adds no box of its own, so the trigger keeps its place in a flex row.
+/// Draws `trigger` in its place in the layout, and the popup of [`Attach::popup`] beside it, above
+/// the page. It adds no box, so the trigger keeps its place in a flex row.
 pub fn attach(trigger: impl IntoElement) -> Attach {
     Attach {
         trigger: trigger.into_any_element(),
@@ -223,7 +224,7 @@ pub struct Attach {
 }
 
 impl Attach {
-    /// Built each frame once the trigger's box is known.
+    /// Sets the popup. `build` runs on each frame, after the box of the trigger is known.
     pub fn popup<E: IntoElement>(mut self, build: impl FnOnce(&Room, &mut Window, &mut App) -> E + 'static) -> Self {
         self.popup = Some(Box::new(|room, window, cx| build(room, window, cx).into_any_element()));
         self
@@ -239,13 +240,13 @@ impl Attach {
         self
     }
 
-    /// An arrow toward the trigger, in the popup's ground.
+    /// Adds an arrow that points to the trigger, in the background color of the popup.
     pub fn arrow(mut self, ground: Hsla) -> Self {
         self.arrow = Some(ground);
         self
     }
 
-    /// Told when the pointer comes onto the trigger and when it leaves.
+    /// Called when the pointer moves onto the trigger and when it leaves.
     pub fn on_hover(mut self, hover: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.hover = Some(Rc::new(hover));
         self
@@ -263,14 +264,14 @@ impl Attach {
         self
     }
 
-    /// Its popup takes Escape while it is there, as a list does and a tooltip does not: it counts for
-    /// [`hangs_open`].
+    /// Makes the popup use Escape while it is open, as a list does and a tooltip does not. It then
+    /// counts for [`hangs_open`].
     pub fn hangs(mut self) -> Self {
         self.hangs = true;
         self
     }
 
-    /// Kept up to date with the trigger's box.
+    /// A cell that always has the current box of the trigger.
     pub fn track(mut self, bounds: Rc<Cell<Bounds<Pixels>>>) -> Self {
         self.bounds = Some(bounds);
         self
@@ -425,8 +426,8 @@ fn arrow(side: Side, trigger: Bounds<Pixels>, popup: Bounds<Pixels>, ground: Hsl
     .size_0()
 }
 
-/// A layer over the whole window, such as a dialog with its scrim: `build` gets the window's size
-/// and fills it. It takes no room where it stands in the tree.
+/// A layer above the full window, such as a dialog with its scrim. `build` gets the size of the
+/// window and fills it. The layer uses no room at its place in the tree.
 pub fn over_window<E: IntoElement>(
     layer: Layer,
     build: impl FnOnce(Size<Pixels>, &mut Window, &mut App) -> E + 'static,
@@ -504,15 +505,17 @@ impl Element for Lifted {
     }
 }
 
-/// The focus of a part that takes the whole window, such as a player's own screen: it goes there as
-/// the part is first drawn, and back to where it was once the part is drawn no more.
+/// The focus of a part that fills the window, such as the full screen of a player. The focus goes
+/// to the part when it is first drawn. It goes back to its previous place when the part is not
+/// drawn anymore.
 pub fn held_focus(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> FocusHandle {
     let id = ElementId::from((id.into(), "held-focus"));
     let state = window.use_keyed_state(id, cx, DialogState::new);
     state.read(cx).focus.clone()
 }
 
-/// Keeps Tab going round inside `el`, which is named `id` and has `focus`, as [`held_focus`] gives it.
+/// Keeps Tab inside `el`, from the last control to the first. `id` is the name of `el`, and `focus`
+/// is its focus from [`held_focus`].
 pub fn focus_inside<I: Into<ElementId>>(
     id: I,
     focus: &FocusHandle,
@@ -540,8 +543,8 @@ impl Hanging {
     }
 }
 
-/// Whether a list, a menu, a popover, a sheet or a dialog is open in this window, so that Escape is
-/// its own: for an app that hears the key before its controls do.
+/// Whether a list, a menu, a popover, a sheet or a dialog is open in this window and uses Escape.
+/// It is for an app that gets the key before its controls.
 pub fn hangs_open(window: &Window, cx: &App) -> bool {
     let own = window.window_handle().window_id();
     cx.global::<Hangs>().0.iter().any(|(at, _)| *at == own) || crate::dialogs_open(window, cx) > 0
@@ -649,7 +652,7 @@ impl Element for Owned {
 
 type Change = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
-/// Whether a popover is open, and who had the focus before it.
+/// Whether a popover is open, and which element had the focus before it.
 pub struct PopoverState {
     open: bool,
     focus: FocusHandle,
@@ -683,12 +686,12 @@ impl PopoverState {
         self.open
     }
 
-    /// The content's focus, for what has no control of its own to take it.
+    /// The focus of the content, for content without its own control that can take the focus.
     pub fn focus_handle(&self) -> &FocusHandle {
         &self.focus
     }
 
-    /// The trigger's box as last drawn.
+    /// The box of the trigger when it was last drawn.
     pub fn trigger(&self) -> Bounds<Pixels> {
         self.trigger.get()
     }
@@ -743,7 +746,7 @@ impl PopoverState {
     }
 }
 
-/// What a popover's trigger and content use to open and close it.
+/// A handle with which the trigger and the content of a popover open and close it.
 #[derive(Clone)]
 pub struct PopoverHandle(Entity<PopoverState>);
 
@@ -778,14 +781,14 @@ impl PopoverHandle {
         &self.0
     }
 
-    /// Toggles it on a press: `Button::on_click(handle.toggles())`.
+    /// Opens or closes the popover on a press: `Button::on_click(handle.toggles())`.
     pub fn toggles<E>(&self) -> impl Fn(&E, &mut Window, &mut App) + 'static {
         let handle = self.clone();
         move |_, window, cx| handle.toggle(window, cx)
     }
 }
 
-/// The state of the popover named `id` here, for a part that must know it before it draws.
+/// The state of the popover with the name `id`, for a part that must know it before it draws.
 pub fn popover_state(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> PopoverHandle {
     let key = ElementId::from((id.into(), "popover"));
     PopoverHandle(window.use_keyed_state(key, cx, |_, cx| PopoverState::new(cx)))
@@ -794,9 +797,10 @@ pub fn popover_state(id: impl Into<ElementId>, window: &mut Window, cx: &mut App
 type Trigger = Box<dyn FnOnce(&PopoverHandle, &mut Window, &mut App) -> AnyElement>;
 type Content = Box<dyn FnOnce(&PopoverHandle, &Room, &mut Window, &mut App) -> AnyElement>;
 
-/// A trigger and what it opens beside itself. Open, it takes the focus and keeps Tab within;
-/// Escape or a press outside closes it, and the focus goes back. It paints nothing: the content
-/// brings its own surface.
+/// A trigger and the popup that it opens beside itself.
+///
+/// When it opens, it takes the focus and keeps Tab inside. Escape or a press outside closes it, and
+/// the focus goes back. It draws nothing itself: the content has its own surface.
 #[derive(IntoElement)]
 pub struct Popover {
     id: ElementId,
@@ -830,25 +834,26 @@ impl Popover {
         self
     }
 
-    /// Open or shut as the app says, whatever is pressed; pair it with [`Popover::on_open_change`].
+    /// Sets whether the popover is open. A press then does not change it. Use it together with
+    /// [`Popover::on_open_change`].
     pub fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
         self
     }
 
-    /// Open from the start.
+    /// Whether the popover is open at the start.
     pub fn default_open(mut self, open: bool) -> Self {
         self.default_open = open;
         self
     }
 
-    /// Opened and closed by a handle got elsewhere with [`popover_state`].
+    /// Lets a handle from [`popover_state`] open and close the popover.
     pub fn held_by(mut self, handle: &PopoverHandle) -> Self {
         self.held = Some(handle.clone());
         self
     }
 
-    /// Leaves the focus where it is when it opens, as a list under a text field does.
+    /// Does not move the focus when the popover opens, as for a list below a text field.
     pub fn keeps_focus(mut self) -> Self {
         self.keeps_focus = true;
         self
@@ -1159,9 +1164,10 @@ impl TipState {
     }
 }
 
-/// The library's one tooltip: a short line about a control, shown after the pointer has rested on
-/// it for half a second, at once on keyboard focus, or under a finger that rests on it. Escape hides
-/// it.
+/// The tooltip of the library: a short line about a control.
+///
+/// It shows after the pointer rests on the control for half a second, immediately on keyboard
+/// focus, or while a finger rests on the control. Escape hides it.
 #[derive(Clone)]
 pub struct Tooltip {
     text: SharedString,
@@ -1186,13 +1192,14 @@ impl Tooltip {
         }
     }
 
-    /// More than a line, in the tooltip's own ink; the text it was made with is not shown then.
+    /// Draws more than a line, in the text color of the tooltip. The text of the tooltip then does
+    /// not show.
     pub fn drawn<E: IntoElement>(mut self, draw: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
         self.draws = Some(Rc::new(move |window, cx| draw(window, cx).into_any_element()));
         self
     }
 
-    /// The key that does the same, as a key cap after the words.
+    /// The key with the same function, as a key cap after the text.
     pub fn keys(mut self, keys: impl Into<Option<SharedString>>) -> Self {
         self.keys = keys.into();
         self
@@ -1208,13 +1215,13 @@ impl Tooltip {
         self
     }
 
-    /// How far it stands from the trigger, 6 without it.
+    /// The distance to the trigger. The default is 6.
     pub fn gap(mut self, gap: impl Into<Pixels>) -> Self {
         self.place = self.place.gap(gap);
         self
     }
 
-    /// Beside a narrow column's icon, toward the page.
+    /// Puts the tooltip beside an icon in a narrow column, on the side of the page.
     pub fn beside(mut self) -> Self {
         self.place = Place::new(Side::Right, Align::Center).gap(px(8.0));
         self
@@ -1225,21 +1232,22 @@ impl Tooltip {
         self
     }
 
-    /// A finger's tap on the trigger shows it too, for a trigger a tap does nothing else with, such
-    /// as a shut button saying why. It stays for four seconds or until the next tap.
+    /// Also shows the tooltip on a tap on the trigger. Use it for a trigger where a tap does
+    /// nothing else, such as a disabled button that gives its reason. The tooltip stays for four
+    /// seconds or until the next tap.
     pub fn tap(mut self) -> Self {
         self.tap = true;
         self
     }
 
-    /// Shown whatever the pointer does.
+    /// Shows the tooltip at all times, with no effect from the pointer.
     pub fn open(mut self, open: bool) -> Self {
         self.open = open;
         self
     }
 
-    /// Lays the tooltip on a trigger. `id` names the pair here; `focused` is whether the trigger
-    /// has keyboard focus ([`crate::Focus::visible`]).
+    /// Puts the tooltip on a trigger. `id` is the name of the pair here. `focused` is whether the
+    /// trigger has keyboard focus ([`crate::Focus::visible`]).
     pub fn on(
         self,
         id: impl Into<ElementId>,
@@ -1309,7 +1317,7 @@ impl Tooltip {
     }
 }
 
-/// Fades what has just opened in, as far as motion allows.
+/// Fades in a layer that opened, if motion is permitted.
 pub fn fade_in<I: Into<ElementId>>(id: I, t: &crate::Tokens, child: gpui::Div) -> impl IntoElement + use<I> {
     use gpui::AnimationExt as _;
     child.with_animation(id, gpui::Animation::new(t.duration("motion-fast")), |child, share| {

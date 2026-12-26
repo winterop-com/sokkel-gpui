@@ -1,4 +1,4 @@
-//! Where a deck stands: its stops, the cues that move it, and what its keys do.
+//! The position of a deck: its stops, the cues that move it, and the actions of its keys.
 
 use std::rc::Rc;
 
@@ -8,7 +8,7 @@ use crate::SlideView;
 
 pub(crate) type DrawSlide = Rc<dyn Fn(&SlideView, &mut Window, &mut App) -> AnyElement>;
 
-/// One slide of a deck, and what the deck knows of it.
+/// One slide of a deck, with its data for the deck.
 #[derive(Clone)]
 pub struct DeckSlide {
     pub(crate) draw: DrawSlide,
@@ -19,7 +19,7 @@ pub struct DeckSlide {
 }
 
 impl DeckSlide {
-    /// `draw` returns the slide each time it is shown: one of the layouts, or the app's own.
+    /// A slide. `draw` returns it each time it shows: one of the layouts, or the app's own content.
     pub fn new<E: IntoElement>(draw: impl Fn(&SlideView, &mut Window, &mut App) -> E + 'static) -> Self {
         Self {
             draw: drawn(draw),
@@ -30,25 +30,26 @@ impl DeckSlide {
         }
     }
 
-    /// How many steps it is told in; a steps slide takes one for each item.
+    /// Sets the number of steps that the slide shows one by one. A steps slide needs one for each
+    /// item.
     pub fn steps(mut self, steps: usize) -> Self {
         self.steps = steps.max(1);
         self
     }
 
-    /// The speaker's notes, for the presenter's view.
+    /// Sets the notes of the speaker, for the view of the presenter.
     pub fn notes(mut self, notes: impl Into<SharedString>) -> Self {
         self.notes = Some(notes.into());
         self
     }
 
-    /// What a screen reader calls it: "Slide 3 of 10: The plan".
+    /// Sets the name of the slide for a screen reader: "Slide 3 of 10: The plan".
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
         self
     }
 
-    /// Drawn over this slide alone.
+    /// Draws content on top of only this slide.
     pub fn overlay<E: IntoElement>(
         mut self,
         overlay: impl Fn(&SlideView, &mut Window, &mut App) -> E + 'static,
@@ -62,7 +63,7 @@ pub(crate) fn drawn<E: IntoElement>(draw: impl Fn(&SlideView, &mut Window, &mut 
     Rc::new(move |view, window, cx| draw(view, window, cx).into_any_element())
 }
 
-/// A slide at one of its steps, both from 0.
+/// A slide and one of its steps, both counted from 0.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DeckStop {
     pub slide: usize,
@@ -75,7 +76,7 @@ impl DeckStop {
     }
 }
 
-/// From `start`, in seconds of a narration, the deck stands at `stop`.
+/// A moment of a narration that moves the deck. From `start`, in seconds, the deck shows `stop`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DeckCue {
     pub start: f64,
@@ -91,7 +92,8 @@ impl DeckCue {
     }
 }
 
-/// Words of a narration, shown from `start` up to, not into, `end`, in seconds.
+/// One caption of a narration. Its text shows from `start` up to but not including `end`, in
+/// seconds.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeckCaption {
     pub start: f64,
@@ -146,12 +148,12 @@ impl Stops {
     }
 }
 
-/// The cue in force at `position`: the last started by then, or none before the first.
+/// The current cue at `position`: the last cue that has started, or `None` before the first.
 pub fn cue_at(cues: &[DeckCue], position: f64) -> Option<usize> {
     crate::chapter_at(cues.iter().map(|cue| cue.start), position)
 }
 
-/// The caption shown at `position`, or none between captions.
+/// The caption at `position`, or `None` between captions.
 pub fn caption_at(captions: &[DeckCaption], position: f64) -> Option<&DeckCaption> {
     captions
         .iter()

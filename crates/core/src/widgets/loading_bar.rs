@@ -1,5 +1,5 @@
-//! Loading bar (sokkel-ui `LoadingBar`): a thin line for a wait, filled as far as it has come where
-//! that is known and sliding where it is not.
+//! Loading bar (sokkel-ui `LoadingBar`): a thin line for a wait. If the progress is known, the line fills up to it. If
+//! not, the line slides.
 
 use std::time::Duration;
 
@@ -14,11 +14,11 @@ pub enum LoadingBarTone {
     #[default]
     Primary,
     Muted,
-    /// The ink of the words around it, for a line inside a row of its own tone.
+    /// The color of the words around it, for a line inside a row with a tone of its own.
     Current,
 }
 
-/// As wide as the box it is put in.
+/// The line, as wide as its container.
 #[derive(IntoElement)]
 pub struct LoadingBar {
     id: ElementId,
@@ -37,13 +37,13 @@ impl LoadingBar {
         }
     }
 
-    /// How far it has come, from 0 to 1.
+    /// The progress, from 0 to 1.
     pub fn value(mut self, share: f32) -> Self {
         self.share = Some(if share.is_finite() { share.clamp(0.0, 1.0) } else { 0.0 });
         self
     }
 
-    /// What is waited for, for a screen reader.
+    /// What the user waits for, for a screen reader.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self

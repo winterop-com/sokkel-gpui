@@ -1,5 +1,5 @@
-//! Call stage (sokkel-design `parts/call-stage`): the people on a call, dark in either scheme, with
-//! the call bar over their foot.
+//! Call stage (sokkel-design `parts/call-stage`): the people on a call, dark in both schemes, with the call bar on top
+//! of the bottom edge.
 
 use gpui::{
     AnyElement, App, ElementId, KeyDownEvent, Pixels, Role, ScrollHandle, Size, Window, canvas, div, point, prelude::*,
@@ -35,19 +35,19 @@ impl CallStage {
         }
     }
 
-    /// The [`crate::CallBar`], floating over the foot.
+    /// The [`crate::CallBar`], which floats on top of the bottom edge.
     pub fn bar(mut self, bar: impl IntoElement) -> Self {
         self.bar = Some(bar.into_any_element());
         self
     }
 
-    /// Over the tiles and under the bar: captions, a reaction just given.
+    /// Content above the tiles and below the bar: captions, or a new reaction.
     pub fn overlay(mut self, overlay: impl IntoElement) -> Self {
         self.overlay = Some(overlay.into_any_element());
         self
     }
 
-    /// As tall as its room and square, the tiles scrolling under the bar.
+    /// As high as its container and with square corners. The tiles scroll below the bar.
     pub fn fill(mut self) -> Self {
         self.fill = true;
         self

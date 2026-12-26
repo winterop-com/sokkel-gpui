@@ -1,11 +1,12 @@
-//! Icons: Lucide's, by name ([`crate::icons`]), or an app's own svg, drawn in the ink around them.
+//! Icons: those of Lucide, by name ([`crate::icons`]), or an app's own svg. They have the color of
+//! the text around them.
 
 use gpui::{
     AnimationExt as _, App, Bounds, Element, ElementId, GlobalElementId, Hsla, InspectorElementId, IntoElement,
     LayoutId, Pixels, SharedString, Style, TransformationMatrix, Window, point, px, radians, size,
 };
 
-/// An icon by name. Its svg is drawn in one ink, so only its shape counts.
+/// An icon by name. Its svg is drawn in one color, so only its shape is important.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Icon {
     name: &'static str,
@@ -31,7 +32,7 @@ impl Icon {
         }
     }
 
-    /// An svg of the app's own, by the path its asset source knows it under.
+    /// An svg of the app, by its path in the asset source of the app.
     pub const fn asset(path: &'static str) -> Self {
         Self {
             name: path,
@@ -39,7 +40,7 @@ impl Icon {
         }
     }
 
-    /// The Lucide icon of that name, if there is one: for a name that comes from data.
+    /// The Lucide icon with that name, if there is one. Use it for a name that comes from data.
     pub fn named(name: &str) -> Option<Self> {
         crate::assets::lucide(name).map(|(name, _)| Self::lucide(name))
     }
@@ -51,7 +52,7 @@ impl Icon {
         }
     }
 
-    /// The icon in a finer stroke, for one drawn large.
+    /// The icon with a thinner stroke, for a large icon.
     pub const fn thin(self) -> Self {
         Self {
             name: self.name,
@@ -80,7 +81,7 @@ impl Icon {
         }
     }
 
-    /// The icon at a size, in the ink of the text around it.
+    /// The icon at a size, in the color of the text around it.
     pub fn size(self, size: impl Into<Pixels>) -> IconElement {
         IconElement {
             path: self.path(),
@@ -91,7 +92,7 @@ impl Icon {
     }
 }
 
-/// An icon laid out as a square that never shrinks.
+/// An icon in the layout, as a square that never becomes smaller.
 pub struct IconElement {
     path: SharedString,
     size: Pixels,
@@ -101,7 +102,7 @@ pub struct IconElement {
 }
 
 impl IconElement {
-    /// An ink of its own, which the states around it do not change.
+    /// Sets a color for the icon. The states around the icon do not change it.
     pub fn ink(mut self, ink: impl Into<Option<Hsla>>) -> Self {
         self.ink = ink.into();
         self
@@ -112,8 +113,8 @@ impl IconElement {
         self
     }
 
-    /// Turning once a second, as a spinner; still when motion is reduced. It draws 30 steps in a
-    /// second, not one for each frame of the screen.
+    /// Turns the icon one time each second, as a spinner. It does not move with reduced motion. It
+    /// draws 30 steps in a second, not one for each frame of the screen.
     pub fn spin(self, id: impl Into<ElementId>) -> impl IntoElement {
         let second = gpui::Animation::new(std::time::Duration::from_secs(1))
             .repeat_synced()
@@ -189,13 +190,14 @@ impl Element for IconElement {
     }
 }
 
-/// The busy glyph in an icon's place.
+/// The busy icon, in place of an icon.
 pub fn spinner(id: impl Into<ElementId>, side: impl Into<Pixels>) -> impl IntoElement {
     crate::icons::LOADER_CIRCLE.size(side).spin(id)
 }
 
-/// How far something with a known end has come, `share` from 0 to 1, in an icon's place: a ring
-/// `side` across that fills clockwise from the top. Without a known end, [`spinner`].
+/// The progress of something with a known end, in place of an icon. `share` is from 0 to 1. It is a
+/// ring with the width `side`, which fills clockwise from the top. Without a known end, use
+/// [`spinner`].
 pub fn progress_ring<S: Into<Pixels>>(share: f32, side: S, t: &crate::Tokens) -> impl IntoElement + use<S> {
     progress_ring_in(share, side.into(), t.color("muted"), t.color("primary"))
 }
@@ -233,7 +235,7 @@ pub(crate) fn progress_ring_in(share: f32, side: Pixels, track: Hsla, ink: Hsla)
     .size(side)
 }
 
-/// A round dot, `side` across.
+/// A round dot with the width `side`.
 pub fn dot(side: impl Into<Pixels>, color: Hsla) -> gpui::Div {
     use gpui::Styled as _;
     let side = side.into();

@@ -1,4 +1,4 @@
-//! The bar's arrangements: the one line, and what each layout grows into.
+//! The layouts of the bar: the one line, and the layouts of a taller bar.
 
 use gpui::{AnyElement, App, Div, Pixels, Window, div, prelude::*, px};
 use sokkel_gpui::{Tokens, col, row, tokens};

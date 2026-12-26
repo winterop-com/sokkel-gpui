@@ -1,4 +1,4 @@
-//! Zoom in, zoom out and fit, in one cluster with the app's own buttons.
+//! Zoom in, zoom out and fit, in one group with the app's own buttons.
 
 use std::rc::Rc;
 
@@ -32,9 +32,10 @@ pub(crate) fn corner_room(count: usize, column: bool, t: &Tokens) -> Size<f32> {
 
 type Act = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// A button of the app's own among a canvas's zoom buttons, drawn as they are: a glyph, whose
-/// tooltip says its label or, given one, a longer sentence. Hand it to
-/// [`GraphOptioned::extra_buttons`](crate::GraphOptioned::extra_buttons) or to [`GraphViewButtons`].
+/// The app's own button beside the zoom buttons of a canvas, with the same look: an icon with a
+/// tooltip. The tooltip shows its label, or a longer sentence if there is one. Give it to
+/// [`GraphOptioned::extra_buttons`](crate::GraphOptioned::extra_buttons) or to
+/// [`GraphViewButtons`].
 #[derive(Clone)]
 pub struct GraphControlButton {
     id: ElementId,
@@ -66,19 +67,20 @@ impl GraphControlButton {
         self
     }
 
-    /// Cannot be pressed. Prefer [`Self::reason`] where what stands beside it does not show why.
+    /// Whether the button is disabled. Use [`Self::reason`] when the elements beside it do not show
+    /// the reason.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
-    /// Why it cannot be pressed now, said in its tooltip.
+    /// The reason why the button is disabled now. Its tooltip shows it.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
     }
 
-    /// Opens a menu in place of a press.
+    /// Opens a menu in place of an action on a press.
     pub fn menu(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
         self.menu = Some(items.into_iter().collect());
         self
@@ -178,8 +180,8 @@ impl Stand {
     }
 }
 
-/// What the view's own buttons say in their tooltips, where that is more than their names, such as
-/// `Zoom in, or scroll up`.
+/// The words in the tooltips of the view's own buttons, when they are longer than the names, such
+/// as `Zoom in, or scroll up`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GraphViewHints {
     pub zoom_in: Option<SharedString>,
@@ -187,9 +189,9 @@ pub struct GraphViewHints {
     pub fit: Option<SharedString>,
 }
 
-/// The buttons a canvas draws in its corner, for a panel's head or a window's corner: they move
-/// the canvas that was handed the same controls, and are shut while it is empty. The app's own
-/// come after them.
+/// The buttons in the corner of a canvas, for the head of a panel or the corner of a window. They
+/// move the canvas that has the same controls, and are disabled while it is empty. The app's own
+/// buttons are after them.
 #[derive(IntoElement)]
 pub struct GraphViewButtons {
     id: ElementId,
@@ -212,19 +214,19 @@ impl GraphViewButtons {
         }
     }
 
-    /// One over another, as in a canvas's corner.
+    /// Puts the buttons in a column, as in the corner of a canvas.
     pub fn column(mut self) -> Self {
         self.column = true;
         self
     }
 
-    /// Leaves the zoom buttons out while the canvas has nothing on it, rather than shutting them.
+    /// Hides the zoom buttons while the canvas is empty, and does not only disable them.
     pub fn hide_when_empty(mut self) -> Self {
         self.hides = true;
         self
     }
 
-    /// Longer words for the tooltips; the buttons keep their names.
+    /// Longer words for the tooltips. The buttons keep their names.
     pub fn hints(mut self, hints: GraphViewHints) -> Self {
         self.hints = hints;
         self

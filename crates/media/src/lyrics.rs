@@ -1,5 +1,5 @@
-//! The words of what plays, following it: the line being sung in the middle of the box, a press on a
-//! line seeking to it.
+//! The lyrics of the current item, which follow it. The current line is in the middle of the box,
+//! and a press on a line seeks to it.
 
 use std::rc::Rc;
 
@@ -18,8 +18,8 @@ const WIDEST: Pixels = px(768.0);
 
 type Seek = Rc<dyn Fn(&f64, &mut Window, &mut App)>;
 
-/// Where lyrics come from: LRC or plain text, read once for as long as it stays the same, or lines
-/// already read.
+/// The source of lyrics: LRC or plain text, which is read again only when it changes, or lines that
+/// are already read.
 #[derive(Clone, Debug, PartialEq)]
 pub enum LyricsSource {
     Text(SharedString),
@@ -50,8 +50,8 @@ impl From<Rc<ParsedLyrics>> for LyricsSource {
     }
 }
 
-/// Lyrics filling the box they are put in. Timed ones follow the position; untimed ones read as a
-/// page from the top.
+/// Lyrics that fill their box. Lyrics with times follow the position. Lyrics without times are a
+/// page that starts at the top.
 #[derive(IntoElement)]
 pub struct Lyrics {
     id: ElementId,
@@ -74,25 +74,26 @@ impl Lyrics {
         }
     }
 
-    /// Seconds from the start of what plays.
+    /// The number of seconds from the start of the item.
     pub fn position(mut self, seconds: f64) -> Self {
         self.position = seconds;
         self
     }
 
-    /// Whether the line being sung is kept in the middle.
+    /// Whether the current line stays in the middle.
     pub fn follow(mut self, follow: bool) -> Self {
         self.follow = follow;
         self
     }
 
-    /// What the box stands on, which the lines fade into at its top and foot; the page without.
+    /// The color of the background behind the box. The lines fade into it at the top and the
+    /// bottom. The default is the color of the page.
     pub fn ground(mut self, ground: Hsla) -> Self {
         self.ground = Some(ground);
         self
     }
 
-    /// Makes each timed line a button that seeks to its start.
+    /// Makes each line with a time a button that seeks to its start.
     pub fn on_seek(mut self, seek: impl Fn(&f64, &mut Window, &mut App) + 'static) -> Self {
         self.seek = Some(Rc::new(seek));
         self

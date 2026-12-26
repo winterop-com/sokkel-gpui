@@ -1,5 +1,4 @@
-//! How an event repeats, after sokkel-ui's `calendar/repeat`: the rule, the days it falls on, and
-//! the rule said in words.
+//! How an event repeats, after sokkel-ui's `calendar/repeat`: the rule, the days of the rule, and the rule in words.
 
 use gpui::{App, SharedString};
 
@@ -8,7 +7,7 @@ use crate::{
     words::{fill, word},
 };
 
-/// How often a repeating event comes round.
+/// The unit of a repeating event.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum RepeatFrequency {
     Daily,
@@ -30,25 +29,25 @@ impl RepeatFrequency {
     }
 }
 
-/// Every `interval` days, weeks, months or years from an event's first day, a weekly one on
-/// `weekdays`, a monthly one on its first day's date and a yearly one on its first day; it ends on
-/// its last day (`until`), after a number of times (`count`), or never.
+/// A rule for every `interval` days, weeks, months or years, from the first day of an event. A weekly event is on
+/// `weekdays`. A monthly event is on the date of its first day, and a yearly event is on its first day. The rule ends
+/// on its last day (`until`), after a number of times (`count`), or never.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RepeatRule {
     pub frequency: RepeatFrequency,
-    /// Every how many days, weeks, months or years; 1 is every one.
+    /// The number of days, weeks, months or years between two events. With 1, the event is on every one.
     pub interval: u32,
-    /// The weekdays a weekly event falls on, 0 for Sunday to 6 for Saturday; its first day's
-    /// weekday when empty.
+    /// The weekdays of a weekly event, from 0 for Sunday to 6 for Saturday. If it is empty, the event is on the weekday
+    /// of its first day.
     pub weekdays: Vec<u32>,
-    /// The last day it may fall on.
+    /// The last day that the event can be on.
     pub until: Option<Day>,
-    /// How many times it happens in all, its first included.
+    /// The total number of times, with the first one included.
     pub count: Option<u32>,
 }
 
 impl RepeatRule {
-    /// Every one of `frequency`, with no end.
+    /// Every day, week, month or year of `frequency`, with no end.
     pub fn new(frequency: RepeatFrequency) -> Self {
         Self {
             frequency,
@@ -103,7 +102,7 @@ impl RepeatRule {
     }
 }
 
-/// Monday to Friday, as a weekly rule's weekdays.
+/// Monday to Friday, as the weekdays of a weekly rule.
 pub const WORKING_DAYS: [u32; 5] = [1, 2, 3, 4, 5];
 
 /// The most steps `repeat_days` walks a rule, so a rule that never ends stops.
@@ -126,9 +125,9 @@ fn into_week(day: u32, week_start: WeekStart) -> u32 {
     (day + 7 - first_weekday(week_start)) % 7
 }
 
-/// The days a rule falls on from `first` (the event's first day), in order, from `from` and before
-/// `to`: a monthly or yearly one skips a month or a year without its date (the 31st, February 29).
-/// Days before `from` still count toward `count`. With no rule, the first day alone.
+/// The days of a rule, in order, from `from` and before `to`. `first` is the first day of the event. A monthly or
+/// yearly rule skips a month or a year that does not have the date (the 31st, February 29). Days before `from` still
+/// count toward `count`. Without a rule, the result is only the first day.
 pub fn repeat_days(rule: Option<&RepeatRule>, first: Day, from: Day, to: Day, week_start: WeekStart) -> Vec<Day> {
     let Some(rule) = rule else {
         return Vec::from_iter((first >= from && first < to).then_some(first));
@@ -193,8 +192,8 @@ fn joined(names: &[SharedString]) -> String {
     }
 }
 
-/// The rule in a line with its end, as under an event: `Every week on Monday and Thursday, until
-/// January 14, 2027`, `Every 2 months on the 5th, 10 times`.
+/// The rule in one line with its end, as below an event: `Every week on Monday and Thursday, until January 14, 2027`,
+/// `Every 2 months on the 5th, 10 times`.
 pub fn describe_repeat(rule: &RepeatRule, first: Day, week_start: WeekStart, cx: &App) -> SharedString {
     describe(&|id| word(cx, id), rule, first, week_start).into()
 }

@@ -1,6 +1,7 @@
-//! What a chart is drawn with: plain `f32` geometry, and a [`Painter`] that writes marks down as
-//! the chart is laid out and paints them when its element is. A chart's marks are known before it
-//! is painted, so its tooltip and its keyboard stops come from the same pass.
+//! The drawing tools of a chart: plain `f32` geometry, and a [`Painter`]. The painter records the
+//! marks during the layout of the chart, and paints them when its element is painted. The marks are
+//! known before the paint, so the tooltip and the keyboard stops of the chart come from the same
+//! pass.
 
 use std::cell::RefCell;
 use std::ops::{Add, Sub};

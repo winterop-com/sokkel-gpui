@@ -1,5 +1,5 @@
-//! Page state (sokkel-design `parts/page-state`): the states a read lands in, kept distinct. The
-//! app draws one in the place of the content the read did not bring.
+//! Page state (sokkel-design `parts/page-state`): the different results of a read. The app draws one in place of the
+//! content that the read did not give.
 
 use std::rc::Rc;
 
@@ -11,7 +11,7 @@ use crate::{
     widgets::button::Click, word,
 };
 
-/// How a failed read came back: an HTTP status, or no answer at all.
+/// The result of a failed read: an HTTP status, or no answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReadOutcome {
     Status(u16),
@@ -44,8 +44,8 @@ enum Frame {
     Line,
 }
 
-/// The heading over a failed read: a 404 is an absence and no answer is silence, not a refusal; a
-/// refusal of secondary data is said of a part of the page.
+/// The heading for a failed read. A 404 is a missing thing, and no answer is not a refusal. If the server refuses
+/// secondary data, the heading is about a part of the page.
 pub fn page_state_heading(outcome: Option<ReadOutcome>, warning: bool, cx: &App) -> SharedString {
     word(
         cx,
@@ -76,58 +76,58 @@ impl PageState {
         Self::new(id, Read::Loading)
     }
 
-    /// The read failed: `diagnostic` is the server's words, or the app's sentence in their place,
-    /// its backticked parts drawn as code.
+    /// The read failed. `diagnostic` is the text of the server, or a sentence of the app in its place. Its parts
+    /// between backticks show as code.
     pub fn failed(id: impl Into<ElementId>, diagnostic: impl Into<SharedString>) -> Self {
         let words = diagnostic.into();
         let said = plain(&words).into();
         Self::new(id, Read::Failed(prose(words).into_any_element(), said))
     }
 
-    /// The read brought nothing: the one line that says so.
+    /// The read gave no data. This one line tells it.
     pub fn empty(id: impl Into<ElementId>, message: impl Into<SharedString>) -> Self {
         Self::new(id, Read::Empty(prose(message).into_any_element()))
     }
 
-    /// What the server answered, which picks the heading.
+    /// The answer of the server, which sets the heading.
     pub fn outcome(mut self, outcome: impl Into<Option<ReadOutcome>>) -> Self {
         self.outcome = outcome.into();
         self
     }
 
-    /// Each failure the refusal named, listed under the diagnostic.
+    /// Each failure in the refusal, as a list below the diagnostic.
     pub fn problems(mut self, problems: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.problems.extend(problems.into_iter().map(Into::into));
         self
     }
 
-    /// Reads again, from a button under the diagnostic.
+    /// Reads again, from a button below the diagnostic.
     pub fn on_retry(mut self, retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.retry = Some(Rc::new(retry));
         self
     }
 
-    /// Secondary data the page stands without: a warning rather than the page's failure.
+    /// The page works without this secondary data, so the state is a warning and not a failure of the page.
     pub fn warning(mut self) -> Self {
         self.warning = true;
         self
     }
 
-    /// The heading's level for a screen reader: 1 where the state stands in for a whole page, 2 for
-    /// a part under the page's own.
+    /// The level of the heading for a screen reader. Use 1 if the state replaces a full page, and 2 for a part below
+    /// the page's own heading.
     pub fn heading_level(mut self, level: usize) -> Self {
         self.level = Some(level);
         self
     }
 
-    /// No box of its own, for one that sits in a panel already.
+    /// Removes the box, for a state that is already in a panel.
     pub fn unframed(mut self) -> Self {
         self.frame = Frame::None;
         self
     }
 
-    /// No box and no padding: a quiet line where a section's rows would be, under a heading that is
-    /// there already.
+    /// Removes the box and the padding. The state is a muted line in place of the rows of a section, below a heading
+    /// that is already there.
     pub fn line(mut self) -> Self {
         self.frame = Frame::Line;
         self

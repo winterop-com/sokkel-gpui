@@ -1,44 +1,45 @@
-//! Sums of money held as whole minor units of a currency (cents, øre, yen), written in a locale with
-//! the currency's own decimals, the minus sign (U+2212) and the currency's symbol or code, and read
-//! back from what is typed, after sokkel-ui's `lib/money`.
+//! Sums of money as whole minor units of a currency (cents, øre, yen), after sokkel-ui's `lib/money`. A sum is
+//! written in a locale, with the minus sign (U+2212). It has the decimals of the currency, and the symbol or the
+//! code. The module also reads a sum that a user types.
 //!
-//! The web writes a sum with `Intl.NumberFormat`; Rust has no `Intl`, so [`MoneyFormat`] carries
-//! what a sum needs of the locales it knows, as CLDR has them: en-US (the default, as the web's),
-//! en-GB, nb-NO (also `nb`, `no` and `nn`), sv-SE, da-DK, de-DE, fr-FR and ja-JP. Another tag is written
-//! as en-US. A currency it knows by its ISO 4217 code carries its exponent, symbols and English
-//! name; another code is written as its code with two decimals unless `exponent` says.
+//! The web writes a sum with `Intl.NumberFormat`, but Rust has no `Intl`. Thus [`MoneyFormat`] contains the data from
+//! CLDR for some locales. They are en-US (the default, as on the web), en-GB, nb-NO (also `nb`, `no` and `nn`),
+//! sv-SE, da-DK, de-DE, fr-FR and ja-JP. For another tag, it uses en-US.
+//!
+//! For a currency that it knows by its ISO 4217 code, it has the exponent, the symbols and the English name. For
+//! another code, it writes the code, with two decimals unless `exponent` gives another number.
 
-/// The minus sign (U+2212) a sum is written with, in place of a hyphen.
+/// The minus sign (U+2212) of a sum, in place of a hyphen.
 pub const MINUS: char = '\u{2212}';
 const NBSP: char = '\u{a0}';
 const NNBSP: char = '\u{202f}';
 
-/// How a sum names its currency, as the web's `MoneyDisplay`.
+/// How a sum shows its currency, as `MoneyDisplay` on the web.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum MoneyDisplay {
-    /// Its symbol as the locale writes it: `$` and `NOK` in en-US, `kr` in nb-NO.
+    /// The symbol, as in the locale: `$` and `NOK` in en-US, `kr` in nb-NO.
     #[default]
     Symbol,
     /// A narrow symbol: `kr` for NOK, `$` for CAD.
     NarrowSymbol,
-    /// Its code: `NOK`.
+    /// The code: `NOK`.
     Code,
-    /// Its name after the number: `1,249.50 Norwegian kroner`. English locales name it; another
-    /// names it by its code.
+    /// The name after the number: `1,249.50 Norwegian kroner`. Only English locales use the name.
+    /// Other locales use the code.
     Name,
-    /// Nothing: the number alone.
+    /// No currency, only the number.
     None,
 }
 
-/// When a sum is written with a sign, as the web's `MoneySign`.
+/// When a sum has a sign, as `MoneySign` on the web.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum MoneySign {
-    /// A minus alone.
+    /// Only a minus.
     #[default]
     Auto,
-    /// A plus before a gain too, and before nothing: `+$4.00`, for a change.
+    /// Also a plus before a positive sum and before zero: `+$4.00`, for a change.
     Always,
-    /// A plus before a gain and no sign on nothing.
+    /// A plus before a positive sum, and no sign before zero.
     ExceptZero,
 }
 
@@ -94,8 +95,8 @@ fn known(code: &str) -> Option<&'static Currency> {
     CURRENCIES.iter().find(|c| c.code.eq_ignore_ascii_case(code))
 }
 
-/// The digits after the decimal mark a currency is written with, from ISO 4217: 2 for NOK and USD,
-/// 0 for JPY, 3 for KWD; 2 for a code it does not know, as `Intl` writes one.
+/// The number of digits after the decimal mark of a currency, from ISO 4217: 2 for NOK and USD, 0
+/// for JPY, 3 for KWD. It is 2 for an unknown code, as in `Intl`.
 pub fn currency_exponent(code: &str) -> u32 {
     known(code).map_or(2, |c| c.exponent)
 }
@@ -212,8 +213,8 @@ fn locale_of(tag: &str) -> Locale {
     }
 }
 
-/// How sums in one currency are written and read: the money parts' `currency`, `locale`,
-/// `exponent`, `display`, `sign` and `trim`.
+/// The format to write and read sums in one currency. It has the `currency`, `locale`, `exponent`,
+/// `display`, `sign` and `trim` of the money parts.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct MoneyFormat {
     currency: String,
@@ -225,7 +226,8 @@ pub struct MoneyFormat {
 }
 
 impl MoneyFormat {
-    /// Sums in `currency`, an ISO 4217 code, written in en-US with its symbol.
+    /// A format for sums in `currency`, an ISO 4217 code. The default is en-US with the symbol of
+    /// the currency.
     pub fn new(currency: impl Into<String>) -> Self {
         Self {
             currency: currency.into().to_ascii_uppercase(),
@@ -237,14 +239,14 @@ impl MoneyFormat {
         }
     }
 
-    /// The locale the sums are written and read in, a BCP 47 tag.
+    /// Sets the locale of the sums, a BCP 47 tag.
     pub fn locale(mut self, locale: impl Into<String>) -> Self {
         self.locale = locale.into();
         self
     }
 
-    /// The digits after the decimal mark, and so the minor units in one: the currency's own when
-    /// not given.
+    /// Sets the number of digits after the decimal mark, which also sets the number of minor units
+    /// in one unit. The default is that of the currency.
     pub fn exponent(mut self, exponent: Option<u32>) -> Self {
         self.exponent = exponent;
         self
@@ -260,24 +262,24 @@ impl MoneyFormat {
         self
     }
 
-    /// A whole sum without its decimals: `50 kr` rather than `50,00 kr`; a sum with a fraction
-    /// keeps them.
+    /// Removes the decimals of a sum without a fraction: `50 kr` and not `50,00 kr`. A sum with a
+    /// fraction keeps its decimals.
     pub fn trim(mut self, trim: bool) -> Self {
         self.trim = trim;
         self
     }
 
-    /// The currency's code.
+    /// The code of the currency.
     pub fn currency(&self) -> &str {
         &self.currency
     }
 
-    /// The digits after the decimal mark: the given exponent, else the currency's own.
+    /// The number of digits after the decimal mark: the given exponent, or that of the currency.
     pub fn places(&self) -> u32 {
         self.exponent.unwrap_or_else(|| currency_exponent(&self.currency))
     }
 
-    /// One whole unit in minor units: 100 for NOK, 1 for JPY.
+    /// One full unit in minor units: 100 for NOK, 1 for JPY.
     pub fn unit(&self) -> i64 {
         10_i64.pow(self.places())
     }
@@ -309,8 +311,9 @@ impl MoneyFormat {
         Some((text, before))
     }
 
-    /// The currency's mark as the locale writes it, and whether it stands before the number (`$`
-    /// before in en-US, `kr` after in nb-NO), as the web's `currencyMark`; none with display none.
+    /// The symbol or code of the currency in the locale, and whether it comes before the number
+    /// (`$` before in en-US, `kr` after in nb-NO). It is the same as `currencyMark` on the web. It
+    /// is `None` when the format does not show the currency.
     pub fn mark(&self) -> Option<(String, bool)> {
         self.mark_for(false)
     }
@@ -338,9 +341,9 @@ impl MoneyFormat {
         out
     }
 
-    /// A sum of `minor` units written whole, as the web's `formatMoney`: the sign, the mark where
-    /// the locale puts it and the number. 7250 NOK is `NOK 72.50` in en-US and `72,50 kr` in
-    /// nb-NO; -1500 USD is `−$15.00`.
+    /// Writes a sum of `minor` units, as `formatMoney` on the web. It has the sign, the number and
+    /// the currency, in the order of the locale. 7250 NOK is `NOK 72.50` in en-US and `72,50 kr` in
+    /// nb-NO. -1500 USD is `−$15.00`.
     pub fn write(&self, minor: i64) -> String {
         let sign = match (minor.signum(), self.sign) {
             (-1, _) => Some(MINUS),
@@ -373,18 +376,20 @@ impl MoneyFormat {
         out
     }
 
-    /// The number of a sum alone, as a money field writes it, as the web's `moneyNumber`: in the
-    /// locale's marks and groups with exactly the currency's decimals, the minus sign before a
-    /// negative sum, no mark (`1,250.50` in en-US, `1 250,50` in nb-NO).
+    /// Writes only the number of a sum, as in a money field and as `moneyNumber` on the web. It has
+    /// the marks and groups of the locale, all decimals of the currency, and the minus sign before
+    /// a negative sum. It has no symbol or code (`1,250.50` in en-US, `1 250,50` in nb-NO).
     pub fn number(&self, minor: i64) -> String {
         let number = self.digits(minor, false);
         if minor < 0 { format!("{MINUS}{number}") } else { number }
     }
 
-    /// A number typed in the locale's marks read as whole units, unrounded, so a sum finer than one
-    /// minor unit reads with more decimals than the currency has: groups of three between the
-    /// locale's group marks (or spaces, where it groups by a space), a minus, a hyphen or a plus
-    /// before it. `None` where it does not read.
+    /// Reads a number with the marks of the locale, in full units. The number is not rounded, so it
+    /// can have more decimals than the currency.
+    ///
+    /// It can have groups of three digits between the group marks of the locale (or spaces, when
+    /// the locale uses a space). It can start with a minus, a hyphen or a plus. The result is
+    /// `None` when the text is not a number.
     pub fn read(&self, typed: &str) -> Option<f64> {
         let locale = locale_of(&self.locale);
         let text = typed.trim();
@@ -428,7 +433,7 @@ impl MoneyFormat {
     }
 }
 
-/// Whether `value` has at most `places` digits after its point, as the web's `withinPlaces`.
+/// Whether `value` has a maximum of `places` digits after its point, as `withinPlaces` on the web.
 pub fn within_places(value: f64, places: u32) -> bool {
     let written = format!("{}", value.abs());
     written

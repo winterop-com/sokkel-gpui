@@ -1,5 +1,5 @@
-//! Dropdown menu (sokkel-design `parts/dropdown-menu`): rows of actions, checks, radio groups and
-//! submenus, reached by the arrows and by typing.
+//! Dropdown menu (sokkel-design `parts/dropdown-menu`): rows of actions, checks, radio groups and submenus. The user
+//! moves in it with the arrows or types the start of a row.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -24,31 +24,31 @@ type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 #[derive(Clone)]
 pub enum MenuItem {
     Action(MenuAction),
-    /// A quiet heading over the rows after it.
+    /// A muted heading above the rows after it.
     Label(SharedString),
-    /// Something to read between the rows, which takes no press.
+    /// Content to read between the rows. The user cannot press it.
     Drawn(Draw),
     Separator,
-    /// A row that is on or off; the menu stays open when it turns.
+    /// A row that is on or off. The menu stays open when the row changes.
     Check {
         label: SharedString,
         lead: Lead,
-        /// Stands in the label's place.
+        /// An element in place of the label.
         row: Option<LeadPicture>,
-        /// Quiet words at its end.
+        /// Muted words at the end of the row.
         note: Option<SharedString>,
         checked: bool,
         disabled: bool,
         act: Act,
     },
-    /// One of a group, checked when it is the chosen one; the menu stays open
-    /// unless it is told to close.
+    /// One row of a radio group, with a check on the chosen one. The menu stays open unless the row sets that it
+    /// closes.
     Radio {
         label: SharedString,
         lead: Lead,
-        /// Stands in the label's place.
+        /// An element in place of the label.
         row: Option<LeadPicture>,
-        /// Quiet words at its end.
+        /// Muted words at the end of the row.
         note: Option<SharedString>,
         chosen: bool,
         disabled: bool,
@@ -84,25 +84,25 @@ impl MenuAction {
         self
     }
 
-    /// What leads the row in place of an icon, such as a dot.
+    /// The element at the start of the row in place of an icon, such as a dot.
     pub fn lead(mut self, lead: Lead) -> Self {
         self.lead = lead;
         self
     }
 
-    /// A quiet line under the label: why it is shut, or how it differs.
+    /// A muted line below the label: why the row is disabled, or how it is different.
     pub fn detail(mut self, words: impl Into<Option<SharedString>>) -> Self {
         self.detail = words.into();
         self
     }
 
-    /// The key that does the same, at the row's end.
+    /// The key that does the same, shown at the end of the row.
     pub fn shortcut(mut self, keys: impl Into<SharedString>) -> Self {
         self.shortcut = Some(keys.into());
         self
     }
 
-    /// Quiet words at the row's end that are no key: a time, a code.
+    /// Muted words at the end of the row that are not a key: a time or a code.
     pub fn end(mut self, words: impl Into<SharedString>) -> Self {
         self.end = Some(words.into());
         self
@@ -118,19 +118,19 @@ impl MenuAction {
         self
     }
 
-    /// The menu stays open when it is pressed.
+    /// The menu stays open after a press on the row.
     pub fn stays_open(mut self) -> Self {
         self.stays = true;
         self
     }
 
-    /// Its icon turns while its work runs.
+    /// Turns the icon while the work of the row runs.
     pub fn turning(mut self, turning: bool) -> Self {
         self.turning = turning;
         self
     }
 
-    /// Stepped in as rows beside a check are.
+    /// Moves the row in, to align with rows beside a check.
     pub fn inset(mut self) -> Self {
         self.inset = true;
         self
@@ -204,7 +204,7 @@ impl MenuItem {
         }
     }
 
-    /// Choosing this radio row closes the menu.
+    /// A choice of this radio row closes the menu.
     pub fn closes(mut self) -> Self {
         if let Self::Radio { closes, .. } = &mut self {
             *closes = true;
@@ -212,7 +212,7 @@ impl MenuItem {
         self
     }
 
-    /// What a check or a radio row leads with.
+    /// The element at the start of a check row or a radio row.
     pub fn lead(mut self, with: Lead) -> Self {
         if let Self::Check { lead, .. } | Self::Radio { lead, .. } = &mut self {
             *lead = with;
@@ -220,7 +220,7 @@ impl MenuItem {
         self
     }
 
-    /// Quiet words at the end of a check or a radio row, such as what the choice comes to.
+    /// Muted words at the end of a check row or a radio row, such as the result of the choice.
     pub fn note(mut self, words: impl Into<Option<SharedString>>) -> Self {
         if let Self::Check { note, .. } | Self::Radio { note, .. } = &mut self {
             *note = words.into();
@@ -245,7 +245,7 @@ impl MenuItem {
         }
     }
 
-    /// The least width of a submenu's list.
+    /// The minimum width of a submenu's list.
     pub fn min_width(mut self, width: impl Into<Pixels>) -> Self {
         if let Self::Sub { least, .. } = &mut self {
             *least = width.into();
@@ -337,7 +337,7 @@ impl Highlight {
     }
 }
 
-/// A trigger and the menu it opens.
+/// A trigger and the menu that it opens.
 #[derive(IntoElement)]
 pub struct Menu {
     id: ElementId,
@@ -370,13 +370,14 @@ impl Menu {
         }
     }
 
-    /// Shares `handle` as its state, so what stands around it knows it is open.
+    /// Uses `handle` as the state of the menu, so that the content around it knows when it is open.
     pub fn held_by(mut self, handle: &PopoverHandle) -> Self {
         self.held = Some(handle.clone());
         self
     }
 
-    /// What opens it: `|menu, _, cx| Button::new("more", "More").menu(menu.is_open(cx)).on_click(menu.toggles())`.
+    /// The control that opens the menu:
+    /// `|menu, _, cx| Button::new("more", "More").menu(menu.is_open(cx)).on_click(menu.toggles())`.
     pub fn trigger<E: IntoElement>(
         mut self,
         trigger: impl FnOnce(&PopoverHandle, &mut Window, &mut App) -> E + 'static,
@@ -402,20 +403,20 @@ impl Menu {
         self
     }
 
-    /// Its corners and its submenus', for a menu over a surface rounder than a popup; its rows then
-    /// stand 8 in.
+    /// The corner radius of the menu and its submenus, for a menu on a surface that is rounder than a popup. The
+    /// padding around the rows is then 8.
     pub fn corner(mut self, radius: Pixels) -> Self {
         self.corner = Some(radius);
         self
     }
 
-    /// Open from the start.
+    /// Whether the menu is open at the start.
     pub fn default_open(mut self, open: bool) -> Self {
         self.open = open;
         self
     }
 
-    /// Open or shut as the app says; pair it with [`Menu::on_open_change`].
+    /// Whether the menu is open, when the app controls it. Use it together with [`Menu::on_open_change`].
     pub fn open(mut self, open: bool) -> Self {
         self.shown = Some(open);
         self
@@ -431,7 +432,7 @@ impl Menu {
         self
     }
 
-    /// Hears it open and close.
+    /// Called when the menu opens or closes.
     pub fn on_open_change(mut self, change: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self
@@ -495,7 +496,7 @@ impl RenderOnce for Menu {
     }
 }
 
-/// `el` with a menu that opens where it is pressed with the right button.
+/// Adds a menu to `el`. It opens at the place of a press with the right button.
 pub fn context_menu(
     id: impl Into<ElementId>,
     el: Stateful<Div>,

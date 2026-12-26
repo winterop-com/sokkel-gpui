@@ -1,12 +1,12 @@
-//! Secret reveal (sokkel-ui `SecretReveal`): a secret shown once, as it is created.
+//! Secret reveal (sokkel-ui `SecretReveal`): a secret that shows only one time, when it is created.
 
 use gpui::{App, ElementId, Focusable as _, Role, SharedString, Window, div, prelude::*, px};
 use gpui_base::input::{InputAccessibility, Textarea, TextareaState};
 
 use crate::{ControlSize, CopyButton, Paint, TextExt, TextRole, Weight, col, icons, row, style_input, tokens, word};
 
-/// An access token, a signing key, a recovery code. All of it is drawn, wrapped rather than cut so
-/// it can be checked, with a button that copies it and a line that says it will not be shown again.
+/// An access token, a signing key or a recovery code. All of the secret shows, on more lines if necessary, so that the
+/// user can check it. A button copies it, and a line tells that it will not show again.
 #[derive(IntoElement)]
 pub struct SecretReveal {
     id: ElementId,
@@ -27,19 +27,19 @@ impl SecretReveal {
         }
     }
 
-    /// What the secret is, over it: the token's name.
+    /// The name of the secret, above it: the name of the token.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
-    /// After the warning: where to put it, how to use it.
+    /// Words after the warning: where to put the secret, or how to use it.
     pub fn note(mut self, note: impl Into<SharedString>) -> Self {
         self.note = Some(note.into());
         self
     }
 
-    /// Takes the focus as it appears, where the button that made it is gone.
+    /// Takes the focus when the secret appears, for a page where the button that made it is gone.
     pub fn autofocus(mut self) -> Self {
         self.autofocus = true;
         self

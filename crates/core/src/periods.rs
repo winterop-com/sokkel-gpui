@@ -1,5 +1,5 @@
-//! Reporting periods by their ids, after sokkel-ui's `lib/periods`: the recent periods of a type,
-//! newest first, and any id read back into the period it names.
+//! Reporting periods by their ids, after sokkel-ui's `lib/periods`. The module gives the recent
+//! periods of a type, with the newest first, and reads an id into its period.
 //!
 //! ```text
 //! daily       20261108     weekly      2026W45     monthly     202611
@@ -7,13 +7,13 @@
 //! yearly      2026
 //! ```
 //!
-//! A week is an ISO week, starting on a Monday, numbered by the year its Thursday falls in. A
-//! two-month period is named by its first month, which is odd. Days are [`Day`]s, never a moment,
-//! so a period never moves across a time zone.
+//! A week is an ISO week. It starts on a Monday, and its year is the year of its Thursday. The name
+//! of a two-month period is its first month, which is an odd number. Days are [`Day`]s and never
+//! moments, so a time zone never moves a period.
 
 use crate::Day;
 
-/// The kinds of period a report may be made for.
+/// The types of period for a report.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PeriodType {
     Daily,
@@ -36,7 +36,7 @@ pub const PERIOD_TYPES: [PeriodType; 7] = [
 ];
 
 impl PeriodType {
-    /// How many recent periods of the type are listed.
+    /// The number of recent periods of the type in a list.
     pub fn recent(self) -> usize {
         match self {
             PeriodType::Daily | PeriodType::Weekly | PeriodType::Monthly => 13,
@@ -45,7 +45,7 @@ impl PeriodType {
         }
     }
 
-    /// An id of the type's shape.
+    /// An example of an id of the type.
     pub fn example(self) -> &'static str {
         match self {
             PeriodType::Daily => "20261108",
@@ -59,7 +59,7 @@ impl PeriodType {
     }
 }
 
-/// One period: its id and its first and last days. [`PeriodWords::label`] says what it is called.
+/// One period: its id, and its first and last days. [`PeriodWords::label`] gives its name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Period {
     pub id: String,
@@ -139,7 +139,7 @@ fn yearly(year: i32) -> Period {
     }
 }
 
-/// The period of a type that holds a day.
+/// The period of a type that contains a day.
 pub fn period_of(kind: PeriodType, at: Day) -> Period {
     let (year, month, date) = at.ymd();
     match kind {
@@ -156,7 +156,8 @@ pub fn period_of(kind: PeriodType, at: Day) -> Period {
     }
 }
 
-/// The recent periods of a type, newest first: the one holding `today` and `count` in all.
+/// The recent periods of a type, with the newest first. The first one contains `today`, and there
+/// are `count` in total.
 pub fn recent_periods(kind: PeriodType, today: Day, count: usize) -> Vec<Period> {
     let mut periods: Vec<Period> = Vec::with_capacity(count);
     if count == 0 {
@@ -174,9 +175,10 @@ fn digits(text: &str, count: usize) -> Option<u32> {
     (text.len() == count && text.bytes().all(|b| b.is_ascii_digit())).then(|| text.parse().ok())?
 }
 
-/// The period an id names, read by its shape, or `None` when it names none: a month past 12, a
-/// day past the month's end, a week past the year's last, a two-month period on an even month.
-/// With `kind`, an id of any other type is `None` too.
+/// The period of an id, from the shape of the id. It is `None` when the id is not a period.
+/// Examples are a month above 12, a day after the end of the month, and a week after the last of
+/// the year. A two-month period on an even month is also `None`. With `kind`, an id of any other
+/// type is also `None`.
 pub fn parse_period(id: &str, kind: Option<PeriodType>) -> Option<Period> {
     let text = id.trim();
     // cut by bytes below
@@ -228,15 +230,17 @@ pub fn parse_period(id: &str, kind: Option<PeriodType>) -> Option<Period> {
     read().filter(|period| kind.is_none_or(|kind| period.kind == kind))
 }
 
-/// The words periods are said in, by their message ids: the months' names (`periodLabel.monthNames.*`,
-/// `periodLabel.shortMonthNames.*`), the types' (`periodLabel.types.*`), each label's phrase
-/// (`periodLabel.day`, `.week`, `.month`, `.months`, `.year`) and the typed id's issues
-/// (`periodIssue.empty`, `.otherType`, `.notPeriod`), each phrase naming its arguments in braces.
+/// The words for periods, by their message ids. Each phrase has its arguments in braces.
+///
+/// - The names of the months (`periodLabel.monthNames.*`, `periodLabel.shortMonthNames.*`) and of
+///   the types (`periodLabel.types.*`).
+/// - The phrase of each label (`periodLabel.day`, `.week`, `.month`, `.months`, `.year`).
+/// - The problems with a typed id (`periodIssue.empty`, `.otherType`, `.notPeriod`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PeriodWords {
     pub months: [String; 12],
     pub short_months: [String; 12],
-    /// Daily to yearly, in the order of [`PERIOD_TYPES`].
+    /// The names from daily to yearly, in the order of [`PERIOD_TYPES`].
     pub types: [String; 7],
     pub day: String,
     pub week: String,
@@ -249,7 +253,7 @@ pub struct PeriodWords {
 }
 
 impl Default for PeriodWords {
-    /// In English.
+    /// The English words.
     fn default() -> Self {
         Self::read(crate::words::english_word)
     }
@@ -262,7 +266,7 @@ fn plain_phrase(message: &str) -> String {
 }
 
 impl PeriodWords {
-    /// The words from the app's catalog, English where it lacks one.
+    /// The words from the catalog of the app, or in English when the catalog does not have them.
     pub fn from_catalog(cx: &gpui::App) -> Self {
         Self::read(|id| crate::word(cx, id))
     }
@@ -284,12 +288,12 @@ impl PeriodWords {
         }
     }
 
-    /// What a type is called in these words.
+    /// The name of a type in these words.
     pub fn type_label(&self, kind: PeriodType) -> &str {
         &self.types[PERIOD_TYPES.iter().position(|k| *k == kind).unwrap_or(0)]
     }
 
-    /// What a period is called in these words: "November 2026", "Week 47, 2026 (from Mon, Nov 16)".
+    /// The name of a period in these words: "November 2026", "Week 47, 2026 (from Mon, Nov 16)".
     pub fn label(&self, period: &Period) -> String {
         use crate::words::say;
         let (year, month, date) = period.start.ymd();
@@ -330,7 +334,7 @@ impl PeriodWords {
         }
     }
 
-    /// What is wrong with a typed id for a type, in these words, or `None` when it names a period
+    /// The problem with a typed id for a type, in these words. It is `None` when the id is a period
     /// of that type.
     pub fn issue(&self, id: &str, kind: PeriodType) -> Option<String> {
         use crate::words::say;
@@ -361,7 +365,7 @@ impl PeriodWords {
 }
 
 impl PeriodType {
-    /// The type's key, as the catalog names it (`daily`, `sixmonthly`).
+    /// The key of the type in the catalog (`daily`, `sixmonthly`).
     pub fn key(self) -> &'static str {
         match self {
             PeriodType::Daily => "daily",

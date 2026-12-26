@@ -1,4 +1,4 @@
-//! Swatch picker (sokkel-design `parts/swatch-picker`): one of a few pictures, a tile each.
+//! Swatch picker (sokkel-design `parts/swatch-picker`): a choice from a few pictures, with a tile for each.
 
 use std::rc::Rc;
 
@@ -17,8 +17,8 @@ pub struct SwatchOption {
 }
 
 impl SwatchOption {
-    /// `picture` fills a box a quarter wider than tall: a `gpui::img`, or anything drawn. gpui does
-    /// not clip to a round corner, so a picture rounds its own by `radius-mini`.
+    /// `picture` fills a box a quarter wider than it is high: a `gpui::img`, or any other element. The picture must
+    /// have round corners of its own, with `radius-mini`, because gpui does not cut content at a round corner.
     pub fn new(value: impl Into<SharedString>, label: impl Into<SharedString>, picture: impl IntoElement) -> Self {
         Self {
             value: value.into(),
@@ -65,13 +65,13 @@ impl SwatchPicker {
         self
     }
 
-    /// How wide a tile is at least: 64 at `Sm`, 88 at `Md`, 128 at `Lg`.
+    /// The minimum width of a tile: 64 at `Sm`, 88 at `Md`, 128 at `Lg`.
     pub fn size(mut self, size: ControlSize) -> Self {
         self.size = size;
         self
     }
 
-    /// So many tiles to a row, whatever its width, in place of as many as it holds.
+    /// The number of tiles in a row, at any width. Without it, a row has as many tiles as fit.
     pub fn columns(mut self, columns: usize) -> Self {
         self.columns = Some(columns.max(1));
         self
@@ -82,7 +82,7 @@ impl SwatchPicker {
         self
     }
 
-    /// Why it cannot be changed now, said in a tooltip; it stays in the tab order.
+    /// Why the user cannot change the choice now, in a tooltip. Tab still reaches the picker.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self

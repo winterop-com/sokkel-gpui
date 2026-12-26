@@ -1,4 +1,4 @@
-//! What a map draws under everything else: tiles, land drawn from outlines, or a plain ground.
+//! The bottom layer of a map: tiles, land drawn from outlines, or a plain background.
 
 use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
@@ -19,7 +19,7 @@ use crate::streets::{DEEPEST, Look, Source, Streets};
 use crate::tiles::{Tiles, render_image};
 use crate::{Camera, Credit, MapBounds, Position, Projection, TileSource, VectorSource};
 
-/// Countries, coasts or any other outlines, as a basemap draws them.
+/// Countries, coasts or other outlines for a basemap.
 #[derive(Debug, Default)]
 pub struct Outlines {
     shapes: Vec<Shape>,
@@ -80,7 +80,7 @@ impl Shape {
 }
 
 impl Outlines {
-    /// The polygons of a GeoJSON feature collection.
+    /// Reads the polygons of a GeoJSON feature collection.
     pub fn from_geojson(text: &str) -> Result<Self> {
         let value: Value = serde_json::from_str(text).context("the outlines are no JSON")?;
         let features = value["features"].as_array().context("the outlines have no features")?;
@@ -94,14 +94,15 @@ impl Outlines {
         })
     }
 
-    /// Draws these in their place from `zoom` on, such as the same coasts with their bays.
+    /// Draws other outlines in place of these from `zoom` on, such as the same coasts with more
+    /// detail.
     pub fn finer(mut self, zoom: f64, outlines: Rc<Self>) -> Self {
         self.finer = Some((zoom, outlines));
         self
     }
 
-    /// The world's countries, finer the further in: Natural Earth's at 1:110m, from zoom 3.5 at
-    /// 1:50m and from 5 at 1:10m, in the public domain.
+    /// The countries of the world, with more detail at a higher zoom. They are from Natural Earth:
+    /// at 1:110m, from zoom 3.5 at 1:50m, and from 5 at 1:10m. They are in the public domain.
     pub fn world() -> Rc<Self> {
         thread_local! {
             static WORLD: Rc<Outlines> = {
@@ -237,7 +238,7 @@ fn polygons(geometry: &Value) -> Vec<Vec<Ring>> {
         .collect()
 }
 
-/// A small look at a basemap, for the choice between them.
+/// A small preview of a basemap, for the choice between basemaps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MapPreview {
     Light,
@@ -270,7 +271,7 @@ enum Ground {
     Streets(Source),
 }
 
-/// One ground a map can be drawn on.
+/// One background for a map.
 #[derive(Clone)]
 pub struct Basemap {
     pub id: SharedString,
@@ -295,18 +296,18 @@ impl Basemap {
         }
     }
 
-    /// No ground but the page's own color, with the lines of the globe on it.
+    /// No basemap, only the background color of the page, with the lines of the globe on it.
     pub fn blank() -> Self {
         Self::new("blank", "Blank", Ground::Blank).graticule(true)
     }
 
-    /// The world's countries drawn as land in the theme's colors, with finer coasts from the zoom of a
-    /// region on: it needs no network.
+    /// The countries of the world as land in the colors of the theme, with more detailed coasts
+    /// from the zoom of a region. It needs no network.
     pub fn world() -> Self {
         Self::outlines("world", "World", Outlines::world())
     }
 
-    /// Land drawn from outlines of the app's own.
+    /// Land from the app's own outlines.
     pub fn outlines(id: impl Into<SharedString>, name: impl Into<SharedString>, outlines: Rc<Outlines>) -> Self {
         Self::new(id, name, Ground::Land(outlines))
     }
@@ -318,10 +319,10 @@ impl Basemap {
         map
     }
 
-    /// A street map drawn from vector tiles in the OpenMapTiles schema: water, green areas, roads,
-    /// borders and names in the theme's own colors, light or dark as the page is, or always dark with
-    /// [`Basemap::dark`]. The names of places stay upright however the map is turned, and those of
-    /// streets lie along them.
+    /// A street map from vector tiles in the OpenMapTiles schema. It has water, green areas, roads,
+    /// borders and names in the colors of the theme. It is light or dark as the page, or always
+    /// dark with [`Basemap::dark`]. The names of places stay upright when the map turns, and the
+    /// names of streets follow the streets.
     pub fn streets(id: impl Into<SharedString>, name: impl Into<SharedString>, source: impl VectorSource) -> Self {
         let credits = source.credits();
         let mut map = Self::new(id, name, Ground::Streets(Source::Tiles(Rc::new(source))));
@@ -329,14 +330,14 @@ impl Basemap {
         map
     }
 
-    /// The app's own streets, with no tiles and no server, in the look of [`Basemap::streets`].
+    /// The app's own streets, without tiles or a server, with the look of [`Basemap::streets`].
     pub fn street_plan(id: impl Into<SharedString>, name: impl Into<SharedString>, plan: &StreetPlan) -> Self {
         let mut map = Self::new(id, name, Ground::Streets(Source::Plan(plan.clone())));
         map.credits = plan.credits().to_vec();
         map
     }
 
-    /// Its tiles are dark: what is drawn over them wears the dark scheme, whatever the page does.
+    /// Marks the tiles as dark. The layers on top then use the dark scheme, also on a light page.
     pub fn dark(mut self) -> Self {
         self.dark = true;
         self
@@ -347,7 +348,7 @@ impl Basemap {
         self
     }
 
-    /// Lines of latitude and longitude over it.
+    /// Shows lines of latitude and longitude on top of the basemap.
     pub fn graticule(mut self, shown: bool) -> Self {
         self.graticule = shown;
         self

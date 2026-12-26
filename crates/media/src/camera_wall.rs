@@ -1,5 +1,5 @@
-//! Camera wall (sokkel-design `parts/camera-wall`): cameras side by side, as a watch room shows
-//! them, the focused one first and two tiles across.
+//! Camera wall (sokkel-design `parts/camera-wall`): cameras side by side, as in a control room. The
+//! camera with the focus is first, and is two tiles wide.
 
 use std::rc::Rc;
 
@@ -15,8 +15,8 @@ use crate::picture::{aspect_of, contained, foot_fade, frame, loaded};
 use crate::tiles::{Tiling, tiles};
 use crate::video_player::PlayerControls;
 
-/// How a camera's feed stands. Asleep is a camera on a battery, resting until someone asks to see
-/// it.
+/// The state of the feed of a camera. `Asleep` is a camera on a battery, which rests until a user
+/// wants to see it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CameraState {
     Live,
@@ -38,7 +38,7 @@ impl CameraState {
     }
 }
 
-/// A short fact about a camera's health, such as its battery.
+/// A short fact about the condition of a camera, such as its battery.
 #[derive(Clone, Debug)]
 pub struct CameraFact {
     pub label: SharedString,
@@ -47,7 +47,7 @@ pub struct CameraFact {
 }
 
 impl CameraFact {
-    /// `label` is said on hover, `value` is as the app writes it: `84%`, `1.2 s`.
+    /// A fact. `label` shows on hover, and `value` is the app's own text: `84%`, `1.2 s`.
     pub fn new(label: impl Into<SharedString>, value: impl Into<SharedString>) -> Self {
         Self {
             label: label.into(),
@@ -88,27 +88,28 @@ impl Camera {
         }
     }
 
-    /// The feed's frame of the moment, or the last one of a camera asleep.
+    /// The current frame of the feed, or the last frame of a camera that is asleep.
     pub fn frame(mut self, frame: impl Into<ImageSource>) -> Self {
         self.frame = Some(frame.into());
         self
     }
 
-    /// What the app draws as the feed instead, such as a [`crate::VideoPicture`] with a
-    /// [`crate::DetectionOverlay`]; it fills the tile and takes its own presses. A
-    /// [`crate::VideoPlayer`] draws no controls here, as the tile says what it is.
+    /// The app's own drawing of the feed, such as a [`crate::VideoPicture`] with a
+    /// [`crate::DetectionOverlay`]. It fills the tile and gets its own presses. A
+    /// [`crate::VideoPlayer`] draws no controls here, because the tile shows the name and the
+    /// state.
     pub fn picture(mut self, picture: impl IntoElement) -> Self {
         self.picture = Some(picture.into_any_element());
         self
     }
 
-    /// How many things the finder sees in it now.
+    /// The number of things that the detector sees now.
     pub fn detections(mut self, count: usize) -> Self {
         self.detections = count;
         self
     }
 
-    /// It calls for a look.
+    /// Whether the camera needs attention.
     pub fn alert(mut self, alert: bool) -> Self {
         self.alert = alert;
         self
@@ -145,25 +146,26 @@ impl CameraWall {
         }
     }
 
-    /// The camera taken large.
+    /// The camera that is large.
     pub fn focused(mut self, id: impl Into<Option<SharedString>>) -> Self {
         self.focused = id.into();
         self
     }
 
-    /// The narrowest a tile gets before a column goes.
+    /// The minimum width of a tile. Below it, the wall has one column less.
     pub fn min(mut self, min: TileMin) -> Self {
         self.min = min;
         self
     }
 
-    /// Makes each tile a button that takes it large, or puts the large one back.
+    /// Makes each tile a button. A press makes the camera large, or puts the large one back.
     pub fn on_focus_change(mut self, change: impl Fn(&Option<SharedString>, &mut Window, &mut App) + 'static) -> Self {
         self.focus_change = Some(Rc::new(change));
         self
     }
 
-    /// Wakes a camera asleep: its tile shows a button for it over its last picture.
+    /// Called to wake a camera that is asleep. Its tile shows a button for this on top of its last
+    /// picture.
     pub fn on_wake(mut self, wake: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.wake = Some(Rc::new(wake));
         self

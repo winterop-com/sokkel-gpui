@@ -1,4 +1,4 @@
-//! How a language says a distance in time: the words of `Intl.RelativeTimeFormat` with
+//! The words of a language for a distance in time, as `Intl.RelativeTimeFormat` with
 //! `numeric: auto`, from CLDR 48.
 
 /// The words of one unit of time. First are its names for two behind now, one behind, one ahead and

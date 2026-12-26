@@ -1,5 +1,5 @@
-//! Events taken in hand: a press on a grid followed until it is let go, an event's control with its
-//! drag, its end's handle and its keys, and the copy that goes with the pointer.
+//! The drag of an event. This file follows a press on a grid until the release. It also has the control of an event,
+//! with its drag, its keys and the handle at its end. The copy that follows the pointer is also here.
 
 use std::cell::Cell;
 use std::rc::Rc;

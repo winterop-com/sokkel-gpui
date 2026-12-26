@@ -1,5 +1,5 @@
-//! A record's cover: a picture of the app's, or one drawn in the theme's hues, a gradient between
-//! two with one motif over it, chosen from a stable seed.
+//! The cover of a record: a picture from the app, or a drawn cover in the hues of the theme. A
+//! drawn cover is a gradient between two hues with one motif on top. It comes from a stable seed.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -23,7 +23,7 @@ impl ArtworkMotif {
     pub const ALL: [Self; 6] = [Self::Sun, Self::Rings, Self::Bands, Self::Dots, Self::Wave, Self::Peaks];
 }
 
-/// The hues a cover is drawn in, each a token, so a theme can change them.
+/// The hues of a drawn cover. Each is a token, so a theme can change it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ArtworkHue {
     Blue,
@@ -48,7 +48,7 @@ impl ArtworkHue {
         Self::Coral,
     ];
 
-    /// The color token the hue is.
+    /// The color token of the hue.
     pub fn token(self) -> &'static str {
         match self {
             Self::Blue => "kind-blue",
@@ -63,7 +63,7 @@ impl ArtworkHue {
     }
 }
 
-/// A drawn cover: a motif over a gradient from one hue to another.
+/// A drawn cover: a motif on top of a gradient from one hue to another.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ArtworkCover {
     pub motif: ArtworkMotif,
@@ -71,8 +71,8 @@ pub struct ArtworkCover {
     pub to: ArtworkHue,
 }
 
-/// A string as a number, the same in every build and on the web: FNV-1a over its UTF-16 units, then
-/// mixed so every bit depends on every character.
+/// Changes a string into a number, which is the same in every build and on the web. It is FNV-1a
+/// over the UTF-16 units, then mixed so that every bit depends on every character.
 pub fn seed_hash(seed: &str) -> u32 {
     let mut hash = seed.encode_utf16().fold(0x811c_9dc5_u32, |hash, unit| {
         (hash ^ u32::from(unit)).wrapping_mul(0x0100_0193)
@@ -84,7 +84,7 @@ pub fn seed_hash(seed: &str) -> u32 {
     hash ^ (hash >> 16)
 }
 
-/// The cover a seed wears, its two hues always different.
+/// The cover for a seed. Its two hues are always different.
 pub fn cover_for(seed: &str) -> ArtworkCover {
     let hash = seed_hash(seed);
     let hues = ArtworkHue::ALL.len() as u32;
@@ -213,7 +213,7 @@ fn drawn(svg: String, width: i32, window: &mut Window, cx: &mut App) -> Option<A
     Some(image)
 }
 
-/// A cover that fills the box it is put in, cut to it where their shapes differ.
+/// A cover that fills its box. If the shapes are different, the cover is cut to the box.
 #[derive(Clone, IntoElement)]
 pub struct Artwork {
     cover: ArtworkCover,
@@ -224,12 +224,12 @@ pub struct Artwork {
 }
 
 impl Artwork {
-    /// The cover drawn for `seed`, such as the record's id.
+    /// The drawn cover for `seed`, such as the id of the record.
     pub fn new(seed: &str) -> Self {
         Self::of(cover_for(seed))
     }
 
-    /// A cover named outright.
+    /// The given drawn cover.
     pub fn of(cover: ArtworkCover) -> Self {
         Self {
             cover,
@@ -240,14 +240,14 @@ impl Artwork {
         }
     }
 
-    /// The record's own picture, in place of a drawn one.
+    /// The record's own picture, in place of a drawn cover.
     pub fn picture(source: impl Into<ImageSource>) -> Self {
         let mut artwork = Self::new("");
         artwork.picture = Some(source.into());
         artwork
     }
 
-    /// Drawn for a wide frame, as a video's, rather than a square.
+    /// Draws the cover for a wide frame, such as that of a video, and not for a square.
     pub fn wide(mut self) -> Self {
         self.wide = true;
         self
@@ -258,7 +258,7 @@ impl Artwork {
         self
     }
 
-    /// Standing on a page: the surface's corners and a border around it.
+    /// Gives the cover the corners of a surface and a border, for a cover directly on a page.
     pub fn framed(mut self) -> Self {
         self.framed = true;
         self

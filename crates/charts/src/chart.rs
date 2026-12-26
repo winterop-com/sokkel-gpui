@@ -1,5 +1,5 @@
-//! Chart (sokkel-design `parts/chart`): rows drawn in one of the kinds, with the figures under the
-//! pointer, or at the place the arrow keys have stepped to.
+//! Chart (sokkel-design `parts/chart`): rows drawn in one of the kinds. It shows the figures at the
+//! pointer, or at the place that the user chose with the arrow keys.
 
 use std::rc::Rc;
 
@@ -37,7 +37,8 @@ struct Kept {
     said: String,
 }
 
-/// One kind of chart over its spec's rows, as wide as its room and 240 tall unless told.
+/// One kind of chart from the rows of its spec. It has the width of its container, and the default
+/// height is 240.
 #[derive(IntoElement)]
 pub struct Chart {
     id: ElementId,
@@ -65,13 +66,13 @@ impl Chart {
         self
     }
 
-    /// As tall as the room it is given, in a column that grows.
+    /// Makes the chart fill the height of its container, in a column that grows.
     pub fn fill(mut self) -> Self {
         self.height = None;
         self
     }
 
-    /// The name it is read out by where its spec has no `label`, as its panel's title.
+    /// The accessible name when the spec has no `label`, such as the title of its panel.
     pub fn named(mut self, name: impl Into<SharedString>) -> Self {
         self.named = name.into();
         self

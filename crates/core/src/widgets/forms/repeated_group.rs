@@ -1,5 +1,5 @@
-//! Repeated group (sokkel-design `parts/repeated-group`): fields asked again for each of several
-//! things, each in a box of its own.
+//! Repeated group (sokkel-design `parts/repeated-group`): the same fields for each of a number of things, with a box
+//! for each thing.
 
 use std::rc::Rc;
 
@@ -47,37 +47,39 @@ impl RepeatedGroup {
         }
     }
 
-    /// What puts the focus on the title, as a form's issue count does; Tab passes it by.
+    /// The focus handle of the title, for a part that moves the focus there, as the issue count of a form does. Tab
+    /// does not stop at it.
     pub fn focus(mut self, focus: FocusHandle) -> Self {
         self.focus = Some(focus);
         self
     }
 
-    /// One more row: its key, which stays with it when it moves, and its fields.
+    /// Adds a row: its key, which stays the same when the row moves, and its fields.
     pub fn row(mut self, key: impl Into<ElementId>, fields: impl IntoElement) -> Self {
         self.rows.push((key.into(), fields.into_any_element()));
         self
     }
 
-    /// The Add button, while under the most rows.
+    /// Adds the Add button, which shows while there are fewer rows than the maximum.
     pub fn on_add(mut self, add: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.add = Some(Rc::new(add));
         self
     }
 
-    /// Each row's Remove, while over the fewest rows; told the row's place.
+    /// Adds a Remove button to each row, which shows while there are more rows than the minimum. Called with the place
+    /// of the row.
     pub fn on_remove(mut self, remove: impl Fn(&usize, &mut Window, &mut App) + 'static) -> Self {
         self.remove = Some(Rc::new(remove));
         self
     }
 
-    /// Each row's Move up and Move down, while there is more than one.
+    /// Adds Move up and Move down to each row, while there is more than one.
     pub fn on_move(mut self, moves: impl Fn(&Moved, &mut Window, &mut App) + 'static) -> Self {
         self.moves = Some(Rc::new(moves));
         self
     }
 
-    /// A grip before each row that moves, to drag it by or to move it with the arrow keys.
+    /// Adds a grip before each row that can move. The user drags the row by it, or moves the row with the arrow keys.
     pub fn drags(mut self) -> Self {
         self.drags = true;
         self

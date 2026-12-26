@@ -1,5 +1,5 @@
-//! Deck (sokkel-design `parts/deck`): slides shown one by one, driven live or by the cues of a
-//! narration, for the audience or for who presents.
+//! Deck (sokkel-design `parts/deck`): slides that show one by one, for the audience or for the
+//! presenter. The user moves it live, or the cues of a narration move it.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -25,10 +25,10 @@ const WIDE: Pixels = px(768.0);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DeckView {
-    /// The slide alone.
+    /// Only the slide.
     #[default]
     Audience,
-    /// The slide, the next one, the notes and the time.
+    /// The current slide, the next slide, the notes and the time.
     Presenter,
 }
 
@@ -103,31 +103,31 @@ impl Deck {
         }
     }
 
-    /// The slide and step shown, held by the app.
+    /// The current slide and step, when the app controls them.
     pub fn stop(mut self, stop: DeckStop) -> Self {
         self.stop = Some(stop);
         self
     }
 
-    /// Where it starts when it holds its own stop.
+    /// The slide and the step at the start, when the deck controls them.
     pub fn first_stop(mut self, stop: DeckStop) -> Self {
         self.first = stop;
         self
     }
 
-    /// Hears the stop a key, a button or a cue moves it to.
+    /// Called with the stop to which a key, a button or a cue moves the deck.
     pub fn on_stop_change(mut self, told: impl Fn(&DeckStop, &mut Window, &mut App) + 'static) -> Self {
         self.on_stop = Some(Rc::new(told));
         self
     }
 
-    /// The view, held by the app.
+    /// The view, when the app controls it.
     pub fn view(mut self, view: DeckView) -> Self {
         self.view = Some(view);
         self
     }
 
-    /// The view it starts in when it holds its own.
+    /// The view at the start, when the deck controls it.
     pub fn first_view(mut self, view: DeckView) -> Self {
         self.first_view = view;
         self
@@ -138,39 +138,41 @@ impl Deck {
         self
     }
 
-    /// The presenter's view in a window of its own, the slide alone staying here. Closing that window
-    /// goes back to the audience's view.
+    /// Opens the view of the presenter in its own window, and only the slide stays here. When the
+    /// user closes that window, the deck goes back to the view of the audience.
     pub fn presenter_window(mut self) -> Self {
         self.presenter_window = true;
         self
     }
 
-    /// Moved by a narration: the cues in order, and where it is now, in seconds.
+    /// Makes the deck follow a narration. The cues must be in order, and `position` is the current
+    /// position in seconds.
     pub fn timed(mut self, cues: impl Into<Rc<[DeckCue]>>, position: f64) -> Self {
         self.timed = Some((cues.into(), position));
         self
     }
 
-    /// Asked for a second of the narration by the keys and buttons of a timed deck, which are off
-    /// without it.
+    /// Called with a second of the narration, when a key or a button moves a deck that follows a
+    /// narration. Without it, these keys and buttons are disabled.
     pub fn on_seek(mut self, seek: impl Fn(&f64, &mut Window, &mut App) + 'static) -> Self {
         self.on_seek = Some(Rc::new(seek));
         self
     }
 
-    /// The narration's captions.
+    /// Sets the captions of the narration.
     pub fn captions(mut self, captions: impl Into<Rc<[DeckCaption]>>) -> Self {
         self.captions = captions.into();
         self
     }
 
-    /// How the viewer chose to see captions.
+    /// Sets the look of the captions that the viewer chose.
     pub fn caption_style(mut self, style: CaptionStyle) -> Self {
         self.caption_style = style;
         self
     }
 
-    /// Whether captions are on, held by the app; on at first where the deck holds it.
+    /// Whether the captions are on, when the app controls it. When the deck controls it, they are
+    /// on at the start.
     pub fn captions_on(mut self, on: bool) -> Self {
         self.captions_on = Some(on);
         self
@@ -181,7 +183,7 @@ impl Deck {
         self
     }
 
-    /// Drawn over every slide, such as a [`crate::ChapterBadge`].
+    /// Draws content on top of every slide, such as a [`crate::ChapterBadge`].
     pub fn overlay<E: IntoElement>(
         mut self,
         overlay: impl Fn(&SlideView, &mut Window, &mut App) -> E + 'static,
@@ -190,45 +192,47 @@ impl Deck {
         self
     }
 
-    /// The seconds since the talk began, by the app's clock, for the presenter's view.
+    /// Sets the seconds since the start of the talk, from the clock of the app, for the view of the
+    /// presenter.
     pub fn elapsed(mut self, seconds: f64) -> Self {
         self.elapsed = Some(seconds);
         self
     }
 
-    /// Without the line along the stage's foot.
+    /// Hides the line along the bottom of the stage.
     pub fn no_progress(mut self) -> Self {
         self.progress = false;
         self
     }
 
-    /// Without the buttons under the stage; the keys still work.
+    /// Hides the buttons below the stage. The keys still work.
     pub fn no_controls(mut self) -> Self {
         self.controls = false;
         self
     }
 
-    /// As tall as the box it is put in, the slide centered in what the controls leave.
+    /// Makes the deck as tall as its box. The slide is in the center of the space above the
+    /// controls.
     pub fn fill(mut self) -> Self {
         self.fills = true;
         self
     }
 
-    /// Whether the app has given the deck a whole screen: the audience then sees the stage alone,
-    /// and a press on it goes on, or back on its first third.
+    /// Whether the app shows the deck in full screen. The audience then sees only the stage. A
+    /// press on it goes forward, and a press on its first third goes back.
     pub fn fullscreen(mut self, fullscreen: bool) -> Self {
         self.fullscreen = fullscreen;
         self
     }
 
-    /// Asked by F and the button to go in or out of full screen, which is the app's to do; neither
-    /// is there without it.
+    /// Called when the F key or the button asks to go into or out of full screen. The app must make
+    /// the change. Without it, the key and the button are absent.
     pub fn on_fullscreen_change(mut self, ask: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.on_fullscreen = Some(Rc::new(ask));
         self
     }
 
-    /// Drawn under the controls, such as a narration's player.
+    /// Draws content below the controls, such as the player of a narration.
     pub fn foot<E: IntoElement>(mut self, foot: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
         self.foot = Some(Rc::new(move |window, cx| foot(window, cx).into_any_element()));
         self

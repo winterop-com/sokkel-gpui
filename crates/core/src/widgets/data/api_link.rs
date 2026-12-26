@@ -1,4 +1,4 @@
-//! API link (sokkel-design `parts/api-link`): the request behind a screen, its method and path.
+//! API link (sokkel-design `parts/api-link`): the request behind a screen, with its method and path.
 
 use std::rc::Rc;
 
@@ -21,7 +21,7 @@ pub struct ApiLink {
 }
 
 impl ApiLink {
-    /// A request to `path`: a GET, unless [`Self::method`] says another.
+    /// A request to `path`. It is a GET, unless [`Self::method`] sets another method.
     pub fn new(id: impl Into<ElementId>, path: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -44,13 +44,13 @@ impl ApiLink {
         self
     }
 
-    /// What the copy button copies in place of the method and the path, such as a curl line.
+    /// The text that the copy button copies in place of the method and the path, such as a curl line.
     pub fn copy_value(mut self, value: impl Into<SharedString>) -> Self {
         self.copy = Some(value.into());
         self
     }
 
-    /// The whole chip is one link, in place of the copy button.
+    /// Makes the full chip one link, in place of the copy button.
     pub fn open(mut self) -> Self {
         self.open = true;
         self

@@ -1,4 +1,4 @@
-//! Yes/no field (sokkel-design `parts/yes-no-field`): a question answered yes or no, or not yet.
+//! Yes/no field (sokkel-design `parts/yes-no-field`): a question with the answer yes or no, or without an answer.
 
 use std::rc::Rc;
 
@@ -31,13 +31,13 @@ impl YesNoField {
         self
     }
 
-    /// Yes is the only answer, such as a consent.
+    /// Accepts only yes as the answer, such as for a consent.
     pub fn yes_only(mut self) -> Self {
         self.yes_only = true;
         self
     }
 
-    /// Told the answer, or none once it is cleared.
+    /// Called with the answer, or with `None` when the user clears it.
     pub fn on_change(mut self, change: impl Fn(&Option<bool>, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

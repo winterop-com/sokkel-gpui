@@ -1,5 +1,5 @@
-//! A timetable between real cities round southern Norway and the North Sea that repeats every day,
-//! and a few light aircraft flying circuits.
+//! Simulated flights: a timetable that repeats every day, and a few light aircraft that fly
+//! circuits. The timetable is between real cities around southern Norway and the North Sea.
 
 use std::collections::HashMap;
 use std::f64::consts::{PI, TAU};
@@ -13,7 +13,7 @@ use super::MINUTE;
 use super::draw::{plain, round, whole};
 use crate::{Position, bearing, destination, distance};
 
-/// A city flown from and to, at its airport.
+/// A city at the start or the end of a flight, at the position of its airport.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FlightCity {
     pub name: &'static str,
@@ -43,7 +43,7 @@ const COPENHAGEN: FlightCity = city("Copenhagen", 55.618, 12.656);
 const GOTHENBURG: FlightCity = city("Gothenburg", 57.6628, 12.2798);
 const STOCKHOLM: FlightCity = city("Stockholm", 59.6519, 17.9186);
 
-/// The cities the simulated flights go between.
+/// The cities of the simulated flights.
 pub const FLIGHT_CITIES: [FlightCity; 15] = [
     OSLO,
     BERGEN,
@@ -62,7 +62,7 @@ pub const FLIGHT_CITIES: [FlightCity; 15] = [
     STOCKHOLM,
 ];
 
-/// What a simulated aircraft is doing.
+/// The phase of a simulated aircraft.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FlightPhase {
     TaxiOut,
@@ -73,28 +73,28 @@ pub enum FlightPhase {
     Circuit,
 }
 
-/// One simulated aircraft at a moment, as the timetable has it, before a feed rounds it.
+/// One simulated aircraft at a time, from the timetable, before a feed rounds its values.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SimFlight {
-    /// Its 24-bit address in hex, in the block no state is given.
+    /// The 24-bit address in hex, from the block that no state has.
     pub hex: SharedString,
-    /// A light aircraft flying a circuit gives none.
+    /// The callsign. A light aircraft in a circuit has none.
     pub callsign: Option<SharedString>,
-    /// Its type designator, such as `B738`.
+    /// The type designator, such as `B738`.
     pub aircraft_type: &'static str,
-    /// The cities it flies between; none for a circuit.
+    /// The cities of the flight. A circuit has none.
     pub route: Option<(FlightCity, FlightCity)>,
     pub phase: FlightPhase,
-    /// When it left the stand; none for a circuit.
+    /// The time when the aircraft left the stand. A circuit has none.
     pub departed: Option<i64>,
     pub position: Position,
-    /// In feet; none on the ground.
+    /// The altitude in feet. It is `None` on the ground.
     pub altitude: Option<f64>,
-    /// Knots over the ground.
+    /// The speed over the ground, in knots.
     pub speed: f64,
-    /// Degrees true over the ground.
+    /// The track over the ground, in degrees from true north.
     pub track: f64,
-    /// Feet a minute, up or down.
+    /// The vertical rate in feet per minute, up or down.
     pub rate: f64,
 }
 
@@ -398,7 +398,7 @@ fn squawk(key: &str, seed: u32) -> String {
     }
 }
 
-/// The simulated aircraft at a moment: the timetable's flights, then the circuits.
+/// The simulated aircraft at a time: the flights of the timetable, then the circuits.
 pub fn flights_at(at: i64, seed: u32) -> Vec<SimFlight> {
     let flight = |hex: String, aircraft_type, flown: Flown| SimFlight {
         hex: hex.into(),
@@ -425,8 +425,8 @@ pub fn flights_at(at: i64, seed: u32) -> Vec<SimFlight> {
     timetable.chain(circuits).collect()
 }
 
-/// The simulated sky at a moment, as readsb's v2 API answers `/v2/point`, for
-/// [`parse_readsb`](crate::parse_readsb).
+/// The simulated aircraft at a time, in the form of an answer to `/v2/point` from the v2 API of
+/// readsb, for [`parse_readsb`](crate::parse_readsb).
 pub fn simulate_flights(at: i64, seed: u32) -> Value {
     let feet = |flown: &Flown| flown.feet.map_or(json!("ground"), Value::from);
     let rate = |flown: &Flown| whole(flown.rate / 64.0) * 64.0;
@@ -491,8 +491,9 @@ pub fn simulate_flights(at: i64, seed: u32) -> Value {
     json!({ "now": at, "msg": "No error", "total": aircraft.len(), "ctime": at, "ptime": 1, "ac": aircraft })
 }
 
-/// Where each simulated aircraft was over the time before a moment, by its address, oldest first and
-/// without where it is now, in steps: the trail a watch that had followed the feed would hold.
+/// The past positions of each simulated aircraft in the time `back` before a time, by its address.
+/// They are in steps, oldest first, without the current position. This is the trail that a watch
+/// has after it followed the feed.
 pub fn flight_trails(at: i64, seed: u32, back: Duration, step: Duration) -> HashMap<SharedString, Vec<Position>> {
     let step = step.as_millis().max(1) as i64;
     let steps = whole(back.as_millis() as f64 / step as f64) as i64;
@@ -509,7 +510,8 @@ pub fn flight_trails(at: i64, seed: u32, back: Duration, step: Duration) -> Hash
     trails
 }
 
-/// Where a simulated flight goes from and to, by its callsign, which no ADS-B message says.
+/// The start and the end of a simulated flight, by its callsign. No ADS-B message contains the
+/// route.
 pub fn flight_route(callsign: &str) -> Option<(FlightCity, FlightCity)> {
     let digits = callsign.strip_prefix("TDV").filter(|digits| digits.len() == 4)?;
     let number = digits.parse::<u32>().ok()? / 10;

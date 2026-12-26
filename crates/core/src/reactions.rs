@@ -1,11 +1,11 @@
-//! The reactions under a message or a comment, as sokkel-ui's `ReactionBar` keeps them: each an
-//! emoji with its name, how many gave it and whether the viewer did, and `toggle_reaction`, which
-//! adds the viewer's or takes it back.
+//! The reactions below a message or a comment, as in `ReactionBar` of sokkel-ui. Each is an emoji
+//! with its name, its count, and whether the viewer gave it. `toggle_reaction` adds or removes the
+//! reaction of the viewer.
 
 use gpui::SharedString;
 use serde::{Deserialize, Serialize};
 
-/// One reaction: the emoji as its id, its name, how many gave it, and whether the viewer did.
+/// One reaction: the emoji as its id, its name, its count, and whether the viewer gave it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reaction {
     pub id: SharedString,
@@ -14,8 +14,8 @@ pub struct Reaction {
     pub mine: bool,
 }
 
-/// The reactions with the viewer's `emoji`, named `name`, added or taken back: a reaction no one
-/// gives any more is dropped, and a new one is added at the end under the emoji as its id.
+/// The reactions after the viewer adds or removes `emoji`, with the name `name`. A reaction that
+/// nobody gives anymore is removed. A new reaction is added at the end, with the emoji as its id.
 pub fn toggle_reaction(reactions: &[Reaction], emoji: &str, name: &str) -> Vec<Reaction> {
     let Some(at) = reactions.iter().position(|one| one.id == emoji) else {
         let mut next = reactions.to_vec();

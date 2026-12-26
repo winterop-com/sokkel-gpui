@@ -1,4 +1,4 @@
-//! Areas in the color of their values, as sokkel-ui's `BoundaryLayer` and `CountryLayer` draw them.
+//! Areas in the color of their values, as `BoundaryLayer` and `CountryLayer` of sokkel-ui.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -18,9 +18,9 @@ use crate::{
 /// How much of its class's color an area carries.
 const FILL: f32 = 0.88;
 
-/// Areas on the map: each in its value's color under a scale, one without a value hatched; without a
-/// scale a quiet wash with a clear line, so what is selected and what is highlighted with it stand
-/// out. A press inside one selects it.
+/// Areas on the map. With a scale, each area has the color of its value, and an area without a
+/// value is hatched. Without a scale, each area has a light tint and a clear line, so that the
+/// selected and the highlighted areas are easy to see. A press inside an area selects it.
 #[derive(Clone)]
 pub struct BoundaryLayer {
     areas: Rc<[MapFeature]>,
@@ -51,19 +51,19 @@ impl BoundaryLayer {
         }
     }
 
-    /// The world's countries, by their three-letter codes.
+    /// The countries of the world, by their three-letter codes.
     pub fn countries() -> Self {
         Self::new(world_countries())
     }
 
-    /// The color of each area's value.
+    /// The color scale for the value of each area.
     pub fn scale(mut self, scale: ColorScale) -> Self {
         self.scale = Some(scale);
         self
     }
 
-    /// The values by the areas' ids, in place of the areas' own, for outlines that stay while their
-    /// values change.
+    /// The values by the ids of the areas, in place of the areas' own values. Use it when the
+    /// outlines stay and the values change.
     pub fn values<K, V>(mut self, values: impl IntoIterator<Item = (K, V)>) -> Self
     where
         K: Into<SharedString>,
@@ -74,13 +74,13 @@ impl BoundaryLayer {
         self
     }
 
-    /// Whether areas with no value under the scale are drawn, hatched.
+    /// Whether the areas without a value in the scale show, with hatching.
     pub fn unvalued(mut self, shown: bool) -> Self {
         self.unvalued = shown;
         self
     }
 
-    /// What plain areas are washed in without a scale.
+    /// The tint of the plain areas, without a scale.
     pub fn color(mut self, color: impl Into<MapColor>) -> Self {
         self.color = Some(color.into());
         self
@@ -96,19 +96,20 @@ impl BoundaryLayer {
         self
     }
 
-    /// Whether areas answer the pointer.
+    /// Whether the areas react to the pointer.
     pub fn interactive(mut self, interactive: bool) -> Self {
         self.interactive = interactive;
         self
     }
 
-    /// Writes each area's name in it where it has room, the largest first.
+    /// Shows the name of each area inside it when there is room. The largest areas are first.
     pub fn labels(mut self, labels: bool) -> Self {
         self.labels = labels;
         self
     }
 
-    /// The areas to draw between the selected one and the rest, such as those next to it.
+    /// The areas with the middle emphasis, between the selected area and the others, such as the
+    /// areas next to it.
     pub fn highlighted(mut self, ids: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.highlighted = ids.into_iter().map(Into::into).collect();
         self

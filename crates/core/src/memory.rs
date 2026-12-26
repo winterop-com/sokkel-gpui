@@ -1,5 +1,6 @@
-//! What parts keep between runs of the app, under names of their own. gpui keeps nothing itself, so
-//! the app says where: [`set_memory`] with what it read at its start, and what writes a change.
+//! The values that parts keep between runs of the app, each under its own name. gpui does not keep
+//! values. Thus the app calls [`set_memory`] with the values that it read at its start, and with a
+//! function that writes a change.
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -16,8 +17,9 @@ struct Memory {
 
 impl Global for Memory {}
 
-/// Gives the parts what they kept in the last run, and hears each change by its name, for the app to
-/// write to a file. Without it they remember for as long as the app runs.
+/// Gives the parts their values from the last run. The function is called with the name and value
+/// of each change, and the app writes them to a file. Without this call, the parts keep the values
+/// only while the app runs.
 pub fn set_memory(
     cx: &mut App,
     kept: impl IntoIterator<Item = (String, String)>,
@@ -31,12 +33,12 @@ pub fn set_memory(
     cx.refresh_windows();
 }
 
-/// What was kept under a name.
+/// The value under a name.
 pub fn kept(name: &str, cx: &App) -> Option<SharedString> {
     cx.try_global::<Memory>()?.kept.get(name).cloned()
 }
 
-/// Keeps a value under a name; every window that draws it follows.
+/// Keeps a value under a name. Every window that draws the value updates.
 pub fn keep(name: &str, value: impl Into<SharedString>, cx: &mut App) {
     let value = value.into();
     let memory = cx.default_global::<Memory>();

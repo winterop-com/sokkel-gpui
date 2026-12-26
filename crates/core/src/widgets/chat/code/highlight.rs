@@ -1,5 +1,5 @@
-//! The languages' tokens, each kind drawn in its `code-*` color as sokkel-ui's `HIGHLIGHT` draws
-//! CodeMirror's tags: one pass per language over the document, tokens as byte ranges in order.
+//! The tokens of the languages. Each kind has its `code-*` color, as sokkel-ui's `HIGHLIGHT` colors CodeMirror's tags.
+//! Each language reads the document one time and gives its tokens as byte ranges in order.
 
 use super::CodeLanguage;
 use super::edit::floor_char;
@@ -9,8 +9,8 @@ use super::python::python;
 use CodeTag as Kind;
 use CodeToken as Token;
 
-/// What a token is, as CodeMirror's highlight tags group them: each drawn in its `code-*` color,
-/// as sokkel-ui's `HIGHLIGHT` draws them.
+/// The kind of a token, in the groups of CodeMirror's highlight tags. Each kind has its `code-*` color, as in
+/// sokkel-ui's `HIGHLIGHT`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CodeTag {
     Keyword,
@@ -32,20 +32,20 @@ pub enum CodeTag {
     Inserted,
     Deleted,
     Invalid,
-    /// Markdown's strong words: the text's ink at 500.
+    /// Markdown's strong words: the color of the text, at weight 500.
     Strong,
-    /// Markdown's emphasized words: the text's ink, italic.
+    /// Markdown's emphasized words: the color of the text, in italics.
     Emphasis,
-    /// Markdown's struck words.
+    /// Markdown's words with a line through them.
     Strikethrough,
-    /// A markdown quote: in code-comment, upright.
+    /// A Markdown quote: in code-comment, not in italics.
     Quote,
-    /// Text a language reads as a value but colors as text (YAML's plain scalars).
+    /// Text that a language reads as a value but colors as text (YAML's plain scalars).
     Literal,
 }
 
 impl CodeTag {
-    /// The color token the kind is drawn in; none for the text's own ink.
+    /// The color token of the kind, or `None` for the text's own color.
     pub fn ink(self) -> Option<&'static str> {
         Some(match self {
             Kind::Keyword => "code-keyword",

@@ -1,5 +1,5 @@
-//! A map's rows, after sokkel-ui's `schema/MapField.tsx`: an object of any keys whose values are
-//! each one scalar, such as headers or environment variables, as a key and a value per row.
+//! The rows of a map, after sokkel-ui's `schema/MapField.tsx`. A map is an object with any keys, where each value is
+//! one scalar, such as headers or environment variables. Each row has a key and a value.
 
 use serde_json::{Map, Value};
 

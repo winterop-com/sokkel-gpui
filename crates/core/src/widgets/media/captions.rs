@@ -1,5 +1,5 @@
-//! Captions over a video's picture: how they look, which track is on, the words of the moment drawn,
-//! and the button that picks both.
+//! Captions on top of the picture of a video: their look, the current track, and the words for the current time. The
+//! button that sets the track and the look is also here.
 
 use std::rc::Rc;
 
@@ -20,7 +20,7 @@ macro_rules! choices {
         impl $name {
             pub const ALL: &'static [Self] = &[$(Self::$one,)*];
 
-            /// Its name in the tokens, the words and a kept setting.
+            /// Its name in the tokens, in the words and in a saved setting.
             pub fn key(self) -> &'static str {
                 match self { $(Self::$one => $key,)* }
             }
@@ -47,16 +47,16 @@ choices! {
     CaptionEdge: #[default] Outline = "outline", Shadow = "shadow", None = "none"
 }
 
-/// The sizes the menu offers, as shares of the usual.
+/// The sizes in the menu, as shares of the normal size.
 pub const CAPTION_SIZES: [f32; 5] = [0.5, 0.75, 1.0, 1.5, 2.0];
 
 /// The smallest and the largest share of the usual size a kept setting may ask for.
 const SIZES: std::ops::RangeInclusive<f32> = 0.25..=4.0;
 
-/// How captions look; words outlined on the picture until told otherwise.
+/// The look of the captions. By default, the words have an outline on the picture.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CaptionStyle {
-    /// A share of the usual size.
+    /// A share of the normal size.
     pub size: f32,
     pub color: CaptionColor,
     pub background: CaptionBackground,
@@ -75,8 +75,8 @@ impl Default for CaptionStyle {
 }
 
 impl CaptionStyle {
-    /// A style kept as words, perhaps by an older version: each field that is no choice any more
-    /// falls back alone.
+    /// Reads a style that was saved as words, possibly by an older version. If a field is not a valid choice any more,
+    /// only that field gets its default.
     pub fn read(size: Option<f32>, color: Option<&str>, background: Option<&str>, edge: Option<&str>) -> Self {
         Self {
             size: size.filter(|size| SIZES.contains(size)).unwrap_or(1.0),
@@ -98,7 +98,7 @@ impl CaptionStyle {
         }
     }
 
-    /// The words' size in a picture this wide.
+    /// The size of the words in a picture of this width.
     pub fn text_size(&self, t: &Tokens, width: f32) -> f32 {
         // the token is a share of the picture's width, such as `2.2cqw`
         let share = t.word("caption-size").and_then(|word| word.strip_suffix("cqw"));
@@ -107,13 +107,13 @@ impl CaptionStyle {
     }
 }
 
-/// A track of captions a video offers.
+/// A caption track of a video.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CaptionTrack {
     pub label: SharedString,
-    /// Its language, as `en` or `en-GB`.
+    /// The language of the track, as `en` or `en-GB`.
     pub language: Option<SharedString>,
-    /// Shown until the viewer chooses.
+    /// Shows this track until the viewer chooses one.
     pub first: bool,
 }
 
@@ -136,27 +136,27 @@ impl CaptionTrack {
         self
     }
 
-    /// What the choice of it is kept as: its language, so that it is chosen again on the next video,
-    /// or its label.
+    /// The name to save for the choice of this track. It is the language, so that the next video uses it too, or else
+    /// the label.
     pub fn key(&self) -> SharedString {
         self.language.clone().unwrap_or_else(|| self.label.clone())
     }
 }
 
-/// What the viewer chose for captions, as an app keeps it.
+/// The viewer's choice for captions, in the form that an app saves.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum CaptionChoice {
-    /// Nothing yet: the track the video shows first.
+    /// No choice yet. The track with [`CaptionTrack::first`] shows.
     #[default]
     Unset,
     Off,
-    /// A track's [`CaptionTrack::key`], or the label of one that is not the first with its key.
+    /// The [`CaptionTrack::key`] of a track, or the label of a track if an earlier one has the same key.
     Track(SharedString),
 }
 
 impl CaptionChoice {
-    /// The choice of the track at `nth`: two in one language, such as one with the sounds described,
-    /// are told apart by the second's label.
+    /// The choice for the track at `nth`. If two tracks have the same language, such as one that also describes the
+    /// sounds, the second one uses its label.
     pub fn of(tracks: &[CaptionTrack], nth: usize) -> Self {
         let key = tracks[nth].key();
         let first = tracks[..nth].iter().all(|track| track.key() != key);
@@ -164,8 +164,8 @@ impl CaptionChoice {
     }
 }
 
-/// Which of `tracks` shows: the one chosen, or one in its language (`en` finds `en-GB`), else the one
-/// the video shows first.
+/// The track in `tracks` that shows. It is the chosen one, or one in its language (`en` finds `en-GB`), or else the one
+/// with [`CaptionTrack::first`].
 pub fn chosen_caption_track(tracks: &[CaptionTrack], choice: &CaptionChoice) -> Option<usize> {
     let first = || tracks.iter().position(|track| track.first);
     let key = match choice {
@@ -188,7 +188,7 @@ pub fn chosen_caption_track(tracks: &[CaptionTrack], choice: &CaptionChoice) -> 
         .or_else(first)
 }
 
-/// The words said now, at the foot of the `relative()` picture they are put over.
+/// The words for the current time, at the bottom of the `relative()` picture below them.
 #[derive(IntoElement)]
 pub struct Captions {
     words: SharedString,
@@ -214,19 +214,19 @@ impl Captions {
         self
     }
 
-    /// How far above the usual place they stand, as over controls at the picture's foot.
+    /// The distance above the normal position, such as above the controls at the bottom of the picture.
     pub fn lift(mut self, lift: impl Into<gpui::Pixels>) -> Self {
         self.lift = lift.into();
         self
     }
 
-    /// Their distance from the picture's foot; a twentieth of its height without.
+    /// The distance from the bottom of the picture. The default is a twentieth of its height.
     pub fn foot(mut self, foot: impl Into<gpui::Pixels>) -> Self {
         self.foot = Some(foot.into());
         self
     }
 
-    /// The most of the picture's width they take, from 0 to 1.
+    /// The maximum share of the picture's width, from 0 to 1.
     pub fn widest(mut self, share: f32) -> Self {
         self.widest = share;
         self
@@ -309,8 +309,8 @@ impl RenderOnce for Captions {
 type Choose = Rc<dyn Fn(&CaptionChoice, &mut Window, &mut App)>;
 type Restyle = Rc<dyn Fn(&CaptionStyle, &mut Window, &mut App)>;
 
-/// The captions button over a video and its menu: off and the tracks, then the words' size, ink,
-/// background and edge.
+/// The captions button on a video, and its menu: off and the tracks, and then the size, color, background and edge of
+/// the words.
 #[derive(IntoElement)]
 pub struct CaptionsMenu {
     id: ElementId,
@@ -350,13 +350,13 @@ impl CaptionsMenu {
         self
     }
 
-    /// Told the whole style, the one thing the viewer changed in it.
+    /// Called with the full style after the viewer changes one thing in it.
     pub fn on_style(mut self, restyle: impl Fn(&CaptionStyle, &mut Window, &mut App) + 'static) -> Self {
         self.restyle = Some(Rc::new(restyle));
         self
     }
 
-    /// Hears it open and close.
+    /// Called when the menu opens or closes.
     pub fn on_open_change(mut self, change: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

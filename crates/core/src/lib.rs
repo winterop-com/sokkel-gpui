@@ -1,4 +1,4 @@
-//! sokkel-ui's tokens, themes and parts for gpui.
+//! The tokens, themes and parts of sokkel-ui for gpui.
 //!
 //! ```no_run
 //! gpui_platform::application().with_assets(sokkel_gpui::Assets::new()).run(|cx| {
@@ -93,8 +93,8 @@ pub use words::{Arg, Catalog, locale, phrase, word};
 
 use gpui::{AnyView, App, AppContext as _, Context, Entity, IntoElement, Render, Window, prelude::*};
 
-/// Loads the faces, sets the default appearance and binds the keys. Call it once, before the first
-/// window.
+/// Loads the fonts, sets the default appearance and binds the keys. Call it one time, before the
+/// first window.
 pub fn init(cx: &mut App) {
     gpui_base::init(cx);
     assets::add_fonts(cx);
@@ -104,8 +104,8 @@ pub fn init(cx: &mut App) {
     widgets::init_keys(cx);
 }
 
-/// A window's root around the app's own view: the page's ground, ink and face, Tab between
-/// controls, and what opens over the page.
+/// The root of a window around the app's own view. It gives the background, the text color and the
+/// font of the page, Tab between the controls, and the layers that open above the page.
 pub fn root(view: impl Into<AnyView>, window: &mut Window, cx: &mut App) -> Entity<gpui_base::Root> {
     // a change of the system's scheme reaches what gpui-base paints too
     window

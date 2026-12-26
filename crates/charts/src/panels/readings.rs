@@ -1,5 +1,5 @@
-//! The dashboard's panels of readings: time series, bars, heatmap, gauge and bar gauge (sokkel-design
-//! `parts/time-series-panel`, `heatmap-panel`, `gauge-panel`, `bar-gauge`).
+//! The dashboard panels for readings: time series, bars, heatmap, gauge and bar gauge
+//! (sokkel-design `parts/time-series-panel`, `heatmap-panel`, `gauge-panel`, `bar-gauge`).
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -59,7 +59,7 @@ impl Writing {
 /// `writing`.
 macro_rules! writing_options {
     () => {
-        /// Written after each figure: `%`, ` ms`.
+        /// The unit after each figure: `%`, ` ms`.
         pub fn unit(mut self, unit: impl Into<String>) -> Self {
             self.writing.unit = unit.into();
             self
@@ -70,7 +70,7 @@ macro_rules! writing_options {
             self
         }
 
-        /// Writes every figure, its unit and all.
+        /// Writes every figure, with its unit.
         pub fn format(mut self, format: impl Fn(f64) -> String + 'static) -> Self {
             self.writing.format = Some(Rc::new(format));
             self
@@ -97,7 +97,7 @@ pub struct PanelSeries {
 }
 
 impl PanelSeries {
-    /// A value for each time, `None` where there is none.
+    /// A series with a value for each time, or `None` when there is none.
     pub fn new<V: Into<Option<f64>>>(name: impl Into<String>, values: impl IntoIterator<Item = V>) -> Self {
         Self {
             name: name.into(),
@@ -108,26 +108,26 @@ impl PanelSeries {
         }
     }
 
-    /// Its color token, instead of its place's.
+    /// The color token of the series, in place of the color for its position.
     pub fn color(mut self, token: impl Into<String>) -> Self {
         self.color = Some(token.into());
         self
     }
 
-    /// The stack it joins, apart from the panel's own.
+    /// The stack of the series, separate from the stack of the panel.
     pub fn stack(mut self, stack: impl Into<String>) -> Self {
         self.stack = Some(stack.into());
         self
     }
 
-    /// A reference: a thin dashed line with no area.
+    /// Makes the series a reference: a thin dashed line without an area.
     pub fn dashed(mut self) -> Self {
         self.dashed = true;
         self
     }
 }
 
-/// Values over time: lines over an area, alone or stacked, against thresholds and targets.
+/// Values over time: lines above an area, alone or stacked, with thresholds and targets.
 #[derive(IntoElement)]
 pub struct TimeSeriesPanel {
     id: ElementId,
@@ -143,7 +143,7 @@ pub struct TimeSeriesPanel {
 }
 
 impl TimeSeriesPanel {
-    /// Over the times in `x`, written for a reader.
+    /// A panel with the times in `x`, as text for a reader.
     pub fn new(
         id: impl Into<ElementId>,
         title: impl Into<SharedString>,
@@ -168,7 +168,7 @@ impl TimeSeriesPanel {
     chart_options!();
     writing_options!();
 
-    /// Under each line: fading without it.
+    /// The fill below each line. The default fades.
     pub fn fill(mut self, fill: Fill) -> Self {
         self.fill = fill;
         self
@@ -179,19 +179,21 @@ impl TimeSeriesPanel {
         self
     }
 
-    /// Each value held flat until the next.
+    /// Keeps each value flat until the next one.
     pub fn step(mut self) -> Self {
         self.step = true;
         self
     }
 
-    /// The scale the figures are read against: each step after the first a dashed line across.
+    /// The threshold scale of the figures. Each step after the first is a dashed line across the
+    /// chart.
     pub fn thresholds(mut self, steps: impl IntoIterator<Item = ChartStep>) -> Self {
         self.spec = self.spec.steps(steps);
         self
     }
 
-    /// A line across at a value, its label at its end; the axis reaches it.
+    /// A line across the chart at a value, with its label at its end. The axis always includes the
+    /// value.
     pub fn target(mut self, target: ChartTarget) -> Self {
         self.spec = self.spec.target(target);
         self
@@ -207,7 +209,7 @@ impl TimeSeriesPanel {
         self
     }
 
-    /// Every how many times one is written; as many as fit without it.
+    /// Shows the label of every `every`th time. The default is as many labels as fit.
     pub fn label_every(mut self, every: usize) -> Self {
         self.spec = self.spec.label_every(every);
         self
@@ -293,7 +295,8 @@ impl RenderOnce for TimeSeriesPanel {
     }
 }
 
-/// Bars over categories: a series' side by side, stacked, or as shares of each category's total.
+/// Bars for categories. The bars of the series are side by side, stacked, or shares of the total of
+/// each category.
 #[derive(IntoElement)]
 pub struct BarPanel {
     id: ElementId,
@@ -306,7 +309,7 @@ pub struct BarPanel {
 }
 
 impl BarPanel {
-    /// Over the categories in `x`, written for a reader.
+    /// A panel with the categories in `x`, as text for a reader.
     pub fn new(
         id: impl Into<ElementId>,
         title: impl Into<SharedString>,
@@ -328,25 +331,25 @@ impl BarPanel {
     chart_options!();
     writing_options!();
 
-    /// The series on top of each other, or as their shares.
+    /// Stacks the series, or shows them as shares.
     pub fn stack(mut self, stack: Stack) -> Self {
         self.spec = self.spec.stack(stack);
         self
     }
 
-    /// The bars lying down, the first category at the top.
+    /// Makes the bars horizontal, with the first category at the top.
     pub fn horizontal(mut self) -> Self {
         self.spec = self.spec.horizontal(true);
         self
     }
 
-    /// The bars all but touching, as a histogram's.
+    /// Makes the bars almost touch, as in a histogram.
     pub fn tight(mut self) -> Self {
         self.spec = self.spec.tight(true);
         self
     }
 
-    /// Every how many categories one is written; as many as fit without it.
+    /// Shows the label of every `every`th category. The default is as many labels as fit.
     pub fn label_every(mut self, every: usize) -> Self {
         self.spec = self.spec.label_every(every);
         self
@@ -371,7 +374,7 @@ impl RenderOnce for BarPanel {
     }
 }
 
-/// A value for each pair of an x and a y category, shaded on a scale beside it.
+/// A value for each pair of an x and a y category, as a shade on a scale beside it.
 #[derive(IntoElement)]
 pub struct HeatmapPanel {
     id: ElementId,
@@ -386,7 +389,7 @@ pub struct HeatmapPanel {
 }
 
 impl HeatmapPanel {
-    /// `cells` are the place across, the place in `y` and the value.
+    /// A heatmap. Each item of `cells` is the position across, the position in `y`, and the value.
     pub fn new(
         id: impl Into<ElementId>,
         title: impl Into<SharedString>,
@@ -411,13 +414,13 @@ impl HeatmapPanel {
     chart_options!();
     writing_options!();
 
-    /// The first of `y` at the top, as in a table, and not at the foot as on a value axis.
+    /// Puts the first of `y` at the top, as in a table, and not at the bottom, as on a value axis.
     pub fn first_on_top(mut self) -> Self {
         self.first_on_top = true;
         self
     }
 
-    /// The color tokens the shades run through, `warning` without it.
+    /// The color tokens of the shades. The default is `warning`.
     pub fn scale(mut self, tokens: impl IntoIterator<Item = impl Into<String>>) -> Self {
         self.spec = self.spec.scale(tokens);
         self
@@ -484,8 +487,7 @@ impl RenderOnce for HeatmapPanel {
     }
 }
 
-/// One reading on an arc, in the color its thresholds give it, with the thresholds as a band
-/// outside the arc.
+/// One reading on an arc, in the color of its threshold. The thresholds are a band outside the arc.
 #[derive(IntoElement)]
 pub struct GaugePanel {
     id: ElementId,
@@ -499,7 +501,7 @@ pub struct GaugePanel {
 }
 
 impl GaugePanel {
-    /// `None` for no reading, on a scale from 0 to 100.
+    /// A gauge with a scale from 0 to 100. `None` is no reading.
     pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>, value: impl Into<Option<f64>>) -> Self {
         Self {
             id: id.into(),
@@ -516,7 +518,7 @@ impl GaugePanel {
     frame_options!();
     writing_options!();
 
-    /// What the panel shows, behind a mark beside its title.
+    /// An explanation of the content of the panel, behind an info marker beside its title.
     pub fn info(mut self, words: impl Into<SharedString>) -> Self {
         self.frame.info = Some(words.into());
         self
@@ -537,26 +539,26 @@ impl GaugePanel {
         self
     }
 
-    /// The arc's color token where there are no thresholds.
+    /// The color token of the arc when there are no thresholds.
     pub fn color(mut self, token: impl Into<String>) -> Self {
         self.color = token.into();
         self
     }
 
-    /// A word under the figure: what it measures.
+    /// The text below the figure: the name of the measure.
     pub fn label(mut self, words: impl Into<String>) -> Self {
         self.spec = self.spec.total(words);
         self
     }
 
-    /// The dial's height: 128, and 112 on a phone.
+    /// The height of the dial. The default is 128, and 112 on a phone.
     pub fn height(mut self, height: impl Into<gpui::Pixels>) -> Self {
         self.height = Some(height.into());
         self
     }
 
-    /// Offers the dial in the head as an SVG or a PNG, which `export` hears of;
-    /// [`ChartExport::save`] asks where to.
+    /// Adds an export of the dial to the head, as an SVG or a PNG. `export` is called with the
+    /// dial, and [`ChartExport::save`] asks the user for a place.
     pub fn on_export(mut self, export: impl Fn(&ChartExport, &mut Window, &mut App) + 'static) -> Self {
         self.export = Some(Rc::new(export));
         self
@@ -585,7 +587,7 @@ impl RenderOnce for GaugePanel {
     }
 }
 
-/// Readings as bars against one scale, each in the color its thresholds give it.
+/// Readings as bars on one scale, each in the color of its threshold.
 #[derive(IntoElement)]
 pub struct BarGauge {
     id: ElementId,
@@ -600,7 +602,7 @@ pub struct BarGauge {
 }
 
 impl BarGauge {
-    /// A name and a reading each, on a scale from 0 to 100.
+    /// A panel with a name and a value for each reading, on a scale from 0 to 100.
     pub fn new<N: Into<SharedString>, V: Into<Option<f64>>>(
         id: impl Into<ElementId>,
         title: impl Into<SharedString>,
@@ -625,7 +627,7 @@ impl BarGauge {
     frame_options!();
     writing_options!();
 
-    /// What the panel shows, behind a mark beside its title.
+    /// An explanation of the content of the panel, behind an info marker beside its title.
     pub fn info(mut self, words: impl Into<SharedString>) -> Self {
         self.frame.info = Some(words.into());
         self
@@ -646,13 +648,13 @@ impl BarGauge {
         self
     }
 
-    /// The bars' color token where there are no thresholds.
+    /// The color token of the bars when there are no thresholds.
     pub fn color(mut self, token: impl Into<String>) -> Self {
         self.color = token.into();
         self
     }
 
-    /// Bars filled evenly, not fading in from the track.
+    /// Gives the bars an even fill, without a fade from the track.
     pub fn flat(mut self) -> Self {
         self.flat = true;
         self

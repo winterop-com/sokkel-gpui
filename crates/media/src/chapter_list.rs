@@ -8,7 +8,7 @@ use sokkel_gpui::seconds::format_length;
 use crate::chapters::{chapter_index, chapter_span};
 use crate::track_list::{Track, TrackList, TrackProgress};
 
-/// A chapter by its title and the second it starts at.
+/// A chapter, with its title and its start in seconds.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MediaChapter {
     pub title: SharedString,
@@ -24,15 +24,16 @@ impl MediaChapter {
     }
 }
 
-/// The seconds the chapters start at, as [`MediaBar::chapters`](crate::MediaBar::chapters) takes them.
+/// The start of each chapter in seconds, for [`MediaBar::chapters`](crate::MediaBar::chapters).
 pub fn chapter_starts(chapters: &[MediaChapter]) -> Vec<f64> {
     chapters.iter().map(|chapter| chapter.start).collect()
 }
 
 type Seek = Rc<dyn Fn(&f64, &mut Window, &mut App)>;
 
-/// Each chapter's number, its title over where it starts, and its length, the last one's running to
-/// the end. The one playing is marked as a [`TrackList`] marks what plays.
+/// The chapters in order. Each row has the number of the chapter, its title above its start time,
+/// and its length. The last chapter continues to the end. The current chapter has the same mark as
+/// the current row in a [`TrackList`].
 #[derive(IntoElement)]
 pub struct ChapterList {
     id: ElementId,
@@ -47,7 +48,7 @@ pub struct ChapterList {
 }
 
 impl ChapterList {
-    /// `duration` is the length of the whole in seconds.
+    /// A list of chapters. `duration` is the length of the full work in seconds.
     pub fn new(id: impl Into<ElementId>, chapters: impl Into<Rc<[MediaChapter]>>, duration: f64) -> Self {
         Self {
             id: id.into(),
@@ -62,7 +63,7 @@ impl ChapterList {
         }
     }
 
-    /// Seconds from the start of the whole.
+    /// The number of seconds from the start of the full work.
     pub fn position(mut self, seconds: impl Into<Option<f64>>) -> Self {
         self.position = seconds.into();
         self
@@ -73,25 +74,25 @@ impl ChapterList {
         self
     }
 
-    /// Shows on the chapter playing how far it has played.
+    /// Shows how much of the current chapter has played.
     pub fn progress(mut self, progress: TrackProgress) -> Self {
         self.progress = Some(progress);
         self
     }
 
-    /// On the ground it is put on rather than on a surface of its own.
+    /// Draws the list on the background around it, and not on its own surface.
     pub fn plain(mut self) -> Self {
         self.plain = true;
         self
     }
 
-    /// Brings the chapter playing into view as it changes, in the area `scroll` belongs to.
+    /// Scrolls the current chapter into view when it changes, in the area of `scroll`.
     pub fn follow(mut self, scroll: &ScrollHandle) -> Self {
         self.scroll = Some(scroll.clone());
         self
     }
 
-    /// A press on a chapter seeks to its start.
+    /// Called with the start of a chapter on a press on it.
     pub fn on_seek(mut self, seek: impl Fn(&f64, &mut Window, &mut App) + 'static) -> Self {
         self.seek = Some(Rc::new(seek));
         self

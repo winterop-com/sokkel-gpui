@@ -1,10 +1,11 @@
-//! The geodesy a console needs: distance, bearing and destination on a sphere of the Earth's mean
-//! radius, and positions as UTM and MGRS grid references on the WGS84 ellipsoid.
+//! The geodesy for a console. It has the distance, the bearing and the destination on a sphere with
+//! the mean radius of the Earth. It also has positions as UTM and MGRS grid references on the WGS84
+//! ellipsoid.
 //!
-//! UTM is the transverse Mercator projection by Kruger's series to the sixth order (Karney 2011),
-//! accurate to well under a millimeter within a zone. Zones follow the grid's exceptions: 32V is
-//! widened over western Norway, and 31X, 33X, 35X and 37X stand in for the even zones over Svalbard.
-//! The grids cover 80 degrees south to 84 degrees north.
+//! UTM is the transverse Mercator projection by Kruger's series to the sixth order (Karney 2011).
+//! In a zone, its error is much less than a millimeter. The zones have the exceptions of the grid.
+//! 32V is wider in western Norway. 31X, 33X, 35X and 37X replace the even zones in Svalbard. The
+//! grids cover 80 degrees south to 84 degrees north.
 
 use std::sync::LazyLock;
 
@@ -12,7 +13,7 @@ use regex::Regex;
 
 use crate::Position;
 
-/// The Earth's mean radius in meters (IUGG).
+/// The mean radius of the Earth in meters (IUGG).
 pub const EARTH_RADIUS: f64 = 6_371_008.8;
 
 /// A longitude put into -180 up to 180.
@@ -28,7 +29,7 @@ pub fn distance(from: Position, to: Position) -> f64 {
     2.0 * EARTH_RADIUS * h.sqrt().min(1.0).asin()
 }
 
-/// The bearing to set out on from one point to reach another along a great circle, in degrees from true north.
+/// The start bearing from one point to another along a great circle, in degrees from true north.
 pub fn bearing(from: Position, to: Position) -> f64 {
     let (from_lat, to_lat) = (from.0.to_radians(), to.0.to_radians());
     let turn = (to.1 - from.1).to_radians();
@@ -37,7 +38,7 @@ pub fn bearing(from: Position, to: Position) -> f64 {
     y.atan2(x).to_degrees().rem_euclid(360.0)
 }
 
-/// Where a great circle leads from a point after `meters` on a bearing in degrees.
+/// The point on a great circle at a distance of `meters` from a point, on a bearing in degrees.
 pub fn destination(from: Position, bearing: f64, meters: f64) -> Position {
     let along = meters / EARTH_RADIUS;
     let (lat, lon, bearing) = (from.0.to_radians(), from.1.to_radians(), bearing.to_radians());
@@ -100,18 +101,20 @@ const BANDS: &str = "CDEFGHJKLMNPQRSTUVWX";
 /// A position on the UTM grid.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Utm {
-    /// 1 to 60, each 6 degrees of longitude from 180 degrees west, save the exceptions over Norway and Svalbard.
+    /// The zone, 1 to 60. Each is 6 degrees of longitude from 180 degrees west, with the exceptions in Norway and
+    /// Svalbard.
     pub zone: u8,
-    /// The latitude band, C to X.
+    /// The latitude band, from C to X.
     pub band: char,
-    /// Meters east, 500 000 on the zone's central meridian.
+    /// The easting in meters. It is 500 000 on the central meridian of the zone.
     pub easting: f64,
-    /// Meters north of the equator, or of 10 000 km south of it in the southern hemisphere.
+    /// The northing in meters from the equator. In the southern hemisphere, it is from a line 10
+    /// 000 km south of the equator.
     pub northing: f64,
 }
 
 impl Utm {
-    /// Whether it is in the southern hemisphere, whose bands are the letters before N.
+    /// Whether the position is in the southern hemisphere. Its bands are the letters before N.
     pub fn south(&self) -> bool {
         self.band < 'N'
     }
@@ -130,13 +133,13 @@ impl std::fmt::Display for Utm {
     }
 }
 
-/// The latitude band of a latitude, or none outside the grid.
+/// The latitude band of a latitude. It is `None` outside the grid.
 pub fn latitude_band(lat: f64) -> Option<char> {
     let band = (((lat + 80.0) / 8.0).floor() as usize).min(19);
     (-80.0..=84.0).contains(&lat).then(|| BANDS.as_bytes()[band] as char)
 }
 
-/// The UTM zone of a point, with the exceptions over western Norway and Svalbard.
+/// The UTM zone of a point, with the exceptions in western Norway and Svalbard.
 pub fn utm_zone((lat, lon): Position) -> u8 {
     let lon = if lon == 180.0 { lon } else { wrapped(lon) };
     if (56.0..64.0).contains(&lat) && (3.0..12.0).contains(&lon) {
@@ -166,12 +169,13 @@ fn conformal(tan: f64) -> f64 {
     tan * (1.0 + s * s).sqrt() - s * secant
 }
 
-/// A point on the UTM grid in its own zone; none outside 80 degrees south to 84 degrees north.
+/// A point on the UTM grid, in its own zone. It is `None` outside 80 degrees south to 84 degrees
+/// north.
 pub fn to_utm(point: Position) -> Option<Utm> {
     to_utm_in(point, utm_zone(point))
 }
 
-/// A point on the UTM grid, in the zone given.
+/// A point on the UTM grid, in the given zone.
 pub fn to_utm_in((lat, lon): Position, zone: u8) -> Option<Utm> {
     let band = latitude_band(lat).filter(|_| lon.is_finite())?;
     let turn = (lon - meridian(zone)).to_radians();
@@ -192,7 +196,7 @@ pub fn to_utm_in((lat, lon): Position, zone: u8) -> Option<Utm> {
     })
 }
 
-/// A UTM position as a point; of the band only its hemisphere counts.
+/// Changes a UTM position into a point. Of the band, only the hemisphere is used.
 pub fn from_utm(utm: Utm) -> Position {
     let y = (utm.northing - if utm.south() { FALSE_NORTHING } else { 0.0 }) / SERIES.scale;
     let x = (utm.easting - FALSE_EASTING) / SERIES.scale;
@@ -230,9 +234,10 @@ fn row_shift(zone: u8) -> usize {
     if zone.is_multiple_of(2) { 5 } else { 0 }
 }
 
-/// A point as an MGRS reference, `32V NM 97190 43097` to the meter with five digits an axis, or with
-/// fewer for a larger square. A reference names its square's south-west corner, so digits are cut,
-/// never rounded. None outside 80 degrees south to 84 degrees north.
+/// A point as an MGRS reference, such as `32V NM 97190 43097` to the meter with five digits for
+/// each axis. Fewer digits give a larger square. A reference gives the south-west corner of its
+/// square, so the function cuts digits and never rounds them. The result is `None` outside 80
+/// degrees south to 84 degrees north.
 pub fn to_mgrs(point: Position, digits: u8) -> Option<String> {
     let utm = to_utm(point)?;
     let places = digits.min(5) as usize;
@@ -250,14 +255,14 @@ pub fn to_mgrs(point: Position, digits: u8) -> Option<String> {
     Some(reference)
 }
 
-/// An MGRS reference read as the south-west corner of the square it names, with or without spaces
-/// and in either case (`32VNM9719043097`). None when the text is no reference, or names a square
-/// that does not exist.
+/// Reads an MGRS reference as the south-west corner of its square, with or without spaces, and in
+/// upper or lower case (`32VNM9719043097`). The result is `None` when the text is not a reference,
+/// or when there is no such square.
 pub fn parse_mgrs(text: &str) -> Option<Position> {
     square_of(text, 0.0)
 }
 
-/// An MGRS reference read as the center of the square it names.
+/// Reads an MGRS reference as the center of its square.
 pub fn parse_mgrs_center(text: &str) -> Option<Position> {
     square_of(text, 0.5)
 }

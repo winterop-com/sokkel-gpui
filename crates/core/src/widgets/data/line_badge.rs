@@ -1,4 +1,4 @@
-//! Line badge (sokkel-design `parts/line-badge`): a transit line's code in its color.
+//! Line badge (sokkel-design `parts/line-badge`): the code of a transit line in the line's color.
 
 use gpui::{App, ElementId, Hsla, Pixels, Role, SharedString, Window, div, prelude::*};
 
@@ -32,20 +32,20 @@ impl LineBadge {
         self
     }
 
-    /// The line's own color and the code's on it, the same in either scheme; the ink drawn on a
-    /// fill without one.
+    /// The line's own color, and the color of the code on it. They are the same in both schemes. Without `ink`, the
+    /// code has the default color for text on a fill.
     pub fn color(mut self, color: Hsla, ink: impl Into<Option<Hsla>>) -> Self {
         self.color = Some((color, ink.into()));
         self
     }
 
-    /// What the line is called, said after its code and shown on hover.
+    /// The name of the line. A screen reader reads it after the code, and it shows on hover.
     pub fn name(mut self, name: impl Into<SharedString>) -> Self {
         self.name = Some(name.into());
         self
     }
 
-    /// `Lg` is read across a hall.
+    /// `Lg` is readable across a hall.
     pub fn size(mut self, size: ControlSize) -> Self {
         self.size = size;
         self

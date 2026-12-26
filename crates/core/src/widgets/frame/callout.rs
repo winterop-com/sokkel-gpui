@@ -1,4 +1,4 @@
-//! Callout (sokkel-ui `Callout`): a boxed note in the content, beside what it is about.
+//! Callout (sokkel-ui `Callout`): a note in a box in the content, beside the thing that it is about.
 
 use gpui::{AnyElement, App, ElementId, Role, SharedString, Window, div, prelude::*};
 
@@ -37,8 +37,8 @@ impl CalloutTone {
     }
 }
 
-/// What a reader should know about what is around it. A [`crate::Banner`] is the strip across the
-/// top for a state that holds, and a [`crate::Problem`] says what went wrong.
+/// Information that the user must know about the content around it. For a state that continues, use a
+/// [`crate::Banner`], which is a strip across the top. For an error, use a [`crate::Problem`].
 #[derive(IntoElement)]
 pub struct Callout {
     id: ElementId,
@@ -50,7 +50,7 @@ pub struct Callout {
 }
 
 impl Callout {
-    /// `words` may hold code between backticks.
+    /// `words` can contain code between backticks.
     pub fn new(id: impl Into<ElementId>, words: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -62,7 +62,7 @@ impl Callout {
         }
     }
 
-    /// What it is about, in one line over the words.
+    /// The subject of the note, in one line above the words.
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
         self
@@ -73,13 +73,13 @@ impl Callout {
         self
     }
 
-    /// In place of the tone's mark.
+    /// An icon in place of the mark of the tone.
     pub fn icon(mut self, icon: impl Into<Option<Icon>>) -> Self {
         self.icon = icon.into();
         self
     }
 
-    /// One more button under the words.
+    /// One more button below the words.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self

@@ -1,11 +1,11 @@
-//! Loops a new edge would close, after sokkel-ui-graph's `cycles`.
+//! The loops that a new edge would close, after `cycles` of sokkel-ui-graph.
 
 use std::collections::{HashMap, VecDeque};
 
 use gpui::SharedString;
 
-/// A step as a loop is told from: its code and the codes of the steps it needs. A
-/// `PipelineStep` and a `RunStep` are one.
+/// A step for the search for loops: its code, and the codes of the steps that it needs.
+/// `PipelineStep` and `RunStep` have this trait.
 pub trait StepNeeds {
     fn code(&self) -> &str;
     fn needs(&self) -> &[SharedString];
@@ -21,10 +21,10 @@ impl<S: AsRef<str>> StepNeeds for (S, Vec<SharedString>) {
     }
 }
 
-/// The loop an edge from `source` to `target` would close: the codes from `target` along the steps
-/// that lead on from it to `source`, the shortest such way, which the new edge then joins back to
-/// `target`. `[source]` alone when the edge would join a step to itself, and `None` when it closes
-/// none.
+/// The loop that an edge from `source` to `target` would close. The result is the codes on the
+/// shortest path from `target` to `source`. The new edge then closes the loop back to `target`.
+///
+/// It is `[source]` when the edge would connect a step to itself, and `None` when there is no loop.
 pub fn cycle_path<S: StepNeeds>(steps: &[S], source: &str, target: &str) -> Option<Vec<SharedString>> {
     if source == target {
         return Some(vec![source.to_owned().into()]);
@@ -60,8 +60,8 @@ pub fn cycle_path<S: StepNeeds>(steps: &[S], source: &str, target: &str) -> Opti
     None
 }
 
-/// Whether an edge from `source` to `target` would close a loop: whether `target` already leads to
-/// `source`.
+/// Whether an edge from `source` to `target` would close a loop, because a path from `target` to
+/// `source` already exists.
 pub fn would_cycle<S: StepNeeds>(steps: &[S], source: &str, target: &str) -> bool {
     cycle_path(steps, source, target).is_some()
 }

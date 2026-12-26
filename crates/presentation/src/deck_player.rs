@@ -1,5 +1,5 @@
-//! Deck player (sokkel-design `parts/deck-player`): a deck played to a narration, whose player lies
-//! under it. The app plays the sound; the part keeps its clock.
+//! Deck player (sokkel-design `parts/deck-player`): a deck that follows a narration, with the
+//! player of the narration below it. The app plays the sound, and the part keeps its clock.
 
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -154,7 +154,7 @@ pub struct DeckPlayer {
 }
 
 impl DeckPlayer {
-    /// `deck` moved by the `cues` of a narration.
+    /// A `deck` that follows the `cues` of a narration.
     pub fn new(deck: Deck, cues: impl Into<Rc<[DeckCue]>>) -> Self {
         Self {
             cues: cues.into(),
@@ -172,13 +172,13 @@ impl DeckPlayer {
         }
     }
 
-    /// Where the narration is now, in seconds.
+    /// Sets the current position of the narration, in seconds.
     pub fn position(mut self, position: f64) -> Self {
         self.narration.position = position;
         self
     }
 
-    /// How long the narration is, in seconds; 0 until it is known.
+    /// Sets the length of the narration, in seconds. Use 0 until it is known.
     pub fn duration(mut self, duration: f64) -> Self {
         self.narration.duration = duration.max(0.0);
         self
@@ -189,26 +189,28 @@ impl DeckPlayer {
         self
     }
 
-    /// The narration's loudness from start to end, each from 0 to 1, drawn as its scrubber.
+    /// Sets the levels of the narration from start to end, each from 0 to 1. They draw its
+    /// scrubber.
     pub fn waveform(mut self, levels: impl Into<Rc<[f32]>>) -> Self {
         self.narration.levels = Some(levels.into());
         self
     }
 
-    /// Hears the position as it runs and as it is moved. An app with its sound's own clock gives
-    /// that as the position instead, and does not listen while it plays.
+    /// Called with the position while it runs and when it moves. If the sound of an app has its own
+    /// clock, give that position to the part, and ignore this call while the sound plays.
     pub fn on_position_change(mut self, told: impl Fn(&f64, &mut Window, &mut App) + 'static) -> Self {
         self.narration.on_position = Some(Rc::new(told));
         self
     }
 
-    /// Hears the narration started and stopped, by its button, by K or at its end.
+    /// Called when the narration starts or stops, by its button, by the K key or at its end.
     pub fn on_playing_change(mut self, told: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.narration.on_playing = Some(Rc::new(told));
         self
     }
 
-    /// Hears where the sound must go, by a key, a button or the scrubber.
+    /// Called with the position to which the sound must seek, after a key, a button or the
+    /// scrubber.
     pub fn on_seek(mut self, told: impl Fn(&f64, &mut Window, &mut App) + 'static) -> Self {
         self.narration.on_seek = Some(Rc::new(told));
         self

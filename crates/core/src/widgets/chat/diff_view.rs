@@ -49,7 +49,7 @@ pub struct DiffLine {
 pub enum DiffRow {
     /// The line at this index.
     Line(usize),
-    /// So many unchanged lines from `start` on, in one row.
+    /// The number of unchanged lines from `start`, as one row.
     Fold { start: usize, count: usize },
 }
 
@@ -60,7 +60,8 @@ fn lines_of(text: &str) -> Vec<&str> {
     }
 }
 
-/// The lines that turn `before` into `after`, by the longest run of lines the two share.
+/// The lines that change `before` into `after`. The result keeps the longest sequence of lines that the two texts have
+/// in common.
 pub fn diff_lines(before: &str, after: &str) -> Vec<DiffLine> {
     let (a, b) = (lines_of(before), lines_of(after));
     let line = |kind, text: &str| DiffLine {
@@ -118,9 +119,9 @@ pub fn diff_lines(before: &str, after: &str) -> Vec<DiffLine> {
     out
 }
 
-/// The rows of a diff with each run of unchanged lines more than `context` lines from any change
-/// folded into one. A run whose start is in `opened` is drawn whole, and so is a run of one line,
-/// since its row would take the same room.
+/// The rows of a diff. Each run of unchanged lines that are more than `context` lines from any change folds into one
+/// row. If the start of a run is in `opened`, all of its lines show. A run of one line also shows, because its fold row
+/// needs the same space.
 pub fn fold_diff(lines: &[DiffLine], context: usize, opened: &BTreeSet<usize>) -> Vec<DiffRow> {
     let mut near = vec![false; lines.len()];
     let mut last = None;
@@ -155,7 +156,7 @@ pub fn fold_diff(lines: &[DiffLine], context: usize, opened: &BTreeSet<usize>) -
     rows
 }
 
-/// How many lines were added and how many removed.
+/// The number of added lines and the number of removed lines.
 pub fn diff_counts(lines: &[DiffLine]) -> (usize, usize) {
     let of = |kind| lines.iter().filter(|line| line.kind == kind).count();
     (of(DiffKind::Added), of(DiffKind::Removed))
@@ -239,10 +240,9 @@ impl Kept {
     }
 }
 
-/// Two versions of a text as one list of lines, the removed ones marked `-` and the added ones `+`,
-/// with a count of each. Without a title the counts float at its top end. Unchanged lines far from
-/// a change fold into a row that opens them. The lines are selected and copied without their marks,
-/// and without what is folded.
+/// Two versions of a text as one list of lines, with `-` for removed lines and `+` for added lines, and a count of
+/// each. Without a title, the counts float at the top end. Unchanged lines far from a change fold into a row that opens
+/// them. The user can select and copy the lines, without their marks and without the folded lines.
 #[derive(IntoElement)]
 pub struct DiffView {
     id: ElementId,
@@ -279,19 +279,19 @@ impl DiffView {
         self
     }
 
-    /// How many unchanged lines stay drawn on each side of a change; `usize::MAX` draws every line.
+    /// The number of unchanged lines that show on each side of a change. `usize::MAX` shows every line.
     pub fn context(mut self, lines: usize) -> Self {
         self.context = lines;
         self
     }
 
-    /// Said in place of the counts when the two texts are the same.
+    /// The text in place of the counts when the two texts are the same.
     pub fn unchanged(mut self, words: impl Into<SharedString>) -> Self {
         self.unchanged = Some(words.into());
         self
     }
 
-    /// Drawn after the counts, such as a [`CopyButton`](crate::CopyButton).
+    /// A control after the counts, such as a [`CopyButton`](crate::CopyButton).
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self

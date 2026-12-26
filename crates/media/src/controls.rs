@@ -1,5 +1,5 @@
-//! A player's controls: play and the steps beside it, the position as a slider or a waveform between
-//! its times, the speed, and the volume.
+//! The controls of a player: play and the buttons beside it, the position, the speed and the
+//! volume. The position is a slider or a waveform between its times.
 
 use std::rc::Rc;
 
@@ -208,7 +208,7 @@ pub(crate) fn live_mark(large: bool, window: &mut Window, cx: &mut App) -> gpui:
         .child(word(cx, "mediaBar.live"))
 }
 
-/// The speeds a player offers unless told others.
+/// The default speeds of a player.
 pub const MEDIA_RATES: [f64; 7] = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 
 /// A speed as its button and its menu say it.

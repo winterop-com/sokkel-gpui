@@ -1,4 +1,4 @@
-//! Where a board's cards and columns lie, and where a carried one lands.
+//! The positions of a board's cards and columns, and the place where a dragged one drops.
 
 use gpui::{Bounds, Pixels, Point, SharedString};
 

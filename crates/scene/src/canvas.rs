@@ -29,14 +29,14 @@ const CLICK_SLOP: f32 = 4.0;
 /// How long the camera takes to turn to a view, in seconds.
 const FLY_SECONDS: f32 = 0.32;
 
-/// Where the app's scene stands. The app loads what it draws, so it says.
+/// The state of the app's scene. The app loads the scene, so it gives the state.
 #[derive(Clone, Default)]
 pub enum SceneStatus {
     #[default]
     Ready,
-    /// The scene as it stands, under a spinner.
+    /// The current scene, below a spinner.
     Loading,
-    /// It did not load: said in the scene's place, with a button that asks the app to try again.
+    /// The scene did not load. A message replaces it, with a button that asks the app to try again.
     Failed(Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>),
 }
 
@@ -46,19 +46,20 @@ impl SceneStatus {
     }
 }
 
-/// An object a handle moved, turned or scaled, and where it stands now.
+/// An object that a handle moved, rotated or scaled, and its new transform.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Transformed {
     pub id: SharedString,
     pub to: SceneTransform,
 }
 
-/// A hold on a canvas from outside it, for an app's own buttons.
+/// Controls a canvas from outside, for the app's own buttons.
 #[derive(Clone, Default)]
 pub struct SceneHandle(Rc<RefCell<Option<WeakEntity<SceneState>>>>);
 
 impl SceneHandle {
-    /// Brings the selected object, or the whole scene, into view, as F does.
+    /// Moves the camera so that the selected object, or the full scene, is in view. The F key does
+    /// the same.
     pub fn frame(&self, cx: &mut App) {
         let state = self.0.borrow().clone();
         if let Some(state) = state.and_then(|state| state.upgrade()) {
@@ -170,13 +171,18 @@ impl SceneState {
     }
 }
 
-/// A 3D viewport of the app's objects on a ground grid. A click picks an object, a drag turns the
-/// camera, a right drag pans and the wheel or a pinch zooms; with the move, rotate or scale tool the
-/// selected object wears handles. With the focus, Q W E R pick the tool, F frames the selection, the
-/// arrows pick the objects in turn, Enter hands the picked one to the app and Escape drops it.
+/// A 3D viewport of the app's objects on a ground grid.
 ///
-/// Its children stand over it: [`crate::ViewportOverlay`]s, whose tools follow its tool, space, view
-/// and camera. It draws its scene again only when something in it has changed.
+/// - A click selects an object, a drag turns the camera, and a drag with the right button pans. The
+///   wheel or a pinch zooms.
+/// - With the move, rotate or scale tool, the selected object has handles.
+/// - With the focus, Q, W, E and R choose the tool, and F frames the selection. The arrow keys
+///   select the objects one by one. Enter gives the selected object to the app, and Escape clears
+///   the selection.
+///
+/// The children are on top of the viewport. They are [`crate::ViewportOverlay`]s, and their tools
+/// follow the tool, space, view and camera of the canvas. The canvas draws its scene again only
+/// when something in it has changed.
 #[derive(IntoElement)]
 pub struct SceneCanvas {
     id: ElementId,
@@ -233,7 +239,7 @@ impl SceneCanvas {
         }
     }
 
-    /// The selected object's id, held by the app, which hears [`Self::on_select`].
+    /// The id of the selected object, when the app controls it with [`Self::on_select`].
     pub fn selected(mut self, selected: impl Into<Option<SharedString>>) -> Self {
         self.selected = Some(selected.into());
         self
@@ -244,7 +250,7 @@ impl SceneCanvas {
         self
     }
 
-    /// The tool, held by the app, which hears [`Self::on_tool`].
+    /// The tool, when the app controls it with [`Self::on_tool`].
     pub fn tool(mut self, tool: SceneTool) -> Self {
         self.tool = Some(tool);
         self
@@ -255,7 +261,7 @@ impl SceneCanvas {
         self
     }
 
-    /// The axes the handles use, held by the app, which hears [`Self::on_space`].
+    /// The axes of the handles, when the app controls them with [`Self::on_space`].
     pub fn space(mut self, space: TransformSpaceValue) -> Self {
         self.space = Some(space);
         self
@@ -266,26 +272,26 @@ impl SceneCanvas {
         self
     }
 
-    /// The view, held by the app, which hears [`Self::on_view`]. An axis's view turns the camera to
-    /// look down it from the same distance.
+    /// The view, when the app controls it with [`Self::on_view`]. The view of an axis turns the
+    /// camera to that axis, at the same distance.
     pub fn view(mut self, view: SceneView) -> Self {
         self.view = Some(view);
         self
     }
 
-    /// The view at the start; the camera starts looking down it.
+    /// The view at the start, which is also the direction of the camera at the start.
     pub fn default_view(mut self, view: SceneView) -> Self {
         self.default_view = view;
         self
     }
 
-    /// Where the camera starts, read once.
+    /// The camera at the start. The canvas reads it only one time.
     pub fn default_camera(mut self, camera: SceneCamera) -> Self {
         self.camera = camera;
         self
     }
 
-    /// The handles snap to the snap steps.
+    /// Makes the handles move in the snap steps.
     pub fn snap(mut self, snap: bool) -> Self {
         self.snap = snap;
         self
@@ -296,13 +302,13 @@ impl SceneCanvas {
         self
     }
 
-    /// Draws every frame, telling [`Self::on_frame`] the time since the one before.
+    /// Draws every frame, and calls [`Self::on_frame`] with the time since the frame before.
     pub fn playing(mut self, playing: bool) -> Self {
         self.playing = playing;
         self
     }
 
-    /// The ground grid with the X and Z axes on it; on by default.
+    /// Shows the ground grid with the X and Z axes. The default is on.
     pub fn grid(mut self, grid: bool) -> Self {
         self.grid = grid;
         self
@@ -313,7 +319,7 @@ impl SceneCanvas {
         self
     }
 
-    /// Lets `handle` reach this canvas from outside it.
+    /// Lets `handle` control this canvas from outside.
     pub fn handle(mut self, handle: &SceneHandle) -> Self {
         self.handle = Some(handle.clone());
         self
@@ -339,19 +345,19 @@ impl SceneCanvas {
         self
     }
 
-    /// Hears an object's transform on every move of a handle.
+    /// Called with the transform of an object on every move of a handle.
     pub fn on_transform(mut self, told: impl Fn(&Transformed, &mut Window, &mut App) + 'static) -> Self {
         self.moved = Some(Rc::new(told));
         self
     }
 
-    /// Hears it once, when a drag that changed the object ends.
+    /// Called one time at the end of a drag that changed the object.
     pub fn on_transform_commit(mut self, told: impl Fn(&Transformed, &mut Window, &mut App) + 'static) -> Self {
         self.committed = Some(Rc::new(told));
         self
     }
 
-    /// Hears Enter on the selected object, for the app's inspector to take.
+    /// Called with the selected object on Enter, for the inspector of the app.
     pub fn on_inspect(mut self, told: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.inspect = Some(Rc::new(told));
         self

@@ -1,4 +1,4 @@
-//! Slide (sokkel-design `parts/slide`): a kicker and a headline, and the rest the app's.
+//! Slide (sokkel-design `parts/slide`): a kicker, a headline and the app's own content.
 
 use gpui::{AnyElement, App, SharedString, Window, prelude::*};
 use sokkel_gpui::{col, tokens};
@@ -27,8 +27,8 @@ impl Slide {
         self
     }
 
-    /// What fills the slide under its header, in a column with a height of its own. What has sizes
-    /// takes them through the stage's [`SlideView::px`].
+    /// Sets the content that fills the slide below its header, in a column with its own height.
+    /// Give sizes through [`SlideView::px`] of the stage.
     pub fn body(mut self, body: impl IntoElement) -> Self {
         self.body = Some(body.into_any_element());
         self

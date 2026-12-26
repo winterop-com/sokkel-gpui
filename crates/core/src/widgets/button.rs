@@ -1,6 +1,6 @@
-//! Button and icon button (sokkel-design `parts/button`). The file every other part is written
-//! after: a builder that renders once, its state kept by id, its colors from `t.paint`, its
-//! lengths from the density and the spec.
+//! Button and icon button (sokkel-design `parts/button`). This file is the model for every other part. It is a builder
+//! that renders once and keeps its state by id. Its colors come from `t.paint`, and its lengths come from the density
+//! and the spec.
 
 use std::rc::Rc;
 
@@ -14,7 +14,7 @@ use crate::{
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ButtonVariant {
-    /// The main action: one to a group, placed last.
+    /// The main action. Use only one in a group, in the last place.
     #[default]
     Default,
     Outline,
@@ -37,7 +37,7 @@ impl ButtonVariant {
     }
 }
 
-/// The one size scale the controls share.
+/// The one size scale that all the controls use.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ControlSize {
     Xs,
@@ -58,7 +58,7 @@ impl ControlSize {
         })
     }
 
-    /// The corner of a control this size: the theme's own, held in on the small ones.
+    /// The corner of a control of this size. It is the theme's own corner, with a limit on the small sizes.
     pub fn radius(self, t: &Tokens) -> Pixels {
         let radius = t.radius("control");
         match self {
@@ -175,43 +175,43 @@ impl Button {
         self
     }
 
-    /// What a screen reader calls it, where the page around it names the rest: "New" for "New job".
+    /// The name for a screen reader, where the page around the button gives the rest: "New" for "New job".
     pub fn named(mut self, name: impl Into<SharedString>) -> Self {
         self.name = Some(name.into());
         self
     }
 
-    /// At rest in this ink rather than its look's own, as on a tinted strip.
+    /// The text color at rest, in place of the color of its look, as on a tinted strip.
     pub fn ink(mut self, ink: impl Into<Option<gpui::Hsla>>) -> Self {
         self.ink = ink.into();
         self
     }
 
-    /// Set against another button on that side: no corners there.
+    /// Joins the button to another button on that side: no corners there.
     pub fn joined(mut self, side: Side) -> Self {
         self.joined.push(side);
         self
     }
 
-    /// Its icon turns while its work runs; it still takes a press, as `busy` does not.
+    /// Turns the icon while the button's work runs. The button still accepts a press, which `busy` does not.
     pub fn turning(mut self, turning: bool) -> Self {
         self.turning = turning;
         self
     }
 
-    /// On or off, for one that toggles.
+    /// On or off, for a button that toggles.
     pub fn pressed(mut self, pressed: bool) -> Self {
         self.pressed = Some(pressed);
         self
     }
 
-    /// A state's dot before the words, breathing while it is live.
+    /// Adds a dot for a state before the words. The dot pulses while `live` is true.
     pub fn dot(mut self, color: gpui::Hsla, live: bool) -> Self {
         self.dot = Some((color, live));
         self
     }
 
-    /// Over a picture's dark, whatever the page wears.
+    /// For a button on top of a dark picture, in any scheme of the page.
     pub fn on_picture(mut self) -> Self {
         self.on_picture = true;
         self
@@ -248,13 +248,13 @@ impl Button {
         self
     }
 
-    /// The icon in this ink rather than the words' own, as a level's or a state's.
+    /// The color of the icon, in place of the color of the words, such as the color of a level or a state.
     pub fn icon_ink(mut self, ink: impl Into<Option<gpui::Hsla>>) -> Self {
         self.icon_ink = ink.into();
         self
     }
 
-    /// Quiet words after the label: "Changed" beside a view's name.
+    /// Muted words after the label: "Changed" beside the name of a view.
     pub fn note(mut self, words: impl Into<Option<SharedString>>) -> Self {
         self.note = words.into();
         self
@@ -266,44 +266,47 @@ impl Button {
         self
     }
 
-    /// A quiet chevron after the words: it opens something under it.
+    /// A muted chevron after the words. It shows that the button opens something below it.
     pub fn chevron(mut self) -> Self {
         self.icon_end = Some(icons::CHEVRON_DOWN);
         self.chevron = true;
         self
     }
 
-    /// Work a press started is under way: the spinner shows, presses are ignored, the look stays.
+    /// The work that a press started is in progress. The spinner shows, presses do nothing, and the look stays.
     pub fn busy(mut self, busy: bool) -> Self {
         self.busy = busy;
         self
     }
 
-    /// Cannot be pressed, and leaves the tab order. Prefer [`Button::reason`].
+    /// The user cannot press the button, and Tab does not reach it. If possible, use [`Button::reason`] instead.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
-    /// Why it cannot be pressed now, said in its tooltip; it stays in the tab order.
+    /// Why the user cannot press the button now, in its tooltip. Tab still reaches the button.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
     }
 
-    /// Shut until what it needs is there, which stands beside it to see; it stays in the tab order.
+    /// Disabled until the thing that it needs is there. That thing must be visible beside the button. Tab still reaches
+    /// the button.
     pub fn waiting(mut self, waiting: bool) -> Self {
         self.waiting = waiting;
         self
     }
 
-    /// Takes the critical tint under the pointer, for one that destroys but should not shout.
+    /// Gets the critical tint under the pointer. Use it for a button that destroys something but must not be too
+    /// strong.
     pub fn destructive_hover(mut self) -> Self {
         self.destructive_hover = true;
         self
     }
 
-    /// Opens a menu, which is open or not now: drawn open, and never sunk.
+    /// The button opens a menu, and `open` tells if the menu is open now. An open button shows as open, and never as
+    /// pressed down.
     pub fn menu(mut self, open: bool) -> Self {
         self.menu = Some(open);
         self
@@ -314,25 +317,25 @@ impl Button {
         self
     }
 
-    /// A finger tall at every width, as on a sign-in screen.
+    /// The height of a touch target at every width, as on a sign-in screen.
     pub fn tall(mut self) -> Self {
         self.tall = true;
         self
     }
 
-    /// As wide as its container, its words centered.
+    /// As wide as its container, with its words in the center.
     pub fn full(mut self) -> Self {
         self.full = true;
         self
     }
 
-    /// As wide as its container, its words at the start, as the action under a card's rows.
+    /// As wide as its container, with its words at the start, as for the action below the rows of a card.
     pub fn leading(mut self) -> Self {
         self.leading = true;
         self.full()
     }
 
-    /// Whether Tab reaches it; not one that a row's own keys stand for.
+    /// Whether Tab reaches the button. Set it to false for a button that the keys of its own row replace.
     pub fn tab_stop(mut self, stop: bool) -> Self {
         self.tab_stop = stop;
         self
@@ -355,8 +358,8 @@ impl Button {
         self
     }
 
-    /// Makes it a link drawn as a button: a press follows the address, after what
-    /// [`Button::on_click`] does. Shut or busy it is a plain button.
+    /// Makes the button a link that looks like a button. A press first does what [`Button::on_click`] does, and then
+    /// follows the address. A disabled or busy button is a plain button.
     pub fn href(mut self, href: impl Into<Option<SharedString>>) -> Self {
         self.href = href.into();
         self
@@ -599,7 +602,7 @@ impl RenderOnce for Button {
     }
 }
 
-/// A square button for an icon alone, named by its tooltip.
+/// A square button with only an icon. Its tooltip shows its name.
 #[derive(IntoElement)]
 pub struct IconButton {
     button: Button,
@@ -623,13 +626,13 @@ impl IconButton {
         }
     }
 
-    /// Over a picture's dark, whatever the page wears.
+    /// For a button on top of a dark picture, in any scheme of the page.
     pub fn on_picture(mut self) -> Self {
         self.button.on_picture = true;
         self
     }
 
-    /// Without the tooltip, for one of a set whose places say what each does.
+    /// Removes the tooltip, for a button in a set where the position of each button shows what it does.
     pub fn no_tooltip(mut self) -> Self {
         self.quiet = true;
         self
@@ -645,37 +648,37 @@ impl IconButton {
         self
     }
 
-    /// A longer sentence the tooltip says in place of the label.
+    /// A longer sentence for the tooltip, in place of the label.
     pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
         self.tooltip = Some(tooltip.into());
         self
     }
 
-    /// The side its tooltip opens on, for one at the page's edge.
+    /// The side where the tooltip opens, for a button at the edge of the page.
     pub fn side(mut self, side: Side) -> Self {
         self.side = side;
         self
     }
 
-    /// The key that does the same, drawn in the tooltip.
+    /// The key that does the same, shown in the tooltip.
     pub fn shortcut(mut self, keys: impl Into<SharedString>) -> Self {
         self.shortcut = Some(keys.into());
         self
     }
 
-    /// At rest in this ink rather than its own, as on a tinted strip.
+    /// The icon color at rest, in place of the button's own, as on a tinted strip.
     pub fn ink(mut self, ink: impl Into<Option<gpui::Hsla>>) -> Self {
         self.button.ink = ink.into();
         self
     }
 
-    /// On or off, for one that toggles.
+    /// On or off, for a button that toggles.
     pub fn pressed(mut self, pressed: bool) -> Self {
         self.button.pressed = Some(pressed);
         self
     }
 
-    /// Takes the critical tint under the pointer.
+    /// Gets the critical tint under the pointer.
     pub fn destructive(mut self) -> Self {
         self.button.destructive_hover = true;
         self
@@ -698,13 +701,13 @@ impl IconButton {
         self
     }
 
-    /// Set against another button on that side: no corners there.
+    /// Joins the button to another button on that side: no corners there.
     pub fn joined(mut self, side: Side) -> Self {
         self.button = self.button.joined(side);
         self
     }
 
-    /// Its icon turns while its work runs; it still takes a press.
+    /// Turns the icon while the button's work runs. The button still accepts a press.
     pub fn turning(mut self, turning: bool) -> Self {
         self.button.turning = turning;
         self
@@ -737,7 +740,8 @@ impl IconButton {
         self
     }
 
-    /// Shut until what it needs is there, which stands beside it to see; it stays in the tab order.
+    /// Disabled until the thing that it needs is there. That thing must be visible beside the button. Tab still reaches
+    /// the button.
     pub fn waiting(mut self, waiting: bool) -> Self {
         self.button.waiting = waiting;
         self

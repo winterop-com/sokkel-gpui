@@ -1,5 +1,5 @@
-//! Time range picker (sokkel-design `parts/time-range-picker`): the range a dashboard covers, by a
-//! preset that applies at once or a span of days that waits for Apply.
+//! Time range picker (sokkel-design `parts/time-range-picker`): the period of a dashboard. The user chooses a preset,
+//! which applies immediately, or a period of days, which applies after Apply.
 
 use std::rc::Rc;
 
@@ -15,7 +15,7 @@ use crate::{
     word,
 };
 
-/// A day at a time of day, `HH:mm`.
+/// A day with a time of day, `HH:mm`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DayTime {
     pub day: Day,
@@ -28,7 +28,7 @@ impl DayTime {
     }
 }
 
-/// What a dashboard covers: a preset by its id, or a span, both ends at midnight for whole days.
+/// The period of a dashboard: a preset by its id, or a start and an end. For full days, the two ends are at midnight.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TimeRange {
     Preset(SharedString),
@@ -55,7 +55,7 @@ enum Counted {
     Days(usize),
 }
 
-/// A named range: relative, ending on today, or absolute with days of its own.
+/// A period with a name. It is relative and ends today, or it is absolute with days of its own.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RangePreset {
     id: SharedString,
@@ -76,8 +76,8 @@ impl RangePreset {
         }
     }
 
-    /// How many days it reaches back, a part of one for hours: it is turned off where it reaches
-    /// past the limits.
+    /// The number of days that the preset goes back, with a fraction for hours. The preset is disabled if it goes past
+    /// the limits.
     pub fn days(mut self, days: f64) -> Self {
         self.days = Some(days);
         self
@@ -120,8 +120,8 @@ impl RangePreset {
         }
     }
 
-    /// The days it covers, each counted whole: its own, or those ending on `today`, or on `max`
-    /// where that falls before today. None while its days are not known.
+    /// The days of the preset, each counted as a full day. They are its own days, or the days that end on `today`, or
+    /// on `max` if that is before today. The result is `None` while its days are not known.
     pub fn covers(&self, today: Day, max: Option<Day>) -> Option<(Day, Day)> {
         if self.span.is_some() {
             return self.span;
@@ -254,7 +254,7 @@ impl TimeRangePicker {
         }
     }
 
-    /// The last 24 hours without it.
+    /// The period. The default is the last 24 hours.
     pub fn value(mut self, value: TimeRange) -> Self {
         self.value = value;
         self
@@ -265,19 +265,19 @@ impl TimeRangePicker {
         self
     }
 
-    /// The calendar is not to be had yet: a spinner stands in its place.
+    /// The calendar is not available yet, so a spinner shows in its place.
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
         self
     }
 
-    /// The month the calendar shows first.
+    /// The month that the calendar shows first.
     pub fn default_month(mut self, day: Day) -> Self {
         self.month = Some(day);
         self
     }
 
-    /// The day marked as today, on which the relative presets end; the clock's without it.
+    /// The day with the mark for today, which is the end of the relative presets. The default is the day of the clock.
     pub fn today(mut self, today: Day) -> Self {
         self.today = Some(today);
         self
@@ -293,25 +293,25 @@ impl TimeRangePicker {
         self
     }
 
-    /// The most days a span may cover.
+    /// The maximum number of days in a period.
     pub fn max_days(mut self, days: impl Into<Option<usize>>) -> Self {
         self.limits.max_days = days.into();
         self
     }
 
-    /// A custom span starts and ends at a time of day, typed under the calendar.
+    /// Lets the user type a time of day for the start and the end of a custom period, below the calendar.
     pub fn times(mut self) -> Self {
         self.times = true;
         self
     }
 
-    /// Times are written on the 12-hour clock.
+    /// Shows the times on the 12-hour clock.
     pub fn twelve_hour(mut self) -> Self {
         self.twelve = true;
         self
     }
 
-    /// Held by the app; pair it with [`TimeRangePicker::on_open_change`].
+    /// Whether the picker is open, when the app controls it. Use it together with [`TimeRangePicker::on_open_change`].
     pub fn open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.open = open.into();
         self

@@ -1,5 +1,6 @@
-//! A sleep timer for a long listen: when playback stops, the menu that sets it, and the steps that
-//! run it out, telling playing on from a seek and a chapter's end from a jump.
+//! A sleep timer for a long listen: the time when playback stops, the menu that sets it, and the
+//! steps that count it down. The steps know the difference between playback and a seek, and between
+//! the end of a chapter and a jump.
 
 use std::rc::Rc;
 
@@ -9,18 +10,18 @@ use sokkel_gpui::{Align, Button, ControlSize, Menu, MenuItem, Side, icons, phras
 use crate::chapters::chapter_index;
 use sokkel_gpui::seconds::format_length;
 
-/// When playback stops.
+/// The time when playback stops.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SleepTimer {
-    /// After this many minutes of playing.
+    /// After this number of minutes of playback.
     Minutes(u32),
-    /// At the end of the chapter playing.
+    /// At the end of the current chapter.
     Chapter,
-    /// At the end of what plays.
+    /// At the end of the current item.
     End,
 }
 
-/// The minutes the menu offers unless told others.
+/// The default minutes in the menu.
 pub const SLEEP_MINUTES: [u32; 6] = [5, 10, 15, 30, 45, 60];
 
 /// The fastest a listener plays, and the seconds a report may lag.
@@ -34,7 +35,7 @@ fn played_on(from: f64, to: f64, seconds: f64) -> bool {
     step >= 0.0 && step <= seconds.max(0.0) * FASTEST + LAG
 }
 
-/// A running sleep timer, which an app keeps beside its player and moves on with it.
+/// A sleep timer that runs. The app keeps it beside its player and updates it during playback.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SleepState {
     timer: Option<SleepTimer>,
@@ -49,13 +50,13 @@ impl SleepState {
         self.timer
     }
 
-    /// The seconds left of a timer in minutes.
+    /// The number of seconds left, for a timer in minutes.
     pub fn remaining(&self) -> Option<f64> {
         matches!(self.timer, Some(SleepTimer::Minutes(_))).then_some(self.left)
     }
 
-    /// Sets or stops the timer while what plays is at `position`; `chapters` are the seconds each
-    /// chapter starts at.
+    /// Sets or stops the timer while the item is at `position`. `chapters` has the start of each
+    /// chapter in seconds.
     pub fn set(&mut self, timer: Option<SleepTimer>, position: f64, chapters: &[f64]) {
         *self = Self {
             timer,
@@ -68,9 +69,10 @@ impl SleepState {
         };
     }
 
-    /// Moves on by the `seconds` passed since the last step, with what plays now at `position`: true
-    /// as the timer runs out, when the app pauses. A pause holds the minutes; a seek into another
-    /// chapter waits for that one's end instead.
+    /// Updates the timer with the `seconds` since the last step and the current `position`. It
+    /// returns true when the timer ends, and the app must then pause. The minutes do not count
+    /// during a pause. After a seek to another chapter, the timer waits for the end of that
+    /// chapter.
     pub fn step(&mut self, seconds: f64, playing: bool, position: f64, chapters: &[f64]) -> bool {
         let from = std::mem::replace(&mut self.position, position);
         let out = match self.timer {
@@ -90,8 +92,8 @@ impl SleepState {
         out
     }
 
-    /// What plays has come to its end: true when the timer waited for that, so the app stops rather
-    /// than going on to the next.
+    /// Call it at the end of the current item. It returns true when the timer waited for this end.
+    /// The app must then stop and not go to the next item.
     pub fn ended(&mut self) -> bool {
         self.timer
             .take_if(|timer| matches!(timer, SleepTimer::End | SleepTimer::Chapter))
@@ -101,8 +103,8 @@ impl SleepState {
 
 type Change = Rc<dyn Fn(&Option<SleepTimer>, &mut Window, &mut App)>;
 
-/// A moon for a player's controls that opens the choice of when it stops; while a timer runs the
-/// moon is in the accent, with the time left beside it when it counts minutes.
+/// A moon button for the controls of a player, which opens the choice of when playback stops. While
+/// a timer runs, the moon has the accent color. For a timer in minutes, the time left is beside it.
 #[derive(IntoElement)]
 pub struct SleepTimerMenu {
     id: ElementId,
@@ -127,13 +129,13 @@ impl SleepTimerMenu {
         }
     }
 
-    /// The timer running; none without.
+    /// The timer that runs. The default is none.
     pub fn value(mut self, timer: impl Into<Option<SleepTimer>>) -> Self {
         self.timer = timer.into();
         self
     }
 
-    /// The seconds left of a timer in minutes, as [`SleepState::remaining`] says.
+    /// The number of seconds left of a timer in minutes, from [`SleepState::remaining`].
     pub fn remaining(mut self, seconds: impl Into<Option<f64>>) -> Self {
         self.remaining = seconds.into();
         self
@@ -144,7 +146,7 @@ impl SleepTimerMenu {
         self
     }
 
-    /// Offers the end of the chapter too, for what has chapters.
+    /// Whether the menu also has the end of the chapter, for an item with chapters.
     pub fn chapters(mut self, chapters: bool) -> Self {
         self.chapters = chapters;
         self

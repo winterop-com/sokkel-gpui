@@ -1,6 +1,6 @@
-//! What a kind draws on: the room, the pen, where the pointer is, and what it gives back to the
-//! chart around it, which are the figures there, the places a key steps to and what a drag or a
-//! press does.
+//! The drawing area of a kind: the room, the pen and the position of the pointer. A kind returns to
+//! its chart the figures at the pointer, the places for the keyboard, and the reactions to a drag
+//! or a press.
 
 use std::cell::{Cell, RefCell};
 
@@ -30,7 +30,7 @@ impl TipRow {
 }
 
 impl From<(Hsla, String, String)> for TipRow {
-    /// A row from its swatch, name and figure; a transparent swatch is none.
+    /// A row from its swatch, name and figure. A transparent color gives no swatch.
     fn from((color, label, value): (Hsla, String, String)) -> Self {
         Self::new((color.a > 0.0).then_some(color), label, value)
     }

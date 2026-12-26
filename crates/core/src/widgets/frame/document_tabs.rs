@@ -1,5 +1,4 @@
-//! The documents open in a work area, a tab each (after sokkel-ui's `DocumentTabs`, which has no
-//! spec).
+//! The open documents of a work area, with one tab each (after sokkel-ui's `DocumentTabs`, which has no spec).
 
 use std::rc::Rc;
 
@@ -11,7 +10,7 @@ use crate::{
     Icon, TextExt, TextRole, Tooltip, Weight, dot, focus, icons, phrase, probe, row, scroll_state, tokens, word,
 };
 
-/// One open document: a note, a file, a query.
+/// One open document: a note, a file or a query.
 pub struct DocumentTab {
     id: SharedString,
     label: SharedString,
@@ -36,22 +35,21 @@ impl DocumentTab {
         self
     }
 
-    /// It holds changes not saved yet: a dot stands in its close button's place until the pointer
-    /// is on it.
+    /// Whether the document has unsaved changes. A dot then replaces its close button until the pointer is on it.
     pub fn dirty(mut self, dirty: bool) -> Self {
         self.dirty = dirty;
         self
     }
 
-    /// A longer name said on hover, such as the folder and the name.
+    /// A longer name that shows on hover, such as the folder and the name.
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
         self
     }
 }
 
-/// The shown tab stands on the content's own ground, joined to it. The arrows, Home and End go
-/// along the strip and show the tab they reach; past its room the strip scrolls.
+/// The strip of tabs. The current tab has the same background as the content and joins it. The arrows, Home and End
+/// move along the strip and show the tab that they come to. If the tabs do not fit, the strip scrolls.
 #[derive(IntoElement)]
 pub struct DocumentTabs {
     id: ElementId,
@@ -74,7 +72,7 @@ impl DocumentTabs {
         }
     }
 
-    /// The tab shown, held by the app.
+    /// The current tab. The app controls it.
     pub fn active(mut self, id: impl Into<Option<SharedString>>) -> Self {
         self.active = id.into();
         self
@@ -85,13 +83,13 @@ impl DocumentTabs {
         self
     }
 
-    /// Lets a tab be closed, by its button, a middle click, Delete or Backspace.
+    /// Lets the user close a tab, with its button, a middle click, Delete or Backspace.
     pub fn on_remove(mut self, remove: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.remove = Some(Rc::new(remove));
         self
     }
 
-    /// A control at the strip's end, which does not scroll away.
+    /// A control at the end of the strip, which always stays visible.
     pub fn end(mut self, control: impl IntoElement) -> Self {
         self.end.push(control.into_any_element());
         self

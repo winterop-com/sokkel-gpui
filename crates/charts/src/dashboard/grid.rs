@@ -1,11 +1,11 @@
-//! Dashboard grid (sokkel-design `parts/dashboard-grid`): twelve columns, each panel taking its
-//! span's share of the grid's own width, never the window's.
+//! Dashboard grid (sokkel-design `parts/dashboard-grid`): twelve columns. The width of each panel
+//! is the share of its span of the grid's own width, and never of the window's width.
 
 use gpui::{AnyElement, App, ElementId, IntoElement, Pixels, Window, div, prelude::*, px};
 use sokkel_gpui::parts::own_width;
 use sokkel_gpui::tokens;
 
-/// How much of a dashboard's width a panel takes. A narrow grid gives it more.
+/// The share of the dashboard's width for a panel. In a narrow grid, a panel gets more.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum PanelSpan {
@@ -43,7 +43,7 @@ impl PanelSpan {
         }
     }
 
-    /// Its name in a layout an app keeps, and in the words' ids.
+    /// The name of the span in a saved layout, and in the ids of the words.
     pub fn name(self) -> &'static str {
         match self {
             Self::Sixth => "sixth",
@@ -62,7 +62,7 @@ struct Cell {
     panel: AnyElement,
 }
 
-/// Panels in their order, those of one row as tall as its tallest.
+/// Panels in their order. All panels in a row have the height of the tallest one.
 #[derive(IntoElement)]
 pub struct DashboardGrid {
     id: ElementId,
@@ -79,7 +79,7 @@ impl DashboardGrid {
         }
     }
 
-    /// The panels 6 apart, not a section's gap.
+    /// Sets a space of 6 between the panels, in place of the gap of a section.
     pub fn dense(mut self, dense: bool) -> Self {
         self.dense = dense;
         self
@@ -89,7 +89,7 @@ impl DashboardGrid {
         self.cell(span, false, panel)
     }
 
-    /// A dial, which stands two to a row on a phone.
+    /// Adds a dial. On a phone, there are two dials in a row.
     pub fn gauge(self, span: PanelSpan, panel: impl IntoElement) -> Self {
         self.cell(span, true, panel)
     }

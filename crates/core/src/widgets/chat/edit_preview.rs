@@ -1,5 +1,5 @@
-//! An editor beside what its source makes (after sokkel-ui's `EditPreview`, which has no spec): two
-//! titled cards, or the two halves of a pane.
+//! An editor beside the result of its source (after sokkel-ui's `EditPreview`, which has no spec). They are two cards
+//! with titles, or the two halves of a pane.
 
 use std::rc::Rc;
 
@@ -11,10 +11,10 @@ use crate::{
     PaneHeader, Segment, Segmented, SplitNarrow, SplitPane, SplitSide, Tokens, col, row, scroll_area, tokens, word,
 };
 
-/// Which of the two show.
+/// Which of the two parts show.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum EditPreviewView {
-    /// Both, where there is room, else one at a time behind a switch.
+    /// Both, if there is space. If not, one at a time, with a switch.
     #[default]
     Both,
     Edit,
@@ -27,8 +27,8 @@ impl EditPreviewView {
     }
 }
 
-/// It fills the height it is given and is never lower than 320. Narrower than 768, or 640 as a pane,
-/// one of the two shows at a time.
+/// An editor and its preview. The part fills the height of its container, and is never lower than 320. If it is
+/// narrower than 768, or 640 as a pane, only one of the two shows at a time.
 #[derive(IntoElement)]
 pub struct EditPreview {
     id: ElementId,
@@ -48,7 +48,7 @@ pub struct EditPreview {
 }
 
 impl EditPreview {
-    /// `edit` fills its half edge to edge; `preview` is padded, and scrolls.
+    /// `edit` fills its half from edge to edge. `preview` has padding, and scrolls.
     pub fn new(id: impl Into<ElementId>, edit: impl IntoElement, preview: impl IntoElement) -> Self {
         Self {
             id: id.into(),
@@ -68,32 +68,32 @@ impl EditPreview {
         }
     }
 
-    /// The two edge to edge with a rule between them that drags, filling a pane of the app's.
+    /// Puts the two parts edge to edge and fills a pane of the app. The user can drag the line between them.
     pub fn pane(mut self) -> Self {
         self.pane = true;
         self
     }
 
-    /// What the editor is called where it is no text: "Options".
+    /// The name of the editor where it does not edit text: "Options".
     pub fn edit_label(mut self, words: impl Into<SharedString>) -> Self {
         self.edit_label = Some(words.into());
         self
     }
 
-    /// Both, or one alone at every width.
+    /// Shows both, or only one at every width.
     pub fn view(mut self, view: EditPreviewView) -> Self {
         self.view = view;
         self
     }
 
-    /// The one that shows while only one has room, held by the app; without it the part holds its
-    /// own.
+    /// The part that shows while there is space for only one, when the app controls it. Without it, this component
+    /// controls the choice itself.
     pub fn shown(mut self, shown: impl Into<Option<EditPreviewView>>) -> Self {
         self.shown = shown.into();
         self
     }
 
-    /// The one that shows at first while only one has room, the editor without it.
+    /// The part that shows first while there is space for only one. The default is the editor.
     pub fn default_shown(mut self, shown: EditPreviewView) -> Self {
         self.default_shown = shown;
         self
@@ -104,19 +104,19 @@ impl EditPreview {
         self
     }
 
-    /// A control at the editor's head.
+    /// A control in the head of the editor.
     pub fn edit_action(mut self, action: impl IntoElement) -> Self {
         self.edit_actions.push(action.into_any_element());
         self
     }
 
-    /// A control at the preview's head.
+    /// A control in the head of the preview.
     pub fn preview_action(mut self, action: impl IntoElement) -> Self {
         self.preview_actions.push(action.into_any_element());
         self
     }
 
-    /// The editor's part of a [`EditPreview::pane`], 0 to 1, held by the app.
+    /// The editor's share of an [`EditPreview::pane`], from 0 to 1, when the app controls it.
     pub fn share(mut self, share: impl Into<Option<f32>>) -> Self {
         self.share = share.into();
         self
@@ -127,7 +127,7 @@ impl EditPreview {
         self
     }
 
-    /// The preview fills its half edge to edge too, and scrolls itself, as a canvas does.
+    /// The preview also fills its half from edge to edge, and scrolls its own content, as a canvas does.
     pub fn flush_preview(mut self) -> Self {
         self.flush = true;
         self

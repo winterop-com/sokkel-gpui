@@ -1,4 +1,4 @@
-//! A circle's slices, a grid of shaded cells and a field of points.
+//! The slices of a circle, the shaded cells of a grid, and the points of a scatter.
 
 use gpui::Hsla;
 use sokkel_gpui::TextRole;

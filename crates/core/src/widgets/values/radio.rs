@@ -1,5 +1,5 @@
-//! What a choice list, a swatch picker and a rating share as groups of radio buttons: one tab stop,
-//! at the chosen one or the first, and arrows that move and choose, wrapping.
+//! The behavior that a choice list, a swatch picker and a rating share as groups of radio buttons. Tab stops one time,
+//! at the chosen button or the first one. The arrows move and choose, and continue from the last button to the first.
 
 use std::rc::Rc;
 

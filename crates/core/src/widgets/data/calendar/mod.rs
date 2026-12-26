@@ -1,5 +1,5 @@
-//! Calendars: a week's hours, a month, a day as a list, and what an event is, after sokkel-ui's
-//! `components/calendar`. Moments are milliseconds since the epoch, told in one zone.
+//! Calendars: the hours of a week, a month, a day as a list, and the details of an event, after sokkel-ui's
+//! `components/calendar`. Times are milliseconds since the epoch, shown in one time zone.
 
 mod change;
 mod day_strip;

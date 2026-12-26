@@ -1,4 +1,4 @@
-//! The characters HTML's entities name, and any by its number.
+//! The characters that HTML's entities name, and any character by its number.
 
 use std::borrow::Cow;
 use std::collections::HashMap;

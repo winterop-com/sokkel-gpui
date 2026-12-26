@@ -1,9 +1,9 @@
-//! JavaScript's regular expressions, for a schema's `pattern` and the find bar's regexp, matched by
-//! the `regex` crate: its time grows with the text alone, so a pattern from outside holds nothing up.
-//! What that engine cannot do, a look-around or a back-reference, is not read.
+//! JavaScript's regular expressions, for the `pattern` of a schema and the regexp of the find bar. The `regex` crate
+//! does the match. Its time increases only with the length of the text, so a pattern from outside cannot block the app.
+//! A look-around or a back-reference is not possible in that engine, so such a pattern is not read.
 //!
-//! Public as `sokkel_gpui::regex`, for an app that tests a value the way the web tests it with a
-//! `RegExp`, such as FHIRPath's `matches`.
+//! This is public as `sokkel_gpui::regex`. An app can use it to test a value as the web tests it with a `RegExp`, such
+//! as for FHIRPath's `matches`.
 
 use std::fmt::Write as _;
 use std::time::{Duration, Instant};

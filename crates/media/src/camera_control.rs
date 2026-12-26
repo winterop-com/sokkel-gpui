@@ -1,6 +1,6 @@
-//! Camera control (sokkel-design `parts/camera-control`): a pad of eight directions around a home
-//! button, a zoom beside it and the camera's presets under them. A direction or a zoom acts for as
-//! long as it is held.
+//! Camera control (sokkel-design `parts/camera-control`): a pad with eight directions around a home
+//! button, a zoom beside it, and the presets of the camera below them. A direction or a zoom works
+//! while the user holds it.
 
 use std::rc::Rc;
 
@@ -13,14 +13,14 @@ use sokkel_gpui::{
     icons, probe, ring, row, tokens, word,
 };
 
-/// A way a camera turns: each -1, 0 or 1, right and up the positive.
+/// A direction in which a camera turns. Each value is -1, 0 or 1, where right and up are positive.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CameraMove {
     pub pan: i8,
     pub tilt: i8,
 }
 
-/// A place the camera keeps.
+/// A saved position of the camera.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CameraPreset {
     pub id: SharedString,
@@ -71,7 +71,7 @@ impl CameraControl {
         self
     }
 
-    /// The preset the camera stands at.
+    /// The current preset of the camera.
     pub fn preset(mut self, id: impl Into<Option<SharedString>>) -> Self {
         self.preset = id.into();
         self
@@ -82,27 +82,30 @@ impl CameraControl {
         self
     }
 
-    /// Why the camera cannot be turned now, such as that it is away, said by each of its buttons.
+    /// The reason why the camera cannot turn now, for example because it is offline. Each of its
+    /// buttons shows it.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
     }
 
-    /// Hears the way to turn while a direction is held, and `None` once that is over: let go, or
-    /// the control shut, left or taken away meanwhile. A window that closes tells nothing more, so
-    /// an app stops the camera itself then.
+    /// Called with the direction while the user holds it, and with `None` when that ends. It ends
+    /// when the user releases it, or when the control is disabled, loses the focus or is removed.
+    /// When a window closes, there are no more calls, so the app must stop the camera itself.
     pub fn on_move(mut self, moved: impl Fn(&Option<CameraMove>, &mut Window, &mut App) + 'static) -> Self {
         self.moved = Some(Rc::new(moved));
         self
     }
 
-    /// Hears 1 or -1 while a zoom is held, and 0 once that is over, as [`CameraControl::on_move`].
+    /// Called with 1 or -1 while the user holds a zoom, and with 0 when that ends, as with
+    /// [`CameraControl::on_move`].
     pub fn on_zoom(mut self, zoomed: impl Fn(&i8, &mut Window, &mut App) + 'static) -> Self {
         self.zoomed = Some(Rc::new(zoomed));
         self
     }
 
-    /// Sends the camera to its home place, zoomed out to the start.
+    /// Called on a press of the home button. Send the camera to its home position, with the zoom at
+    /// the start.
     pub fn on_home(mut self, homed: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.homed = Some(Rc::new(homed));
         self

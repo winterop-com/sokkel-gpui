@@ -1,4 +1,4 @@
-//! Composer (sokkel-design `parts/composer`): where a message to an assistant is written.
+//! Composer (sokkel-design `parts/composer`): the field where the user writes a message to an assistant.
 
 use std::rc::Rc;
 
@@ -18,17 +18,17 @@ use crate::{
     spoken, tokens, word,
 };
 
-/// How a composer lays out.
+/// The layout of a composer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ComposerLayout {
-    /// The text on top, the controls in a row under it.
+    /// The text at the top, and the controls in a row below it.
     #[default]
     Stacked,
-    /// One line, a pill, until the text needs a line of its own.
+    /// One line with round ends, until the text needs a line of its own.
     Inline,
 }
 
-/// A thing the message is about, such as the object chosen or a file open: a chip over the text.
+/// A thing that the message is about, such as the selected object or an open file. It shows as a chip above the text.
 #[derive(Clone, Debug)]
 pub struct ComposerContext {
     id: SharedString,
@@ -51,7 +51,7 @@ impl ComposerContext {
     }
 }
 
-/// Where the app's dictation is. The app records, turns speech into text and puts it in with
+/// The state of the app's dictation. The app records, changes the speech into text, and inserts the text with
 /// [`ComposerState::insert_transcript`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Dictation {
@@ -59,9 +59,9 @@ pub enum Dictation {
     Idle,
     Recording {
         seconds: f64,
-        /// The words heard so far, when the app reads them as they are said.
+        /// The words up to now, if the app recognizes them while the person speaks.
         heard: Option<SharedString>,
-        /// The voice's latest levels, each from 0 to 1.
+        /// The latest levels of the voice, each from 0 to 1.
         levels: Vec<f32>,
     },
     Transcribing,
@@ -70,24 +70,25 @@ pub enum Dictation {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DictationProblem {
-    /// The microphone is not allowed.
+    /// The app has no permission to use the microphone.
     Refused,
     /// There is no microphone.
     Missing,
-    /// What was said could not be turned into text.
+    /// The speech could not be changed into text.
     Failed,
 }
 
-/// What a composer asks of the app's dictation.
+/// A request from a composer to the app's dictation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DictationAsk {
     Start,
     Finish,
-    /// Stop without the text, or clear a failure.
+    /// Stop without the text, or remove a failure.
     Cancel,
 }
 
-/// The text is the app's, in a [`ComposerState`]; the app empties it once a message is sent.
+/// The field for a message to an assistant. The app keeps the text in a [`ComposerState`], and empties it after it
+/// sends a message.
 #[derive(IntoElement)]
 pub struct Composer {
     state: Entity<ComposerState>,
@@ -147,19 +148,19 @@ impl Composer {
         self
     }
 
-    /// "Ask anything" by default.
+    /// The text in the empty field. The default is "Ask anything".
     pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
         self.placeholder = Some(words.into());
         self
     }
 
-    /// What Send is called where it does something else, such as "Run". "Send" by default.
+    /// The label of Send, where it does something else, such as "Run". The default is "Send".
     pub fn send_label(mut self, label: impl Into<SharedString>) -> Self {
         self.send_label = Some(label.into());
         self
     }
 
-    /// An answer is streaming: Send gives its place to Stop.
+    /// An answer streams now. Stop replaces Send.
     pub fn busy(mut self, busy: bool) -> Self {
         self.busy = busy;
         self
@@ -170,37 +171,38 @@ impl Composer {
         self
     }
 
-    /// The files waiting to go. Send waits until every one is up.
+    /// The files that go with the message. Send is not available until all the files are uploaded.
     pub fn attachments(mut self, files: impl IntoIterator<Item = ComposerAttachment>) -> Self {
         self.attachments = files.into_iter().collect();
         self
     }
 
-    /// The files taken, by ending (`.csv`), type or family (`image/*`); every file without it.
+    /// The files that the composer accepts, by ending (`.csv`), type or family (`image/*`). Without it, the composer
+    /// accepts every file.
     pub fn accept<S: Into<SharedString>>(mut self, accept: impl IntoIterator<Item = S>) -> Self {
         self.accept = accept.into_iter().map(Into::into).collect();
         self
     }
 
-    /// What the message is about.
+    /// The things that the message is about.
     pub fn context(mut self, context: impl IntoIterator<Item = ComposerContext>) -> Self {
         self.context = context.into_iter().collect();
         self
     }
 
-    /// A short line under the controls, such as where its changes apply.
+    /// A short line below the controls, such as the place where the changes apply.
     pub fn note(mut self, note: impl IntoElement) -> Self {
         self.note = Some(note.into_any_element());
         self
     }
 
-    /// One more control beside attach, such as a model picker; its corners are drawn round.
+    /// One more control beside the attach button, such as a model picker. Its corners become round.
     pub fn tool(mut self, tool: impl IntoElement) -> Self {
         self.tools.push(tool.into_any_element());
         self
     }
 
-    /// Offers a microphone. The dictation is the app's: `ask` hears what its buttons and Escape ask.
+    /// Adds a microphone. The dictation is the app's. `ask` is called with the request from its buttons and Escape.
     pub fn dictation(
         mut self,
         dictation: Dictation,
@@ -210,7 +212,7 @@ impl Composer {
         self
     }
 
-    /// Suggests people at the caret as an `@` is typed.
+    /// Suggests people at the caret when the user types an `@`.
     pub fn mentions(mut self, mentions: ComposerMentions) -> Self {
         self.mentions = Some(mentions);
         self
@@ -231,37 +233,37 @@ impl Composer {
         self
     }
 
-    /// Takes files, from the attach button, a drop or a paste.
+    /// Accepts files, from the attach button, a drop or a paste.
     pub fn on_attach(mut self, attach: impl Fn(&[BroughtFile], &mut Window, &mut App) + 'static) -> Self {
         self.attach = Some(Rc::new(attach));
         self
     }
 
-    /// Hears the files brought that `accept` does not take, so the app can say why.
+    /// Called with the files that `accept` does not allow, so that the app can tell the user why.
     pub fn on_refuse(mut self, refuse: impl Fn(&[BroughtFile], &mut Window, &mut App) + 'static) -> Self {
         self.refuse = Some(Rc::new(refuse));
         self
     }
 
-    /// Hears why the system's file picker did not open.
+    /// Called with the reason when the system's file picker does not open.
     pub fn on_pick_error(mut self, failed: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.pick_error = Some(Rc::new(failed));
         self
     }
 
-    /// Takes a file off, by its id.
+    /// Removes a file, by its id.
     pub fn on_remove(mut self, remove: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.remove = Some(Rc::new(remove));
         self
     }
 
-    /// Stops a file's upload and drops it; without it one still uploading cannot be taken off.
+    /// Stops the upload of a file and removes the file. Without it, the user cannot remove a file during its upload.
     pub fn on_cancel(mut self, cancel: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.cancel = Some(Rc::new(cancel));
         self
     }
 
-    /// Takes a context chip away, by its id.
+    /// Removes a context chip, by its id.
     pub fn on_remove_context(mut self, remove: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.remove_context = Some(Rc::new(remove));
         self

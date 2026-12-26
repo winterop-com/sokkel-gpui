@@ -1,11 +1,13 @@
-//! How a viewport looks at its scene, and the camera that orbits it: sokkel-ui's
-//! `AxisGizmo.shared.ts` (the views, the turn of a camera along a direction, the gizmo's ends) and
-//! the part of three.js's `OrbitControls` the canvas uses (turn, pan, dolly).
+//! The view of a viewport on its scene, and the camera that orbits it. It follows sokkel-ui's
+//! `AxisGizmo.shared.ts` (the views, the turn of a camera along a direction, the ends of the
+//! gizmo). It also has the part of `OrbitControls` from three.js that the canvas uses (turn, pan,
+//! dolly).
 
 use glam::{Mat3, Mat4, Quat, Vec2, Vec3};
 use gpui::{Bounds, Pixels, Point, point, px};
 
-/// How a viewport looks at its scene: in perspective from anywhere, or down one of the six axes.
+/// The view of a viewport on its scene: in perspective from any direction, or along one of the six
+/// axes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum SceneView {
     #[default]
@@ -29,7 +31,7 @@ impl SceneView {
         SceneView::Left,
     ];
 
-    /// The view's name as the web writes it (`persp`, `top`, ...).
+    /// The name of the view, as on the web (`persp`, `top`, ...).
     pub fn name(self) -> &'static str {
         match self {
             Self::Persp => "persp",
@@ -42,8 +44,8 @@ impl SceneView {
         }
     }
 
-    /// Where the camera stands from its target in this view, as a direction. Above and below lean a
-    /// hair toward the front, so up stays defined.
+    /// The direction from the target to the camera in this view. The top and bottom views are at a
+    /// very small angle toward the front, so that up stays defined.
     pub fn direction(self) -> [f32; 3] {
         match self {
             Self::Persp => [0.6, 0.45, 0.66],
@@ -56,8 +58,7 @@ impl SceneView {
         }
     }
 
-    /// The view a camera along `direction` from its target looks down, or `Persp` when it is off
-    /// every axis.
+    /// The view of a camera in `direction` from its target, or `Persp` when it is not on an axis.
     pub fn of(direction: [f32; 3]) -> SceneView {
         let [x, y, z] = Vec3::from(direction).normalize_or_zero().to_array();
         let near = 0.999;
@@ -79,7 +80,7 @@ impl SceneView {
     }
 }
 
-/// A turn as a unit quaternion, `[x, y, z, w]`, as three.js writes one.
+/// A turn as a unit quaternion, `[x, y, z, w]`, in the order of three.js.
 pub type Orientation = [f32; 4];
 
 /// The turn of a camera standing along `direction` from its target and looking at it, with the
@@ -145,18 +146,18 @@ pub(crate) fn gizmo_ends(orientation: Orientation, radius: f32) -> Vec<GizmoEnd>
     ends
 }
 
-/// Where the camera starts: its position, the point it looks at and its vertical field of view in
-/// degrees, as the web's `SceneCamera`.
+/// The camera at the start: its position, the point that it looks at, and its vertical field of
+/// view in degrees. It is the same as `SceneCamera` on the web.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SceneCamera {
     pub position: [f32; 3],
     pub target: [f32; 3],
-    /// 42 by default.
+    /// The vertical field of view in degrees. The default is 42.
     pub fov: f32,
 }
 
 impl Default for SceneCamera {
-    /// (15, 11, 17) looking at the origin, as the web's canvas starts without one.
+    /// The camera at (15, 11, 17), which looks at the origin, as the default of the web canvas.
     fn default() -> Self {
         Self {
             position: [15.0, 11.0, 17.0],

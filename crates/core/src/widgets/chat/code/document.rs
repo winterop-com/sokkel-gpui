@@ -1,6 +1,6 @@
-//! JSON and YAML documents read into values, with where each value and its key are written, by
-//! JSON Pointer, as sokkel-ui's `readDocument` reads CodeMirror's syntax tree; a document that
-//! stops being its language says where.
+//! Reads JSON and YAML documents into values. Each value and its key also have their place in the text, by JSON
+//! Pointer, as sokkel-ui's `readDocument` reads CodeMirror's syntax tree. If a document is not correct in its language,
+//! the result gives the place of the error.
 
 use std::collections::HashMap;
 
@@ -315,13 +315,13 @@ pub(crate) fn parse_string(source: &str) -> String {
 
 // --- YAML -------------------------------------------------------------------------------------
 
-/// The YAML version a document's plain values are read by.
+/// The YAML version that sets how the plain values of a document are read.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum YamlVersion {
-    /// As a YAML 1.1 server reads them: yes, no, on and off are booleans, `010` is octal, `1:30`
-    /// is 90 and an underscore in a number only parts its digits.
+    /// As a YAML 1.1 server reads them. The words yes, no, on and off are booleans, `010` is octal, and `1:30` is 90.
+    /// An underscore in a number only separates its digits.
     V1_1,
-    /// By YAML 1.2's core schema.
+    /// As the core schema of YAML 1.2.
     #[default]
     V1_2,
 }

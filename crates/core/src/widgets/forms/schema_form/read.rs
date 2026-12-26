@@ -1,6 +1,5 @@
-//! Reading a JSON Schema for a form, after sokkel-ui's `schema/read.ts` and `schema/issues.ts`:
-//! the schema a field is drawn from, the kind of control it takes, the value a form starts with,
-//! and where a value sits in a document.
+//! Reads a JSON Schema for a form, after sokkel-ui's `schema/read.ts` and `schema/issues.ts`. It gives the schema of a
+//! field and the kind of its control. It also gives the first value of a form, and the place of a value in a document.
 
 use serde_json::{Map, Value};
 
@@ -306,11 +305,12 @@ pub(crate) fn read_scalar(text: &str, allowed: &[String]) -> Option<Value> {
     Some(Value::String(text.to_owned()))
 }
 
-/// A form's value with every nested object in place, and the schema defaults a field cannot show
-/// itself: an object's or a list's, and a required field's. An optional field with a plain default
-/// is left unset and shows the default as what applies. A required boolean without a default, and
-/// a list's boolean item, starts as false, as its switch reads. An object that holds itself is left
-/// out where it would start over.
+/// The first value of a form, with every nested object in place. It also has the schema defaults that a field cannot
+/// show itself: the default of an object or a list, and of a required field.
+///
+/// An optional field with a plain default has no value, and shows the default as the value that applies. A required
+/// boolean without a default, and a boolean item of a list, start as false, as their switch shows. An object that
+/// contains itself is left out at the place where it would start again.
 pub fn initial_value(schema: &Value) -> Value {
     initial(schema, schema, true).unwrap_or(Value::Null)
 }

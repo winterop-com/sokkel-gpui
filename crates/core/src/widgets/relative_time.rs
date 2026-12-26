@@ -1,5 +1,5 @@
-//! Relative time (sokkel-ui `RelativeTime`): a time said by how far it is from now, "3 minutes
-//! ago", with the exact moment in its tooltip.
+//! Relative time (sokkel-ui `RelativeTime`): a time as its distance from now, "3 minutes ago", with the exact time in
+//! its tooltip.
 
 use std::time::Duration;
 
@@ -19,15 +19,17 @@ const DAY: i64 = 24 * HOUR;
 /// The sizes of the units that a distance is cut to, from the year to the minute.
 const UNITS: [i64; 6] = [365 * DAY, 30 * DAY, 7 * DAY, DAY, HOUR, MINUTE];
 
-/// A distance in milliseconds, behind now below zero, in its largest whole unit: "3 minutes ago",
-/// "in 2 hours", "yesterday", and "now" within a minute. In English, as `Intl` writes it; `short`
-/// says "3 min. ago". [`relative_time_in`] writes the words of a locale.
+/// A distance in milliseconds as words, in its largest full unit: "3 minutes ago", "in 2 hours", "yesterday". Within a
+/// minute, it is "now". A distance below zero is in the past.
+///
+/// The words are in English, as `Intl` writes them. With `short`, they are "3 min. ago". [`relative_time_in`] uses the
+/// words of a locale.
 pub fn relative_time(distance: i64, short: bool) -> String {
     relative_time_in(distance, short, "en-US")
 }
 
-/// [`relative_time`] in the words of `locale`, as `Intl.RelativeTimeFormat` with `numeric: auto`
-/// writes them: "for 3 minutter siden" in nb-NO. A language without words here gets English.
+/// The same as [`relative_time`], in the words of `locale`, as `Intl.RelativeTimeFormat` with `numeric: auto` writes
+/// them: "for 3 minutter siden" in nb-NO. For a language that has no words here, the result is in English.
 pub fn relative_time_in(distance: i64, short: bool, locale: &str) -> String {
     let tongue = tongue(locale);
     match UNITS.iter().position(|size| distance.abs() >= *size) {
@@ -57,7 +59,7 @@ pub struct RelativeTime {
 }
 
 impl RelativeTime {
-    /// The moment `at`, in milliseconds since the epoch.
+    /// The time `at`, in milliseconds since the epoch.
     pub fn new(id: impl Into<ElementId>, at: i64) -> Self {
         Self {
             id: id.into(),
@@ -70,31 +72,31 @@ impl RelativeTime {
         }
     }
 
-    /// The moment to count from; the shared clock without one.
+    /// The time to count from. The default is the shared clock.
     pub fn now(mut self, now: i64) -> Self {
         self.now = Some(now);
         self
     }
 
-    /// "3 min. ago" for "3 minutes ago".
+    /// Shows "3 min. ago" for "3 minutes ago".
     pub fn short(mut self) -> Self {
         self.short = true;
         self
     }
 
-    /// Farther off than this many milliseconds it says its date.
+    /// Shows the date in place of the distance, if the time is farther away than this number of milliseconds.
     pub fn horizon(mut self, away: i64) -> Self {
         self.horizon = Some(away);
         self
     }
 
-    /// The zone the exact moment is told in; the app's without one.
+    /// The time zone for the exact time. The default is the app's zone.
     pub fn zone(mut self, zone: Zone) -> Self {
         self.zone = Some(zone);
         self
     }
 
-    /// Whether Tab stops at it; not in a row that is a press target itself.
+    /// Whether Tab stops at the time. Use false in a row that is itself a button.
     pub fn tab_stop(mut self, stop: bool) -> Self {
         self.stop = stop;
         self

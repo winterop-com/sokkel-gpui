@@ -1,5 +1,5 @@
-//! A small month to pick a day in (after sokkel-ui's `MiniMonth`, which has no spec), for a
-//! calendar's side column or a page with a thing for each day.
+//! A small month where the user picks a day (after sokkel-ui's `MiniMonth`, which has no spec). Use it in the side
+//! column of a calendar, or on a page that has something for each day.
 
 use std::rc::Rc;
 
@@ -47,49 +47,50 @@ impl MiniMonth {
         }
     }
 
-    /// The month shown, by any day in it, held by the app; without it the part holds its own.
+    /// The month that shows, by any day in it, when the app controls it. Without it, the component controls the month
+    /// itself.
     pub fn month(mut self, month: impl Into<Option<Day>>) -> Self {
         self.month = month.into();
         self
     }
 
-    /// The month shown at first: the chosen day's or today's without it.
+    /// The month at the start. The default is the month of the chosen day, or of today.
     pub fn default_month(mut self, month: Day) -> Self {
         self.default_month = Some(month);
         self
     }
 
-    /// Hears the first day of a month turned to.
+    /// Called with the first day of the month that the user goes to.
     pub fn on_month_change(mut self, turn: impl Fn(&Day, &mut Window, &mut App) + 'static) -> Self {
         self.turn = Some(Rc::new(turn));
         self
     }
 
-    /// The chosen day, in a ring.
+    /// The chosen day, with a ring.
     pub fn value(mut self, day: impl Into<Option<Day>>) -> Self {
         self.value = day.into();
         self
     }
 
-    /// Hears the day pressed.
+    /// Called with the day that the user presses.
     pub fn on_change(mut self, pick: impl Fn(&Day, &mut Window, &mut App) + 'static) -> Self {
         self.pick = Some(Rc::new(pick));
         self
     }
 
-    /// The day marked as today; the clock's without it.
+    /// The day with the mark for today. The default is the day of the clock.
     pub fn today(mut self, today: Day) -> Self {
         self.today = Some(today);
         self
     }
 
-    /// The days from one to another on a wash, such as the week a calendar beside it shows.
+    /// A light tint on the days from one day to another, such as the week in a calendar beside it.
     pub fn range(mut self, range: impl Into<Option<(Day, Day)>>) -> Self {
         self.range = range.into();
         self
     }
 
-    /// Days with a dot under their number.
+    /// The days with a dot below their number.
     pub fn marked(mut self, days: impl IntoIterator<Item = Day>) -> Self {
         self.marked = days.into_iter().collect();
         self

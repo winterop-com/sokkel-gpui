@@ -1,5 +1,5 @@
-//! One setting: its title, what it does, and the control that sets it, as the settings dialog
-//! (sokkel-design `parts/settings-dialog`) and an app's own settings page draw it.
+//! One setting: its title, its effect, and the control that sets it. The settings dialog (sokkel-design
+//! `parts/settings-dialog`) and an app's own settings page use it.
 
 use gpui::{AnyElement, App, ElementId, Pixels, SharedString, Window, div, prelude::*, px};
 
@@ -9,15 +9,15 @@ use crate::{PaintExt, TextExt, TextRole, col, probe, prose, row, spoken, tokens}
 /// How wide a row must be for its control to stand at its end.
 const WIDE: Pixels = px(512.0);
 
-/// Where the control stands.
+/// The position of the control.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SettingLayout {
-    /// At the end of a row 512 wide, under its words in a narrower one.
+    /// At the end of the row from a width of 512, and below the words in a narrower one.
     #[default]
     Auto,
-    /// At the end at every width, as a switch.
+    /// At the end at every width, as for a switch.
     Trailing,
-    /// Under its words at every width, as a wide control.
+    /// Below the words at every width, as for a wide control.
     Below,
 }
 
@@ -52,26 +52,26 @@ impl SettingRow {
         self
     }
 
-    /// Under it all: what the setting needs, or what it changes elsewhere.
+    /// A note at the bottom: what the setting needs, or what it changes in other places.
     pub fn note(mut self, words: impl Into<Option<SharedString>>) -> Self {
         self.note = words.into().map(|words| prose(words).into_any_element());
         self
     }
 
-    /// A note that is a part of its own, such as a sentence with links.
+    /// A note that is a component of its own, such as a sentence with links.
     pub fn note_element(mut self, note: impl Into<Option<AnyElement>>) -> Self {
         self.note = note.into();
         self
     }
 
-    /// What stands in its way, under its words.
+    /// Why the setting does not work now, below its words.
     pub fn error(mut self, words: impl Into<Option<SharedString>>) -> Self {
         self.error = words.into();
         self
     }
 
-    /// As low as the density has a row, what it does in small text and the control in its middle:
-    /// for a [`SettingCard`](crate::SettingCard), or many rows in a small window.
+    /// As low as a row of the current density, with the description in small text and the control in the vertical
+    /// center. Use it for a [`SettingCard`](crate::SettingCard), or for many rows in a small window.
     pub fn dense(mut self) -> Self {
         self.dense = true;
         self

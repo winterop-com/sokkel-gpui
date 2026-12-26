@@ -1,5 +1,4 @@
-//! Stat (sokkel-design `parts/stat`): one number with what it counts, plain or on a tile of its
-//! own.
+//! Stat (sokkel-design `parts/stat`): one number and what it counts, plain or on a tile of its own.
 
 use std::rc::Rc;
 
@@ -12,7 +11,7 @@ use crate::{
     widgets::button::Click,
 };
 
-/// Which way a change went.
+/// The direction of a change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChangeWay {
     Up,
@@ -20,7 +19,7 @@ pub enum ChangeWay {
     Flat,
 }
 
-/// The way a change written for a reader went: down for one with a minus.
+/// The direction of a change that is written as text. It is down for a text with a minus.
 pub fn change_way(change: &str) -> ChangeWay {
     if change.trim_start().starts_with(['-', '\u{2212}']) {
         ChangeWay::Down
@@ -73,7 +72,7 @@ impl Stat {
         }
     }
 
-    /// Draws `value` in place of the number, such as a state's chip; the words still name it.
+    /// Shows `value` in place of the number, such as the chip of a state. The words still name it for a screen reader.
     pub fn value_element(mut self, value: impl IntoElement) -> Self {
         self.drawn = Some(value.into_any_element());
         self
@@ -84,19 +83,19 @@ impl Stat {
         self
     }
 
-    /// The change written for a reader: `+12%`, `-0.4 s`.
+    /// The change as text: `+12%`, `-0.4 s`.
     pub fn change(mut self, change: impl Into<SharedString>) -> Self {
         self.change = Some(change.into());
         self
     }
 
-    /// Which way the change went, where its sign does not say.
+    /// The direction of the change, if its sign does not show it.
     pub fn way(mut self, way: ChangeWay) -> Self {
         self.way = Some(way);
         self
     }
 
-    /// Whether the change is an improvement, which colors it.
+    /// Whether the change is an improvement, which sets its color.
     pub fn good(mut self, good: bool) -> Self {
         self.good = Some(good);
         self
@@ -107,7 +106,7 @@ impl Stat {
         self
     }
 
-    /// A small chart under the number.
+    /// A small chart below the number.
     pub fn trend(mut self, trend: impl IntoElement) -> Self {
         self.trend = Some(trend.into_any_element());
         self
@@ -118,26 +117,26 @@ impl Stat {
         self
     }
 
-    /// On a card of its own.
+    /// Puts the number on a card of its own.
     pub fn tile(mut self) -> Self {
         self.tile = true;
         self
     }
 
-    /// The one hero figure, larger than its neighbors.
+    /// The one primary figure, larger than the figures beside it.
     pub fn large(mut self) -> Self {
         self.large = true;
         self
     }
 
-    /// Edges the tile in its dot's color: the count that asks for work.
+    /// Gives the tile an edge in the color of its dot, for a count that needs an action.
     pub fn emphasis(mut self) -> Self {
         self.emphasis = true;
         self
     }
 
-    /// The number a size down with nothing under it, for a row with little room: its note and its
-    /// trend are left out.
+    /// Shows the number one size smaller with nothing below it, for a row with little space. The note and the trend are
+    /// left out.
     pub fn compact(mut self) -> Self {
         self.compact = true;
         self
@@ -148,7 +147,7 @@ impl Stat {
         self
     }
 
-    /// Where the tile leads.
+    /// The address that the tile opens.
     pub fn href(mut self, href: impl Into<SharedString>) -> Self {
         self.press = Some(follows(href.into()));
         self.link = true;

@@ -1,4 +1,4 @@
-//! The channel a video comes from: its picture and name, how many follow it, and Follow.
+//! The channel of a video: its picture and name, the number of followers, and the Follow button.
 
 use std::rc::Rc;
 
@@ -17,8 +17,8 @@ type Follow = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 /// The width from which what the viewer does stands beside the channel.
 const BESIDE_FROM: Pixels = px(672.0);
 
-/// The viewer's own actions stand at the line's end where
-/// there is room and on a line of their own under it where there is not.
+/// The row of a channel. When there is room, the viewer's own actions are at the end of the line.
+/// When there is not, they are on their own line below it.
 #[derive(IntoElement)]
 pub struct ChannelRow {
     id: ElementId,
@@ -56,19 +56,19 @@ impl ChannelRow {
         self
     }
 
-    /// The color behind its initials; one after its name without.
+    /// The color behind the initials. The default is a color from the name.
     pub fn color(mut self, color: impl Into<Option<KindColor>>) -> Self {
         self.color = color.into();
         self
     }
 
-    /// How many follow it, written short under the name.
+    /// The number of followers. It shows as a short number below the name.
     pub fn followers(mut self, count: impl Into<Option<f64>>) -> Self {
         self.followers = count.into();
         self
     }
 
-    /// The line under the name in the count's place.
+    /// The line below the name in place of the count.
     pub fn detail(mut self, detail: impl Into<Option<SharedString>>) -> Self {
         self.detail = detail.into();
         self
@@ -79,25 +79,27 @@ impl ChannelRow {
         self
     }
 
-    /// As the head of the channel's own page: a large picture, the name as the page's title.
+    /// Shows the row as the head of the channel's own page, with a large picture and the name as
+    /// the title of the page.
     pub fn large(mut self) -> Self {
         self.large = true;
         self
     }
 
-    /// What the viewer does with what plays.
+    /// The actions of the viewer on the media.
     pub fn actions(mut self, actions: MediaActions) -> Self {
         self.actions = Some(actions);
         self
     }
 
-    /// Its picture and its name open its page.
+    /// Called on a press of the picture or the name, to open the page of the channel.
     pub fn on_open(mut self, open: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.open = Some(Rc::new(open));
         self
     }
 
-    /// Draws Follow, which hears whether the viewer follows it now.
+    /// Adds the Follow button. The function is called with whether the viewer now follows the
+    /// channel.
     pub fn on_follow(mut self, follow: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.follow = Some(Rc::new(follow));
         self

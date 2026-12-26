@@ -1,13 +1,13 @@
-//! Detail pane (sokkel-design `parts/detail-pane`): what is known about one thing, in ruled
-//! sections of a summary, facts and content, with its verbs at the foot. It stands in a
-//! [`SidePanel`](crate::SidePanel) or a page and brings no ground of its own.
+//! Detail pane (sokkel-design `parts/detail-pane`): the data about one thing, in sections with lines between them. A
+//! section has a summary, facts and content, and the actions are at the bottom of the pane. Its place is a
+//! [`SidePanel`](crate::SidePanel) or a page, and it has no background of its own.
 
 use gpui::{AnyElement, App, SharedString, Window, div, prelude::*, px};
 
 use super::PanelSection;
 use crate::{DescriptionList, Fact, PaintExt, TermWidth, TextExt, TextRole, col, row, tokens};
 
-/// One section, all of it but the title optional.
+/// One section. Only the title is required.
 pub struct DetailSection {
     title: SharedString,
     summary: Option<SharedString>,
@@ -32,7 +32,7 @@ impl DetailSection {
         self
     }
 
-    /// What is known, each term beside its value.
+    /// The facts, each with its term beside its value.
     pub fn facts(mut self, facts: impl IntoIterator<Item = Fact>) -> Self {
         self.facts = facts.into_iter().collect();
         self
@@ -43,7 +43,7 @@ impl DetailSection {
         self
     }
 
-    /// At the end of its heading.
+    /// An action at the end of the heading.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
@@ -66,14 +66,14 @@ impl DetailPane {
         }
     }
 
-    /// A verb at the foot, under every section.
+    /// An action at the bottom, below all the sections.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
     }
 
-    /// The terms' width in every section; without it, each section's longest term, at most two
-    /// fifths of the pane.
+    /// The width of the terms in every section. The default is the longest term of each section, up to two fifths of
+    /// the pane.
     pub fn term_width(mut self, width: TermWidth) -> Self {
         self.term = width;
         self

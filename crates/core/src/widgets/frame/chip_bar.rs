@@ -1,4 +1,4 @@
-//! Chip bar (sokkel-ui `ChipBar`): a row of chips with one chosen, such as topics over a feed.
+//! Chip bar (sokkel-ui `ChipBar`): a row of chips with one chosen, such as topics above a feed.
 
 use std::rc::Rc;
 
@@ -8,8 +8,8 @@ use crate::parts::own_width;
 use crate::widgets::values::Change;
 use crate::{Button, ButtonVariant, ControlSize, IconButton, icons, row, scroll_state, tokens, word};
 
-/// Where the chips run past the row's room it scrolls sideways with no scrollbar: the cut edges
-/// fade, and an arrow at each scrolls most of a row that way. The chosen one is kept in view.
+/// The row of chips. If the chips do not fit, the row scrolls sideways without a scrollbar. The cut edges fade, and an
+/// arrow at each edge scrolls most of the row's width in that direction. The chosen chip stays in view.
 #[derive(IntoElement)]
 pub struct ChipBar {
     id: ElementId,
@@ -20,7 +20,7 @@ pub struct ChipBar {
 }
 
 impl ChipBar {
-    /// Of `chips`, each a value and its words.
+    /// Each item of `chips` is a value and its words.
     pub fn new<V: Into<SharedString>, W: Into<SharedString>>(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,

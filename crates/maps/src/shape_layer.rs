@@ -1,4 +1,4 @@
-//! Shapes of any kind on the map, as sokkel-ui's `GeoJsonLayer` draws them.
+//! Shapes of any kind on the map, as `GeoJsonLayer` of sokkel-ui.
 
 use std::rc::Rc;
 
@@ -12,7 +12,7 @@ use crate::{Drawn, MapBounds, MapColor, MapFeature, MapFrame, MapHit, MapPart, M
 const REACH: f32 = 3.0;
 
 /// Points, lines and areas together in one color, such as a route with its stops or a track from a
-/// file. A press on one selects it.
+/// file. A press on a shape selects it.
 #[derive(Clone)]
 pub struct ShapeLayer {
     shapes: Rc<[MapFeature]>,
@@ -64,7 +64,7 @@ impl ShapeLayer {
         self
     }
 
-    /// Whether shapes answer the pointer.
+    /// Whether the shapes react to the pointer.
     pub fn interactive(mut self, interactive: bool) -> Self {
         self.interactive = interactive;
         self

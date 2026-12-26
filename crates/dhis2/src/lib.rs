@@ -1,14 +1,16 @@
-//! sokkel-gpui's DHIS2 add-on, the counterpart of `@winterop-com/sokkel-ui-dhis2`: DHIS2's two
-//! expression languages for the core's code editor, and the health checks of a server as data. It
-//! never calls a server: the names a server's version knows come from the app, and the app makes
-//! the checks' requests.
+//! The DHIS2 add-on of sokkel-gpui, which corresponds to `@winterop-com/sokkel-ui-dhis2`. It has
+//! the two expression languages of DHIS2 for the core's code editor, and the health checks of a
+//! server as data. It never calls a server. The app gives the names that the version of a server
+//! knows, and sends the requests of the checks.
 //!
-//! `dhis2-expression` is the language of indicators, validation rules and predictors;
-//! `dhis2-rule` that of program rules and program indicators (`expression`, `rule`), both read
-//! by one grammar (`tokens`). `names` lists the functions and program variables the latest server
-//! knows. An app installs them with `register_plugins(cx, [dhis2_plugin(&names)])` and draws a
-//! `CodeEditor` with `CodeLanguage::Plugin(DHIS2_EXPRESSION)` or `CodeLanguage::Plugin(DHIS2_RULE)`;
-//! installed again with another version's names, every open editor takes them.
+//! `dhis2-expression` is the language of indicators, validation rules and predictors. `dhis2-rule`
+//! is the language of program rules and program indicators (`expression`, `rule`). One grammar
+//! reads both (`tokens`). `names` lists the functions and program variables of the latest server.
+//!
+//! An app installs the languages with `register_plugins(cx, [dhis2_plugin(&names)])`. It then draws
+//! a `CodeEditor` with `CodeLanguage::Plugin(DHIS2_EXPRESSION)` or
+//! `CodeLanguage::Plugin(DHIS2_RULE)`. If the app installs them again with the names of another
+//! version, every open editor uses the new names.
 
 pub mod checks;
 pub mod expression;

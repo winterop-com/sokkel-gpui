@@ -1,5 +1,5 @@
-//! Number field (sokkel-design `parts/number-field`): a number typed in with its unit beside it,
-//! stepped by the arrows or a stepper, scrubbed by its label.
+//! Number field (sokkel-design `parts/number-field`): a number that the user types, with its unit beside it. The arrow
+//! keys, a stepper or a drag on its label also change it.
 
 use std::rc::Rc;
 
@@ -8,15 +8,15 @@ use gpui::{App, ElementId, Entity, KeyDownEvent, SharedString, Window, prelude::
 use super::entry::{Entry, FrameButton, Read, Typed, TypedField, Write};
 use crate::{ControlSize, Field, Fielded, Issue, Scrub, ScrubRange, icons, money::within_places, phrase, row, word};
 
-/// A number written plainly, with a point before its decimals and no digit groups.
+/// A number as plain text, with a point before its decimals and without groups of digits.
 pub fn write_number(value: f64) -> String {
     // the minus of nothing is not written
     format!("{}", if value == 0.0 { 0.0 } else { value })
 }
 
-/// The number typed, when it is a finite one: digits with an optional sign, a point before the
-/// decimals and an optional exponent. Spaces and underscores between the digits are dropped, and
-/// the minus sign (U+2212) reads as a hyphen.
+/// The typed number, if it is finite. The text has digits with an optional sign, a point before the decimals and an
+/// optional exponent. Spaces and underscores between the digits are ignored, and the minus sign (U+2212) is the same as
+/// a hyphen.
 pub fn read_number(text: &str) -> Option<f64> {
     let typed: String = text.chars().filter(|c| !c.is_whitespace() && *c != '_').collect();
     let typed = typed.replacen('\u{2212}', "-", 1);
@@ -30,9 +30,8 @@ pub fn read_number(text: &str) -> Option<f64> {
     typed.parse::<f64>().ok().filter(|value| value.is_finite())
 }
 
-/// The number `by` steps of `step` from `value`, on the grid of steps that starts at `min` (or 0),
-/// kept within the bounds. A value between two steps moves to the next one in that direction; no
-/// value starts from 0.
+/// The number that is `by` steps of `step` from `value`, within the limits. The steps start at `min` (or 0). A value
+/// between two steps moves to the next step in that direction. If there is no value, it starts from 0.
 pub fn step_number(value: Option<f64>, by: f64, step: f64, min: Option<f64>, max: Option<f64>) -> f64 {
     let clamp = |value: f64| {
         let value = min.map_or(value, |min| value.max(min));
@@ -94,31 +93,32 @@ impl NumberField {
         }
     }
 
-    /// How far an arrow key, the stepper and a pixel of scrub move the number.
+    /// The change of the number for an arrow key, for the stepper and for each pixel of a drag.
     pub fn step(mut self, step: f64) -> Self {
         self.step = step;
         self
     }
 
-    /// Only whole numbers.
+    /// Accepts only whole numbers.
     pub fn integer(mut self) -> Self {
         self.integer = true;
         self
     }
 
-    /// The most decimals a number takes; none is [`NumberField::integer`].
+    /// The maximum number of decimals. For no decimals, use [`NumberField::integer`].
     pub fn places(mut self, places: u32) -> Self {
         self.places = Some(places);
         self
     }
 
-    /// Minus and plus buttons at the frame's end.
+    /// Adds minus and plus buttons at the end of the frame.
     pub fn stepper(mut self) -> Self {
         self.stepper = true;
         self
     }
 
-    /// The label is a handle to drag; drawn bare in a [`crate::PropertyRow`], the row's label is.
+    /// Lets the user drag the label to change the number. If the field is bare in a [`crate::PropertyRow`], the user
+    /// drags the label of the row.
     pub fn scrub(mut self) -> Self {
         self.scrub = true;
         self
@@ -148,7 +148,7 @@ impl NumberField {
         self
     }
 
-    /// How the number is written, and read back from what is typed.
+    /// The functions that write the number and read it from the typed text.
     pub fn format(
         mut self,
         write: impl Fn(f64) -> String + 'static,

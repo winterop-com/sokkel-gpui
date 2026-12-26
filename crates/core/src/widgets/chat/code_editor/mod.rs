@@ -1,8 +1,8 @@
-//! Code editor (sokkel-design `parts/code-editor`): a document edited in the `code-*` inks, with
-//! line numbers, folds, marks, words offered while typing, a JSON Schema's check and a find bar.
-//! gpui-base's editor holds the text, the cursors, undo and the layout; the rest is here.
+//! Code editor (sokkel-design `parts/code-editor`): a document that the user edits, in the `code-*` colors. It has line
+//! numbers, folds, marks, suggested words, a JSON Schema check and a find bar. The editor of gpui-base has the text,
+//! the cursors, undo and the layout. All other functions are here.
 //!
-//! The app keeps a [`CodeEditorState`] and hears [`CodeEditorEvent`]s from it.
+//! The app keeps a [`CodeEditorState`] and gets [`CodeEditorEvent`]s from it.
 
 mod find;
 mod line;
@@ -67,8 +67,8 @@ const AFTER_GUTTER: Pixels = px(12.0);
 const DRAFT_2020: &str = "https://json-schema.org/draft/2020-12/schema";
 const META_SCHEMA: &str = include_str!("../../../../tokens/json-schema-2020-12.json");
 
-/// JSON Schema's own schema, draft 2020-12: what an editor of a schema is given to check it by, where
-/// the text may name none itself.
+/// The schema of JSON Schema itself, draft 2020-12. Give it to an editor of a schema for the check, if the text does
+/// not name a schema itself.
 pub fn json_schema_2020_12() -> Rc<Value> {
     thread_local! {
         static SCHEMA: Rc<Value> = Rc::new(serde_json::from_str(META_SCHEMA).unwrap_or_default());
@@ -76,15 +76,15 @@ pub fn json_schema_2020_12() -> Rc<Value> {
     SCHEMA.with(Rc::clone)
 }
 
-/// The frame the text stands in.
+/// The frame around the text.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CodeVariant {
-    /// A form field: an edge, and as tall as its text.
+    /// A form field: it has an edge, and is as high as its text.
     #[default]
     Field,
-    /// A pane of a page: no edge, and all the room it is given.
+    /// A pane of a page: it has no edge, and fills its container.
     Pane,
-    /// One line, as a query bar, where Enter runs.
+    /// One line, as for a query bar, where Enter runs the text.
     Line,
 }
 
@@ -96,7 +96,7 @@ pub enum CodeSize {
     Lg,
 }
 
-/// When the caret's line is washed.
+/// When the line of the caret has a light tint.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ActiveLine {
     Off,
@@ -106,20 +106,20 @@ pub enum ActiveLine {
     Always,
 }
 
-/// What a [`CodeMark`] is about.
+/// The place of a [`CodeMark`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MarkPlace {
-    /// A line, from 1: washed in the tone.
+    /// A line, counted from 1. It gets a light tint in the tone of the mark.
     Line(usize),
-    /// Letters of a line, both from 1, to but not including the last: underlined.
+    /// Letters of a line, underlined. Both columns count from 1, and `to` is not included.
     Columns { line: usize, from: usize, to: usize },
-    /// A range of bytes: underlined.
+    /// A range of bytes, underlined.
     Range(Range<usize>),
-    /// The value at a JSON Pointer in a JSON or YAML document, with its key: underlined.
+    /// The value at a JSON Pointer in a JSON or YAML document, with its key, underlined.
     Path(String),
 }
 
-/// A place in the code to mark. A message puts a dot in the gutter and is said on hover.
+/// A mark on a place in the code. A mark with a message has a dot in the gutter, and shows the message on hover.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CodeMark {
     pub place: MarkPlace,
@@ -142,27 +142,27 @@ impl CodeMark {
     }
 }
 
-/// One thing the editor shows as a problem: the schema's findings and the marks with a message,
-/// in document order.
+/// One problem that the editor shows. The problems are the issues from the schema and the marks with a message, in
+/// document order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CodeProblem {
-    /// The line it starts on, from 1.
+    /// The line where the problem starts, counted from 1.
     pub line: usize,
     pub range: Range<usize>,
     pub tone: MarkTone,
     pub message: SharedString,
-    /// The place of the value it is about, a JSON Pointer, when it is about one.
+    /// The place of the value with the problem, as a JSON Pointer, if the problem is about a value.
     pub at: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CodeEditorEvent {
     Change,
-    /// Mod+Enter, or Enter in a line.
+    /// The user pressed Mod+Enter, or Enter in a [`CodeVariant::Line`].
     Run,
-    /// A `[[link]]` pressed with Mod held: its note and heading.
+    /// The user pressed a `[[link]]` with Mod down. The value is its note and heading.
     Follow(MarkdownNote),
-    /// [`CodeEditorState::problems`] are others now.
+    /// The result of [`CodeEditorState::problems`] changed.
     Problems,
     Focus,
     Blur,
@@ -348,7 +348,7 @@ enum Aim {
     Along(Range<usize>),
 }
 
-/// A document being edited.
+/// A document that the user edits.
 pub struct CodeEditorState {
     editor: Entity<EditorState>,
     reading: Rc<RefCell<Reading>>,
@@ -453,7 +453,8 @@ impl CodeEditorState {
         }
     }
 
-    /// An editor of a document other editors edit too, opened at the caret the last one left.
+    /// An editor of a document that other editors also edit. It opens at the last position of the caret in the editor
+    /// before it.
     pub fn shared(doc: &Entity<SharedDocument>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (text, selection) = {
             let doc = doc.read(cx);
@@ -513,7 +514,7 @@ impl CodeEditorState {
         self.editor.read(cx).value()
     }
 
-    /// Puts another text in, forgetting what was undone; in every editor of a shared document.
+    /// Replaces the text and removes the undo history. For a shared document, this applies to every editor of it.
     pub fn set_text(&mut self, text: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>) {
         let text: SharedString = text.into();
         if let Some(doc) = &self.shared {
@@ -528,12 +529,12 @@ impl CodeEditorState {
         cx.notify();
     }
 
-    /// The schema's findings and the marks with a message, in document order.
+    /// The issues from the schema and the marks with a message, in document order.
     pub fn problems(&self) -> Rc<[CodeProblem]> {
         self.problems.clone()
     }
 
-    /// The value of a JSON or YAML document, none while it is empty or broken.
+    /// The value of a JSON or YAML document, or `None` while it is empty or not correct.
     pub fn document(&self) -> Option<&Value> {
         let read = self.checked.read.as_ref()?;
         read.value.as_ref().filter(|_| read.broken.is_none())
@@ -543,8 +544,8 @@ impl CodeEditorState {
         self.editor.read(cx).selected_range()
     }
 
-    /// Selects a place in the text, brings its line to the middle and puts the focus there; false
-    /// where there is no such place.
+    /// Selects a place in the text, scrolls its line to the middle and moves the focus there. Returns false if there is
+    /// no such place.
     pub fn reveal(&mut self, place: &MarkPlace, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let shown = self.show(place, cx);
         if shown {
@@ -553,7 +554,8 @@ impl CodeEditorState {
         shown
     }
 
-    /// The same, the focus staying where it is: for a place chosen in a part beside the editor.
+    /// The same as [`CodeEditorState::reveal`], but the focus stays where it is. Use it for a place that the user
+    /// chooses in a part beside the editor.
     pub fn show(&mut self, place: &MarkPlace, cx: &mut Context<Self>) -> bool {
         self.check(cx);
         let range = {
@@ -688,7 +690,7 @@ impl CodeEditorState {
         });
     }
 
-    /// Selects the caret's line.
+    /// Selects the line of the caret.
     pub fn select_line(&mut self, cx: &mut Context<Self>) {
         let range = {
             let text = &self.reading.borrow().text;
@@ -705,7 +707,7 @@ impl CodeEditorState {
         self.select(range, cx);
     }
 
-    /// Folds or unfolds the block the caret is in.
+    /// Folds or unfolds the block that contains the caret.
     pub fn fold(&mut self, folded: bool, cx: &mut Context<Self>) {
         let line = {
             let reading = self.reading.borrow();
@@ -1573,7 +1575,7 @@ macro_rules! options {
 }
 
 impl CodeEditor {
-    /// `label` is the editor's accessible name.
+    /// `label` is the accessible name of the editor.
     pub fn new(state: &Entity<CodeEditorState>, label: impl Into<SharedString>) -> Self {
         Self {
             state: state.clone(),
@@ -1612,8 +1614,7 @@ impl CodeEditor {
         self
     }
 
-    /// The words of the editor's own bars by their English text, `Find` or `replace all`, as the
-    /// app says them.
+    /// The app's words for the editor's own bars, by their English text, such as `Find` or `replace all`.
     pub fn phrases<A: Into<SharedString>, B: Into<SharedString>>(
         mut self,
         words: impl IntoIterator<Item = (A, B)>,
@@ -1623,56 +1624,57 @@ impl CodeEditor {
         self
     }
 
-    /// The most a field grows before it scrolls.
+    /// The maximum height of a field. A field with more text scrolls.
     pub fn max_height(mut self, height: impl Into<Pixels>) -> Self {
         self.config.max_height = Some(height.into());
         self
     }
 
-    /// A field as tall as the room it is given, scrolling its text, however much of it there is.
+    /// Makes a field as high as its container, for any length of text. The text scrolls inside it.
     pub fn fill(mut self) -> Self {
         self.config.fill = true;
         self
     }
 
-    /// The app's words, offered while typing.
+    /// The app's own words, which the editor suggests while the user types.
     pub fn completions(mut self, words: impl Into<Rc<[CodeCompletion]>>) -> Self {
         self.config.completions = words.into();
         self
     }
 
-    /// The app's words worked out from the word typed and what stands before it on its line.
+    /// The app's own words, from a function. It is called with the word that the user types and the text before it on
+    /// its line.
     pub fn complete(mut self, words: impl Fn(&str, &str) -> Vec<CodeCompletion> + 'static) -> Self {
         self.config.complete = Some(Rc::new(words));
         self
     }
 
-    /// What a word is, said when the pointer rests on it.
+    /// The description of a word, which shows when the pointer stays on it.
     pub fn describe(mut self, words: impl Fn(&str, &App) -> Option<SharedString> + 'static) -> Self {
         self.config.describe = Some(Rc::new(words));
         self
     }
 
-    /// The names a Markdown `[[link]]` can go to, offered while one is typed. A `detail`, such as the
-    /// folder a note lies in, tells two of one name apart.
+    /// The names that a Markdown `[[link]]` can go to. The editor suggests them while the user types a link. A
+    /// `detail`, such as the folder of a note, separates two notes with the same name.
     pub fn links(mut self, names: impl Into<Rc<[CodeCompletion]>>) -> Self {
         self.config.links = Some(names.into());
         self
     }
 
-    /// The JSON Schema a JSON or YAML document is checked against and completed from.
+    /// The JSON Schema for the check and the suggestions in a JSON or YAML document.
     pub fn schema(mut self, schema: impl Into<Option<Rc<Value>>>) -> Self {
         self.config.schema = schema.into();
         self
     }
 
-    /// Values the schema's check leaves to the app, such as an expression filled in later.
+    /// The values that the schema check ignores and leaves to the app, such as an expression that gets its value later.
     pub fn deferred(mut self, deferred: impl Fn(&Value) -> bool + 'static) -> Self {
         self.config.deferred = Some(Rc::new(deferred));
         self
     }
 
-    /// Finds the schema a document names itself, by address.
+    /// Finds, by its address, the schema that a document names itself.
     pub fn resolve_schema(mut self, resolve: impl Fn(&str, &mut App) -> Task<Option<Rc<Value>>> + 'static) -> Self {
         self.config.resolve = Some(Rc::new(resolve));
         self

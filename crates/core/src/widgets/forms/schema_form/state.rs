@@ -1,5 +1,5 @@
-//! What a schema form holds: its value, what has been left, typed and refused, and which field's
-//! issues are open.
+//! The state of a schema form: its value, and the field whose issues are open. It also records the fields that the user
+//! left or typed in, and the values that a server refused.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -21,16 +21,17 @@ use crate::{Issue, IssueEntry, IssueTone, Reference, SchemaIssue, SchemaIssueKin
 
 type Deferred = Rc<dyn Fn(&Value) -> bool>;
 
-/// What a schema form tells the app that observes it.
+/// The event that a schema form sends to the app that observes it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SchemaFormEvent {
-    /// The value was changed in the form.
+    /// The value changed in the form.
     Change,
 }
 
-/// The state of a form drawn from a JSON Schema; a place in it is a JSON Pointer, `/schedule/0/at`.
-/// A field's issues show once it has been left with a value or the form was submitted, and each
-/// goes the moment the value is put right.
+/// The state of a form that comes from a JSON Schema. A place in it is a JSON Pointer, `/schedule/0/at`.
+///
+/// The issues of a field show after the user leaves it with a value, or after the submit of the form. Each issue goes
+/// away when the value is correct.
 pub struct SchemaFormState {
     this: WeakEntity<Self>,
     schema: Rc<Value>,
@@ -136,7 +137,7 @@ fn critical(issues: &[Issue]) -> bool {
 }
 
 impl SchemaFormState {
-    /// Starts with every nested object in place and the defaults a field cannot show itself.
+    /// Starts with every nested object in place, and with the defaults that a field cannot show itself.
     pub fn new(schema: impl Into<Rc<Value>>, cx: &mut Context<Self>) -> Self {
         let schema = schema.into();
         let rules = Rules::new(cx);
@@ -178,28 +179,28 @@ impl SchemaFormState {
         self
     }
 
-    /// Starts as if submitted once, every issue shown.
+    /// Starts as after a submit, with every issue visible.
     pub fn default_submitted(mut self) -> Self {
         self.submitted = true;
         self
     }
 
-    /// The field whose issues start open.
+    /// The field whose issues are open at the start.
     pub fn default_open(mut self, at: impl AsRef<str>) -> Self {
         self.open = Some(rooted(at.as_ref()));
         self
     }
 
-    /// Leaves a value unchecked, and anything inside it, such as one that holds a reference filled
-    /// in later: `${steps.fetch.rows}` where a number goes.
+    /// The values that the form does not check, together with everything inside them. An example is a value with a
+    /// reference that gets its data later: `${steps.fetch.rows}` in place of a number.
     pub fn deferred(mut self, deferred: impl Fn(&Value) -> bool + 'static) -> Self {
         self.deferred = Some(Rc::new(deferred));
         self.check();
         self
     }
 
-    /// A secret already set at a `writeOnly` place, and when: it is never read back, only replaced,
-    /// and asks for nothing more where it is required.
+    /// A secret that is already set at a `writeOnly` place, and the time when it was set. The form never reads it back,
+    /// and the user can only replace it. If the field is required, this secret is sufficient.
     pub fn sealed(mut self, at: impl AsRef<str>, set_at: impl Into<Option<i64>>) -> Self {
         self.sealed.insert(rooted(at.as_ref()), set_at.into());
         self
@@ -213,7 +214,7 @@ impl SchemaFormState {
         &self.value
     }
 
-    /// The value put in from outside, such as a document edited elsewhere too.
+    /// Sets the value from outside the form, such as from a document that the user also edits in another place.
     pub fn set_value(&mut self, value: Value, cx: &mut Context<Self>) {
         if self.value != value {
             self.value = value;
@@ -222,7 +223,8 @@ impl SchemaFormState {
         }
     }
 
-    /// Another schema for the same value. What was typed and left stays where the fields do.
+    /// Sets another schema for the same value. The form remembers which fields the user typed in and left, while those
+    /// fields exist.
     pub fn set_schema(&mut self, schema: impl Into<Rc<Value>>, cx: &mut Context<Self>) {
         self.schema = schema.into();
         self.rules = Rules::new(cx);
@@ -232,8 +234,8 @@ impl SchemaFormState {
         cx.notify();
     }
 
-    /// Starts over, as a new form does: with this value, or with the schema's own where none is
-    /// given, and nothing typed, left, refused or submitted.
+    /// Starts again as a new form, with this value, or with the value from the schema for `None`. The form forgets the
+    /// fields that the user typed in or left, the refused values and the submit.
     pub fn reset(&mut self, value: impl Into<Option<Value>>, cx: &mut Context<Self>) {
         self.value = value.into().unwrap_or_else(|| initial_value(&self.schema));
         self.refused.clear();
@@ -256,7 +258,7 @@ impl SchemaFormState {
         value_at(&self.value, &path_of(at))
     }
 
-    /// Changes the value at a place; none takes the key out of its object.
+    /// Changes the value at a place. `None` removes the key from its object.
     pub fn set(&mut self, at: &str, value: Option<Value>, cx: &mut Context<Self>) {
         let at = rooted(at);
         set_at(&mut self.value, &path_of(&at), value);
@@ -265,14 +267,14 @@ impl SchemaFormState {
         self.changed(cx);
     }
 
-    /// What a server refused, each at its place: shown there until the field is changed.
+    /// The issues from a server, each at its place. An issue shows until the user changes the field.
     pub fn refuse(&mut self, issues: impl IntoIterator<Item = (impl AsRef<str>, Issue)>, cx: &mut Context<Self>) {
         let issues = issues.into_iter().map(|(at, issue)| (rooted(at.as_ref()), issue));
         self.refused = issues.collect();
         cx.notify();
     }
 
-    /// Marks a field as left: its issues show from now on, once it holds something.
+    /// Marks a field as left by the user. From now on, its issues show when it has a value.
     pub fn touch(&mut self, at: &str, cx: &mut Context<Self>) {
         let at = rooted(at);
         let held = given(self.at(&at)) || self.drafts.contains_key(&at) || self.unread.contains_key(&at);
@@ -281,8 +283,8 @@ impl SchemaFormState {
         }
     }
 
-    /// Shows every issue, and answers whether the value may be sent; when not, the focus goes to
-    /// the first field that stops it.
+    /// Shows every issue, and returns whether the app can send the value. If not, the focus goes to the first field
+    /// that prevents the submit.
     pub fn submit(&mut self, cx: &mut Context<Self>) -> bool {
         self.submitted = true;
         let first = self.places(cx).into_iter().find(|place| critical(&place.pending));
@@ -293,19 +295,19 @@ impl SchemaFormState {
         first.is_none()
     }
 
-    /// Whether an issue stops the submit, shown yet or not.
+    /// Whether an issue prevents the submit, also if the form does not show it yet.
     pub fn blocking(&self, cx: &App) -> bool {
         self.places(cx).iter().any(|place| critical(&place.pending))
     }
 
-    /// Puts the focus in a field and opens what is wrong with it.
+    /// Moves the focus to a field and opens its issues.
     pub fn go(&mut self, at: impl AsRef<str>, cx: &mut Context<Self>) {
         self.head_for(rooted(at.as_ref()), true);
         cx.notify();
     }
 
-    /// Every shown issue with its field's title, in the order the fields are drawn, for an
-    /// [`crate::IssueCount`].
+    /// All the issues that show now, each with the title of its field, in the order of the fields on the screen. Use
+    /// them for an [`crate::IssueCount`].
     pub fn entries(&self, cx: &App) -> Vec<IssueEntry> {
         let mut entries = Vec::new();
         for place in self.places(cx) {

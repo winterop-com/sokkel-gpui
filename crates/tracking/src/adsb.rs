@@ -1,7 +1,11 @@
-//! Aircraft as tracks, read from the JSON public flight-tracking services answer with. Two shapes
-//! are read: readsb's (`ac` from the v2 APIs built on it, `aircraft` in the file it writes), speeds
-//! in knots and altitudes in feet, and OpenSky's `/api/states/all`, already in SI units. A row
-//! without a position is skipped.
+//! Aircraft as tracks, from the JSON answers of public flight-tracking services. The module reads
+//! two shapes:
+//!
+//! - The shape of readsb (`ac` from the v2 APIs built on it, `aircraft` in the file that it
+//!   writes). Its speeds are in knots and its altitudes are in feet.
+//! - The shape of `/api/states/all` from OpenSky, which is already in SI units.
+//!
+//! The module ignores a row without a position.
 
 use serde_json::Value;
 use sokkel_gpui::TrackKind;
@@ -9,7 +13,8 @@ use sokkel_gpui::TrackKind;
 use crate::json::{number, text};
 use crate::{FOOT, KNOT, Track};
 
-/// Aircraft from either shape, told apart by OpenSky's `states`.
+/// Changes the aircraft of an answer with one of the two shapes into tracks. The `states` of
+/// OpenSky shows which shape it is.
 pub fn parse_flights(answer: &Value) -> Vec<Track> {
     match answer.get("states") {
         Some(_) => parse_opensky(answer),
@@ -17,7 +22,8 @@ pub fn parse_flights(answer: &Value) -> Vec<Track> {
     }
 }
 
-/// The aircraft of a readsb-shaped answer; their `source` is `adsb`.
+/// Changes the aircraft of an answer with the shape of readsb into tracks. Their `source` is
+/// `adsb`.
 pub fn parse_readsb(answer: &Value) -> Vec<Track> {
     // the v2 APIs give milliseconds, the file readsb writes gives seconds
     let now = number(&answer["now"]).map(|now| if now < 1e11 { now * 1000.0 } else { now });
@@ -64,7 +70,8 @@ fn readsb_row(row: &Value, now: Option<f64>) -> Option<Track> {
     Some(track)
 }
 
-/// The aircraft of an OpenSky `/api/states/all` answer; their `source` is `opensky`.
+/// Changes the aircraft of an OpenSky `/api/states/all` answer into tracks. Their `source` is
+/// `opensky`.
 pub fn parse_opensky(answer: &Value) -> Vec<Track> {
     let rows = answer["states"].as_array();
     let time = number(&answer["time"]);
@@ -99,7 +106,7 @@ fn opensky_row(row: &Value, time: Option<f64>) -> Option<Track> {
     Some(track)
 }
 
-/// Where an aircraft flies by its altitude.
+/// The altitude band of an aircraft.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AltitudeBand {
     Ground,
@@ -114,10 +121,10 @@ impl AltitudeBand {
     /// Every band, from the ground up.
     pub const ALL: [Self; 4] = [Self::Ground, Self::Low, Self::Medium, Self::High];
 
-    /// Where the medium and the high band start, in meters.
+    /// The altitudes at which the medium and the high band start, in meters.
     pub const BREAKS: [f64; 2] = [10_000.0 * FOOT, 25_000.0 * FOOT];
 
-    /// The band a track flies in: the ground when its feed says so, none when its altitude is not known.
+    /// The band of a track. It is the ground when the feed gives that, and `None` when the altitude is not known.
     pub fn of(track: &Track) -> Option<Self> {
         if track.is("onGround") {
             return Some(Self::Ground);
@@ -133,7 +140,7 @@ impl AltitudeBand {
     }
 }
 
-/// Whether an aircraft climbs, holds its level or descends.
+/// Whether an aircraft climbs, stays level or descends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum VerticalTrend {
     Climbing,
@@ -142,10 +149,12 @@ pub enum VerticalTrend {
 }
 
 impl VerticalTrend {
-    /// The vertical rate in meters a second past which an aircraft climbs or descends: 300 feet a minute.
+    /// The vertical rate, in meters per second, above which an aircraft climbs or descends. It is 300 feet per
+    /// minute.
     pub const LEVEL_RATE: f64 = 300.0 * FOOT / 60.0;
 
-    /// The trend by the `verticalRate` a reader keeps; none on the ground or without one.
+    /// The trend from the `verticalRate` that a reader keeps. It is `None` on the ground, or
+    /// without a rate.
     pub fn of(track: &Track) -> Option<Self> {
         let rate = track.number("verticalRate").filter(|_| !track.is("onGround"))?;
         Some(match rate {

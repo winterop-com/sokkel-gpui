@@ -1,5 +1,5 @@
-//! Refresh control (sokkel-design `parts/refresh-control`): refresh now, how often it refreshes by
-//! itself, and a pause.
+//! Refresh control (sokkel-design `parts/refresh-control`): a button that refreshes now, the interval of the automatic
+//! refresh, and a pause.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -12,7 +12,7 @@ use crate::{
     popover_state, row, tokens, widgets::values::Change, word,
 };
 
-/// The intervals it offers unless the app says others; zero is never.
+/// The default intervals in the control. Zero means never.
 pub const REFRESH_INTERVALS: [Duration; 5] = [
     Duration::ZERO,
     Duration::from_secs(10),
@@ -21,7 +21,7 @@ pub const REFRESH_INTERVALS: [Duration; 5] = [
     Duration::from_secs(300),
 ];
 
-/// What asked for a refresh.
+/// The source of a refresh.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RefreshBy {
     Press,
@@ -56,20 +56,20 @@ impl RefreshControl {
         }
     }
 
-    /// Asked on a press, and by itself every [`RefreshControl::interval`] while it is drawn: one at a
-    /// time, as [`RefreshControl::refreshing`] says.
+    /// Called on a press, and automatically after each [`RefreshControl::interval`] while the control shows. Only one
+    /// refresh runs at a time, and [`RefreshControl::refreshing`] tells whether one is in progress.
     pub fn on_refresh(mut self, refresh: impl Fn(&RefreshBy, &mut Window, &mut App) + 'static) -> Self {
         self.refresh = Rc::new(refresh);
         self
     }
 
-    /// How often it refreshes by itself, held by the app; zero is never.
+    /// The interval of the automatic refresh. The app controls it, and zero means never.
     pub fn interval(mut self, interval: Duration) -> Self {
         self.interval = interval;
         self
     }
 
-    /// A refresh is under way.
+    /// A refresh is in progress.
     pub fn refreshing(mut self, refreshing: bool) -> Self {
         self.refreshing = refreshing;
         self
@@ -80,25 +80,25 @@ impl RefreshControl {
         self
     }
 
-    /// The intervals it offers; zero is never.
+    /// The intervals that the user can choose. Zero means never.
     pub fn intervals(mut self, intervals: impl IntoIterator<Item = Duration>) -> Self {
         self.intervals = intervals.into_iter().collect();
         self
     }
 
-    /// Holds it, keeping the interval for when it goes on.
+    /// Pauses the automatic refresh. The control keeps the interval for later.
     pub fn paused(mut self, paused: bool) -> Self {
         self.paused = paused;
         self
     }
 
-    /// Without it there is no pause.
+    /// Adds the pause button. Without it, there is no pause.
     pub fn on_paused(mut self, pause: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.pause = Some(Rc::new(pause));
         self
     }
 
-    /// When it was last read, in the app's words; left out on a narrow window.
+    /// The time of the last refresh, in the app's own words. It does not show on a narrow window.
     pub fn updated(mut self, words: impl Into<SharedString>) -> Self {
         self.updated = Some(words.into());
         self

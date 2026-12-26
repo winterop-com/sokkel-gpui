@@ -1,4 +1,4 @@
-//! Title slide (sokkel-design `parts/title-slide`): what a talk or a section opens with.
+//! Title slide (sokkel-design `parts/title-slide`): the first slide of a talk or a section.
 
 use gpui::{App, Role, SharedString, Window, prelude::*};
 use sokkel_gpui::{Kicker, TextRole, Weight, tokens};

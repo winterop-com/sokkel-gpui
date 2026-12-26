@@ -1,4 +1,5 @@
-//! How tracks move between their reports: on along their heading, or gliding to where they are.
+//! The motion of tracks between their reports. A track continues along its heading, or moves
+//! smoothly to its new position.
 
 use std::collections::{HashMap, HashSet};
 
@@ -11,9 +12,9 @@ use crate::geodesy::{EARTH_RADIUS, bearing, distance, run_on};
 /// How a layer moves its tracks between reports.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TrackMotion {
-    /// How long a track keeps going on its last report, in seconds.
+    /// The time that a track continues from its last report, in seconds.
     pub coast: f64,
-    /// How long a moving track takes to settle onto a new report, in seconds.
+    /// The time that a moving track needs to reach the position of a new report, in seconds.
     pub blend: f64,
 }
 

@@ -1,6 +1,9 @@
-//! Python as the web's grammar tags it: keywords and word operators, names being defined, parameters
-//! and the names of arguments, the built-in types and functions, strings with their escapes, and what
-//! an f-string holds as code.
+//! Python in the tags of the web's grammar. The tags are:
+//!
+//! - keywords and word operators
+//! - the names in definitions, parameters and the names of arguments
+//! - the built-in types and functions
+//! - strings with their escapes, and the code inside an f-string
 
 use super::highlight::{CodeTag as Kind, Out};
 

@@ -1,5 +1,5 @@
-//! The kinds drawn as lines and bands along categories, after sokkel-ui's `range`, `fan`,
-//! `stream` and `dual` kinds and their legends (the `step` kind is the line chart's, stepped).
+//! The kinds with lines and bands along categories, after the `range`, `fan`, `stream` and `dual`
+//! kinds of sokkel-ui, with their legends. The `step` kind is the line chart with steps.
 
 use std::cell::RefCell;
 

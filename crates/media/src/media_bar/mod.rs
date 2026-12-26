@@ -1,6 +1,6 @@
-//! The player along the foot of a screen, for audio: one line until its top edge is dragged up, then
-//! arranged by its layout with the waveform as the scrubber, and over the whole window. The app
-//! plays; the bar draws the position it is given and asks for what the listener presses.
+//! The audio player at the bottom of a screen. It is one line until the user drags its top edge up.
+//! Then it has its layout, with the waveform as the scrubber. It can also fill the window. The app
+//! plays the sound. The bar draws the given position and reports the presses of the user.
 
 mod deck;
 mod growth;
@@ -26,28 +26,29 @@ use crate::sound_visualizer::SoundVisualizer;
 
 pub use self::growth::{MediaBarLayout, rows_height_for};
 
-/// What a press on the player asks for.
+/// The request from a press on the player.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum MediaChange {
     Playing(bool),
-    /// Seconds from the start.
+    /// The number of seconds from the start.
     Seek(f64),
-    /// By so many seconds, back when negative.
+    /// The number of seconds to move, which is negative for back.
     Skip(f64),
     Previous,
     Next,
-    /// From 0 to 1.
+    /// The volume, from 0 to 1.
     Volume(f32),
     Muted(bool),
     Rate(f64),
     Shuffle(bool),
     Repeat(RepeatMode),
-    /// The bar's height in pixels.
+    /// The height of the bar in pixels.
     Size(f32),
     Fullscreen(bool),
-    /// The lyrics shown, or hidden, over the whole window.
+    /// Whether the lyrics show in the fullscreen view.
     Lyrics(bool),
-    /// The visualizer's look picked over the whole window, by its place in [`MediaBar::looks`].
+    /// The look of the visualizer that the user chose in the fullscreen view, by its place in
+    /// [`MediaBar::looks`].
     Look(usize),
 }
 
@@ -157,19 +158,19 @@ impl MediaBar {
         }
     }
 
-    /// The line under the title where there is room for one; the artist and the album without it.
+    /// The line below the title, when there is room. The default is the artist and the album.
     pub fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
         self.subtitle = Some(subtitle.into());
         self
     }
 
-    /// The title is a link, such as to the page of what plays.
+    /// Makes the title a link, for example to the page of the current item.
     pub fn on_title(mut self, go: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.links.0 = Some(Rc::new(go));
         self
     }
 
-    /// The subtitle is a link, such as to the show an episode is of.
+    /// Makes the subtitle a link, for example to the show of an episode.
     pub fn on_subtitle(mut self, go: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.links.1 = Some(Rc::new(go));
         self
@@ -190,13 +191,14 @@ impl MediaBar {
         self
     }
 
-    /// Its place in what is playing, from 1; with chapters, the one playing is counted instead.
+    /// The place of the item in the current list, from 1. With chapters, the bar counts the current
+    /// chapter in its place.
     pub fn number(mut self, number: usize, count: impl Into<Option<usize>>) -> Self {
         self.number = Some((number, count.into()));
         self
     }
 
-    /// Its cover; a note without one.
+    /// The cover. Without it, the bar shows a note icon.
     pub fn artwork(mut self, artwork: Artwork) -> Self {
         self.artwork = Some(artwork);
         self
@@ -207,43 +209,44 @@ impl MediaBar {
         self
     }
 
-    /// Where it is and how long it is, in seconds. A length of zero is one not known yet.
+    /// The position and the length, in seconds. A length of zero is not known yet.
     pub fn position(mut self, position: f64, duration: f64) -> Self {
         (self.position, self.duration) = (position, duration);
         self
     }
 
-    /// A stream with no length: a mark stands where the position would, and nothing seeks.
+    /// Makes this a stream without a length. A mark is in place of the position, and there is no
+    /// seek.
     pub fn live(mut self) -> Self {
         self.live = true;
         self
     }
 
-    /// The seconds each chapter starts at; previous and next then go between them.
+    /// The start of each chapter in seconds. Previous and next then step through the chapters.
     pub fn chapters(mut self, starts: impl IntoIterator<Item = f64>) -> Self {
         self.chapters = starts.into_iter().collect();
         self
     }
 
-    /// The position is measured within the chapter playing.
+    /// Measures the position in the current chapter.
     pub fn within_chapter(mut self) -> Self {
         self.within_chapter = true;
         self
     }
 
-    /// Whether there is something before this and something after it, for the buttons beside play.
+    /// Whether there is an item before this one and an item after it, for the buttons beside play.
     pub fn steps(mut self, previous: bool, next: bool) -> Self {
         self.steps = (previous, next);
         self
     }
 
-    /// Buttons that go back and forward by so many seconds.
+    /// Adds buttons that go back and forward by these numbers of seconds.
     pub fn skip(mut self, back: u32, forward: u32) -> Self {
         self.skip = Some((back, forward));
         self
     }
 
-    /// The speed, as a multiple of normal, in a menu that changes it.
+    /// The speed, as a multiple of the normal speed. It adds a menu that changes it.
     pub fn rate(mut self, rate: f64) -> Self {
         self.rate = Some(rate);
         self
@@ -254,27 +257,28 @@ impl MediaBar {
         self
     }
 
-    /// The stretches that are loaded, in seconds.
+    /// The loaded ranges, in seconds.
     pub fn loaded(mut self, loaded: impl IntoIterator<Item = (f64, f64)>) -> Self {
         self.loaded = loaded.into_iter().collect();
         self
     }
 
-    /// The loudness from start to end, each level from 0 to 1: the grown bar's scrubber.
+    /// The loudness from start to end, with each level from 0 to 1. It is the scrubber of a tall
+    /// bar.
     pub fn waveform(mut self, levels: impl Into<Rc<[f32]>>) -> Self {
         self.waveform = levels.into();
         self
     }
 
-    /// A live picture of the sound, filling its box: faint behind the words once the bar grows, and
-    /// at full strength over the whole window.
+    /// A live picture of the sound, which fills its box. It is faint behind the words when the bar
+    /// is tall, and at full strength in the fullscreen view.
     pub fn visualizer<E: IntoElement>(mut self, draw: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
         self.visualizer = drawn(draw);
         self
     }
 
-    /// The visualizer as one of the library's own, which [`MediaBarLayout::Stage`] over the whole
-    /// window arranges with the cover: a ring goes round it.
+    /// One of the library's own visualizers. In the fullscreen view, [`MediaBarLayout::Stage`]
+    /// arranges it with the cover. A ring goes around the cover.
     pub fn sound(self, draw: impl Fn(&mut Window, &mut App) -> SoundVisualizer + 'static) -> Self {
         let draw = Rc::new(draw);
         let ring = draw.clone();
@@ -285,14 +289,14 @@ impl MediaBar {
         bar
     }
 
-    /// The names of the looks the app's visualizer has and the one it draws, for a choice over the
-    /// whole window, heard as [`MediaChange::Look`].
+    /// The names of the looks of the app's visualizer, and the current one. The user chooses one in
+    /// the fullscreen view, and the bar reports it as [`MediaChange::Look`].
     pub fn looks<I: Into<SharedString>>(mut self, names: impl IntoIterator<Item = I>, drawn: usize) -> Self {
         self.looks = (names.into_iter().map(Into::into).collect(), drawn);
         self
     }
 
-    /// From 0 to 1.
+    /// The volume, from 0 to 1.
     pub fn volume(mut self, volume: f32) -> Self {
         self.volume = volume;
         self
@@ -303,100 +307,101 @@ impl MediaBar {
         self
     }
 
-    /// Draws the shuffle button.
+    /// Adds the shuffle button.
     pub fn shuffle(mut self, on: bool) -> Self {
         self.shuffle = Some(on);
         self
     }
 
-    /// Draws the repeat button, a press going to the next mode.
+    /// Adds the repeat button. A press goes to the next mode.
     pub fn repeat(mut self, mode: RepeatMode) -> Self {
         self.repeat = Some(mode);
         self
     }
 
-    /// Controls at the bar's end, such as a queue button or a [`crate::SleepTimerMenu`].
+    /// Controls at the end of the bar, such as a queue button or a [`crate::SleepTimerMenu`].
     pub fn extra<E: IntoElement>(mut self, draw: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
         self.extra = drawn(draw);
         self
     }
 
-    /// The app's own display of what plays, in place of the words and the position on the one line
-    /// and in [`MediaBarLayout::Rows`].
+    /// The app's own display of the current item. It replaces the words and the position in the bar
+    /// with one line and in [`MediaBarLayout::Rows`].
     pub fn face<E: IntoElement>(mut self, draw: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
         self.face = drawn(draw);
         self
     }
 
-    /// What the bar grows into.
+    /// The layout of a taller bar.
     pub fn layout(mut self, layout: MediaBarLayout) -> Self {
         self.layout = layout;
         self
     }
 
-    /// Its height in pixels, held by the app; it holds its own without.
+    /// The height in pixels, when the app controls it. Without it, the bar controls its own height.
     pub fn size(mut self, size: f32) -> Self {
         self.size = Some(size);
         self
     }
 
-    /// The height it starts at, and that a double click on its edge puts back.
+    /// The height at the start, and after a double click on the edge.
     pub fn default_size(mut self, size: f32) -> Self {
         self.rest = size;
         self
     }
 
-    /// The least and the most it is dragged to.
+    /// The minimum and the maximum height for a drag.
     pub fn limits(mut self, least: f32, most: f32) -> Self {
         self.limits = (least, most);
         self
     }
 
-    /// Its height stays as it is.
+    /// Makes the height of the bar fixed.
     pub fn fixed(mut self) -> Self {
         self.fixed = true;
         self
     }
 
-    /// Whether a button opens it over the whole window.
+    /// Whether a button opens the fullscreen view.
     pub fn expandable(mut self, expandable: bool) -> Self {
         self.expandable = expandable;
         self
     }
 
-    /// Whether it is over the whole window, held by the app.
+    /// Whether the fullscreen view is open, when the app controls it.
     pub fn fullscreen(mut self, open: bool) -> Self {
         self.fullscreen = Some(open);
         self
     }
 
-    /// The words of what plays, such as [`crate::Lyrics`], which a button over the whole window
-    /// shows in the visualizer's place.
+    /// The lyrics of the current item, such as [`crate::Lyrics`]. A button in the fullscreen view
+    /// shows them in place of the visualizer.
     pub fn lyrics<E: IntoElement>(mut self, draw: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
         self.lyrics = drawn(draw);
         self
     }
 
-    /// What the button that shows them is called, such as Transcript.
+    /// The name of the button that shows the lyrics, such as Transcript.
     pub fn lyrics_name(mut self, name: impl Into<SharedString>) -> Self {
         self.lyrics_name = Some(name.into());
         self
     }
 
-    /// Whether the lyrics show, held by the app.
+    /// Whether the lyrics show, when the app controls it.
     pub fn lyrics_shown(mut self, shown: bool) -> Self {
         self.lyrics_shown = Some(shown);
         self
     }
 
-    /// Controls for what plays over the whole window, such as a star, beside the line under its title.
+    /// Controls for the current item in the fullscreen view, such as a star. They are beside the
+    /// line below the title.
     pub fn actions<E: IntoElement>(mut self, draw: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
         self.actions = drawn(draw);
         self
     }
 
-    /// Hears every press. The size, the whole window and the lyrics are changes too, kept by the bar
-    /// itself unless the app holds them.
+    /// Called on every press. The size, the fullscreen view and the lyrics are also changes. The
+    /// bar keeps these itself, unless the app controls them.
     pub fn on_change(mut self, change: impl Fn(&MediaChange, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

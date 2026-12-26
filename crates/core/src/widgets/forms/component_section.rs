@@ -1,5 +1,5 @@
-//! Component section (sokkel-design `parts/component-section`): one part of a thing in an inspector,
-//! folded by its header, turned off by its box.
+//! Component section (sokkel-design `parts/component-section`): one part of a thing in an inspector. Its header folds
+//! it, and its checkbox turns it off.
 
 use std::rc::Rc;
 
@@ -52,7 +52,7 @@ impl ComponentSection {
         self
     }
 
-    /// Open or folded as the app says; it is kept here without this.
+    /// Whether the section is open, when the app controls it. Without it, the section controls this itself.
     pub fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
         self
@@ -68,14 +68,14 @@ impl ComponentSection {
         self
     }
 
-    /// The part's box, ticked while it is on, as the app says.
+    /// Adds a checkbox that is checked while the part is on, when the app controls it.
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.turns_off = true;
         self.enabled = Some(enabled);
         self
     }
 
-    /// The part's box, kept here.
+    /// Adds a checkbox that the section controls itself.
     pub fn default_enabled(mut self, enabled: bool) -> Self {
         self.turns_off = true;
         self.default_enabled = enabled;
@@ -88,7 +88,7 @@ impl ComponentSection {
         self
     }
 
-    /// More actions behind the button at the header's end.
+    /// More actions, in the menu of the button at the end of the header.
     pub fn menu(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
         self.menu = items.into_iter().collect();
         self

@@ -1,7 +1,9 @@
-//! A network placed once, by stress: every two of its nodes as far apart as the links between them
-//! are many, so linked things gather and the rest spread. Each separate part is placed alone, the
-//! parts packed side by side, and the nodes with no link in a row under them, as elk's stress layout
-//! does it for the web.
+//! The layout of a network, done one time by stress. The distance between two nodes follows the
+//! number of links between them. Thus linked things are near each other, and the others are farther
+//! away.
+//!
+//! Each separate part has its own layout, and the parts are side by side. The nodes without a link
+//! are in a row below them. It is the same as the stress layout of elk for the web.
 
 use crate::force::{ForceBody, ForceSimulation};
 

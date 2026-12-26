@@ -1,5 +1,5 @@
-//! What the titles laid over a picture share: their sizes, and the picture they measure themselves
-//! by.
+//! The parts that the titles on top of a picture share: their sizes, and the picture from which
+//! they take their size.
 
 use gpui::{App, Hsla, Pixels};
 use sokkel_gpui::{TextRole, Tokens, VideoOverlayTone};
@@ -7,7 +7,7 @@ use sokkel_gpui::{TextRole, Tokens, VideoOverlayTone};
 use crate::SlideView;
 use crate::stage::SLIDE_WIDTH;
 
-/// How large a title over a picture is drawn; each size steps up the type scale as the picture grows.
+/// The size of a title on top of a picture. Each size uses larger type when the picture grows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum VideoOverlaySize {
     Sm,

@@ -1,5 +1,5 @@
-//! Status wall (sokkel-design `parts/status-wall`): data sources as tiles, for a screen across a
-//! room.
+//! Status wall (sokkel-design `parts/status-wall`): data sources as tiles, for a wall screen that people read from a
+//! distance.
 
 use std::rc::Rc;
 
@@ -17,7 +17,7 @@ use crate::{
 
 const GAP: f32 = 12.0;
 
-/// How a source is doing.
+/// The state of a source.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WallStatus {
     Up,
@@ -83,7 +83,7 @@ impl StatusTile {
         }
     }
 
-    /// A quiet line over the name, such as the source's kind.
+    /// A muted line above the name, such as the kind of the source.
     pub fn caption(mut self, words: impl Into<SharedString>) -> Self {
         self.caption = Some(words.into());
         self
@@ -94,7 +94,7 @@ impl StatusTile {
         self
     }
 
-    /// Its one figure, such as its latency.
+    /// The one figure of the tile, such as the latency of the source.
     pub fn value(mut self, value: impl Into<SharedString>) -> Self {
         self.value = Some(value.into());
         self
@@ -105,44 +105,44 @@ impl StatusTile {
         self
     }
 
-    /// Under the figure, such as why it is degraded.
+    /// A text below the figure, such as why the source is degraded.
     pub fn detail(mut self, words: impl Into<SharedString>) -> Self {
         self.detail = Some(words.into());
         self
     }
 
-    /// How many lines the detail takes before it is cut short.
+    /// The maximum number of lines for the detail. A longer detail is cut.
     pub fn detail_lines(mut self, lines: usize) -> Self {
         self.detail_lines = lines.max(1);
         self
     }
 
-    /// Readings over time, oldest first, faint along its foot. One that is not a number is a gap
-    /// the line runs across.
+    /// Readings over time, with the oldest first, as a faint line at the bottom of the tile. A value that is not a
+    /// number is a gap, and the line continues across it.
     pub fn series(mut self, readings: impl IntoIterator<Item = f64>) -> Self {
         self.series = readings.into_iter().collect();
         self
     }
 
-    /// What the readings are, for a screen reader; without it they are decoration.
+    /// What the readings are, for a screen reader. Without it, a screen reader ignores the line.
     pub fn series_label(mut self, label: impl Into<SharedString>) -> Self {
         self.series_label = Some(label.into());
         self
     }
 
-    /// A small chip at the head's end, such as "Simulated".
+    /// A small chip at the end of the head, such as "Simulated".
     pub fn flag(mut self, flag: impl Into<SharedString>) -> Self {
         self.flag = Some(flag.into());
         self
     }
 
-    /// When it was last heard from, in milliseconds since the epoch, or none for never.
+    /// The time of the last data from the source, in milliseconds since the epoch, or `None` if there was never any.
     pub fn updated_at(mut self, at: impl Into<Option<i64>>) -> Self {
         self.updated = Some(at.into());
         self
     }
 
-    /// The moment its freshness counts from; the clock's without it.
+    /// The current time for the freshness of the source. The default is the time of the clock.
     pub fn now(mut self, now: impl Into<Option<i64>>) -> Self {
         self.now = now.into();
         self
@@ -153,13 +153,13 @@ impl StatusTile {
         self
     }
 
-    /// The whole tile is a button.
+    /// Makes the full tile a button.
     pub fn on_select(mut self, press: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.press = Some(Rc::new(press));
         self
     }
 
-    /// The whole tile is a link.
+    /// Makes the full tile a link.
     pub fn href(mut self, href: impl Into<SharedString>) -> Self {
         self.press = Some(follows(href.into()));
         self.link = true;
@@ -427,7 +427,7 @@ pub struct StatusWall {
 }
 
 impl StatusWall {
-    /// `label` says what the wall shows.
+    /// `label` tells what the wall shows.
     pub fn new(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,
@@ -443,19 +443,20 @@ impl StatusWall {
         }
     }
 
-    /// How narrow its tiles get: 160, 224 or 288.
+    /// The minimum width of the tiles: 160, 224 or 288.
     pub fn size(mut self, size: ControlSize) -> Self {
         self.size = size;
         self
     }
 
-    /// A few tiles in a wide room share the row, where they would leave places empty at its end.
+    /// A few tiles in a wide container share the full row. Without it, there would be empty places at the end of the
+    /// row.
     pub fn fill(mut self) -> Self {
         self.fill = true;
         self
     }
 
-    /// At most this many in a row.
+    /// The maximum number of tiles in a row.
     pub fn columns(mut self, most: usize) -> Self {
         self.columns = Some(most.max(1));
         self

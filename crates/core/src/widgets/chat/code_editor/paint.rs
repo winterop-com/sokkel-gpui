@@ -1,5 +1,5 @@
-//! What the editor under ours draws with: the document's tokens and brackets as runs of ink, the
-//! line numbers, and the lines washed by a mark.
+//! What the base editor draws with: the document's tokens and brackets as colored runs of text, and the line numbers.
+//! The lines that a mark tints are also here.
 
 use std::cell::RefCell;
 use std::collections::HashMap;

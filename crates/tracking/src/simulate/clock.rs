@@ -2,10 +2,11 @@ use std::time::{Duration, Instant};
 
 use gpui::{Context, Task};
 
-/// A simulated clock, as an entity: a moment that plays on at a multiple of real time, and can be
-/// paused, moved and sped up. It moves in whole ticks and notifies at each, so every view sees the
-/// same moment until the next, and a clock started at the same moment passes the same moments every
-/// time.
+/// A simulated clock, as an entity. Its time moves at a multiple of real time. An app can pause it,
+/// move it and change its speed.
+///
+/// The clock moves in full ticks and notifies at each. Thus every view gets the same time until the
+/// next tick. A clock that starts at the same time goes through the same times each time.
 pub struct SimClock {
     time: f64,
     speed: f64,
@@ -17,7 +18,7 @@ pub struct SimClock {
 }
 
 impl SimClock {
-    /// A clock that plays from a moment at real time, ticking once a second.
+    /// A clock that plays from a time at the speed of real time, with one tick each second.
     pub fn new(start: i64, cx: &mut Context<Self>) -> Self {
         let mut clock = Self {
             time: start as f64,
@@ -31,7 +32,7 @@ impl SimClock {
         clock
     }
 
-    /// The simulated moment as of the last tick.
+    /// The simulated time at the last tick.
     pub fn now(&self) -> i64 {
         self.time as i64
     }
@@ -40,26 +41,26 @@ impl SimClock {
         self.playing
     }
 
-    /// How many simulated seconds pass in a real one.
+    /// The number of simulated seconds in one real second.
     pub fn speed(&self) -> f64 {
         self.speed
     }
 
-    /// How far apart its ticks are, in real time.
+    /// Sets the real time between ticks.
     pub fn set_tick(&mut self, tick: Duration, cx: &mut Context<Self>) {
         self.advance(cx.background_executor().now());
         self.tick = tick.max(Duration::from_millis(1));
         self.told(cx);
     }
 
-    /// Changes how fast it plays, from the next tick on.
+    /// Changes the speed, from the next tick.
     pub fn set_speed(&mut self, speed: f64, cx: &mut Context<Self>) {
         self.advance(cx.background_executor().now());
         self.speed = speed;
         self.told(cx);
     }
 
-    /// Plays on from the moment it stands at.
+    /// Continues from the current simulated time.
     pub fn play(&mut self, cx: &mut Context<Self>) {
         if !self.playing {
             self.playing = true;
@@ -68,7 +69,7 @@ impl SimClock {
         }
     }
 
-    /// Holds at the moment it stands at.
+    /// Stops at the current simulated time.
     pub fn pause(&mut self, cx: &mut Context<Self>) {
         if self.playing {
             self.advance(cx.background_executor().now());
@@ -77,7 +78,7 @@ impl SimClock {
         }
     }
 
-    /// Moves to a moment, and plays on from it unless paused.
+    /// Moves to a time. The clock continues from it, unless it is paused.
     pub fn seek(&mut self, to: i64, cx: &mut Context<Self>) {
         self.time = to as f64;
         self.reached = cx.background_executor().now();

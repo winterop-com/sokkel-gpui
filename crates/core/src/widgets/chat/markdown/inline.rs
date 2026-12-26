@@ -1,7 +1,11 @@
-//! The runs of a sentence: bold, italic, struck and code, links written `[words](address)`,
-//! `<address>`, bare or by a label the text gives an address for, and, when asked, `[[links]]`
-//! between notes, `#tags` and `@mentions`. Every mark is looked for once, so a sentence is read in a
-//! time that grows with its length alone.
+//! The runs of a sentence:
+//!
+//! - bold, italic, struck and code text
+//! - links written as `[words](address)`, as `<address>`, as a bare address, or by a label that has an address in the
+//!   text
+//! - on request, `[[links]]` between notes, `#tags` and `@mentions`
+//!
+//! The code looks for every mark only one time, so the time to read a sentence increases only with its length.
 
 use std::collections::HashMap;
 

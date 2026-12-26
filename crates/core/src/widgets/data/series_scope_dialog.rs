@@ -1,5 +1,5 @@
-//! Series scope dialog (sokkel-design `parts/series-scope-dialog`): which times of a repeating
-//! event a change reaches.
+//! Series scope dialog (sokkel-design `parts/series-scope-dialog`): asks which events of a repeating event a change
+//! applies to.
 
 use std::rc::Rc;
 
@@ -7,7 +7,7 @@ use gpui::{App, ElementId, IntoElement, KeyDownEvent, SharedString, Window, div,
 
 use crate::{ChoiceList, ChoiceOption, Dialog, DialogClose, DialogConfirm, DialogWidth, phrase, word};
 
-/// Which of a repeating event's times a change reaches.
+/// The events of a repeating event that a change applies to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SeriesScope {
     This,
@@ -27,7 +27,7 @@ impl SeriesScope {
     }
 }
 
-/// What is being done to the event.
+/// The action on the event.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SeriesAction {
     #[default]
@@ -38,7 +38,7 @@ pub enum SeriesAction {
 type Selects = Rc<dyn Fn(&SeriesScope, &mut Window, &mut App)>;
 type Closes = Rc<dyn Fn(&DialogClose, &mut Window, &mut App)>;
 
-/// Drawn while the question stands; each opening starts from its first scope again.
+/// The dialog. Draw it only while the question is open. Each time it opens, it starts from its first scope again.
 #[derive(IntoElement)]
 pub struct SeriesScopeDialog {
     id: ElementId,
@@ -51,7 +51,7 @@ pub struct SeriesScopeDialog {
 }
 
 impl SeriesScopeDialog {
-    /// `event` is the event's own title.
+    /// `event` is the title of the event.
     pub fn new(id: impl Into<ElementId>, action: SeriesAction, event: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -64,25 +64,25 @@ impl SeriesScopeDialog {
         }
     }
 
-    /// The scopes offered, in this order.
+    /// The scopes that the user can choose, in this order.
     pub fn scopes(mut self, scopes: impl IntoIterator<Item = SeriesScope>) -> Self {
         self.scopes = scopes.into_iter().collect();
         self
     }
 
-    /// The scope chosen as it opens, the first offered without it.
+    /// The scope that is chosen when the dialog opens. The default is the first one.
     pub fn default_scope(mut self, scope: SeriesScope) -> Self {
         self.default = Some(scope);
         self
     }
 
-    /// Hears the scope once the change or the delete is confirmed.
+    /// Called with the scope when the user confirms the change or the delete.
     pub fn on_select(mut self, select: impl Fn(&SeriesScope, &mut Window, &mut App) + 'static) -> Self {
         self.select = Some(Rc::new(select));
         self
     }
 
-    /// Hears it closed with no change made.
+    /// Called when the dialog closes without a change.
     pub fn on_close(mut self, close: impl Fn(&DialogClose, &mut Window, &mut App) + 'static) -> Self {
         self.close = Some(Rc::new(close));
         self

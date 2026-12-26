@@ -1,4 +1,4 @@
-//! The player as an app holds it.
+//! The player that an app uses.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
@@ -17,24 +17,24 @@ struct Aloud;
 
 impl Global for Aloud {}
 
-/// Has the players made from now on play through the system's output, which each opens once it
-/// plays. Call it as an app opens its window, never in a test.
+/// Makes all new players play through the output of the system. Each opens the output when it
+/// plays. Call this when the app opens its window, and never in a test.
 pub fn play_aloud(cx: &mut App) {
     cx.set_global(Aloud);
 }
 
-/// What a player has to tell.
+/// An event of a player.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SoundEvent {
-    /// The sound was heard to its end. Told once.
+    /// The sound played to its end. The player reports this one time.
     Ended,
-    /// There is no output to be heard through, so it plays on in silence, by the clock, and is heard
-    /// again once there is one. Told once.
+    /// There is no output. The player continues in silence, by the clock. The sound is audible
+    /// again when there is an output. The player reports this one time.
     NoOutput,
 }
 
-/// Plays a [`Sound`] and says where it is. Hold one for each thing that can sound by itself, and
-/// [`tick`](Self::tick) it for as long as it plays.
+/// Plays a [`Sound`] and gives its position. Use one player for each thing that can make sound by
+/// itself. Call [`tick`](Self::tick) regularly while it plays.
 pub struct SoundPlayer {
     shared: Arc<Shared>,
     feeder: Feeder,
@@ -151,17 +151,17 @@ impl SoundPlayer {
         self.turn();
     }
 
-    /// Puts a sound in the place of the one there, at second `from`. It plays if the player does.
+    /// Replaces the current sound with another, at second `from`. It plays if the player plays.
     pub fn cue(&mut self, sound: &Sound, from: f64) {
         self.place(Some(sound.clone()), from, 0.0);
     }
 
-    /// Starts a sound under the one that plays, which goes as this one comes up, over `seconds`.
+    /// Fades from the current sound to another, which starts now. The fade takes `seconds`.
     pub fn fade_to(&mut self, sound: &Sound, seconds: f64) {
         self.place(Some(sound.clone()), 0.0, seconds);
     }
 
-    /// Goes to second `to` of the sound.
+    /// Moves to second `to` of the sound.
     pub fn seek(&mut self, to: f64) {
         if let Some(loaded) = &self.loaded {
             let sound = loaded.sound.clone();
@@ -169,14 +169,14 @@ impl SoundPlayer {
         }
     }
 
-    /// Lets go of the sound.
+    /// Removes the sound.
     pub fn clear(&mut self) {
         if self.loaded.is_some() {
             self.place(None, 0.0, 0.0);
         }
     }
 
-    /// Plays or pauses; from its end it plays from the start.
+    /// Plays or pauses. At the end of the sound, it plays from the start.
     pub fn set_playing(&mut self, on: bool) {
         if on != self.shared.is_playing() {
             if on && self.loaded.as_ref().is_some_and(|loaded| loaded.ended) {
@@ -188,7 +188,7 @@ impl SoundPlayer {
         }
     }
 
-    /// Whether there is a sound to play.
+    /// Whether the player has a sound.
     pub fn is_loaded(&self) -> bool {
         self.loaded.is_some()
     }
@@ -197,7 +197,7 @@ impl SoundPlayer {
         self.shared.is_playing()
     }
 
-    /// How loud it is, from 0 to 1.
+    /// Sets the volume, from 0 to 1.
     pub fn set_volume(&mut self, volume: f32) {
         self.volume = volume.clamp(0.0, 1.0);
         self.apply_volume();
@@ -213,14 +213,14 @@ impl SoundPlayer {
         self.shared.volume.set(volume.into());
     }
 
-    /// How fast it plays, its pitch as it is: 1 is its own speed, and it takes from a quarter to four.
+    /// Sets the speed at the same pitch. 1 is the normal speed. The limits are a quarter and four.
     pub fn set_speed(&mut self, speed: f64) {
         if speed.is_finite() {
             self.shared.speed.set(speed.clamp(0.25, 4.0));
         }
     }
 
-    /// The second of the sound that is heard now.
+    /// The second of the sound that the user hears now.
     pub fn position(&self) -> f64 {
         let Some(loaded) = &self.loaded else { return 0.0 };
         if loaded.ended {
@@ -236,8 +236,8 @@ impl SoundPlayer {
         voices.find(|voice| voice.is_live() && voice.cue.load(Relaxed) == self.cues)
     }
 
-    /// Hears what has happened since the last time. Call it each time the app reads
-    /// [`position`](Self::position): on the app's clock this is what moves the sound on.
+    /// Gives the events since the last call. Call it each time the app reads
+    /// [`position`](Self::position). On the app's clock, this call moves the sound forward.
     pub fn tick(&mut self) -> Vec<SoundEvent> {
         let now = self.now();
         // a thread needs no reminding
@@ -256,13 +256,13 @@ impl SoundPlayer {
         events
     }
 
-    /// The last 2048 samples that were heard, `ago` before now, as loud as they were; what a
-    /// picture of the sound is drawn from. None while nothing plays.
+    /// The last 2048 samples that the user heard, `ago` before now, at their volume. Use them to
+    /// draw a picture of the sound. The result is empty while nothing plays.
     pub fn heard(&self, ago: Duration) -> Vec<f32> {
         self.shared.heard(self.now(), ago, 2048)
     }
 
-    /// How many of [`heard`](Self::heard)'s samples a second has.
+    /// The number of samples per second in [`heard`](Self::heard).
     pub fn heard_rate(&self) -> f32 {
         self.shared.rate.load(Relaxed) as f32
     }

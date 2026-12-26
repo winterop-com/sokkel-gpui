@@ -1,4 +1,4 @@
-//! The rail's entries: wide rows, a parent with its children, and icons with their flyouts.
+//! The entries of the rail: wide rows, a parent with its children, and icons with their flyouts.
 
 use std::rc::Rc;
 

@@ -1,9 +1,11 @@
-//! Raw HTML in a text the app allows it in, read as sokkel-ui reads it under `allowHtml` with
-//! GitHub's sanitizing: a script's or style's content is dropped, and with no layout of
-//! HTML's own an element the sanitizer keeps that markdown has a look for is read as that look
-//! (bold, italic, struck, code, highlighted, links, images, headings, rules, lists and a task's box,
-//! quotes, code blocks, tables and line breaks), and every other element is its words alone, a
-//! block element's words a block of their own.
+//! Raw HTML in a text, where the app allows it. It is read as sokkel-ui reads it with `allowHtml` and GitHub's
+//! sanitizing. HTML has no layout of its own here:
+//!
+//! - The content of a script or a style is removed.
+//! - An element that the sanitizer keeps, and that markdown has a look for, gets that look. These are bold, italic,
+//!   struck, code and highlighted text, links, images, headings, horizontal lines, lists, the box of a task, quotes,
+//!   code blocks, tables and line breaks.
+//! - Every other element becomes only its words. The words of a block element become a block of their own.
 
 use super::entities::decoded;
 use super::inline::Style;

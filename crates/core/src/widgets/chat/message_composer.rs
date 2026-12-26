@@ -1,4 +1,4 @@
-//! Message composer (sokkel-design `parts/message-composer`): where a message to people is written.
+//! Message composer (sokkel-design `parts/message-composer`): the field where the user writes a message to people.
 
 use std::ops::Range;
 use std::rc::Rc;
@@ -73,14 +73,14 @@ impl Format {
     }
 }
 
-/// A language the code block menu offers: the name its fence carries and what the menu calls it.
+/// A language in the code block menu: the name for its fence and the words in the menu.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FenceLanguage {
     pub id: SharedString,
     pub label: SharedString,
 }
 
-/// The languages the code block menu lists after Plain text, when the app gives none of its own.
+/// The languages that the code block menu lists after Plain text, if the app gives none of its own.
 pub fn fence_languages() -> Vec<FenceLanguage> {
     [
         ("json", "JSON"),
@@ -146,7 +146,7 @@ fn fit_groups(room: Pixels) -> usize {
         .unwrap_or(0)
 }
 
-/// Whether a composer shows the text being written or the message it makes.
+/// Whether a composer shows the text that the user writes or a preview of the message.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MessageComposerMode {
     #[default]
@@ -154,7 +154,7 @@ pub enum MessageComposerMode {
     Preview,
 }
 
-/// A time the send menu offers, such as "Tomorrow" with "09:00" as its detail.
+/// A time in the send menu, such as "Tomorrow" with "09:00" as its detail.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MessageSchedule {
     id: SharedString,
@@ -177,7 +177,7 @@ impl MessageSchedule {
     }
 }
 
-/// A button in a message composer's rows, drawn as the composer draws its own: for more actions
+/// A button in the rows of a message composer, with the look of the composer's own buttons. Use it for more actions
 /// after the mention button.
 #[derive(IntoElement)]
 pub struct MessageComposerAction {
@@ -203,13 +203,13 @@ impl MessageComposerAction {
         }
     }
 
-    /// On or off, for one that toggles.
+    /// On or off, for a button that toggles.
     pub fn pressed(mut self, pressed: bool) -> Self {
         self.pressed = Some(pressed);
         self
     }
 
-    /// It opens a menu, open now or not.
+    /// The button opens a menu. `open` tells if the menu is open now.
     pub fn menu(mut self, open: bool) -> Self {
         self.open = Some(open);
         self
@@ -288,15 +288,15 @@ impl RenderOnce for MessageComposerAction {
     }
 }
 
-/// What a message composer sends: the text as written and the files held.
+/// The content that a message composer sends: the text as written and its files.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MessageDraft {
     pub text: SharedString,
     pub files: Vec<BroughtFile>,
 }
 
-/// The text is the app's, in a [`ComposerState`], which also holds the files to send; the app
-/// empties it once a message is sent.
+/// The field for a message to people. The app keeps the text and the files to send in a [`ComposerState`], and empties
+/// it after it sends a message.
 #[derive(IntoElement)]
 pub struct MessageComposer {
     state: Entity<ComposerState>,
@@ -363,7 +363,7 @@ impl MessageComposer {
         }
     }
 
-    /// "Message" by default.
+    /// The text in the empty field. The default is "Message".
     pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
         self.placeholder = Some(words.into());
         self
@@ -374,25 +374,25 @@ impl MessageComposer {
         self
     }
 
-    /// Whether the formatting toolbar starts shown, as it does by default.
+    /// Whether the formatting toolbar shows at the start. The default is true.
     pub fn default_formatting(mut self, shown: bool) -> Self {
         self.formatting = shown;
         self
     }
 
-    /// Whether the toolbar offers Write and Preview, as it does by default.
+    /// Whether the toolbar has Write and Preview. The default is true.
     pub fn preview(mut self, preview: bool) -> Self {
         self.preview = preview;
         self
     }
 
-    /// False where every `$` in a message is a dollar.
+    /// Whether a `$` can start math. If this is false, every `$` in a message is a dollar sign.
     pub fn math(mut self, math: bool) -> Self {
         self.math = math;
         self
     }
 
-    /// The mode shown, when the app holds it.
+    /// The mode that shows, when the app controls it.
     pub fn mode(mut self, mode: impl Into<Option<MessageComposerMode>>) -> Self {
         self.mode = mode.into();
         self
@@ -409,32 +409,33 @@ impl MessageComposer {
         self
     }
 
-    /// Starts with the code block menu open.
+    /// Opens the code block menu at the start.
     pub fn default_code_menu_open(mut self, open: bool) -> Self {
         self.code_menu = open;
         self
     }
 
-    /// Holds files until they are sent: add opens the system's picker, and files pasted or dropped
-    /// join them.
+    /// Keeps files until the user sends them. The add button opens the system's file picker, and pasted or dropped
+    /// files join the others.
     pub fn hold_files(mut self) -> Self {
         self.holds = true;
         self
     }
 
-    /// The files held, by ending (`.csv`), type or family (`image/*`); every file without it.
+    /// The files that the composer accepts, by ending (`.csv`), type or family (`image/*`). Without it, the composer
+    /// accepts every file.
     pub fn accept<S: Into<SharedString>>(mut self, accept: impl IntoIterator<Item = S>) -> Self {
         self.accept = accept.into_iter().map(Into::into).collect();
         self
     }
 
-    /// Offers the emoji button, which opens `picker`; the emoji picked goes in at the caret.
+    /// Adds the emoji button, which opens `picker`. The chosen emoji goes in at the caret.
     pub fn emoji(mut self, picker: EmojiPicker) -> Self {
         self.emoji = Some(picker);
         self
     }
 
-    /// Suggests people at the caret as an `@` is typed, or the mention button pressed.
+    /// Suggests people at the caret when the user types an `@` or presses the mention button.
     pub fn mentions(mut self, mentions: ComposerMentions) -> Self {
         self.mentions = Some(mentions);
         self
@@ -446,7 +447,7 @@ impl MessageComposer {
         self
     }
 
-    /// The times a menu beside Send offers; `choose` hears the id of the one chosen.
+    /// The times in a menu beside Send. `choose` is called with the id of the chosen time.
     pub fn schedule(
         mut self,
         times: impl IntoIterator<Item = MessageSchedule>,
@@ -456,7 +457,7 @@ impl MessageComposer {
         self
     }
 
-    /// Where a thread's reply can go as well, such as "#deploys", and whether it does.
+    /// Another place for a reply in a thread, such as "#deploys", and whether the reply also goes there.
     pub fn also_send(
         mut self,
         to: impl Into<SharedString>,
@@ -472,7 +473,7 @@ impl MessageComposer {
         self
     }
 
-    /// Hears the files held as they are added or removed; a send lets them go.
+    /// Called with the files of the composer when the user adds or removes one. A send removes them all.
     pub fn on_files_change(mut self, change: impl Fn(&[BroughtFile], &mut Window, &mut App) + 'static) -> Self {
         self.files_change = Some(Rc::new(change));
         self
@@ -483,13 +484,13 @@ impl MessageComposer {
         self
     }
 
-    /// Hears the files brought that `accept` does not take, so the app can say why.
+    /// Called with the files that `accept` does not allow, so that the app can tell the user why.
     pub fn on_refuse(mut self, refuse: impl Fn(&[BroughtFile], &mut Window, &mut App) + 'static) -> Self {
         self.refuse = Some(Rc::new(refuse));
         self
     }
 
-    /// Hears why the system's file picker did not open.
+    /// Called with the reason when the system's file picker does not open.
     pub fn on_pick_error(mut self, failed: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.pick_error = Some(Rc::new(failed));
         self
@@ -500,31 +501,32 @@ impl MessageComposer {
         self
     }
 
-    /// Offers add, answered by the app itself; [`MessageComposer::hold_files`] picks files instead.
+    /// Adds the add button, for an app that handles the press itself. To let the composer pick files, use
+    /// [`MessageComposer::hold_files`] instead.
     pub fn on_add(mut self, add: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.add = Some(Rc::new(add));
         self
     }
 
-    /// Offers the emoji button, answered by the app itself.
+    /// Adds the emoji button, for an app that handles the press itself.
     pub fn on_emoji(mut self, emoji: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.on_emoji = Some(Rc::new(emoji));
         self
     }
 
-    /// Offers the mention button, answered by the app itself.
+    /// Adds the mention button, for an app that handles the press itself.
     pub fn on_mention(mut self, mention: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.on_mention = Some(Rc::new(mention));
         self
     }
 
-    /// Offers More after the actions.
+    /// Adds More after the actions.
     pub fn on_more(mut self, more: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.more = Some(Rc::new(more));
         self
     }
 
-    /// Offers a time of the person's own: the send menu's last entry, or without a schedule the
+    /// Adds a choice for a time of the person's own. It is the last entry of the send menu, or without a schedule, the
     /// chevron beside Send itself.
     pub fn on_send_later(mut self, later: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.later = Some(Rc::new(later));

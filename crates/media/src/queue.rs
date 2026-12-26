@@ -1,16 +1,20 @@
-//! A queue: the items in the list's own order, as an album or a playlist draws them, and the order
-//! they play in, kept apart as indexes into the list. Shuffle rearranges only the play order, with
-//! the item playing first, so turning it off carries on from that item's place in the list; repeat
-//! says what the end of the order does. Every change keeps the current item current.
+//! A queue. It has the items in the order of the list, as in an album or a playlist. The play order
+//! is separate, and has indexes into the list.
 //!
-//! It reads and writes the same as the web's queue, so one kept there reads back here: where the
-//! current item stands is `-1` in an empty queue, and an order or a start that is no index is left out.
+//! - Shuffle changes only the play order, with the current item first. When shuffle goes off, the
+//!   queue continues from the place of the current item in the list.
+//! - Repeat sets what happens at the end of the order.
+//! - After every change, the current item stays the current item.
+//!
+//! The saved format is the same as that of the queue on the web, so a queue saved there can be read
+//! here. The position of the current item is `-1` in an empty queue. An order or a start that is
+//! not an index is ignored.
 
 use serde::{Deserialize, Serialize};
 
 use crate::artwork::seed_hash;
 
-/// How a queue repeats: not at all, the whole queue, or the one item playing.
+/// How a queue repeats: not at all, the full queue, or only the current item.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum RepeatMode {
@@ -21,7 +25,7 @@ pub enum RepeatMode {
 }
 
 impl RepeatMode {
-    /// The mode after this one: off, then the whole queue, then the one item, then off again.
+    /// The mode after this one: off, then the full queue, then the one item, then off again.
     pub fn next(self) -> Self {
         match self {
             Self::Off => Self::All,
@@ -30,7 +34,7 @@ impl RepeatMode {
         }
     }
 
-    /// Its name in a kept queue: `off`, `all` or `one`.
+    /// The name of the mode in a saved queue: `off`, `all` or `one`.
     pub fn key(self) -> &'static str {
         match self {
             Self::Off => "off",
@@ -40,8 +44,8 @@ impl RepeatMode {
     }
 }
 
-/// What a shuffle is drawn from, so the same seed gives the same order: a number, as JavaScript's
-/// (taken as `seed >>> 0`), or a text hashed first.
+/// The seed of a shuffle. The same seed gives the same order. It is a number, as in JavaScript
+/// (used as `seed >>> 0`), or a text that is hashed first.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Seed {
     Number(f64),
@@ -166,30 +170,31 @@ fn position_of(order: &[usize], index: i64) -> i64 {
         .map_or(-1, |at| at as i64)
 }
 
-/// How a new queue starts.
+/// The start options of a new queue.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct QueueOptions {
-    /// The index in the list of the item to start on, the first in the play order by default;
-    /// floored and held to the list.
+    /// The index in the list of the first item to play. The default is the first in the play order.
+    /// The number is rounded down and limited to the list.
     pub start: Option<f64>,
-    /// Whether it plays shuffled; by default, shuffled when `order` is given out of the list's order.
+    /// Whether the queue is shuffled. By default, it is shuffled when `order` is different from the
+    /// order of the list.
     pub shuffle: Option<bool>,
     pub repeat: RepeatMode,
-    /// What a shuffle is drawn from, so the same seed gives the same order; the clock by default.
+    /// The seed of a shuffle. The same seed gives the same order. The default comes from the clock.
     pub seed: Option<Seed>,
-    /// A play order given whole, each entry an index into the list, such as one kept from before.
+    /// A complete play order, such as a saved one. Each entry is an index into the list.
     pub order: Option<Vec<i64>>,
 }
 
-/// How [`Queue::shuffled`] draws its order.
+/// The options for a shuffle with [`Queue::shuffled`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ShuffleOptions {
     pub seed: Option<Seed>,
-    /// A shuffled order given whole.
+    /// A complete shuffled order.
     pub order: Option<Vec<i64>>,
 }
 
-/// Where [`Queue::add`] puts what is added: right after the current item, or at the end.
+/// The place for new items from [`Queue::add`]: immediately after the current item, or at the end.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum QueueWhere {
     Next,
@@ -197,7 +202,7 @@ pub enum QueueWhere {
     End,
 }
 
-/// One item of a queue with its index in the list and its position in the play order.
+/// One item of a queue, with its index in the list and its position in the play order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct QueueEntry<T> {
     pub item: T,
@@ -205,7 +210,7 @@ pub struct QueueEntry<T> {
     pub position: usize,
 }
 
-/// The items in the list's own order and the order they play in.
+/// The items in the order of the list, and their play order.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(from = "Kept<T>")]
 #[serde(bound(deserialize = "T: Deserialize<'de>"))]
@@ -234,7 +239,8 @@ struct Kept<T> {
 }
 
 impl<T> From<Kept<T>> for Queue<T> {
-    /// What in the order is no item is left out, and an item the order lacks plays last.
+    /// Reads a saved queue. An entry of the order that is not an item is ignored, and an item that
+    /// is not in the order plays last.
     fn from(kept: Kept<T>) -> Self {
         let count = kept.items.len();
         let named = usize::try_from(kept.at).ok().and_then(|at| kept.order.get(at));
@@ -261,9 +267,9 @@ impl<T> From<Kept<T>> for Queue<T> {
 }
 
 impl<T: Clone> Queue<T> {
-    /// A queue of `items`. Shuffled, the play order is drawn from `seed` with the `start` item
-    /// first, unless `order` gives it whole; a given order that is not one of the items is drawn
-    /// instead.
+    /// A queue of `items`. When it is shuffled, the play order comes from `seed`, with the `start`
+    /// item first, unless `order` gives a complete order. If the given order is not an order of the
+    /// items, the queue makes a new one.
     pub fn new(items: Vec<T>, options: QueueOptions) -> Self {
         let count = items.len();
         let repeat = options.repeat;
@@ -307,17 +313,18 @@ impl<T: Clone> Queue<T> {
         }
     }
 
-    /// The items in the list's own order.
+    /// The items in the order of the list.
     pub fn items(&self) -> &[T] {
         &self.items
     }
 
-    /// The play order, each entry an index into the items: the list's own order unless shuffled.
+    /// The play order. Each entry is an index into the items. It is the order of the list unless
+    /// the queue is shuffled.
     pub fn order(&self) -> &[usize] {
         &self.order
     }
 
-    /// Where the current item stands in the play order, or -1 in an empty queue.
+    /// The position of the current item in the play order, or -1 in an empty queue.
     pub fn at(&self) -> i64 {
         self.at
     }
@@ -330,7 +337,7 @@ impl<T: Clone> Queue<T> {
         self.repeat
     }
 
-    /// The current item's index in the list, or -1 in an empty queue.
+    /// The index of the current item in the list, or -1 in an empty queue.
     pub fn index(&self) -> i64 {
         if self.at < 0 {
             return -1;
@@ -338,15 +345,15 @@ impl<T: Clone> Queue<T> {
         self.order.get(self.at as usize).map_or(-1, |index| *index as i64)
     }
 
-    /// The current item; none in an empty queue.
+    /// The current item. It is `None` in an empty queue.
     pub fn item(&self) -> Option<&T> {
         usize::try_from(self.index())
             .ok()
             .and_then(|index| self.items.get(index))
     }
 
-    /// The items in the order they play, as a view of what comes next draws them; skip past `at`
-    /// for the ones to come.
+    /// The items in the play order, for a list of the next items. For only the items after the
+    /// current one, skip the items up to and including `at`.
     pub fn ordered(&self) -> Vec<QueueEntry<T>> {
         self.order
             .iter()
@@ -359,7 +366,7 @@ impl<T: Clone> Queue<T> {
             .collect()
     }
 
-    /// What plays after the current item, in the order it plays.
+    /// The items after the current item, in the play order.
     pub fn up_next(&self) -> Vec<QueueEntry<T>> {
         let skip = (self.at + 1).max(0) as usize;
         self.ordered().into_iter().skip(skip).collect()
@@ -369,7 +376,8 @@ impl<T: Clone> Queue<T> {
         Self { at, ..self.clone() }
     }
 
-    /// The queue with the item at `index` in the list current, where it stands in the play order.
+    /// The queue with the item at `index` in the list as the current item. The play order does not
+    /// change.
     pub fn play(&self, index: usize) -> Self {
         let at = position_of(&self.order, index as i64);
         if at < 0 || at == self.at {
@@ -379,9 +387,10 @@ impl<T: Clone> Queue<T> {
         }
     }
 
-    /// The queue after a press of next: the item after this one in the play order. At its end the
-    /// order starts over while it repeats all or one, and there is nowhere to go when it does not.
-    /// Repeating one item does not hold next on it: a press means enough of this one.
+    /// The queue after a press on next: the next item in the play order. At the end, it starts
+    /// again when it repeats all or one. Without repeat, the result is `None`. With repeat of one
+    /// item, next also goes to the next item, because the press shows that the user wants another
+    /// item.
     pub fn next(&self) -> Option<Self> {
         if self.at < 0 {
             return None;
@@ -392,9 +401,9 @@ impl<T: Clone> Queue<T> {
         (self.repeat != RepeatMode::Off).then(|| self.with_at(0))
     }
 
-    /// The queue after a press of previous: the item before this one in the play order. At its
-    /// start the order goes round to its end only while it repeats all; otherwise there is nowhere
-    /// to go, which a player takes as starting this item again.
+    /// The queue after a press on previous: the item before this one in the play order. At the
+    /// start, it goes to the end only when it repeats all. Otherwise the result is `None`, and a
+    /// player then starts the current item again.
     pub fn previous(&self) -> Option<Self> {
         if self.at < 0 {
             return None;
@@ -405,9 +414,12 @@ impl<T: Clone> Queue<T> {
         (self.repeat == RepeatMode::All).then(|| self.with_at(self.order.len() as i64 - 1))
     }
 
-    /// The queue once the current item has played to its end: the same item again while it
-    /// repeats one, the next in the play order, the first again at the end while it repeats all,
-    /// and nothing when it is finished.
+    /// The queue after the current item has played to its end.
+    ///
+    /// - With repeat of one item, it is the same item again.
+    /// - Otherwise it is the next item in the play order.
+    /// - At the end, it is the first item when the queue repeats all, and `None` when the queue is
+    ///   complete.
     pub fn ended(&self) -> Option<Self> {
         if self.at < 0 {
             return None;
@@ -421,9 +433,11 @@ impl<T: Clone> Queue<T> {
         (self.repeat == RepeatMode::All).then(|| self.with_at(0))
     }
 
-    /// The queue shuffled or put back in the list's order, the current item playing on. Shuffled,
-    /// the current item leads an order drawn from the seed, unless `order` gives it whole;
-    /// unshuffled, the order is the list's and the current item keeps its place in it.
+    /// The queue with shuffle on or off. The current item continues to play.
+    ///
+    /// With shuffle, the current item is first in an order from the seed, unless `order` gives a
+    /// complete order. Without shuffle, the order is that of the list, and the current item keeps
+    /// its place in it.
     pub fn shuffled(&self, shuffle: bool, options: ShuffleOptions) -> Self {
         let count = self.items.len();
         let current = self.index();
@@ -455,14 +469,14 @@ impl<T: Clone> Queue<T> {
         }
     }
 
-    /// The queue repeating by `repeat`.
+    /// The queue with the repeat mode `repeat`.
     pub fn repeating(&self, repeat: RepeatMode) -> Self {
         Self { repeat, ..self.clone() }
     }
 
-    /// The queue with `added` put in: right after the current item, in the list and in the play
-    /// order, for [`QueueWhere::Next`], or at the end of both. In an empty queue the first added
-    /// becomes current.
+    /// The queue with the new items `added`. For [`QueueWhere::Next`], they are immediately after
+    /// the current item, in the list and in the play order. Otherwise they are at the end of both.
+    /// In an empty queue, the first new item becomes the current item.
     pub fn add(&self, added: &[T], place: QueueWhere) -> Self {
         let count = added.len();
         if count == 0 {
@@ -510,9 +524,9 @@ impl<T: Clone> Queue<T> {
         }
     }
 
-    /// The queue without the items at `indexes` in the list; an index that is not one is left out.
-    /// The current item stays current; when it is removed, the item after it in the play order
-    /// takes its place, or the one before it at the end.
+    /// The queue without the items at `indexes` in the list. An index that is not in the list is
+    /// ignored. The current item stays the current item. If it is removed, the next item in the
+    /// play order replaces it, or the previous one at the end.
     pub fn remove(&self, indexes: &[i64]) -> Self {
         let count = self.items.len();
         let gone: std::collections::BTreeSet<usize> = indexes
@@ -580,9 +594,9 @@ impl<T: Clone> Queue<T> {
         }
     }
 
-    /// The queue with the item at position `from` in the play order moved to position `to`, as a
-    /// view of what comes next reorders it. In the list's order the list moves with it; shuffled,
-    /// only the play order does. The current item stays current.
+    /// The queue after the item at position `from` in the play order moves to position `to`, as in
+    /// a list of the next items. In the order of the list, the list changes also. With shuffle,
+    /// only the play order changes. The current item stays the current item.
     pub fn moved(&self, from: usize, to: usize) -> Self {
         let count = self.order.len();
         if from == to || from >= count || to >= count {

@@ -1,4 +1,5 @@
-//! The finer coasts as scripts/world.py packs them, each polygon read only when it is drawn.
+//! The more detailed coasts, as packed by scripts/world.py. Each polygon is read only when it is
+//! drawn.
 
 use crate::MapBounds;
 use crate::camera::mercator;

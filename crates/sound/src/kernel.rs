@@ -1,5 +1,5 @@
-//! From one rate of samples to another, by a windowed sinc: a tone below both rates' reach comes
-//! out as it went in, and what the lower rate cannot hold is left out.
+//! Changes samples from one rate to another, by a windowed sinc. A tone that both rates can contain
+//! stays the same. A tone that the lower rate cannot contain is removed.
 
 use std::f64::consts::PI;
 

@@ -1,9 +1,9 @@
-//! Sound out of an app: a player for samples the app has made, which says where it is by what is
-//! heard. It plays one sound at a time and lays two over each other where one fades into the next,
-//! at any speed with the pitch kept.
+//! Sound from an app: a player for samples that the app has made. Its position is that of the sound
+//! that the user hears. It plays one sound at a time, and two during a fade from one to the next.
+//! It plays at any speed and keeps the pitch.
 //!
-//! Nothing here plays aloud unless the app has called [`play_aloud`]. Until then, and so in every
-//! test and picture, a [`SoundPlayer`] runs on the app's own clock and opens no device.
+//! Nothing plays aloud until the app calls [`play_aloud`]. Before that, and thus in every test and
+//! picture, a [`SoundPlayer`] runs on the app's own clock and opens no device.
 
 mod device;
 mod engine;
@@ -18,7 +18,7 @@ pub use player::{SoundEvent, SoundPlayer, play_aloud};
 
 use std::sync::Arc;
 
-/// Samples to play: one channel or two, at any rate. A copy shares them.
+/// Samples to play, with one or two channels, at any rate. A copy shares them.
 #[derive(Clone, Debug)]
 pub struct Sound {
     left: Arc<[f32]>,
@@ -35,7 +35,7 @@ impl Sound {
         }
     }
 
-    /// Two channels; the longer one is cut to the other's length.
+    /// A sound with two channels. The function cuts the longer one to the length of the other.
     pub fn stereo(left: impl Into<Arc<[f32]>>, right: impl Into<Arc<[f32]>>, rate: u32) -> Self {
         Self {
             right: Some(right.into()),
@@ -43,7 +43,7 @@ impl Sound {
         }
     }
 
-    /// How long it is, in seconds.
+    /// The length in seconds.
     pub fn duration(&self) -> f64 {
         self.len() as f64 / f64::from(self.rate)
     }

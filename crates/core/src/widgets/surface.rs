@@ -1,4 +1,4 @@
-//! The surfaces other parts stand on: what opens over the page, and what scrolls.
+//! The surfaces that other parts use: for content that opens on top of the page, and for content that scrolls.
 
 use std::time::{Duration, Instant};
 
@@ -11,7 +11,7 @@ use gpui_base::{ScrollbarMode, ScrollbarStyles};
 use crate::within::{innermost, within};
 use crate::{PaintExt, Tokens, col, tokens};
 
-/// The surface of a menu, a list or a picker: `popover`, its edge and its shadow.
+/// The surface of a menu, a list or a picker: the color `popover`, its edge and its shadow.
 pub fn popup_surface(t: &Tokens) -> Div {
     col()
         .bg(t.color("popover"))
@@ -37,7 +37,7 @@ pub(crate) fn bar_styles(t: &Tokens) -> ScrollbarStyles {
         .thumb_active(|bar| bar.bg(thumb).width(px(6.0)).inset(px(2.0)).radius(px(3.0)))
 }
 
-/// The library's scrollbar for a handle, laid over the end of a `relative()` box.
+/// The library's scrollbar for a handle. It covers the end of a `relative()` box.
 pub fn scrollbar(id: impl Into<ElementId>, handle: &ScrollHandle, t: &Tokens) -> impl IntoElement {
     let styles = bar_styles(t);
     gpui_base::Scrollbar::vertical(handle)
@@ -46,7 +46,7 @@ pub fn scrollbar(id: impl Into<ElementId>, handle: &ScrollHandle, t: &Tokens) ->
         .styles(move |_| styles)
 }
 
-/// The same along the bottom.
+/// The same scrollbar along the bottom.
 pub fn scrollbar_across(id: impl Into<ElementId>, handle: &ScrollHandle, t: &Tokens) -> impl IntoElement {
     let styles = bar_styles(t);
     gpui_base::Scrollbar::horizontal(handle)
@@ -55,7 +55,7 @@ pub fn scrollbar_across(id: impl Into<ElementId>, handle: &ScrollHandle, t: &Tok
         .styles(move |_| styles)
 }
 
-/// The scroll position of the area named `id` here, kept from frame to frame.
+/// The scroll position of the area with the name `id` here. It stays the same from frame to frame.
 pub fn scroll_state(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> ScrollHandle {
     window
         .use_keyed_state(ElementId::from((id.into(), "scroll")), cx, |_, _| ScrollHandle::new())
@@ -63,8 +63,8 @@ pub fn scroll_state(id: impl Into<ElementId>, window: &mut Window, cx: &mut App)
         .clone()
 }
 
-/// A column that scrolls when it is taller than its room, with the library's scrollbar. Give the
-/// result its size (`flex_1().min_h_0()`, `max_h(..)`); `fill` adds the children to the column.
+/// A column with the library's scrollbar. It scrolls when it is higher than its space. Give the result its size
+/// (`flex_1().min_h_0()`, `max_h(..)`). `fill` adds the children to the column.
 pub fn scroll_area(
     id: impl Into<ElementId>,
     window: &mut Window,
@@ -87,8 +87,8 @@ pub fn scroll_area(
         .child(scrollbar((id, "bar"), &handle, &t))
 }
 
-/// Scrolls the area around a box to show it in its middle, once each time `wanted` turns true: a
-/// child of the box, which is `relative()`.
+/// Scrolls the area around a box to show the box in its center, one time for each change of `wanted` to true. Make it a
+/// child of the box, which must be `relative()`.
 pub fn reveal<I: Into<ElementId>>(id: I, wanted: bool, window: &mut Window, cx: &mut App) -> impl IntoElement + use<I> {
     // where it stood along the area when it was last scrolled to, and that it stayed there
     let last = window.use_keyed_state((id.into(), "reveal"), cx, |_, _| (None::<Pixels>, false));

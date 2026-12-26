@@ -1,4 +1,4 @@
-//! A request through the client the app has given gpui.
+//! A request through the client that the app has given to gpui.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -13,10 +13,12 @@ use crate::{Check, CheckResponse};
 /// The largest body that is read.
 const MOST: u64 = 8 * 1024 * 1024;
 
-/// Asks a public feed or a server, through the client the app has given gpui, and answers with what
-/// a [`Check`] judges. It says nothing of the person or their machine: its name is this crate's
-/// unless the app gives its own with [`FeedRequest::user_agent`], and it carries only the headers it
-/// is given.
+/// Sends a request to a public feed or a server, through the client that the app has given to gpui.
+/// The answer is in the form that a [`Check`] evaluates.
+///
+/// The request contains no data about the person or their machine. Its name is that of this crate,
+/// unless the app gives its own with [`FeedRequest::user_agent`]. It has only the headers that the
+/// app gives.
 #[derive(Clone, Debug)]
 pub struct FeedRequest {
     address: SharedString,
@@ -26,7 +28,7 @@ pub struct FeedRequest {
 }
 
 impl FeedRequest {
-    /// The error of an answer that took longer than the request's patience.
+    /// The error of an answer that took longer than the patience of the request.
     pub const LATE: &str = "No answer came in time.";
 
     pub fn new(address: impl Into<SharedString>) -> Self {
@@ -39,8 +41,8 @@ impl FeedRequest {
         }
     }
 
-    /// The request of a server's check, under the server's base address. Credentials are the app's
-    /// to add, with [`FeedRequest::header`].
+    /// The request of a server's check, below the server's base address. The app must add the
+    /// credentials, with [`FeedRequest::header`].
     pub fn check(check: &Check, base: &str) -> Self {
         let mut request = Self::new(check.address(base));
         request.head = check.head;
@@ -49,7 +51,8 @@ impl FeedRequest {
         request
     }
 
-    /// The name the app gives itself. Many services ask for one; it should name the app, not a person.
+    /// Sets the name that the app gives to itself. Many services require one. Use the name of the
+    /// app, and not of a person.
     pub fn user_agent(mut self, name: impl Into<SharedString>) -> Self {
         self.headers[0].1 = name.into();
         self
@@ -60,13 +63,14 @@ impl FeedRequest {
         self
     }
 
-    /// How long the answer may take; 15 seconds unless told.
+    /// Sets the maximum time for the answer. The default is 15 seconds.
     pub fn patience(mut self, patience: Duration) -> Self {
         self.patience = patience;
         self
     }
 
-    /// Asks, at a moment the answer is stamped with. A request that fails is an answer that says why.
+    /// Sends the request. The answer has the time `at`. When a request fails, the answer contains
+    /// the reason.
     pub fn send(self, at: i64, cx: &App) -> Task<CheckResponse> {
         let client = cx.http_client();
         let late = cx.background_executor().timer(self.patience);

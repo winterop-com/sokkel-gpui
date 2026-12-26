@@ -1,6 +1,5 @@
-//! A value typed as text in a field's frame, which number, money, color, date and time fields
-//! stand on: the text and the value are kept apart, so the value never stands for text the field
-//! calls wrong.
+//! A value that the user types as text in the frame of a field. The number, money, color, date and time fields use
+//! this. It keeps the text and the value apart, so the value never comes from text that the field refuses.
 
 use std::rc::Rc;
 
@@ -325,7 +324,7 @@ impl<V: Clone + PartialEq + 'static> TypedField<V> {
     }
 }
 
-/// The builder methods every field typed as text shares.
+/// The builder methods of every field where the user types the value as text.
 pub trait Typed: Sized {
     type Value: Clone + PartialEq + 'static;
 
@@ -336,21 +335,21 @@ pub trait Typed: Sized {
         self
     }
 
-    /// Told each value typed or picked that reads, and none when the field is emptied or its text
-    /// no longer reads.
+    /// Called with each valid value that the user types or picks. Called with `None` when the field becomes empty or
+    /// its text is not valid any more.
     fn on_change(mut self, change: impl Fn(&Option<Self::Value>, &mut Window, &mut App) + 'static) -> Self {
         self.typed_mut().change = Some(Rc::new(change));
         self
     }
 
-    /// Told what the field finds wrong itself, at once and before it shows it, and none once it is
-    /// put right, so a form can hold its submit.
+    /// Called with the problem that the field finds itself, immediately and before the field shows it. Called with
+    /// `None` when the problem is corrected. A form can thus stop its submit.
     fn on_issue(mut self, told: impl Fn(&Option<Issue>, &mut Window, &mut App) + 'static) -> Self {
         self.typed_mut().issue = Some(Rc::new(told));
         self
     }
 
-    /// The lowest value allowed: one under it is kept and said, with an action that puts it right.
+    /// The minimum value. The field keeps a lower value and shows the problem, with an action that corrects it.
     fn min(mut self, min: impl Into<Option<Self::Value>>) -> Self {
         self.typed_mut().min = min.into();
         self
@@ -366,14 +365,14 @@ pub trait Typed: Sized {
         self
     }
 
-    /// The value in the code face, for a timecode or an id.
+    /// Shows the value in the code face, for a timecode or an id.
     fn mono(mut self) -> Self {
         self.typed_mut().mono = true;
         self
     }
 
-    /// The control alone, for a form, a cell or a row that draws its own label. The issues given stand
-    /// behind its mark; what it finds wrong itself goes only to [`Typed::on_issue`].
+    /// Only the control, for a form, a cell or a row that draws its own label. The issues from the app are behind its
+    /// mark. The problems that the field finds itself go only to [`Typed::on_issue`].
     fn bare(mut self) -> Self {
         self.typed_mut().bare = true;
         self
@@ -384,20 +383,20 @@ pub trait Typed: Sized {
         self
     }
 
-    /// `Md` in a form, `Sm` and `Xs` in a dense row such as an inspector's.
+    /// Use `Md` in a form, and `Sm` and `Xs` in a dense row such as that of an inspector.
     fn size(mut self, size: ControlSize) -> Self {
         self.typed_mut().size = size;
         self
     }
 
-    /// What puts the focus in the field from outside, as a form's [`IssueEntry`](crate::IssueEntry)
-    /// does: `window.focus(&handle, cx)`.
+    /// The focus handle, to move the focus to the field from outside, as the [`IssueEntry`](crate::IssueEntry) of a
+    /// form does: `window.focus(&handle, cx)`.
     fn focus(mut self, handle: FocusHandle) -> Self {
         self.typed_mut().focus = Some(handle);
         self
     }
 
-    /// Takes the focus when it is first drawn.
+    /// Takes the focus when the field first shows.
     fn autofocus(mut self) -> Self {
         self.typed_mut().autofocus = true;
         self

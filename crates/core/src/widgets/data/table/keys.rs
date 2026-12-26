@@ -1,4 +1,4 @@
-//! The keyboard over a table: one stop, the active row and the head row over it.
+//! The keyboard in a table. The table is one stop for Tab, and has the active row and the head row above it.
 
 use std::rc::Rc;
 

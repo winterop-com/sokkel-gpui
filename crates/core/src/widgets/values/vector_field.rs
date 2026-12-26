@@ -1,5 +1,5 @@
-//! Vector field (sokkel-design `parts/vector-field`): two, three or four numbers in one row, each
-//! behind its axis's tag, which scrubs it.
+//! Vector field (sokkel-design `parts/vector-field`): two, three or four numbers in one row. Each has the tag of its
+//! axis before it, and the user drags the tag to change the number.
 
 use std::rc::Rc;
 
@@ -14,7 +14,7 @@ use crate::{
     ControlSize, Fielded, PaintExt, Scrub, ScrubRange, TextExt, TextRole, numbers::to_fixed, probe, tokens, word,
 };
 
-/// How many axes a vector has.
+/// The number of axes of a vector.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum VectorAxes {
     Xy,
@@ -49,7 +49,7 @@ pub struct VectorField {
 }
 
 impl VectorField {
-    /// Three axes at 0, a tenth a step.
+    /// A vector with three axes at 0 and a step of a tenth.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -66,7 +66,7 @@ impl VectorField {
         }
     }
 
-    /// A number for each axis; one it has none for is 0.
+    /// A number for each axis. An axis without a number is 0.
     pub fn value(mut self, value: impl IntoIterator<Item = f64>) -> Self {
         self.value = value.into_iter().collect();
         self
@@ -77,13 +77,13 @@ impl VectorField {
         self
     }
 
-    /// How far an arrow key moves an axis, and a pixel of a drag on its tag.
+    /// The change of an axis for an arrow key, and for each pixel of a drag on its tag.
     pub fn step(mut self, step: f64) -> Self {
         self.step = step;
         self
     }
 
-    /// How many decimals each number is written with; as many as it has when not given.
+    /// The number of decimals that each number shows. The default is all the decimals of the number.
     pub fn precision(mut self, places: impl Into<Option<usize>>) -> Self {
         self.precision = places.into();
         self
@@ -99,7 +99,7 @@ impl VectorField {
         self
     }
 
-    /// Why it cannot be changed now, said in a tooltip; it stays in the tab order.
+    /// Why the user cannot change the vector now, in a tooltip. Tab still reaches the vector.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
@@ -110,7 +110,7 @@ impl VectorField {
         self
     }
 
-    /// Told every axis's number each time one changes.
+    /// Called with the numbers of all the axes each time one changes.
     pub fn on_change(mut self, change: impl Fn(&[f64], &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

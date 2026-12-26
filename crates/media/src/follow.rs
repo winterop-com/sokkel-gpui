@@ -1,4 +1,4 @@
-//! Keeping the line of what plays in the middle of its scroller, never against the reader.
+//! Keeps the current line in the middle of its scroll area, but never while the user scrolls.
 
 use std::time::{Duration, Instant};
 

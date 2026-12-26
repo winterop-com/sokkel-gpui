@@ -1,4 +1,4 @@
-//! A state machine: its states, the transitions between them, and the state it is in.
+//! A state machine: its states, the transitions between them, and its current state.
 
 use gpui::{App, ElementId, SharedString, Window, prelude::*};
 
@@ -28,21 +28,21 @@ impl MachineState {
         }
     }
 
-    /// A title; without one the code is the title.
+    /// A title. Without it, the title is the code.
     pub fn name(mut self, name: impl Into<SharedString>) -> Self {
         self.name = Some(name.into());
         self
     }
 
-    /// The machine may end in it: it leads to the final marker.
+    /// Marks the state as a possible end of the machine. It leads to the final marker.
     pub fn final_state(mut self) -> Self {
         self.ends = true;
         self
     }
 }
 
-/// One transition from a state to a state, by their codes. One back to its own state is a loop
-/// beside it.
+/// One transition from one state to another, by their codes. A transition from a state to itself is
+/// a loop beside it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MachineTransition(GraphLink);
 
@@ -51,16 +51,17 @@ impl MachineTransition {
         Self(GraphLink::new(from, to).arrow())
     }
 
-    /// The event that takes it.
+    /// The event of the transition.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.0 = self.0.label(label);
         self
     }
 }
 
-/// A state machine: its states, its transitions with their events, a marker the initial state is
-/// entered from and one that every final state leads to. The current state is drawn as running, the
-/// only color there. It runs right at every width unless given another direction.
+/// A state machine: its states, and its transitions with their events. A marker leads to the
+/// initial state, and every final state leads to another marker. The current state has the look of
+/// a running state, and is the only one with a color. The graph runs right at every width, unless
+/// it has another direction.
 #[derive(IntoElement)]
 pub struct StateMachine {
     id: ElementId,
@@ -89,13 +90,13 @@ impl StateMachine {
         }
     }
 
-    /// The code of the state it starts in.
+    /// The code of the initial state.
     pub fn initial(mut self, code: impl Into<Option<SharedString>>) -> Self {
         self.initial = code.into();
         self
     }
 
-    /// The code of the state it is in now.
+    /// The code of the current state.
     pub fn current(mut self, code: impl Into<Option<SharedString>>) -> Self {
         self.current = code.into();
         self

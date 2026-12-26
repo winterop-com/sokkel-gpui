@@ -1,4 +1,4 @@
-//! What stands beside a map and in lists of what it tracks. The map itself is `sokkel-gpui-maps`.
+//! The parts beside a map, and for lists of the things that it tracks. The map itself is `sokkel-gpui-maps`.
 
 mod track_card;
 mod track_glyph;

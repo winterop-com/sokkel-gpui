@@ -1,4 +1,4 @@
-//! Money choice field (sokkel-design `parts/money-choice-field`): a sum chosen from a few, or typed.
+//! Money choice field (sokkel-design `parts/money-choice-field`): a sum that the user chooses from a few, or types.
 
 use std::rc::Rc;
 
@@ -10,7 +10,7 @@ use super::money_field::MoneyField;
 use super::segmented::{Segment, Segmented, SegmentedVariant};
 use crate::{Field, Fielded, MoneyDisplay, MoneyFormat, col, locale, word};
 
-/// The value, the sums offered and the bounds are whole minor units.
+/// The field. The value, the sums to choose from and the limits are whole minor units.
 #[derive(IntoElement)]
 pub struct MoneyChoiceField {
     field: Field,
@@ -57,13 +57,13 @@ impl MoneyChoiceField {
         }
     }
 
-    /// A sum that is none of those offered opens the field for one's own with it.
+    /// The sum. If it is not one of the choices, the field for the user's own sum opens with it.
     pub fn value(mut self, value: impl Into<Option<i64>>) -> Self {
         self.value = value.into();
         self
     }
 
-    /// The least sum that may be typed.
+    /// The minimum sum that the user can type.
     pub fn min(mut self, min: impl Into<Option<i64>>) -> Self {
         self.min = min.into();
         self
@@ -89,19 +89,19 @@ impl MoneyChoiceField {
         self
     }
 
-    /// How the choices are drawn.
+    /// The look of the choices.
     pub fn variant(mut self, variant: SegmentedVariant) -> Self {
         self.variant = variant;
         self
     }
 
-    /// The typed field's placeholder.
+    /// The placeholder of the field where the user types.
     pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
         self.placeholder = words.into();
         self
     }
 
-    /// Told each sum chosen or typed that reads, and none when the typed sum is emptied.
+    /// Called with each valid sum that the user chooses or types, and with `None` when the typed sum becomes empty.
     pub fn on_change(mut self, change: impl Fn(&Option<i64>, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

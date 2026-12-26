@@ -1,5 +1,5 @@
-//! Computed field (sokkel-design `parts/computed-field`): a value the form works out from other
-//! answers, shown in its own frame with why.
+//! Computed field (sokkel-design `parts/computed-field`): a value that the form calculates from other answers. It shows
+//! in a frame of its own, with the reason.
 
 use gpui::{App, Div, ElementId, MouseButton, Role, SharedString, Window, div, prelude::*, px};
 use gpui_base::SelectableText;
@@ -19,7 +19,7 @@ pub struct ComputedField {
 }
 
 impl ComputedField {
-    /// `why` says what the value is worked out from.
+    /// `why` tells what the form calculates the value from.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>, why: impl Into<SharedString>) -> Self {
         Self {
             field: Field::new(id, label),
@@ -33,7 +33,7 @@ impl ComputedField {
         }
     }
 
-    /// The value, or none while the answers it reads are missing.
+    /// The value, or `None` while the answers that it needs are missing.
     pub fn value(mut self, value: impl Into<Option<SharedString>>) -> Self {
         self.value = value.into();
         self
@@ -44,7 +44,7 @@ impl ComputedField {
         self
     }
 
-    /// The formula under why, in the code face.
+    /// The formula, below `why`, in the code face.
     pub fn formula(mut self, formula: impl Into<SharedString>) -> Self {
         self.formula = Some(formula.into());
         self
@@ -55,14 +55,13 @@ impl ComputedField {
         self
     }
 
-    /// The value is a number, in tabular figures.
+    /// The value is a number, so its digits have the same width.
     pub fn numeric(mut self) -> Self {
         self.numeric = true;
         self
     }
 
-    /// Its own words for a value still missing and for where it comes from, as for an id a server
-    /// gives.
+    /// Its own words for a missing value and for the source of the value, such as for an id from a server.
     pub fn words(mut self, pending: impl Into<SharedString>, computed: impl Into<SharedString>) -> Self {
         (self.pending, self.computed) = (Some(pending.into()), Some(computed.into()));
         self

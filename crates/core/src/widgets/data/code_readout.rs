@@ -1,5 +1,4 @@
-//! Code readout (sokkel-design `parts/code-readout`): a short code to be read out or typed by hand
-//! elsewhere.
+//! Code readout (sokkel-design `parts/code-readout`): a short code that a person reads aloud or types in another place.
 
 use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
@@ -24,7 +23,7 @@ pub struct CodeReadout {
 }
 
 impl CodeReadout {
-    /// `label` says what the code is for.
+    /// `label` tells what the code is for.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>, value: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -44,13 +43,13 @@ impl CodeReadout {
         self
     }
 
-    /// Sets the characters in groups of this many.
+    /// Shows the characters in groups of this size.
     pub fn group(mut self, characters: usize) -> Self {
         self.group = characters;
         self
     }
 
-    /// It no longer works.
+    /// The code does not work any more.
     pub fn expired(mut self, expired: bool) -> Self {
         self.expired = expired;
         self
@@ -66,7 +65,7 @@ impl CodeReadout {
         self
     }
 
-    /// On a card of its own.
+    /// Puts the code on a card of its own.
     pub fn tile(mut self) -> Self {
         self.tile = true;
         self

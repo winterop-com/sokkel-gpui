@@ -1,4 +1,4 @@
-//! A long column of things of any height, drawn only where it is in view.
+//! A long column of elements of any height. It draws only the visible part.
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -13,9 +13,9 @@ const GUESS: Pixels = px(200.0);
 
 type DrawRow = Rc<dyn Fn(usize, &mut Window, &mut App) -> AnyElement>;
 
-/// Rows under one another in whatever scrolls around them, such as the answers of a long
-/// conversation: one that grows costs itself, not the column. What stands in a row starts afresh
-/// when it comes back into view, so state that should last belongs to the app.
+/// Rows, one below the other, in any container that scrolls, such as the answers of a long conversation. When a row
+/// grows, only that row needs a new layout, not the column. The state inside a row starts again when the row comes back
+/// into view, so the app must keep the state that it needs.
 #[derive(IntoElement)]
 pub struct LazyColumn {
     id: ElementId,
@@ -24,8 +24,8 @@ pub struct LazyColumn {
 }
 
 impl LazyColumn {
-    /// `keys` names each row, by which its height is kept; `draw` is asked for the row of so many.
-    /// A space between rows is the row's own padding.
+    /// `keys` names each row, and the column keeps the height of a row by its key. `draw` is called with the index of a
+    /// row. For space between rows, give the rows padding.
     pub fn new<E: IntoElement>(
         id: impl Into<ElementId>,
         keys: impl IntoIterator<Item = SharedString>,

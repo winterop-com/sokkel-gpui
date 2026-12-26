@@ -1,4 +1,4 @@
-//! Unfoldable (sokkel-design `parts/unfoldable`): a heading that opens what is under it.
+//! Unfoldable (sokkel-design `parts/unfoldable`): a heading that opens the content below it.
 
 use std::rc::Rc;
 
@@ -27,7 +27,7 @@ pub struct Unfoldable {
 }
 
 impl Unfoldable {
-    /// Without a child the row is static, its heading where the others stand.
+    /// Without a child, the row is static, and its heading aligns with those of the other rows.
     pub fn new(id: impl Into<ElementId>, heading: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -45,30 +45,30 @@ impl Unfoldable {
         }
     }
 
-    /// Stands before the heading, such as its kind's dot.
+    /// An element before the heading, such as the dot of its kind.
     pub fn mark(mut self, mark: impl IntoElement) -> Self {
         self.mark = Some(mark.into_any_element());
         self
     }
 
-    /// Facts at the row's end, such as a count.
+    /// Facts at the end of the row, such as a count.
     pub fn aside(mut self, aside: impl IntoElement) -> Self {
         self.aside = Some(aside.into_any_element());
         self
     }
 
-    /// A line under the heading while it is shut: what the folded part holds in short.
+    /// A line below the heading while the row is closed: a short summary of the folded part.
     pub fn summary(self, summary: impl Into<SharedString>) -> Self {
         self.summary_element(summary.into())
     }
 
-    /// A summary of the app's own drawing, such as one of several inks.
+    /// A summary that the app draws itself, such as one with more than one color.
     pub fn summary_element(mut self, summary: impl IntoElement) -> Self {
         self.summary = Some(summary.into_any_element());
         self
     }
 
-    /// Open or shut as the app says; it is kept here without this.
+    /// Whether the row is open, when the app controls it. Without it, the row controls this itself.
     pub fn open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.open = open.into();
         self
@@ -79,20 +79,20 @@ impl Unfoldable {
         self
     }
 
-    /// Held open whatever the reader chose, as while a filter is typed; the reader's choice
-    /// returns when it is let go.
+    /// Keeps the row open for any choice of the user, as while the user types a filter. The user's own choice returns
+    /// when this becomes false.
     pub fn forced(mut self, forced: bool) -> Self {
         self.forced = forced;
         self
     }
 
-    /// A long summary takes more lines instead of being cut to one.
+    /// Lets a long summary use more lines. Without it, the summary is cut to one line.
     pub fn wrap_summary(mut self) -> Self {
         self.wrap_summary = true;
         self
     }
 
-    /// A small muted heading, for technical detail few open.
+    /// A small muted heading, for technical detail that few users open.
     pub fn quiet(mut self) -> Self {
         self.quiet = true;
         self

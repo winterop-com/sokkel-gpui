@@ -1,5 +1,5 @@
-//! A Markdown table: columns as wide as their words ask, narrowed toward their longest word where
-//! the pane is short, every cell edged.
+//! A Markdown table. Each column is as wide as its words need. In a narrow pane, a column becomes narrower, down to its
+//! longest word. Every cell has an edge.
 
 use std::cell::RefCell;
 use std::rc::Rc;

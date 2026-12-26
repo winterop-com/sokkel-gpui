@@ -1,4 +1,4 @@
-//! The parts for the frame around a page: rail, bars, panels, notices, the command palette.
+//! The parts for the frame around a page: the rail, bars, panels, notices and the command palette.
 
 mod app_bar;
 mod banner;
@@ -151,9 +151,9 @@ fn move_window(window: &mut Window) {
     window.start_window_move();
 }
 
-/// Makes `bar` what a window without a title bar is dragged by, and zoomed with a double click; a
-/// [`Panel`](crate::desktop::Panel) is dragged only. What stands in it and is pressed must
-/// `occlude()`. Of two in one window each stands in an element with an id of its own.
+/// Lets the user drag a window without a title bar by `bar`, and zoom it with a double click. A
+/// [`Panel`](crate::desktop::Panel) only moves. Each element in the bar that the user can press must `occlude()`. If a
+/// window has two such bars, put each one in an element with an id of its own.
 pub fn drags_window(bar: Div, window: &mut Window, cx: &mut App) -> Div {
     let taken = window.use_keyed_state("drags-window", cx, |_, _| false);
     let (moves, ends) = (taken.clone(), taken.clone());
@@ -175,10 +175,11 @@ pub fn drags_window(bar: Div, window: &mut Window, cx: &mut App) -> Div {
     })
 }
 
-/// A strip along the top edge of a page that fills a window and has no bar, such as a
-/// [`PageState`] while the app starts. In a window without a title bar it moves the window, and a
-/// double click zooms it. In another window there is none. Put it first in a `relative` page:
-/// what stands over it and is pressed must `occlude()`.
+/// A strip along the top edge of a page that fills a window and has no bar, such as a [`PageState`] while the app
+/// starts. In a window without a title bar, it moves the window, and a double click zooms the window. In other windows,
+/// the result is `None`.
+///
+/// Put the strip first in a `relative` page. Each element on top of it that the user can press must `occlude()`.
 pub fn window_strip(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> Option<Div> {
     if !crate::desktop::buttons_over(window, cx) {
         return None;

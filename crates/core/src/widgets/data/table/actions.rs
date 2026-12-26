@@ -1,4 +1,4 @@
-//! What a row offers at its end: the actions on it, its menu, and the chevron to its page.
+//! The controls at the end of a row: its actions, its menu, and the chevron to its page.
 
 use std::rc::Rc;
 
@@ -20,7 +20,7 @@ enum Inline {
     Label(SharedString),
 }
 
-/// Something to do with one row, in its menu and maybe on the row itself.
+/// An action on one row, in the menu of the row and optionally on the row itself.
 #[derive(Clone)]
 pub struct RowAction {
     label: SharedString,
@@ -55,25 +55,25 @@ impl RowAction {
         self
     }
 
-    /// Why it cannot be done now: it stays, faded, and says so.
+    /// Why the action is not available now. The action stays visible but faint, and shows the reason.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
     }
 
-    /// Its icon stands on the row too, before the menu.
+    /// Also shows the icon of the action on the row, before the menu.
     pub fn inline(mut self) -> Self {
         self.inline = Inline::Icon;
         self
     }
 
-    /// These words stand on the row as a small button, after its icon if it has one.
+    /// Shows these words on the row as a small button, after the icon if there is one.
     pub fn inline_label(mut self, words: impl Into<SharedString>) -> Self {
         self.inline = Inline::Label(words.into());
         self
     }
 
-    /// Set off in the menu from what is over it.
+    /// Separates the action in the menu from the actions above it.
     pub fn apart(mut self) -> Self {
         self.apart = true;
         self

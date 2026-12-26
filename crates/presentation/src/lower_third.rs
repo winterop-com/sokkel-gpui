@@ -1,5 +1,5 @@
-//! Lower third (sokkel-design `parts/lower-third`): who or what is on screen, over a picture's lower
-//! start corner.
+//! Lower third (sokkel-design `parts/lower-third`): the name of the person or the thing on the
+//! screen, at the lower start corner of a picture.
 
 use std::rc::Rc;
 
@@ -13,7 +13,8 @@ use sokkel_gpui::eased;
 /// How far it slides in from its start edge.
 const SLIDE: f32 = 16.0;
 
-/// Whether `seconds` is from `from` up to, not into, `to`; an end left open runs on.
+/// Whether `seconds` is in the span from `from` up to but not including `to`. A span without one of
+/// them has no limit at that end.
 pub fn in_span(seconds: f64, from: Option<f64>, to: Option<f64>) -> bool {
     seconds >= from.unwrap_or(0.0) && to.is_none_or(|to| seconds < to)
 }
@@ -52,7 +53,8 @@ fn look(size: VideoOverlaySize, width: f32) -> Look {
 
 type Change = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
-/// Laid over the `relative()` box of the picture, or put on a slide, whose stage it then goes by.
+/// A title that names the person or the thing on the screen. Put it on top of the `relative()` box
+/// of the picture, or on a slide. On a slide, it uses the size of the stage.
 #[derive(IntoElement)]
 pub struct LowerThird {
     id: ElementId,
@@ -96,25 +98,27 @@ impl LowerThird {
         self
     }
 
-    /// Whether it shows, held by the app.
+    /// Whether the title shows, when the app controls it.
     pub fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
         self
     }
 
-    /// Shown while `position` is from `from` up to, not into, `to`, in seconds of the video.
+    /// Shows the title while `position` is in the span from `from` up to but not including `to`, in
+    /// seconds of the video.
     pub fn span(mut self, from: impl Into<Option<f64>>, to: impl Into<Option<f64>>, position: f64) -> Self {
         self.span = Some((from.into(), to.into(), position));
         self
     }
 
-    /// What is drawn at the picture's foot, controls or captions, which it keeps above.
+    /// Sets the height of the items at the bottom of the picture, such as controls or captions. The
+    /// title stays above them.
     pub fn held(mut self, held: f32) -> Self {
         self.held = Some(held);
         self
     }
 
-    /// Hears its span show it and hide it.
+    /// Called when the span shows the title and when it hides it.
     pub fn on_open_change(mut self, change: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

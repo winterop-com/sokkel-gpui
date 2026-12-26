@@ -1,5 +1,5 @@
-//! Notification inbox (sokkel-design `parts/notification-inbox`): a bell that counts what is
-//! unread, and the list of notices it opens.
+//! Notification inbox (sokkel-design `parts/notification-inbox`): a bell with the number of unread notices, and the
+//! list of notices that it opens.
 
 use std::rc::Rc;
 
@@ -12,7 +12,7 @@ use crate::{
     Tokens, Weight, col, dot, icons, phrase, popup_surface, ring, row, scroll_area, tokens, word,
 };
 
-/// What the app has told the reader.
+/// A message from the app to the user.
 #[derive(Clone)]
 pub struct Notice {
     id: SharedString,
@@ -24,7 +24,7 @@ pub struct Notice {
 }
 
 impl Notice {
-    /// `when` is the time it came, in the app's words.
+    /// `when` is the time of the notice, in the app's own words.
     pub fn new(id: impl Into<SharedString>, title: impl Into<SharedString>, when: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -41,7 +41,7 @@ impl Notice {
         self
     }
 
-    /// Good, warning or critical; neutral without it.
+    /// Good, warning or critical. The default is neutral.
     pub fn tone(mut self, tone: StatusColor) -> Self {
         self.tone = tone;
         self
@@ -77,7 +77,7 @@ impl NotificationInbox {
         }
     }
 
-    /// Makes each notice a button: the app opens what it is about and marks it read.
+    /// Makes each notice a button. The app must open the subject of the notice and mark the notice as read.
     pub fn on_open(mut self, open: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.opens = Some(Rc::new(open));
         self
@@ -88,7 +88,7 @@ impl NotificationInbox {
         self
     }
 
-    /// Open or shut as the app says; it is kept here without this.
+    /// Whether the list is open, when the app controls it. Without it, the inbox controls this itself.
     pub fn open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.open = open.into();
         self

@@ -1,11 +1,11 @@
-//! Columns (sokkel-ui `Columns`): sections side by side, as wide as each other and as tall.
+//! Columns (sokkel-ui `Columns`): sections side by side, with the same width and the same height.
 
 use gpui::{AnyElement, App, Div, ElementId, Entity, Pixels, Window, div, prelude::*, px};
 
 use crate::{innermost, own_width, tokens, within};
 
-/// Side by side from a width of the window up, and one under the other below it; or, made with
-/// [`Columns::fitting`], as many as the room it stands in has place for.
+/// Sections side by side from a given width of the window. Below that width, they are one below the other. Columns from
+/// [`Columns::fitting`] show as many side by side as there is space for in their container.
 #[derive(IntoElement)]
 pub struct Columns {
     count: u16,
@@ -30,8 +30,8 @@ impl Columns {
         }
     }
 
-    /// Up to `most` side by side, and fewer where one would be narrower than `least`: for figures,
-    /// cards and short fields, in a panel as on a page.
+    /// Up to `most` columns side by side, and fewer if one would be narrower than `least`. Use it for figures, cards
+    /// and short fields, in a panel or on a page.
     pub fn fitting(id: impl Into<ElementId>, most: u16, least: impl Into<Pixels>) -> Self {
         Self {
             fitting: Some((id.into(), least.into())),
@@ -39,26 +39,26 @@ impl Columns {
         }
     }
 
-    /// The window's width they stand side by side from, 768 without it.
+    /// The width of the window from which the columns are side by side. The default is 768.
     pub fn from(mut self, width: impl Into<Pixels>) -> Self {
         self.from = width.into();
         self
     }
 
-    /// The room between two, a section's gap without it.
+    /// The space between two columns. The default is the gap of a section.
     pub fn gap(mut self, gap: impl Into<Pixels>) -> Self {
         self.gap = Some(gap.into());
         self
     }
 
-    /// Each as tall as what it holds, not as the tallest beside it.
+    /// Each column is as high as its own content, not as high as the highest one beside it.
     pub fn align_start(mut self) -> Self {
         self.start = true;
         self
     }
 
-    /// Every child is a field, and the controls of a row stand level when one field has a
-    /// description or a longer label and its neighbor has none.
+    /// Every child is a field. The controls of a row then align when one field has a description or a longer label and
+    /// the field beside it has none.
     pub fn fields(mut self) -> Self {
         self.fields = true;
         self

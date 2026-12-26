@@ -1,7 +1,10 @@
-//! A simulated coast: three harbors, the watch's own vessels and aircraft going round their routes,
-//! and an endless run of contacts that come, are classified, fall silent and go. The picture is read
-//! as an app reads its feeds: the vessels' reports are written as AIS sentences and decoded, the
-//! aircraft written as a readsb answer and parsed, and the radars stand where they are.
+//! A simulated coast. It has three harbors, the watch's own vessels and aircraft on their routes,
+//! and contacts without end. A contact appears, gets a classification, becomes silent and
+//! disappears.
+//!
+//! The picture is read as an app reads its feeds. The reports of the vessels are written as AIS
+//! sentences and decoded. The aircraft are written as a readsb answer and parsed. The radars stay
+//! at their positions.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -13,11 +16,11 @@ use super::draw::{numbered, round, whole};
 use super::{AisPositionReport, AisStaticReport, HOUR, MINUTE, encode_ais_position, encode_ais_static};
 use crate::{AisDecoder, KNOT, Position, Track, bearing, destination, distance, parse_flights};
 
-/// The moment the coast's routes and contacts are counted from: 17:00 UTC on 20 November 2026, so a
-/// night watch follows.
+/// The start time for the coast's routes and contacts. It is 17:00 UTC on 20 November 2026, so that
+/// a night watch follows.
 pub const COAST_EPOCH: i64 = 1_795_194_000_000;
 
-/// The middle of the watched waters: the three harbors and the sea west of them.
+/// The center of the monitored waters: the three harbors and the sea west of them.
 pub const COAST_CENTER: Position = (60.85, 4.6);
 
 const HARBOR: Position = (60.4, 5.27);
@@ -27,15 +30,15 @@ const LARKSPUR: Position = (62.48, 6.05);
 /// The three harbors on the coast.
 pub const COAST_HARBORS: [(&str, Position); 3] = [("harbor", HARBOR), ("juniper", JUNIPER), ("larkspur", LARKSPUR)];
 
-/// Where something is and how it goes at a moment.
+/// The position and the motion of an object at a time.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CoastMotion {
     pub position: Position,
-    /// Degrees true.
+    /// The heading in degrees from true north.
     pub heading: f64,
-    /// Knots.
+    /// The speed in knots.
     pub speed: f64,
-    /// Feet, for an aircraft.
+    /// The altitude in feet, for an aircraft.
     pub altitude: Option<f64>,
 }
 
@@ -49,7 +52,7 @@ enum Going {
     Standing(Position),
 }
 
-/// The feed that tells of a contact.
+/// The feed that reports a contact.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CoastFeed {
     Ais,
@@ -57,26 +60,29 @@ pub enum CoastFeed {
     Radar,
 }
 
-/// One thing the watch hears of: who it is, which feed tells of it, when, and how it moves.
+/// One contact of the watch: what it is, the feed that reports it, its times, and its motion.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CoastContact {
-    /// The track's id as its feed gives it: a vessel's MMSI, an aircraft's address.
+    /// The id of the track, as its feed gives it: the MMSI of a vessel, the address of an aircraft.
     pub id: SharedString,
     pub feed: CoastFeed,
     pub kind: TrackKind,
     pub name: SharedString,
     pub callsign: SharedString,
-    /// What a vessel says of itself.
+    /// The static data that a vessel reports.
     pub vessel: Option<AisStaticReport>,
-    /// When it is first heard; none for one that is always there.
+    /// The time of the first report. It is `None` for a contact that is always there.
     pub start: Option<i64>,
-    /// When it falls silent before it leaves, going stale and then lost.
+    /// The time when the reports stop before the contact leaves. The contact then becomes stale,
+    /// and later lost.
     pub silent: Option<i64>,
-    /// When it is gone from the picture: out of the area, or long lost.
+    /// The time when the contact is no longer in the picture: it left the area, or it was lost a
+    /// long time ago.
     pub end: Option<i64>,
-    /// When a vessel first sends the data that names it; before that it is its MMSI.
+    /// The time when a vessel first sends the data with its name. Before that, its name is its
+    /// MMSI.
     pub named_at: Option<i64>,
-    /// Its affiliation over time, as the watch's classification gives it.
+    /// The affiliation over time, from the classification of the watch.
     pub affiliations: Vec<(i64, TrackAffiliation)>,
     going: Going,
     speed: f64,
@@ -84,7 +90,7 @@ pub struct CoastContact {
 }
 
 impl CoastContact {
-    /// Where it is at a moment.
+    /// The position and the motion of the contact at a time.
     pub fn motion(&self, at: i64) -> CoastMotion {
         let sailed = |since: i64| self.speed * KNOT / 1000.0 * (at - since) as f64;
         let (position, heading) = match &self.going {
@@ -115,7 +121,7 @@ impl CoastContact {
         }
     }
 
-    /// When it last reports: when it falls silent, or when it leaves.
+    /// The time of the last report: when the reports stop, or when the contact leaves.
     pub fn last_heard(&self) -> Option<i64> {
         self.silent.or(self.end)
     }
@@ -126,7 +132,8 @@ impl CoastContact {
         by_then.unwrap_or(&self.affiliations[0]).1
     }
 
-    /// Its affiliation at a moment: the last judgment made of it by then, or the classification's.
+    /// The affiliation of the contact at a time: the last judgment up to that time, or that of the
+    /// classification.
     pub fn affiliation(&self, at: i64, judgments: &[CoastJudgment]) -> TrackAffiliation {
         let made = judgments
             .iter()
@@ -135,7 +142,7 @@ impl CoastContact {
             .map_or_else(|| self.scheduled(at), |judgment| judgment.affiliation)
     }
 
-    /// What it is called at a moment: its name once it has said it, else its MMSI.
+    /// The name of the contact at a time. Before the contact sends its name, it is the MMSI.
     pub fn name(&self, at: i64) -> SharedString {
         match self.feed == CoastFeed::Ais && self.named_at.is_some_and(|named| at < named) {
             true => self.id.clone(),
@@ -144,10 +151,10 @@ impl CoastContact {
     }
 }
 
-/// An affiliation set by a person on watch, from a moment on.
+/// An affiliation that a person on watch sets, from a given time.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CoastJudgment {
-    /// The id of the track judged.
+    /// The id of the track.
     pub track: SharedString,
     pub affiliation: TrackAffiliation,
     pub at: i64,
@@ -329,8 +336,8 @@ const DESTINATIONS: [&str; 7] = [
 
 const LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ";
 
-/// The passing contact numbered `index` under a seed: when it comes, what it is, how it moves and
-/// what the watch makes of it.
+/// The passing contact with the number `index` for a seed: its times, its kind, its motion and its
+/// classification.
 pub fn coast_contact(seed: u32, index: i64) -> CoastContact {
     let random = |which| numbered(seed, index, which);
     let below = |which, count: usize| (random(which) * count as f64) as usize;
@@ -432,7 +439,7 @@ pub fn coast_contact(seed: u32, index: i64) -> CoastContact {
     contact
 }
 
-/// Every contact heard of at some moment between two, the regulars first.
+/// All contacts with a report between two times. The regular contacts are first.
 pub fn coast_contacts(seed: u32, from: i64, to: i64) -> Vec<CoastContact> {
     let first = (from - COAST_EPOCH - LONGEST).div_euclid(GAP);
     let last = -(COAST_EPOCH - to).div_euclid(GAP);
@@ -441,38 +448,38 @@ pub fn coast_contacts(seed: u32, from: i64, to: i64) -> Vec<CoastContact> {
     regulars().into_iter().chain(there).collect()
 }
 
-/// A contact by its track id, among those of the six hours up to a moment.
+/// Finds a contact by the id of its track, among the contacts of the six hours before a time.
 pub fn find_coast_contact(seed: u32, id: &str, around: i64) -> Option<CoastContact> {
     coast_contacts(seed, around - 6 * HOUR, around)
         .into_iter()
         .find(|contact| contact.id == id)
 }
 
-/// What the watch saw happen to a contact.
+/// An event of a contact that the watch saw.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CoastEventKind {
     Appeared,
     Named,
-    /// Its affiliation changed, from the one held here.
+    /// The affiliation changed. The value is the affiliation before the change.
     Affiliation(TrackAffiliation),
     Stale,
     Lost,
     Left,
 }
 
-/// Something that happened to a contact.
+/// One event of a contact.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CoastEvent {
     pub at: i64,
     pub kind: CoastEventKind,
-    /// The id of the track it happened to.
+    /// The id of the track of the event.
     pub track: SharedString,
     pub track_kind: TrackKind,
     pub name: SharedString,
     pub affiliation: TrackAffiliation,
 }
 
-/// What happened to the contacts between two moments, oldest first.
+/// The events of the contacts between two times, oldest first.
 pub fn coast_events(seed: u32, from: i64, to: i64) -> Vec<CoastEvent> {
     let mut events = Vec::new();
     for contact in coast_contacts(seed, from, to) {
@@ -507,7 +514,8 @@ pub fn coast_events(seed: u32, from: i64, to: i64) -> Vec<CoastEvent> {
     events
 }
 
-/// How many contacts were heard in each of `bins` stretches between two moments.
+/// The number of contacts with a report in each of `bins` equal parts of the time between two
+/// times.
 pub fn coast_activity(seed: u32, from: i64, to: i64, bins: usize) -> Vec<usize> {
     let width = (to - from) as f64 / bins as f64;
     let contacts = coast_contacts(seed, from, to);
@@ -547,7 +555,7 @@ fn report_times(contact: &CoastContact, at: i64) -> Vec<i64> {
     steps.chain([last]).collect()
 }
 
-/// The AIS sentences heard at one moment.
+/// The AIS sentences received at one time.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AisBatch {
     pub at: i64,
@@ -585,9 +593,9 @@ fn ais_batches(contacts: &[CoastContact], at: i64) -> Vec<AisBatch> {
     batches.into_iter().map(|(at, lines)| AisBatch { at, lines }).collect()
 }
 
-/// The coast's AIS feed over the twenty minutes up to a moment: each vessel's position every two
-/// minutes and its static data once it names itself, oldest first. Pushed through an [`AisDecoder`]
-/// in that order they give the vessels with their trails.
+/// The AIS feed of the coast for the twenty minutes before a time, oldest first. It has the
+/// position of each vessel every two minutes, and its static data after it sends its name. In that
+/// order, an [`AisDecoder`] reads the sentences into the vessels with their trails.
 pub fn simulate_ais(seed: u32, at: i64) -> Vec<AisBatch> {
     ais_batches(&contacts_at(seed, at), at)
 }
@@ -614,21 +622,21 @@ fn readsb_row(contact: &CoastContact, time: i64) -> Value {
     })
 }
 
-/// The watch's picture of the coast at one moment.
+/// The watch's picture of the coast at one time.
 #[derive(Clone, Debug)]
 pub struct CoastPicture {
     pub at: i64,
-    /// The vessels, then the aircraft, then the radars.
+    /// The tracks: the vessels, then the aircraft, then the radars.
     pub tracks: Vec<Track>,
-    /// The contacts the tracks were read from.
+    /// The contacts of the tracks.
     pub contacts: Vec<CoastContact>,
-    /// The AIS sentences the vessels were decoded from, the latest last.
+    /// The AIS sentences of the vessels, with the latest last.
     pub sentences: Vec<String>,
 }
 
-/// The watch's picture of the coast at a moment, with the judgments made by then laid over the
-/// classification. It is read afresh from the reports of the minutes before, so a moment played
-/// back reads as it did live.
+/// The watch's picture of the coast at a time. The judgments up to that time replace the
+/// classification. Each call reads the picture again from the reports of the minutes before the
+/// time. Thus the picture of a time is the same in a replay as it was live.
 pub fn simulate_coast(seed: u32, at: i64, judgments: &[CoastJudgment]) -> CoastPicture {
     let contacts = contacts_at(seed, at);
     let judged = contacts

@@ -1,10 +1,11 @@
-//! The colors overlays on a map are drawn in.
+//! The colors of the overlays on a map.
 
 use gpui::Hsla;
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::{Tokens, TrackAffiliation};
 
-/// Whose an overlay is: a side's, as a track's affiliation is drawn; the app's own; or nobody's.
+/// The owner of an overlay: a side, with the color of a track's affiliation, the app itself, or
+/// nobody.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MapTone {
@@ -13,14 +14,14 @@ pub enum MapTone {
     Neutral,
     Unknown,
     Pending,
-    /// What belongs to the app itself, such as the area it serves.
+    /// A thing of the app itself, such as the area that it serves.
     Primary,
     #[default]
     Plain,
 }
 
 impl MapTone {
-    /// Every tone, in the order a legend lists them.
+    /// All tones, in the order of a legend.
     pub const ALL: [Self; 7] = [
         Self::Friend,
         Self::Hostile,
@@ -31,7 +32,7 @@ impl MapTone {
         Self::Plain,
     ];
 
-    /// The color it is drawn in.
+    /// The color token of the tone.
     pub fn token(self) -> &'static str {
         match self {
             Self::Friend => TrackAffiliation::Friend.token(),

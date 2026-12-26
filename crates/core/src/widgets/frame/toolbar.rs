@@ -1,5 +1,5 @@
-//! A row of actions that gives way: what does not fit moves, from the last, into a More menu, and
-//! the primary one stays.
+//! A row of actions that adapts to its width. The actions that do not fit move into a More menu, with the last one
+//! first. The primary action always stays.
 
 use std::rc::Rc;
 
@@ -50,7 +50,7 @@ impl ToolbarItem {
         }
     }
 
-    /// Shorter words in the row, where the page names the rest: "New" for "New job".
+    /// Shorter words for the row, where the page gives the rest: "New" for "New job".
     pub fn face(mut self, face: impl Into<SharedString>) -> Self {
         self.face = Some(face.into());
         self
@@ -66,7 +66,7 @@ impl ToolbarItem {
         self
     }
 
-    /// Why it cannot be done now: in its tooltip in the row, under its entry in More.
+    /// Why the action is not available now. The reason is in the tooltip in the row, and below the entry in More.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
@@ -77,20 +77,20 @@ impl ToolbarItem {
         self
     }
 
-    /// On or off, for one that toggles.
+    /// On or off, for an action that toggles.
     pub fn pressed(mut self, pressed: bool) -> Self {
         self.pressed = Some(pressed);
         self
     }
 
-    /// Related ways to do it, under a chevron beside it.
+    /// Other ways to do the action, below a chevron beside it.
     pub fn ways(mut self, ways: impl IntoIterator<Item = MenuItem>) -> Self {
         self.ways = ways.into_iter().collect();
         self
     }
 
-    /// A part of the app's in its button's place, such as a download that shows how far it is; what
-    /// folds into More is still an entry.
+    /// A component of the app's own in place of the button, such as a download that shows its progress. In More, the
+    /// action is still an entry.
     pub fn drawn<E: IntoElement>(mut self, draw: impl Fn(&mut Window, &mut App) -> E + 'static) -> Self {
         self.drawn = Some(Rc::new(move |window, cx| draw(window, cx).into_any_element()));
         self
@@ -201,8 +201,8 @@ fn fit(widths: &[f32], room: f32, more: f32) -> usize {
         .unwrap_or(0)
 }
 
-/// The title a toolbar names its content by, such as the month a calendar shows. As a child of the
-/// toolbar it takes the room the tools leave and is cut short where there is less.
+/// The title of the content of a toolbar, such as the month that a calendar shows. As a child of the toolbar, it uses
+/// the space that the tools leave, and is cut if there is less.
 #[derive(IntoElement)]
 pub struct ToolbarTitle {
     words: SharedString,
@@ -217,7 +217,7 @@ impl ToolbarTitle {
         }
     }
 
-    /// Its level among the page's headings; 2 without one.
+    /// Its level among the headings of the page. The default is 2.
     pub fn level(mut self, level: usize) -> Self {
         self.level = level;
         self
@@ -286,69 +286,68 @@ impl Toolbar {
         }
     }
 
-    /// A title in the items' own room, before them: the items fold for it, and the row keeps more
-    /// room for both.
+    /// A title before the items, in the same space. The items fold for it, and the row keeps more space for both.
     pub fn title(mut self, title: ToolbarTitle) -> Self {
         self.title = Some(title);
         self
     }
 
-    /// A part before the items that never folds, and the room kept for it.
+    /// An element before the items that never folds, and the width to keep for it.
     pub fn lead(mut self, lead: impl IntoElement, width: Pixels) -> Self {
         self.lead = Some((lead.into_any_element(), width));
         self
     }
 
-    /// Entries that are always in More, after the items folded into it.
+    /// Entries that are always in More, after the items that fold into it.
     pub fn menu(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
         self.menu = items.into_iter().collect();
         self
     }
 
-    /// More stands open when it is first drawn.
+    /// Whether More is open at the start.
     pub fn default_more_open(mut self, open: bool) -> Self {
         self.open = open;
         self
     }
 
-    /// The field the row begins with, a search or a quick add, sized by the toolbar.
+    /// The field at the start of the row, such as a search or a quick add. The toolbar sets its size.
     pub fn search(mut self, field: impl IntoElement) -> Self {
         self.search = Some(field.into_any_element());
         self
     }
 
-    /// What stands at the row's right end, such as a view switch; it goes to a line of its own
-    /// where the row has no room for it.
+    /// Content at the right end of the row, such as a view switch. If the row does not have space for it, it goes to a
+    /// line of its own.
     pub fn end(mut self, tools: impl IntoElement) -> Self {
         self.tail = Some(tools.into_any_element());
         self
     }
 
-    /// The filled action at the end, which never folds.
+    /// The filled action at the end. It never folds.
     pub fn primary(mut self, item: impl Into<Option<ToolbarItem>>) -> Self {
         self.primary = item.into();
         self
     }
 
-    /// The row's buttons by their words alone; their icons stand in More.
+    /// Shows the buttons in the row with only their words. Their icons show in More.
     pub fn words_only(mut self, words_only: bool) -> Self {
         self.words_only = words_only;
         self
     }
 
-    /// Framed buttons, as a page header's actions are.
+    /// Shows the buttons with a frame, as for the actions of a page header.
     pub fn outline(mut self) -> Self {
         self.variant = ButtonVariant::Outline;
         self
     }
 
-    /// At the end of the room rather than its start.
+    /// Puts the row at the end of its container, not at the start.
     pub fn at_end(mut self) -> Self {
         self.end = true;
         self
     }
 
-    /// The strip over a pane's content: its own padding, and a rule under it.
+    /// Makes the row the strip above the content of a pane, with its own padding and a line below it.
     pub fn pane(mut self) -> Self {
         self.pane = true;
         self

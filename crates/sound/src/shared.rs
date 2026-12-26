@@ -1,8 +1,9 @@
-//! What the app, the feeder and the output share, in atomics alone: the output's callback takes no
-//! lock, allocates nothing and never waits.
+//! The data that the app, the feeder and the output share, only in atomics. The callback of the
+//! output takes no lock, allocates nothing and never waits.
 //!
-//! The feeder writes a voice's ring and the callback reads it. A voice is one stretch of sound: a
-//! seek, another song or a crossfade is a new voice that comes up as the ones before it go.
+//! The feeder writes the ring of a voice, and the callback reads it. A voice is one part of a
+//! sound. A seek, another song or a crossfade is a new voice, which becomes louder while the
+//! earlier voices fade.
 
 use std::sync::Mutex;
 use std::sync::atomic::Ordering::{Acquire, Relaxed, Release};

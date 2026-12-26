@@ -1,5 +1,4 @@
-//! Tags field (sokkel-design `parts/tags-field`): several short values typed into one field, each a
-//! chip.
+//! Tags field (sokkel-design `parts/tags-field`): more than one short value in one field, each as a chip.
 
 use std::rc::Rc;
 
@@ -86,37 +85,38 @@ impl TagsField {
         }
     }
 
-    /// The tags it holds, in order.
+    /// The tags in the field, in order.
     pub fn value<S: Into<SharedString>>(mut self, tags: impl IntoIterator<Item = S>) -> Self {
         self.tags = tags.into_iter().map(Into::into).collect();
         self
     }
 
-    /// Tags offered under the field as one is typed: those that hold the text and are not in yet.
+    /// Tags to suggest below the field while the user types. The list shows those that contain the text and are not in
+    /// the field.
     pub fn suggestions<S: Into<SharedString>>(mut self, suggestions: impl IntoIterator<Item = S>) -> Self {
         self.suggestions = suggestions.into_iter().map(Into::into).collect();
         self
     }
 
-    /// The most tags it takes.
+    /// The maximum number of tags.
     pub fn max(mut self, max: impl Into<Option<usize>>) -> Self {
         self.max = max.into();
         self
     }
 
-    /// Turns what is typed into a tag, such as to lower its case; trimmed by default.
+    /// Makes a tag from the typed text, such as in lower case. The default removes the spaces at its ends.
     pub fn normalize(mut self, normalize: impl Fn(&str) -> String + 'static) -> Self {
         self.normalize = Rc::new(normalize);
         self
     }
 
-    /// Shown while there are no tags.
+    /// The text while there are no tags.
     pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
         self.placeholder = words.into();
         self
     }
 
-    /// Told the tags after each one added or removed.
+    /// Called with the tags after each addition or removal.
     pub fn on_change(mut self, change: impl Fn(&[SharedString], &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

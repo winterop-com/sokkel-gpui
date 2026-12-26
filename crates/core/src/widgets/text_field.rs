@@ -1,6 +1,5 @@
-//! Text field (sokkel-design `parts/text-field`): the field frame around a one-line input or a text
-//! area. The app keeps the text in an [`InputState`] or a [`TextareaState`] of its own and hears
-//! [`InputEvent`]s from it.
+//! Text field (sokkel-design `parts/text-field`): the field frame around an input of one line or a text area. The app
+//! keeps the text in its own [`InputState`] or [`TextareaState`] and gets [`InputEvent`]s from it.
 
 use std::rc::Rc;
 
@@ -13,7 +12,7 @@ use super::chat::touch_typing;
 use super::values::line::input_or_text;
 use crate::{ControlSize, Field, Fielded, Paint, TextExt, TextRole, Tokens, col, probe, row, tokens};
 
-/// Dresses an input's own drawing (caret, selection, placeholder) in the tokens.
+/// Applies the tokens to the parts that an input draws itself (caret, selection, placeholder).
 pub fn style_input<M: InputModeKind>(state: &Entity<InputBaseState<M>>, paint: Paint, t: &Tokens, cx: &mut App) {
     let ink = paint.ink.unwrap_or(t.color("foreground"));
     let style = InputEditorStyle {
@@ -54,11 +53,11 @@ pub struct TextField {
 
 type Submit = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
-/// What sends a text area's text.
+/// The key that sends the text of a text area.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SubmitKey {
-    /// Enter, with Cmd or Ctrl held or not. Shift+Enter starts a line, and so does Enter on a touch
-    /// screen, which has no Shift to hold.
+    /// Enter, with or without Cmd or Ctrl. Shift+Enter starts a line. On a touch screen, which has no Shift key, Enter
+    /// also starts a line.
     #[default]
     Enter,
     /// Cmd+Enter on macOS and Ctrl+Enter elsewhere. Enter starts a line.
@@ -111,7 +110,7 @@ impl TextField {
         }
     }
 
-    /// A text area's height in lines.
+    /// The height of a text area, in lines.
     pub fn rows(mut self, lines: usize) -> Self {
         if let Text::Area { rows, .. } = &mut self.text {
             *rows = Some(lines);
@@ -119,7 +118,7 @@ impl TextField {
         self
     }
 
-    /// The most lines a text area grows to before it scrolls.
+    /// The maximum number of lines of a text area. A longer text scrolls.
     pub fn max_rows(mut self, lines: usize) -> Self {
         if let Text::Area { max_rows, .. } = &mut self.text {
             *max_rows = Some(lines);
@@ -127,8 +126,9 @@ impl TextField {
         self
     }
 
-    /// Told a text area's text when it is sent by `key`; the app empties it. Not told while the
-    /// field is busy, read only or shut, nor by the Enter that ends a word an input method composes.
+    /// Called with the text of a text area when the user sends it with `key`. The app must then empty the text area. It
+    /// is not called while the field is busy, read only or disabled. An Enter that ends a word in an input method does
+    /// not call it.
     pub fn on_submit(
         mut self,
         key: SubmitKey,
@@ -138,13 +138,13 @@ impl TextField {
         self
     }
 
-    /// The value in the code face, for keys and addresses.
+    /// Shows the value in the code face, for keys and addresses.
     pub fn mono(mut self) -> Self {
         self.mono = true;
         self
     }
 
-    /// Figures that line up.
+    /// Uses digits of the same width, so that they align.
     pub fn numeric(mut self) -> Self {
         self.numeric = true;
         self
@@ -155,39 +155,38 @@ impl TextField {
         self
     }
 
-    /// `Md` in a form, `Sm` in a dense row such as an inspector's.
+    /// Use `Md` in a form, and `Sm` in a dense row such as that of an inspector.
     pub fn size(mut self, size: ControlSize) -> Self {
         self.size = size;
         self
     }
 
-    /// What stands in it while it is empty; without it, the state's own.
+    /// The text while the field is empty. The default is the placeholder of the state.
     pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
         self.placeholder = Some(words.into());
         self
     }
 
-    /// A finger tall at every width, as on a sign-in screen.
+    /// Gives the field the height of a touch target at every width, as on a sign-in screen.
     pub fn tall(mut self) -> Self {
         self.tall = true;
         self
     }
 
-    /// Without a frame and its label, for one in a frame of the page's, such as a letter being
-    /// written.
+    /// Removes the frame and the label, for a field in a frame of the page, such as a letter that the user writes.
     pub fn bare(mut self) -> Self {
         self.bare = true;
         self.field.hide_label = true;
         self
     }
 
-    /// Inside the control before the text: an icon, a unit.
+    /// An element in the control before the text: an icon or a unit.
     pub fn lead(mut self, lead: impl IntoElement) -> Self {
         self.lead = Some(lead.into_any_element());
         self
     }
 
-    /// Inside the control after the text.
+    /// An element in the control after the text.
     pub fn trail(mut self, trail: impl IntoElement) -> Self {
         self.trail = Some(trail.into_any_element());
         self

@@ -1,6 +1,7 @@
-//! An editor's workspace for sokkel-gpui: panes on the left, the right and the bottom around the
-//! documents, each a tab strip of panels a person drags, folds, maximizes and resizes. The layout is
-//! plain data ([`DockLayoutValue`]) an app can save, and its steps are [`dock_layout_reduce`]'s.
+//! The workspace of an editor for sokkel-gpui, with panes on the left, the right and the bottom
+//! around the documents. Each pane is a tab strip of panels. The user can drag, fold, maximize and
+//! resize them. The layout is plain data ([`DockLayoutValue`]) that an app can save, and
+//! [`dock_layout_reduce`] makes its changes.
 
 mod carry;
 mod dock_layout;

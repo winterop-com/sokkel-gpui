@@ -1,4 +1,4 @@
-//! Drawing helpers the crates beside this one build their own parts with. Not for an app.
+//! Drawing helpers for the parts in the other crates of this library. They are not for an app.
 
 use std::sync::Arc;
 
@@ -10,14 +10,14 @@ use gpui::{
 
 use crate::{Focus, focus, probe};
 
-/// How many times in a second a part that moves, or that fades much, draws a step. Without a
-/// limit the screen asks for 60 or more, and each one builds the view again.
+/// The number of steps in a second for a part that moves, or that has a large fade. Without a
+/// limit, the screen asks for 60 or more, and each step builds the view again.
 pub const MOTION_FPS: f32 = 30.0;
-/// How many times in a second a part that fades a little draws a step.
+/// The number of steps in a second for a part with a small fade.
 pub const PULSE_FPS: f32 = 15.0;
 
-/// A press target of a part's own drawing: named, in the tab order. The caller draws its face and,
-/// while the focus is visible, its ring.
+/// A press target for the drawing of a part. It has a name and is in the tab order. The caller
+/// draws its look and, while the focus is visible, its ring.
 pub fn pressable(
     id: impl Into<ElementId>,
     name: impl Into<SharedString>,
@@ -37,8 +37,8 @@ pub fn pressable(
     (face, focus)
 }
 
-/// The nearest of `places` from `from` the way of `toward`, a step of one along an axis: how an arrow
-/// goes from one thing on a canvas to the next.
+/// The nearest of `places` from `from`, in the direction of `toward`, which is a step of one along
+/// an axis. An arrow key uses it to go from one thing on a canvas to the next.
 pub fn nearest_toward<T>(
     from: Point<f32>,
     toward: Point<f32>,
@@ -56,8 +56,9 @@ pub fn nearest_toward<T>(
         .map(|(_, one)| one)
 }
 
-/// The width the box named `id` had when it was last drawn, `None` the first time, and the child
-/// that measures it: for a part that lays itself out by its own box. A change draws it once more.
+/// The width of the box with the name `id` when it was last drawn, and the child that measures it.
+/// The width is `None` the first time. Use it for a part whose layout depends on its own box. A
+/// change draws the part again.
 pub fn own_width<I: Into<ElementId>>(
     id: I,
     window: &mut Window,
@@ -84,7 +85,7 @@ pub fn own_width<I: Into<ElementId>>(
     (width, ruler)
 }
 
-/// The image behind a source, once it is there.
+/// The image of a source, after it has loaded.
 pub fn loaded_image(source: &ImageSource, window: &mut Window, cx: &mut App) -> Option<Arc<RenderImage>> {
     match source {
         ImageSource::Render(image) => Some(image.clone()),
@@ -94,7 +95,7 @@ pub fn loaded_image(source: &ImageSource, window: &mut Window, cx: &mut App) -> 
     }
 }
 
-/// A picture as wide as its container, whose height follows once it is loaded.
+/// A picture with the width of its container. Its height follows after the picture has loaded.
 pub fn wide_picture(source: ImageSource, radius: Pixels, window: &mut Window, cx: &mut App) -> Div {
     let own = loaded_image(&source, window, cx).map(|image| image.size(0).map(|side| side.0 as f32));
     div()
@@ -104,8 +105,9 @@ pub fn wide_picture(source: ImageSource, radius: Pixels, window: &mut Window, cx
         .child(img(source).size_full().rounded(radius))
 }
 
-/// What a row that scrolls sideways fades into at each end it runs on past: `ground` at that end,
-/// full once 96 are left to scroll. `round` is its box's corner. The row draws them over itself.
+/// The fades at the ends of a row that scrolls sideways, where the row has more content. The fade
+/// goes to the color `ground`, and is complete when 96 or more are left to scroll. `round` is the
+/// corner of the row's box. The row draws the fades on top of itself.
 pub fn side_fades(area: &ScrollHandle, ground: Hsla, round: Pixels) -> impl Iterator<Item = Div> + use<> {
     let (at, most) = (-area.offset().x, area.max_offset().x);
     let width = (area.bounds().size.width * 0.12).min(px(40.0));
@@ -132,8 +134,8 @@ struct Keeper {
     _heard: Subscription,
 }
 
-/// The focus an element around others is to be tracked by, so that it takes theirs when the one that
-/// had it is drawn no more.
+/// The focus for an element that contains others. It takes the focus when the element inside that
+/// had it is not drawn anymore.
 pub fn home_focus(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> FocusHandle {
     let id = ElementId::from((id.into(), "home"));
     let home = window.use_keyed_state(id.clone(), cx, |_, cx| cx.focus_handle());
@@ -142,9 +144,11 @@ pub fn home_focus(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -
     home
 }
 
-/// Gives `to` the focus when what held it inside `around` is drawn no more, as a row removed by its
-/// own button is: gpui leaves the focus on it, and every key then goes nowhere. Of keepers inside
-/// each other the innermost still drawn has its way.
+/// Gives `to` the focus when the element inside `around` that had it is not drawn anymore. An
+/// example is a row that its own button removes.
+///
+/// gpui leaves the focus on such an element, and then no element gets the keys. When such areas are
+/// inside each other, the innermost one that is still drawn sets the focus.
 pub fn keep_focus(id: impl Into<ElementId>, around: &FocusHandle, to: &FocusHandle, window: &mut Window, cx: &mut App) {
     let state = window.use_keyed_state((id.into(), "keeper"), cx, |window, cx| Keeper {
         to: to.clone(),

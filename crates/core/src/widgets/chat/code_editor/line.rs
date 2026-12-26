@@ -1,4 +1,4 @@
-//! The bar that goes to a line, after CodeMirror's.
+//! The bar that goes to a line, after CodeMirror's bar.
 
 use gpui::{App, Context, Div, Entity, Role, Stateful, Subscription, Window, div, prelude::*, px};
 use gpui_base::input::{InputEvent, InputState};

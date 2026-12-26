@@ -1,5 +1,5 @@
-//! Dashboard panel (sokkel-design `parts/dashboard-panel`): the frame a dashboard's content stands
-//! in, its head, its tools and its states.
+//! Dashboard panel (sokkel-design `parts/dashboard-panel`): the frame for the content of a
+//! dashboard, with its head, its tools and its states.
 
 use gpui::{AnyElement, App, ElementId, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{PaintExt, TextExt, TextRole, Weight, col, row, tokens, word};
@@ -40,7 +40,7 @@ impl DashboardPanel {
 
     frame_options!();
 
-    /// Content that fills the panel to its edges, such as a list.
+    /// Makes the content fill the panel to its edges, as for a list.
     pub fn flush(mut self) -> Self {
         self.flush = true;
         self

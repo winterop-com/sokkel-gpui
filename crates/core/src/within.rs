@@ -1,5 +1,5 @@
-//! A value every part drawn inside an element can read, as a property row reads its group's label
-//! width: [`within`] sets it around a child, [`innermost`] reads the nearest.
+//! A value that every part inside an element can read, as a property row reads the label width of
+//! its group. [`within`] sets it around a child, and [`innermost`] reads the nearest one.
 
 use std::cell::RefCell;
 
@@ -26,7 +26,7 @@ pub(crate) fn is_round(cx: &App) -> bool {
     innermost::<Round>(cx).is_some_and(|round| round.0)
 }
 
-/// The nearest value of its type set around what is drawn now.
+/// The nearest value of this type around the element that is drawn now.
 pub fn innermost<T: Clone + 'static>(cx: &App) -> Option<T> {
     cx.try_global::<Stack<T>>()?.0.borrow().last().cloned()
 }
@@ -38,7 +38,7 @@ pub(crate) fn around<T: Clone + 'static>(cx: &App) -> Vec<T> {
         .unwrap_or_default()
 }
 
-/// `child` with `value` for everything drawn inside it to read.
+/// Draws `child` with `value`, which every part inside it can read.
 pub fn within<T: Clone + 'static>(value: T, child: impl IntoElement) -> Within<T> {
     Within {
         value,
@@ -47,7 +47,7 @@ pub fn within<T: Clone + 'static>(value: T, child: impl IntoElement) -> Within<T
     }
 }
 
-/// An element that sets a value around its child, as [`within`] makes it.
+/// An element from [`within`] that sets a value around its child.
 pub struct Within<T> {
     value: T,
     focus: Option<FocusHandle>,

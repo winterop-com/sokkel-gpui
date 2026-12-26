@@ -1,5 +1,5 @@
-//! Conversation, its start and a thread (sokkel-ui `Conversation`, `ConversationStart`,
-//! `ThreadView`): the columns a team chat's messages stand in.
+//! Conversation, its start and a thread (sokkel-ui `Conversation`, `ConversationStart`, `ThreadView`): the columns for
+//! the messages of a team chat.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -20,9 +20,9 @@ struct Ends {
     reach: gpui::Pixels,
 }
 
-/// The header on top, the messages scrolling under it, then who is typing and the composer at the
-/// foot. It opens at its latest message and stays there as more come, until the reader scrolls up.
-/// The column fills the height it is given.
+/// The header at the top, the messages that scroll below it, then the line that shows who writes and the composer at
+/// the bottom. The conversation opens at its latest message. It stays there when more messages arrive, until the user
+/// scrolls up. The column fills the height of its container.
 #[derive(IntoElement)]
 pub struct Conversation {
     id: ElementId,
@@ -33,7 +33,7 @@ pub struct Conversation {
 }
 
 impl Conversation {
-    /// One with another id starts at its own end.
+    /// A conversation with another id starts at its own latest message.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
@@ -50,13 +50,13 @@ impl Conversation {
         self
     }
 
-    /// Who is writing now, under the messages.
+    /// Who writes now, below the messages.
     pub fn typing(mut self, words: impl Into<Option<SharedString>>) -> Self {
         self.typing = words.into();
         self
     }
 
-    /// The box at the foot, such as a [`crate::MessageComposer`].
+    /// The box at the bottom, such as a [`crate::MessageComposer`].
     pub fn composer(mut self, composer: impl IntoElement) -> Self {
         self.composer = Some(composer.into_any_element());
         self
@@ -127,8 +127,8 @@ impl RenderOnce for Conversation {
     }
 }
 
-/// The start of a conversation, at the top of its messages: a large picture of the person, or the
-/// channel's icon on a tile, its name, a line on what it is, and the ways to get it going.
+/// The start of a conversation, at the top of its messages. It has a large picture of the person, or the channel's icon
+/// on a tile. Then come its name, a line that describes it, and the buttons for the first steps.
 #[derive(IntoElement)]
 pub struct ConversationStart {
     title: SharedString,
@@ -155,19 +155,19 @@ impl ConversationStart {
         self
     }
 
-    /// The channel's icon, on a tile where there is no picture.
+    /// The channel's icon, on a tile, if there is no picture.
     pub fn icon(mut self, icon: Icon) -> Self {
         self.icon = Some(icon);
         self
     }
 
-    /// What the conversation is, under its name.
+    /// The description of the conversation, below its name.
     pub fn words(mut self, words: impl IntoElement) -> Self {
         self.words = Some(words.into_any_element());
         self
     }
 
-    /// One more button that gets it going: add people, set a topic.
+    /// One more button for a first step: add people, set a topic.
     pub fn action(mut self, action: impl IntoElement) -> Self {
         self.actions.push(action.into_any_element());
         self
@@ -221,8 +221,8 @@ impl RenderOnce for ConversationStart {
     }
 }
 
-/// The message a thread started from, its replies right under it, and the reply box after the last
-/// one, in one column for a side panel to scroll.
+/// The first message of a thread, its replies directly below, and the reply box after the last one. They are in one
+/// column, which a side panel scrolls.
 #[derive(IntoElement)]
 pub struct ThreadView {
     parent: AnyElement,
@@ -232,7 +232,7 @@ pub struct ThreadView {
 }
 
 impl ThreadView {
-    /// `parent` is the message it started from; its children are the replies, the oldest first.
+    /// `parent` is the first message of the thread. The children are the replies, with the oldest first.
     pub fn new(parent: impl IntoElement) -> Self {
         Self {
             parent: parent.into_any_element(),
@@ -242,7 +242,7 @@ impl ThreadView {
         }
     }
 
-    /// Who is writing a reply now.
+    /// Who writes a reply now.
     pub fn typing(mut self, words: impl Into<Option<SharedString>>) -> Self {
         self.typing = words.into();
         self

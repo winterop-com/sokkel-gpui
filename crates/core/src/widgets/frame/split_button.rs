@@ -1,5 +1,4 @@
-//! Split button (sokkel-ui `SplitButton`): the main action and a menu of other ways to do it,
-//! joined as one control.
+//! Split button (sokkel-ui `SplitButton`): the main action, and a menu with other ways to do it, joined as one control.
 
 use std::rc::Rc;
 
@@ -11,9 +10,9 @@ use crate::{
     word,
 };
 
-/// Run now, beside Run with options and Run from a step. A press on the words does the action, one
-/// on the chevron opens the other ways: a [`MenuItem::action`] each, or a [`MenuItem::radio`] each
-/// where they are one set of choices.
+/// An example is Run now, with Run with options and Run from a step in the menu. A press on the words does the main
+/// action, and a press on the chevron opens the other ways. Each way is a [`MenuItem::action`], or a
+/// [`MenuItem::radio`] if the ways are one set of choices.
 #[derive(IntoElement)]
 pub struct SplitButton {
     id: ElementId,
@@ -73,37 +72,37 @@ impl SplitButton {
         self
     }
 
-    /// What a screen reader calls the main half, where its face is shorter: "New pipeline" for "New".
+    /// The name of the main part for a screen reader, if its words are shorter: "New pipeline" for "New".
     pub fn named(mut self, name: impl Into<SharedString>) -> Self {
         self.face = self.face.named(name);
         self
     }
 
-    /// What the chevron is called, "More ways" without it.
+    /// The name of the chevron. The default is "More ways".
     pub fn more_label(mut self, name: impl Into<SharedString>) -> Self {
         self.more = Some(name.into());
         self
     }
 
-    /// The chevron's tooltip, where its name does not tell how the ways differ.
+    /// The tooltip of the chevron, if its name does not tell how the ways are different.
     pub fn hint(mut self, words: impl Into<SharedString>) -> Self {
         self.hint = Some(words.into());
         self
     }
 
-    /// Shuts both halves.
+    /// Disables both parts.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
     }
 
-    /// Shuts both halves and says why.
+    /// Disables both parts and shows the reason.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self
     }
 
-    /// The menu open or shut as the app says; it hears [`SplitButton::on_open_change`].
+    /// Whether the menu is open, when the app controls it. The change comes through [`SplitButton::on_open_change`].
     pub fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
         self

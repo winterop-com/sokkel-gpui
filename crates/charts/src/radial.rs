@@ -1,7 +1,7 @@
-//! The kinds drawn round a middle, as sokkel-ui's `radar`, `rose`, `gauge` and `rings` kinds draw
-//! them with ECharts: spokes and polygons, wedges round a clock, a figure on a dial, and rings
-//! filling toward their figures. Each reads the rows of a [`ChartSpec`] and draws with the painter
-//! in the chart tokens.
+//! The kinds around a center, as the `radar`, `rose`, `gauge` and `rings` kinds of sokkel-ui with
+//! ECharts. They are spokes and polygons, wedges in a circle, a figure on a dial, and rings that
+//! fill to their figures. Each kind reads the rows of a [`ChartSpec`] and draws them with the
+//! painter and the chart tokens.
 
 use gpui::{Hsla, transparent_black};
 
@@ -310,8 +310,8 @@ pub(crate) fn rose_chart(s: &Sheet, spec: &ChartSpec) {
     }
 }
 
-/// The one figure a gauge shows, as the web's `gaugeFigure`: every row's first `y` combined by
-/// `aggregate` (the sum by default), or the rows counted.
+/// The one figure of a gauge, as `gaugeFigure` on the web. It is the first `y` of all rows,
+/// combined by `aggregate` (the default is the sum), or the count of the rows.
 pub fn gauge_figure(spec: &ChartSpec) -> Option<f64> {
     let Some(field) = spec.y.first() else {
         return Some(spec.rows.len() as f64);
@@ -335,8 +335,8 @@ pub(crate) fn step_at(value: Option<f64>, steps: &[ChartStep]) -> usize {
     found
 }
 
-/// How many equal parts a needle's scale splits `min` to `max` into, so each tick lands on a round
-/// figure, as the web's `dialSplits`.
+/// The number of equal parts between `min` and `max` on the scale of a needle, so that each tick is
+/// a round figure. It is the same as `dialSplits` on the web.
 pub fn dial_splits(min: f64, max: f64) -> usize {
     let span = max - min;
     let round = |value: f64| {
@@ -529,16 +529,20 @@ pub(crate) fn gauge_chart(s: &Sheet, spec: &ChartSpec) {
     }
 }
 
-/// One ring's figure, named by its field or its label of `series`.
+/// The figure of one ring. Its name is that of its field or its label of `series`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RingFigure {
     pub name: String,
     pub value: Option<f64>,
 }
 
-/// The figures a rings chart draws, from the outermost in, as the web's `ringFigures`: one per
-/// label of `series`, each its rows' first `y` combined by `aggregate` (or its rows counted), or
-/// else one per `y` field, each combined its own way, or else the rows counted.
+/// The figures of a rings chart, with the outermost first, as `ringFigures` on the web. There are
+/// three cases:
+///
+/// - With `series`, there is one ring for each label. Its figure is the first `y` of its rows,
+///   combined by `aggregate`, or the count of its rows.
+/// - Without `series`, there is one ring for each `y` field, and each is combined in its own way.
+/// - Without a `y` field, the figure is the count of the rows.
 pub fn ring_figures(spec: &ChartSpec) -> Vec<RingFigure> {
     let combine = |rows: &[&Row], field: Option<&String>, index: usize| match field {
         None => Some(rows.len() as f64),

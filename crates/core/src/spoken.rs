@@ -1,4 +1,4 @@
-//! What a part says to a screen reader as it happens, the web's live region.
+//! Messages from a part to a screen reader, as with a live region on the web.
 
 use gpui::{
     A11ySubtreeBuilder, AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
@@ -6,8 +6,8 @@ use gpui::{
     accesskit::{Live, Node},
 };
 
-/// Words a screen reader says as they appear and each time they change. They draw nothing, unless
-/// they stand [`around`](Spoken::around) an element that shows them.
+/// A text that a screen reader speaks when it appears and each time it changes. It draws nothing,
+/// unless it is [`around`](Spoken::around) an element that shows it.
 pub fn spoken(id: impl Into<ElementId>, words: impl Into<SharedString>) -> Spoken {
     Spoken {
         id: id.into(),
@@ -19,7 +19,7 @@ pub fn spoken(id: impl Into<ElementId>, words: impl Into<SharedString>) -> Spoke
     }
 }
 
-/// Words said to a screen reader. See [`spoken`].
+/// A text for a screen reader. See [`spoken`].
 #[must_use]
 pub struct Spoken {
     id: ElementId,
@@ -31,25 +31,26 @@ pub struct Spoken {
 }
 
 impl Spoken {
-    /// Spoken at once, over what is being read: for a problem.
+    /// Speaks the text immediately, and interrupts the current speech. Use it for a problem.
     pub fn urgent(mut self, urgent: bool) -> Self {
         self.urgent = urgent;
         self
     }
 
-    /// Says a change alone, not the words it starts with: for a line that is always there.
+    /// Speaks only a change, and not the first text. Use it for a line that is always there.
     pub fn changes(mut self) -> Self {
         self.changes = true;
         self
     }
 
-    /// Counts what is said, so the same words twice are heard twice.
+    /// The number of times that the text was sent. If it changes, the screen reader speaks the same
+    /// text again.
     pub fn again(mut self, times: usize) -> Self {
         self.times = times;
         self
     }
 
-    /// Reads `shown` out as these words, whatever is drawn in it.
+    /// Speaks this text for `shown`, with no effect from the content of `shown`.
     pub fn around(mut self, shown: impl IntoElement) -> Self {
         self.shown = Some(shown.into_any_element());
         self
@@ -63,7 +64,7 @@ struct Before {
     changed: bool,
 }
 
-/// What has been said since a test last looked, once it has set it.
+/// The texts spoken since a test last read them. The test must set this global first.
 #[derive(Default)]
 pub struct Heard(pub Vec<SharedString>);
 
@@ -160,8 +161,8 @@ impl Element for Spoken {
     }
 }
 
-/// `el` with more told of it than gpui's `aria_..` methods can: that it is shut, cannot be changed,
-/// or is the step a list stands at.
+/// `el` with more accessibility data than the `aria_..` methods of gpui can set. For example, the
+/// element is disabled, cannot be changed, or is the current step of a list.
 pub fn noted<E: Element, F: Fn(&mut Node) + 'static>(el: E, note: F) -> impl IntoElement + use<E, F> {
     Noted { el, note }
 }

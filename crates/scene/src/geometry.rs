@@ -1,8 +1,14 @@
-//! The primitives at unit size, built as three.js builds them (`BoxGeometry(1, 1, 1)`,
-//! `SphereGeometry(0.5, 32, 16)`, `CylinderGeometry(0.5, 0.5, 1, 24)`, `ConeGeometry(0.5, 1, 24)`,
-//! `PlaneGeometry(1, 1)` laid flat, `TorusGeometry(0.35, 0.15, 16, 32)`), and an app's mesh, each as
-//! flat-shaded triangles: every triangle its own three corners with its face's normal, as three.js's
-//! `flatShading` lights them.
+//! The triangles of the shapes. The primitives have unit size, as three.js makes them:
+//!
+//! - `BoxGeometry(1, 1, 1)`
+//! - `SphereGeometry(0.5, 32, 16)`
+//! - `CylinderGeometry(0.5, 0.5, 1, 24)`
+//! - `ConeGeometry(0.5, 1, 24)`
+//! - `PlaneGeometry(1, 1)`, turned to lie flat
+//! - `TorusGeometry(0.35, 0.15, 16, 32)`
+//!
+//! The primitives and the mesh of an app become flat-shaded triangles. Every triangle has its own
+//! three corners with the normal of its face, as `flatShading` in three.js lights them.
 
 use std::f32::consts::{PI, TAU};
 

@@ -1,5 +1,5 @@
-//! Draws a view without a window, presses and hovers it by name, and compares the picture with a
-//! saved one. It needs a GPU (Metal on macOS, wgpu on Linux) but no screen.
+//! Draws a view without a window on the screen, presses and hovers it by name, and compares the
+//! picture with a saved one. It needs a GPU (Metal on macOS, wgpu on Linux) but no screen.
 
 mod held;
 
@@ -26,10 +26,10 @@ thread_local! {
     static TEXT: Arc<dyn PlatformTextSystem> = gpui_platform::current_platform(true).text_system();
 }
 
-/// The day every stage takes for today: Thursday, December 3, 2026.
+/// The current day in every stage: Thursday, December 3, 2026.
 pub const TODAY: Day = Day(20_790);
 
-/// One view in a window of its own that no screen shows, drawn at two pixels a point.
+/// One view in its own window, which is not on a screen. It has two pixels for each point.
 pub struct Stage {
     cx: HeadlessAppContext,
     window: AnyWindowHandle,
@@ -37,8 +37,8 @@ pub struct Stage {
 }
 
 impl Stage {
-    /// A window `width` by `height` showing what `build` returns, in `appearance` with motion off,
-    /// drawn as a phone does or as a desktop does.
+    /// A window of `width` by `height` that shows the result of `build`, in `appearance`, with
+    /// motion off. It is drawn as on a phone or as on a desktop.
     pub fn new(
         size: (f32, f32),
         phone: bool,
@@ -48,7 +48,7 @@ impl Stage {
         Self::with_assets(sokkel_gpui::Assets::new(), size, phone, appearance, build)
     }
 
-    /// The same, with the pictures an app carries.
+    /// The same as `new`, with the pictures of an app.
     pub fn with_assets(
         assets: impl AssetSource,
         (width, height): (f32, f32),
@@ -94,13 +94,14 @@ impl Stage {
         stage
     }
 
-    /// Makes the window the active one: focus and blur are told there only, and a focused input
-    /// shows its caret.
+    /// Makes the window the active one. Only an active window reports focus and blur, and shows the
+    /// caret of a focused input.
     pub fn activate(&mut self) {
         self.update(|window, _| window.activate_window());
     }
 
-    /// Goes on in the window a part opened last. When that closes, the stage is back in the first.
+    /// Continues in the window that a part opened last. When that window closes, the stage goes
+    /// back to the first.
     #[track_caller]
     pub fn other_window(&mut self) {
         let windows = self.cx.update(|cx| cx.windows());
@@ -109,7 +110,8 @@ impl Stage {
         self.settle();
     }
 
-    /// Runs what is waiting and draws until nothing changes, in the first window where this one closes.
+    /// Runs the waiting tasks and draws until nothing changes. If this window closes, it continues
+    /// in the first window.
     pub fn settle(&mut self) {
         let mut drawn = 0;
         loop {
@@ -132,12 +134,13 @@ impl Stage {
         }
     }
 
-    /// Runs what is waiting and draws nothing, for a test that times the drawing itself.
+    /// Runs the waiting tasks and draws nothing, for a test that measures the time of the drawing
+    /// itself.
     pub fn run_waiting(&mut self) {
         self.cx.run_until_parked();
     }
 
-    /// Lets time pass, as a tooltip's delay needs.
+    /// Moves the time forward, for example for the delay of a tooltip.
     pub fn advance(&mut self, time: Duration) {
         self.cx.advance_clock(time);
         self.settle();
@@ -152,7 +155,7 @@ impl Stage {
         out
     }
 
-    /// What a screen reader was told since this was last asked.
+    /// The announcements to a screen reader since the last call.
     pub fn heard(&mut self) -> Vec<String> {
         self.cx
             .update(|cx| std::mem::take(&mut cx.global_mut::<Heard>().0))
@@ -161,7 +164,7 @@ impl Stage {
             .collect()
     }
 
-    /// Every named part drawn now, in the order drawn.
+    /// Every named part that is drawn now, in the order of the drawing.
     pub fn names(&mut self) -> Vec<(String, Bounds<Pixels>)> {
         self.cx.update(|cx| {
             cx.global::<Probe>()
@@ -172,7 +175,7 @@ impl Stage {
         })
     }
 
-    /// Where the part named `name` is.
+    /// The place of the part with the name `name`.
     #[track_caller]
     pub fn find(&mut self, name: &str) -> Bounds<Pixels> {
         let names = self.names();
@@ -221,7 +224,7 @@ impl Stage {
         self.press(at, MouseButton::Left, Modifiers::default(), count);
     }
 
-    /// A press at a point with keys held.
+    /// Presses at a point, with modifier keys.
     pub fn press_with(&mut self, at: Point<Pixels>, held: Modifiers) {
         self.press(at, MouseButton::Left, held, 1);
     }
@@ -248,14 +251,14 @@ impl Stage {
         self.click_with(name, Modifiers::default());
     }
 
-    /// A press with keys held.
+    /// Presses a part, with modifier keys.
     #[track_caller]
     pub fn click_with(&mut self, name: &str, held: Modifiers) {
         let at = self.find(name).center();
         self.press(at, MouseButton::Left, held, 1);
     }
 
-    /// A finger's tap, as a touch screen sends it.
+    /// Taps a part with a finger, as a touch screen sends it.
     #[track_caller]
     pub fn tap(&mut self, name: &str) {
         let position = self.find(name).center();
@@ -268,35 +271,35 @@ impl Stage {
         }
     }
 
-    /// A press with the right button.
+    /// Presses a part with the right button.
     #[track_caller]
     pub fn click_right(&mut self, name: &str) {
         let at = self.find(name).center();
         self.press(at, MouseButton::Right, Modifiers::default(), 1);
     }
 
-    /// Presses at the first point, moves to the second and lets go there.
+    /// Presses at the first point, moves to the second and releases there.
     pub fn drag(&mut self, from: Point<Pixels>, to: Point<Pixels>) {
         self.drag_with(from, to, Modifiers::default());
     }
 
-    /// A drag with keys held.
+    /// Drags with modifier keys.
     pub fn drag_with(&mut self, from: Point<Pixels>, to: Point<Pixels>, held: Modifiers) {
         self.pull(from, to, held);
         self.release(held);
     }
 
-    /// A drag still held at its end.
+    /// Drags, and does not release at the end.
     pub fn drag_and_hold(&mut self, from: Point<Pixels>, to: Point<Pixels>) {
         self.pull(from, to, Modifiers::default());
     }
 
-    /// Goes on with a drag still held.
+    /// Continues a drag to another point, and does not release.
     pub fn carry_to(&mut self, at: Point<Pixels>) {
         self.carry(at, Modifiers::default());
     }
 
-    /// Lets go of what is dragged, where the pointer is.
+    /// Releases the dragged item at the position of the pointer.
     pub fn let_go(&mut self) {
         self.release(Modifiers::default());
     }
@@ -335,7 +338,7 @@ impl Stage {
         }));
     }
 
-    /// Files dragged in from another program and held over `at`.
+    /// Drags files from another program to `at`, and does not release them.
     pub fn hold_files(&mut self, paths: &[&str], at: Point<Pixels>) {
         let paths = ExternalPaths(paths.iter().map(std::path::PathBuf::from).collect());
         self.send(PlatformInput::FileDrop(FileDropEvent::Entered { position: at, paths }));
@@ -343,7 +346,7 @@ impl Stage {
         self.at = at;
     }
 
-    /// Lets the files held go where they are.
+    /// Drops the dragged files at their position.
     pub fn drop_files(&mut self) {
         let position = self.at;
         self.send(PlatformInput::FileDrop(FileDropEvent::Submit { position }));
@@ -359,7 +362,8 @@ impl Stage {
         }));
     }
 
-    /// Keys as gpui writes them, a space between: `"tab"`, `"cmd-k"`, `"down down enter"`.
+    /// Presses keys, written as in gpui with a space between them: `"tab"`, `"cmd-k"`,
+    /// `"down down enter"`.
     pub fn keys(&mut self, keys: &'static str) {
         for key in keys.split_whitespace() {
             let keystroke = Keystroke::parse(key)
@@ -369,7 +373,7 @@ impl Stage {
         }
     }
 
-    /// A key pressed and held until it has come `again` times more.
+    /// Presses a key and holds it until it has repeated `again` times.
     pub fn hold_key(&mut self, key: &'static str, again: usize) {
         let keystroke = Keystroke::parse(key)
             .ok()
@@ -384,7 +388,7 @@ impl Stage {
         self.send(PlatformInput::KeyUp(KeyUpEvent { keystroke }));
     }
 
-    /// Text typed into whatever has the focus.
+    /// Types text into the element with the focus.
     pub fn type_text(&mut self, text: &str) {
         for ch in text.chars() {
             let key = if ch == ' ' { "space".to_owned() } else { ch.to_string() };
@@ -403,7 +407,7 @@ impl Stage {
     }
 }
 
-/// How a picture differs from its saved one.
+/// The difference between a picture and its saved one.
 #[derive(Debug)]
 pub enum Difference {
     Missing,
@@ -411,12 +415,12 @@ pub enum Difference {
         saved: (u32, u32),
         drawn: (u32, u32),
     },
-    /// The share of pixels that differ, 0 to 1.
+    /// The share of the pixels that are different, from 0 to 1.
     Pixels(f64),
 }
 
-/// Compares `image` with the PNG at `path`. A difference leaves `.new.png` and `.diff.png` beside
-/// it; with `UPDATE_SNAPSHOTS=1` the saved picture is replaced instead.
+/// Compares `image` with the PNG at `path`. When they are different, it writes `.new.png` and
+/// `.diff.png` beside the PNG. With `UPDATE_SNAPSHOTS=1`, it replaces the saved picture.
 pub fn compare(path: &Path, image: &RgbaImage) -> Result<(), Difference> {
     let new = path.with_extension("new.png");
     let diff = path.with_extension("diff.png");

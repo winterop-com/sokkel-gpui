@@ -1,5 +1,5 @@
-//! Schema form (sokkel-design `parts/schema-form`): a form drawn from a JSON Schema and checked
-//! against it, a control for each property.
+//! Schema form (sokkel-design `parts/schema-form`): a form that comes from a JSON Schema, with a control for each
+//! property. The schema also checks the value.
 
 mod control;
 mod draw;
@@ -20,33 +20,33 @@ pub use self::read::initial_value;
 pub use self::state::{SchemaFormEvent, SchemaFormState};
 use crate::{Banner, BannerTone, IssueCount, IssueTone, Reference, RequiredMark, SearchSource, col, focus};
 
-/// How a schema form lays out its fields.
+/// The layout of the fields in a schema form.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SchemaFormLayout {
-    /// A form's rows, short fields two to a row once it is wide enough.
+    /// The rows of a form. If the form is wide enough, a row has two short fields.
     #[default]
     Grid,
-    /// An inspector's compact rows, each nested object a section that folds.
+    /// The compact rows of an inspector. Each nested object is a section that folds.
     Inline,
 }
 
-/// What an app's own control for a field is given: where it is, what it holds and how to change it.
+/// The data for an app's own control: the place of the field, its value and the function that changes it.
 pub struct SchemaField {
-    /// Its place in the value, a JSON Pointer.
+    /// The place in the value, as a JSON Pointer.
     pub at: String,
-    /// The field's schema, its references followed.
+    /// The schema of the field, after its references are followed.
     pub schema: Value,
     pub value: Option<Value>,
     pub label: SharedString,
     pub invalid: bool,
     pub read_only: bool,
-    /// Puts a value in, or takes it out; leaving the control is heard by the form.
+    /// Sets a value, or removes it. The form itself detects when the user leaves the control.
     pub set: Set,
 }
 
 type Set = Rc<dyn Fn(Option<Value>, &mut Window, &mut App)>;
 
-/// An app's own control, and what may stand with it: a note after the label, a line below.
+/// An app's own control, with an optional note after the label and an optional line below.
 pub struct SchemaFieldParts {
     pub control: AnyElement,
     pub note: Option<SharedString>,
@@ -75,7 +75,7 @@ impl SchemaFieldParts {
 
 type Own = Rc<dyn Fn(&SchemaField, &mut Window, &mut App) -> Option<SchemaFieldParts>>;
 
-/// The fields of a [`SchemaFormState`]'s schema, in its order.
+/// The fields from the schema of a [`SchemaFormState`], in the order of the schema.
 #[derive(IntoElement)]
 pub struct SchemaForm {
     form: Entity<SchemaFormState>,
@@ -109,38 +109,38 @@ impl SchemaForm {
         self
     }
 
-    /// How the grid marks its required fields; a row's always has the star.
+    /// How the grid marks its required fields. The inline layout always uses the star.
     pub fn required_mark(mut self, mark: RequiredMark) -> Self {
         self.required_mark = mark;
         self
     }
 
-    /// Says a field's default under it, as what applies when it is left empty.
+    /// Shows the default of a field below it, as the value that applies if the field is empty.
     pub fn fallbacks(mut self) -> Self {
         self.fallbacks = true;
         self
     }
 
-    /// The fields neither required nor set at the start wait behind one disclosure, which opens by
-    /// itself when one of them has an issue to show.
+    /// Puts the fields that are not required and have no value at the start behind one disclosure. It opens
+    /// automatically when one of them has an issue to show.
     pub fn fold(mut self) -> Self {
         self.fold = true;
         self
     }
 
-    /// The rows of a list of records have a grip to drag them by.
+    /// Adds a grip to the rows of a list of records, so that the user can drag them.
     pub fn drags(mut self) -> Self {
         self.drags = true;
         self
     }
 
-    /// What a `reference` widget can point at, narrowed to its `x-accept` kinds.
+    /// The things that a `reference` widget can refer to, limited to its `x-accept` kinds.
     pub fn references(mut self, source: SearchSource<Reference>) -> Self {
         self.references = Some(source);
         self
     }
 
-    /// The app's own control for a field, or none for the form's; it comes before every other.
+    /// The app's own control for a field, or `None` for the control of the form. It has priority over all the others.
     pub fn field(
         mut self,
         own: impl Fn(&SchemaField, &mut Window, &mut App) -> Option<SchemaFieldParts> + 'static,
@@ -149,8 +149,8 @@ impl SchemaForm {
         self
     }
 
-    /// The area the form scrolls in: a strip along its edge marks where each issue sits, and a
-    /// field gone to is brought into view.
+    /// The area that the form scrolls in. A strip along its edge marks the place of each issue. A field that gets the
+    /// focus scrolls into view.
     pub fn scrolls_in(mut self, scroll: &ScrollHandle) -> Self {
         self.scroll = Some(scroll.clone());
         self
@@ -238,7 +238,7 @@ impl RenderOnce for SchemaForm {
     }
 }
 
-/// How many shown issues the form has, for its footer beside the verb; it leads to each.
+/// The number of issues that the form shows now, for its footer beside the button. It leads to each issue.
 #[derive(IntoElement)]
 pub struct SchemaIssueCount {
     form: Entity<SchemaFormState>,

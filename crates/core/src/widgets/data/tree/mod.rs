@@ -1,5 +1,5 @@
-//! Tree (sokkel-design `parts/tree`): nodes in levels that open and shut, one stop in the tab
-//! order, its rows walked with the arrows.
+//! Tree (sokkel-design `parts/tree`): nodes in levels that open and close. The tree is one stop for Tab, and the arrows
+//! move between its rows.
 
 mod nodes;
 mod row;
@@ -26,28 +26,28 @@ use crate::{
 };
 use nodes::{KeyMove, TreeData, TreePlace};
 
-/// How a tree is chosen from.
+/// How the user selects in a tree.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TreeMode {
     /// One row at a time.
     #[default]
     One,
-    /// Several, with a checkbox on each row that a press flips.
+    /// More than one row, with a checkbox on each row. A press changes the checkbox.
     Boxes,
-    /// Several without boxes, as an editor's hierarchy does: a press chooses its row alone.
+    /// More than one row, without checkboxes, as in the hierarchy of an editor. A press selects only its row.
     Many,
-    /// Nothing is chosen.
+    /// No selection.
     None,
 }
 
-/// A row's toggle flipped: the node, and whether it is set now.
+/// A change of a row's toggle: the node, and whether the toggle is on now.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TreeToggled {
     pub id: SharedString,
     pub on: bool,
 }
 
-/// A toggle at each row's end, such as show and lock. It stays in view while set.
+/// A toggle at the end of each row, such as show and lock. It stays visible while it is on.
 #[derive(Clone)]
 pub struct TreeRowToggle {
     id: SharedString,
@@ -59,7 +59,7 @@ pub struct TreeRowToggle {
 }
 
 impl TreeRowToggle {
-    /// `value` says whether it is set on a row.
+    /// `value` tells whether the toggle is on for a row.
     pub fn new(
         id: impl Into<SharedString>,
         icon: Icon,
@@ -76,7 +76,7 @@ impl TreeRowToggle {
         }
     }
 
-    /// The icon while it is not set.
+    /// The icon while the toggle is off.
     pub fn icon_off(mut self, icon: Icon) -> Self {
         self.icon_off = icon;
         self
@@ -88,7 +88,7 @@ impl TreeRowToggle {
     }
 }
 
-/// How the app's own search over the whole hierarchy stands.
+/// The state of the app's own search in the full hierarchy.
 #[derive(Clone)]
 pub enum TreeSearch {
     Waiting,
@@ -96,7 +96,7 @@ pub enum TreeSearch {
     Found(Rc<Vec<TreeTrail>>),
 }
 
-/// Opens a row's label as a field, from an item of its menu.
+/// Opens the label of a row as a field, from an item of the row's menu.
 pub type StartRename = Rc<dyn Fn(&mut Window, &mut App)>;
 
 type Act = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -111,7 +111,8 @@ enum Answer {
 type Moved = Rc<dyn Fn(&TreeMove, &mut Window, &mut App)>;
 type Dropped = Rc<dyn Fn(&TreeDrop, &mut Window, &mut App)>;
 
-/// A hierarchy a reader opens a level at a time. It takes its rows' height and scrolls in less.
+/// A hierarchy that the user opens one level at a time. The tree is as high as its rows, and scrolls if its container
+/// is less high.
 #[derive(IntoElement)]
 pub struct Tree {
     id: ElementId,
@@ -179,7 +180,7 @@ impl Tree {
         self
     }
 
-    /// The ids chosen; one at most in [`TreeMode::One`].
+    /// The selected ids. In [`TreeMode::One`], this is one id at most.
     pub fn selected<I: Into<SharedString>>(mut self, ids: impl IntoIterator<Item = I>) -> Self {
         self.selected = ids.into_iter().map(Into::into).collect();
         self
@@ -190,44 +191,44 @@ impl Tree {
         self
     }
 
-    /// The branches open from the start.
+    /// The branches that are open at the start.
     pub fn default_open<I: Into<SharedString>>(mut self, ids: impl IntoIterator<Item = I>) -> Self {
         self.open = ids.into_iter().map(Into::into).collect();
         self
     }
 
-    /// Choosing a closed branch opens it too.
+    /// Also opens a closed branch when the user chooses it.
     pub fn open_on_choose(mut self) -> Self {
         self.open_on_choose = true;
         self
     }
 
-    /// Keeps the rows whose label holds it, marked, under those above them.
+    /// Shows the rows whose label contains the text, with a mark on it, below the rows above them.
     pub fn query(mut self, query: impl Into<SharedString>) -> Self {
         self.query = query.into();
         self
     }
 
-    /// Cuts a label too long for its row before its last part, so a series stays told apart.
+    /// Cuts a label that is too long before its last part, so that the labels of a series stay different.
     pub fn cut_middle(mut self) -> Self {
         self.cut_middle = true;
         self
     }
 
-    /// The levels loaded so far, for nodes marked with [`TreeNode::has_children`].
+    /// The levels that are loaded up to now, for nodes with [`TreeNode::has_children`].
     pub fn loads(mut self, loads: TreeLoads) -> Self {
         self.loads = Some(loads);
         self
     }
 
-    /// Hears once that a node's children are wanted, and again after a press on its retry. The app
-    /// puts them in the loads.
+    /// Called one time when the tree needs the children of a node, and again after a press on its retry button. The app
+    /// puts the children in the loads.
     pub fn on_load(mut self, load: impl Fn(&TreeNode, &mut Window, &mut App) + 'static) -> Self {
         self.load = Some(Rc::new(load));
         self
     }
 
-    /// The app answers the query itself, over the whole hierarchy.
+    /// The app itself answers the query, for the full hierarchy.
     pub fn answers(mut self, answers: impl Into<Option<TreeSearch>>) -> Self {
         self.answers = answers.into();
         self
@@ -238,27 +239,27 @@ impl Tree {
         self
     }
 
-    /// Where chosen nodes that are not loaded yet sit, so those above them show a dash.
+    /// The places of selected nodes that are not loaded yet. The rows above those nodes then show a dash.
     pub fn trails(mut self, trails: impl IntoIterator<Item = TreeTrail>) -> Self {
         self.trails = trails.into_iter().collect();
         self
     }
 
-    /// Why a node cannot be chosen, or `None` when it can.
+    /// Why the user cannot choose a node, or `None` if they can.
     pub fn unavailable(mut self, reason: impl Fn(&TreeNode) -> Option<SharedString> + 'static) -> Self {
         self.unavailable = Some(Rc::new(reason));
         self
     }
 
-    /// A row's menu, opened by the button at its end or a right-click. Its `rename` opens the
-    /// row's field.
+    /// The menu of a row, from the button at its end or a right-click. The `rename` argument opens the field of the
+    /// row.
     pub fn actions(mut self, actions: impl Fn(&TreeNode, StartRename) -> Vec<MenuItem> + 'static) -> Self {
         self.actions = Some(Rc::new(actions));
         self
     }
 
-    /// Lets rows be renamed in place, by F2, a double press or the menu. A reason given back
-    /// refuses the name and is said under the field.
+    /// Lets the user rename rows in their place, with F2, a double press or the menu. If the function returns a reason,
+    /// the name is refused, and the reason shows below the field.
     pub fn on_rename(
         mut self,
         rename: impl Fn(&TreeRename, &mut Window, &mut App) -> Option<SharedString> + 'static,
@@ -267,8 +268,8 @@ impl Tree {
         self
     }
 
-    /// [`Tree::on_rename`] for an app that knows later, as from a server: the field stays open until
-    /// the task is done. A name typed on, or left by Escape, drops the task, which stops it.
+    /// The same as [`Tree::on_rename`], for an app that gets the result later, as from a server. The field stays open
+    /// until the task is done. If the user types more or presses Escape, the tree drops the task, which stops it.
     pub fn on_rename_later(
         mut self,
         rename: impl Fn(&TreeRename, &mut Window, &mut App) -> Task<Result<(), SharedString>> + 'static,
@@ -282,8 +283,8 @@ impl Tree {
         self
     }
 
-    /// Lets rows be moved, dragged or with Alt and the arrows. [`move_tree_node`] makes the nodes
-    /// after it.
+    /// Lets the user move rows, with a drag or with Alt and the arrows. [`move_tree_node`] makes the nodes after the
+    /// move.
     pub fn on_move(mut self, moved: impl Fn(&TreeMove, &mut Window, &mut App) + 'static) -> Self {
         self.moved = Some(Rc::new(moved));
         self
@@ -299,13 +300,13 @@ impl Tree {
         self
     }
 
-    /// What its rows are called while dragged, for other parts to take them by.
+    /// The kind of the rows for a drag, which other components use to accept them.
     pub fn drag_kind(mut self, kind: impl Into<SharedString>) -> Self {
         self.drag_kind = kind.into();
         self
     }
 
-    /// Takes things dragged from other parts.
+    /// Accepts things that the user drags from other components.
     pub fn on_drop(mut self, dropped: impl Fn(&TreeDrop, &mut Window, &mut App) + 'static) -> Self {
         self.dropped = Some(Rc::new(dropped));
         self
@@ -316,7 +317,7 @@ impl Tree {
         self
     }
 
-    /// Which of its own nodes a thing from another part stands for; that node is moved.
+    /// The node of this tree that a thing from another component represents. The drop moves that node.
     pub fn node_of(mut self, node_of: impl Fn(&DragData) -> Option<SharedString> + 'static) -> Self {
         self.node_of = Some(Rc::new(node_of));
         self

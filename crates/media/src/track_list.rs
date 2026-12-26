@@ -1,6 +1,6 @@
-//! A list of tracks or episodes: the number or a small picture, the title over a second line, a
-//! quiet column, and the length. A listener may put it in their own order, or carry a track to a
-//! place elsewhere on the page.
+//! A list of tracks or episodes. Each row has the number or a small picture, the title above a
+//! second line, a muted column, and the length. The user can put the tracks in their own order, or
+//! drag a track to another place on the page.
 
 use std::rc::Rc;
 
@@ -19,17 +19,18 @@ use sokkel_gpui::seconds::{format_length, format_remaining};
 pub struct Track {
     pub id: SharedString,
     pub title: SharedString,
-    /// A second line, such as the artist where it is not the album's.
+    /// The second line, such as the artist when it is not the artist of the album.
     pub subtitle: Option<SharedString>,
-    /// Its place on the album, at the row's start.
+    /// The number on the album, at the start of the row.
     pub number: Option<SharedString>,
-    /// A picture at the row's start, in place of the number.
+    /// A picture at the start of the row, in place of the number.
     pub artwork: Option<Artwork>,
-    /// A quiet column before the length, such as the album, where the list is wide enough.
+    /// A muted column before the length, such as the album, when the list is wide enough.
     pub meta: Option<SharedString>,
-    /// In seconds.
+    /// The length in seconds.
     pub duration: f64,
-    /// The disc of a set it is on, from 1; a list over more than one is headed by each.
+    /// The number of the disc in a set, from 1. If the list has more than one disc, each has a
+    /// heading.
     pub disc: Option<u32>,
 }
 
@@ -73,12 +74,12 @@ impl Track {
     }
 }
 
-/// How the current row shows how far it has played.
+/// How the current row shows its progress.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrackProgress {
-    /// The time left in place of the length.
+    /// The time left, in place of the length.
     Left,
-    /// A line along the row's foot.
+    /// A line along the bottom of the row.
     Bar,
 }
 
@@ -100,8 +101,8 @@ const META_FROM: Pixels = px(576.0);
 /// And for the grip of one dragged elsewhere.
 const GRIP_FROM: Pixels = px(448.0);
 
-/// Only the rows in view are drawn, so a library of thousands scrolls as lightly as an album; put
-/// in the listener's own order, every row is.
+/// A list that draws only the rows in view. Thus a library of thousands of tracks scrolls as fast
+/// as an album. When the user can change the order, every row is drawn.
 #[derive(Clone, IntoElement)]
 pub struct TrackList {
     id: ElementId,
@@ -153,43 +154,44 @@ impl TrackList {
         self
     }
 
-    /// Shows on the current row how far it has played, `position` seconds in.
+    /// Shows the progress on the current row. `position` is in seconds.
     pub fn progress(mut self, progress: TrackProgress, position: f64) -> Self {
         (self.progress, self.position) = (Some(progress), Some(position));
         self
     }
 
-    /// On the ground it is put on, as in a side panel, rather than on a surface of its own.
+    /// Draws the list on the background around it, as in a side panel, and not on its own surface.
     pub fn plain(mut self) -> Self {
         self.plain = true;
         self
     }
 
-    /// The pictures are a video's frames, not covers.
+    /// Makes the pictures wide, as the frames of a video, and not covers.
     pub fn wide(mut self) -> Self {
         self.wide = true;
         self
     }
 
-    /// Brings the current row into view as it changes, in the area `scroll` belongs to.
+    /// Scrolls the current row into view when it changes, in the area of `scroll`.
     pub fn follow(mut self, scroll: &ScrollHandle) -> Self {
         self.scroll = Some(scroll.clone());
         self
     }
 
-    /// A press on a row plays it.
+    /// Called to play a track on a press on its row.
     pub fn on_play(mut self, play: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.play = Some(Rc::new(play));
         self
     }
 
-    /// A press on a row opens its own page; its number or picture is then what plays it.
+    /// Called to open the page of a track on a press on its row. A press on its number or picture
+    /// then plays it.
     pub fn on_open(mut self, open: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.open = Some(Rc::new(open));
         self
     }
 
-    /// A row's own controls, at its end.
+    /// The controls of a row, at its end.
     pub fn actions<E: IntoElement>(mut self, actions: impl Fn(&Track, &mut Window, &mut App) -> E + 'static) -> Self {
         self.actions = Some(Rc::new(move |track, window, cx| {
             actions(track, window, cx).into_any_element()
@@ -197,14 +199,14 @@ impl TrackList {
         self
     }
 
-    /// Each row ends in a grip that moves it, dragged or by the arrow keys.
+    /// Adds a grip at the end of each row, which moves the row with a drag or with the arrow keys.
     pub fn on_move(mut self, moves: impl Fn(&Moved, &mut Window, &mut App) + 'static) -> Self {
         self.moves = Some(Rc::new(moves));
         self
     }
 
-    /// Rows can be carried to a place elsewhere on the page, which takes them with
-    /// `on_drop::<DragData>` as this kind, the track's id with them.
+    /// Lets the user drag rows to another place on the page. That place accepts them with
+    /// `on_drop::<DragData>` as this kind, with the id of the track.
     pub fn drag(mut self, kind: impl Into<SharedString>) -> Self {
         self.kind = Some(kind.into());
         self

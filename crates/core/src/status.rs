@@ -1,5 +1,5 @@
-//! The states a status chip, a dot or a board's entry says: a run's and a health check's, known
-//! as they are, and the ones an app names.
+//! The states of a status chip, a dot or an entry on a board. The library knows the states of a run
+//! and of a health check, and an app can add its own.
 
 use std::collections::HashMap;
 
@@ -7,7 +7,7 @@ use gpui::{AnimationExt as _, App, ElementId, Global, Hsla, IntoElement, Pixels,
 
 use crate::{Tokens, dot};
 
-/// The colors a state is drawn in.
+/// The colors of a state.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum StatusColor {
     Good,
@@ -56,23 +56,23 @@ impl StatusColor {
         self.keys().0
     }
 
-    /// The color itself: a dot's, a bar's.
+    /// The color itself, for a dot or a bar.
     pub fn color(self, t: &Tokens) -> Hsla {
         t.color(self.keys().1)
     }
 
-    /// Its ink, for words in it.
+    /// The text color, for words in this color.
     pub fn ink(self, t: &Tokens) -> Hsla {
         t.color(self.keys().2)
     }
 }
 
-/// How a state is said and drawn.
+/// The label and the look of a state.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StatusLook {
     pub label: SharedString,
     pub color: StatusColor,
-    /// It is under way: its dot pulses.
+    /// The state is in progress, so its dot pulses.
     pub live: bool,
 }
 
@@ -96,14 +96,15 @@ struct Statuses(HashMap<SharedString, StatusLook>);
 
 impl Global for Statuses {}
 
-/// Names an app's own states (`draft`, `review`, `published`), over the ones known.
+/// Adds the app's own states (`draft`, `review`, `published`). They replace known states with the
+/// same name.
 pub fn set_statuses(cx: &mut App, statuses: impl IntoIterator<Item = (impl Into<SharedString>, StatusLook)>) {
     cx.set_global(Statuses(
         statuses.into_iter().map(|(name, look)| (name.into(), look)).collect(),
     ));
 }
 
-/// A state by its name; one no map knows is said by its name in neutral.
+/// The look of a state by its name. An unknown state shows its name in the neutral color.
 pub fn status_look(name: &str, cx: &App) -> StatusLook {
     if let Some(look) = cx.try_global::<Statuses>().and_then(|own| own.0.get(name)) {
         return look.clone();
@@ -126,8 +127,9 @@ pub fn status_look(name: &str, cx: &App) -> StatusLook {
     StatusLook::new(name.replace('_', " ").to_lowercase(), color)
 }
 
-/// `child` breathing as a live state's mark does, every one on the same clock; still when motion
-/// is reduced. It draws 30 steps in a second, not one for each frame of the screen.
+/// Makes `child` pulse, as the mark of a live state does. All of them use the same clock, and they
+/// do not move with reduced motion. It draws 30 steps in a second, not one for each frame of the
+/// screen.
 pub fn live<E: IntoElement + gpui::Styled + 'static>(id: impl Into<ElementId>, child: E) -> impl IntoElement {
     let breath = gpui::Animation::new(std::time::Duration::from_millis(1600))
         .repeat_synced()
@@ -138,7 +140,7 @@ pub fn live<E: IntoElement + gpui::Styled + 'static>(id: impl Into<ElementId>, c
     })
 }
 
-/// A state's dot, `side` across, pulsing while the state is live.
+/// The dot of a state, with the width `side`. It pulses while the state is live.
 pub fn status_dot(id: impl Into<ElementId>, look: &StatusLook, side: Pixels, t: &Tokens) -> gpui::AnyElement {
     let mark = dot(side, look.color.color(t));
     if look.live {

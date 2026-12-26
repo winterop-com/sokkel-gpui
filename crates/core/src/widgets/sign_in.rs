@@ -1,5 +1,5 @@
-//! Sign in (sokkel-ui `SignIn`): the door of an app in two panes, the brand beside the form, and
-//! on a phone the brand as a bar over it.
+//! Sign in (sokkel-ui `SignIn`): the first screen of an app, in two panes, with the brand beside the form. On a phone,
+//! the brand is a bar above the form.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -24,7 +24,7 @@ const FORM: Pixels = px(480.0);
 /// The pause in typing after which an address is looked up.
 const PAUSE: Duration = Duration::from_millis(400);
 
-/// How the app is entered.
+/// How the user signs in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SignInMethod {
     #[default]
@@ -32,37 +32,37 @@ pub enum SignInMethod {
     Token,
 }
 
-/// What the first credential is, which reaches the app as [`SignInValues::user`] either way.
+/// The kind of the first credential. The app gets it as [`SignInValues::user`] for each kind.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SignInIdentifier {
     #[default]
     Username,
-    /// An email address: what is no address is not sent, and said under the field.
+    /// An email address. If the text is not an address, the form does not send it, and shows this below the field.
     Email,
 }
 
-/// How the server is come by.
+/// How the form gets the server.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SignInServer {
-    /// Its address is typed.
+    /// The user types its address.
     #[default]
     Typed,
-    /// The app looks for one itself, and nothing is sent until it has.
+    /// The app looks for a server itself. The form sends nothing until the app finds one.
     Looking,
-    /// The app has found one; a link brings the field for another.
+    /// The app found a server. A link shows the field for a different one.
     Found,
 }
 
-/// What a server said when its address was asked.
+/// The answer of a server to a request at its address.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SignInAnswer {
     Asking,
-    /// It answered, with its version where it gave one.
+    /// The server answered, with its version if it gave one.
     Answered(Option<SharedString>),
     Silent,
 }
 
-/// What was typed, as the app hears it.
+/// The typed values, in the form that the app gets.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SignInValues {
     pub server: SharedString,
@@ -73,15 +73,15 @@ pub struct SignInValues {
 }
 
 impl SignInValues {
-    /// The username to keep for the next visit once the try has gone through, which
-    /// [`SignInState::recall`] puts back; none where the person did not ask for it.
+    /// The username to save for the next visit after a successful sign-in. [`SignInState::recall`] fills it in again.
+    /// It is `None` if the user did not ask for this.
     pub fn kept_user(&self) -> Option<SharedString> {
         let user = self.user.trim();
         (self.remember && !user.is_empty()).then(|| user.to_owned().into())
     }
 }
 
-/// The form's fields, which the app makes once and holds.
+/// The fields of the form. The app makes this state one time and keeps it.
 pub struct SignInState {
     server: Entity<InputState>,
     user: Entity<InputState>,
@@ -158,7 +158,7 @@ impl SignInState {
         }
     }
 
-    /// Fills in the username kept from the last visit, still to be remembered.
+    /// Fills in the username that was saved at the last visit, and keeps the choice to remember it.
     pub fn recall(&mut self, user: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>) {
         let user = user.into();
         self.remember = !user.is_empty();
@@ -166,7 +166,7 @@ impl SignInState {
         cx.notify();
     }
 
-    /// Puts values in.
+    /// Sets the values of the fields.
     pub fn set_values(&mut self, values: SignInValues, window: &mut Window, cx: &mut Context<Self>) {
         self.address = values.server.clone();
         let put = [
@@ -221,7 +221,7 @@ pub struct SignIn {
 }
 
 impl SignIn {
-    /// The door of the app `name`.
+    /// The sign-in screen of the app `name`.
     pub fn new(id: impl Into<ElementId>, name: impl Into<SharedString>, state: &Entity<SignInState>) -> Self {
         Self {
             id: id.into(),
@@ -250,19 +250,21 @@ impl SignIn {
         }
     }
 
-    /// The app's mark, on a tile of the primary color.
+    /// The mark of the app, on a tile in the primary color.
     pub fn mark(mut self, mark: Icon) -> Self {
         self.mark = Some(mark);
         self
     }
 
-    /// The picture over the brand's name, such as [`crate::FlowLines`]; a phone has no room for it.
+    /// The picture above the name of the brand, such as [`crate::FlowLines`]. It does not show on a phone, where there
+    /// is no space for it.
     pub fn art(mut self, art: impl IntoElement) -> Self {
         self.art = Some(art.into_any_element());
         self
     }
 
-    /// Under the brand's name, such as the instance and the version. A phone's bar says the first.
+    /// Facts below the name of the brand, such as the instance and the version. On a phone, the bar shows the first
+    /// one.
     pub fn facts<A: Into<SharedString>, B: Into<SharedString>>(
         mut self,
         facts: impl IntoIterator<Item = (A, B)>,
@@ -274,7 +276,7 @@ impl SignIn {
         self
     }
 
-    /// A short line over the title, such as "Welcome to Tidevann".
+    /// A short line above the title, such as "Welcome to Tidevann".
     pub fn eyebrow(mut self, words: impl Into<SharedString>) -> Self {
         self.eyebrow = Some(words.into());
         self
@@ -296,74 +298,78 @@ impl SignIn {
         self
     }
 
-    /// Signs in to a server of the person's own: its address stands over the credentials.
+    /// Signs in to a server of the user's own. Its address is above the credentials.
     pub fn server(mut self, server: SignInServer) -> Self {
         self.server = Some(server);
         self
     }
 
-    /// Hears an address once typing it pauses, to look it up and answer with [`SignIn::probe`].
+    /// Called with an address when the user stops typing it. The app can then ask the server and give the answer with
+    /// [`SignIn::probe`].
     pub fn on_server(mut self, asks: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.asks = Some(Rc::new(asks));
         self
     }
 
-    /// What asking the server at `address` found, said with the brand's facts.
+    /// The answer of the server at `address`, shown with the facts of the brand.
     pub fn probe(mut self, address: impl Into<SharedString>, answer: SignInAnswer) -> Self {
         self.probe = Some((address.into(), answer));
         self
     }
 
-    /// Whether it may be sent besides its fields being filled, such as once the server has answered.
+    /// Whether the user can send the form when its fields are filled. An example is true only after the server
+    /// answered.
     pub fn ready(mut self, ready: bool) -> Self {
         self.ready = ready;
         self
     }
 
-    /// A seam between the panes drags the brand's width; a double click on it puts half back.
+    /// Lets the user drag the line between the panes to set the width of the brand. A double click on it goes back to
+    /// half.
     pub fn resizable(mut self) -> Self {
         self.resizable = true;
         self
     }
 
-    /// The brand's width at first, such as the one kept from the last visit; half the window without
-    /// it. The form keeps its room whatever it is.
+    /// The width of the brand at the start, such as the one saved at the last visit. The default is half the window.
+    /// The form always keeps its space.
     pub fn default_brand_width(mut self, width: impl Into<Option<Pixels>>) -> Self {
         self.brand = width.into();
         self
     }
 
-    /// Hears the width dragged, and none as it is put back.
+    /// Called with the new width after a drag, and with `None` when it goes back to half.
     pub fn on_brand_width(mut self, sized: impl Fn(&Option<Pixels>, &mut Window, &mut App) + 'static) -> Self {
         self.sized = Some(Rc::new(sized));
         self
     }
 
-    /// Offers to remember the user, for the app to do: [`SignInValues::kept_user`] is what to keep.
+    /// Adds a checkbox to remember the user. The app must save the name: [`SignInValues::kept_user`] is the value to
+    /// save.
     pub fn remember(mut self) -> Self {
         self.remember = true;
         self
     }
 
-    /// Why the last try was refused. A new one puts the focus in the password, or the token.
+    /// Why the last try was refused. A new error moves the focus to the password or the token.
     pub fn error(mut self, error: Option<impl Into<SharedString>>) -> Self {
         self.error = error.map(Into::into);
         self
     }
 
-    /// A try is under way: the fields hold what they have.
+    /// A try is in progress. The user cannot change the fields.
     pub fn busy(mut self, busy: bool) -> Self {
         self.busy = busy;
         self
     }
 
-    /// Other ways in, each as wide as the form.
+    /// Other ways to sign in, each as wide as the form.
     pub fn alternatives(mut self, ways: impl IntoIterator<Item = Button>) -> Self {
         self.alternatives.extend(ways);
         self
     }
 
-    /// Under the form, such as whom to ask for an account.
+    /// Content below the form, such as the person to ask for an account.
     pub fn footer(mut self, footer: impl IntoElement) -> Self {
         self.footer = Some(footer.into_any_element());
         self

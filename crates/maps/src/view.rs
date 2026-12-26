@@ -1,4 +1,4 @@
-//! The map: its ground, what stands on it, its corners with the controls, and how the pointer, the
+//! The map: its background, its parts, its corners with the controls, and how the pointer, the
 //! wheel and the keyboard move it.
 
 use std::cell::Cell;
@@ -28,15 +28,15 @@ use crate::{
     Projection, ZoomPitch,
 };
 
-/// Which of its own controls a map shows.
+/// The controls that a map shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MapControls {
     pub zoom: bool,
     pub fit: bool,
     pub full_screen: bool,
-    /// Turns the flat map into a globe and back.
+    /// The button that changes the flat map to a globe and back.
     pub globe: bool,
-    /// Saves a picture of the map, under the name [`MapView::file`] gives.
+    /// The button that saves a picture of the map, with the name from [`MapView::file`].
     pub export: bool,
 }
 
@@ -64,8 +64,8 @@ impl MapControls {
     }
 }
 
-/// A map in the room it is given. The app holds its [`MapState`]; what stands on it is given with
-/// [`MapView::with`], drawn in the order given.
+/// A map that fills its container. The app holds its [`MapState`]. [`MapView::with`] adds the parts
+/// on the map, which are drawn in the order of the calls.
 #[derive(IntoElement)]
 pub struct MapView {
     state: Entity<MapState>,
@@ -88,7 +88,7 @@ pub struct MapView {
 }
 
 impl MapView {
-    /// `label` says what the map shows, for a screen reader.
+    /// A map. `label` tells a screen reader what the map shows.
     pub fn new(state: &Entity<MapState>, label: impl Into<SharedString>) -> Self {
         Self {
             state: state.clone(),
@@ -115,37 +115,37 @@ impl MapView {
         &self.state
     }
 
-    /// One more ground to choose; the first is drawn until another is chosen. Without any it is
-    /// the world's countries.
+    /// Adds a basemap to choose from. The first one shows until the user chooses another. Without a
+    /// basemap, the map shows the countries of the world.
     pub fn basemap(mut self, basemap: Basemap) -> Self {
         self.basemaps.push(basemap);
         self
     }
 
-    /// The ground drawn in place of the chosen one while no tile of it can be had, such as
+    /// The basemap in place of the chosen one while none of its tiles are available, such as
     /// [`Basemap::world`], which needs no network.
     pub fn fallback(mut self, basemap: Basemap) -> Self {
         self.fallback = Some(basemap);
         self
     }
 
-    /// Leans the map toward the horizon the closer it is, `ZoomPitch::default()` from zoom 10 to 14; it
-    /// is seen from straight above without. Tiles under a map that leans are drawn as a turned map's
-    /// are, a little softer.
+    /// Gives the map more pitch at a higher zoom. `ZoomPitch::default()` is from zoom 10 to 14.
+    /// Without it, the view is from directly above. The tiles of a map with pitch are slightly less
+    /// sharp, as on a turned map.
     pub fn pitch_with_zoom(mut self, pitch: impl Into<Option<ZoomPitch>>) -> Self {
         self.lean = pitch.into();
         self
     }
 
-    /// How much of the basemap shows over the ground, from 0 to 1. At 0 no tile is asked for and
-    /// nobody is credited.
+    /// The opacity of the basemap above the background, from 0 to 1. At 0, the map requests no
+    /// tiles and shows no credits.
     pub fn basemap_opacity(mut self, opacity: f32) -> Self {
         self.basemap_opacity = opacity.clamp(0.0, 1.0);
         self
     }
 
-    /// How large a street map writes the names of places, 1 as they are: more on a wall that is read
-    /// from afar.
+    /// The scale of the place names on a street map, where 1 is the usual size. Use a larger scale
+    /// on a wall display that people read from a distance.
     pub fn label_scale(mut self, scale: f32) -> Self {
         self.label_scale = if scale.is_finite() { scale.clamp(0.5, 4.0) } else { 1.0 };
         self
@@ -161,49 +161,51 @@ impl MapView {
         self
     }
 
-    /// A line under the map about what it shows.
+    /// A line below the map about its content.
     pub fn note(mut self, note: impl Into<SharedString>) -> Self {
         self.notes.push(note.into());
         self
     }
 
-    /// How many things the app could not read, said under the map with what its layers could not.
+    /// The number of things that the app could not read. The line below the map shows it together
+    /// with those of the layers.
     pub fn unreadable(mut self, count: usize) -> Self {
         self.unreadable = count;
         self
     }
 
-    /// Without one it fills its parent.
+    /// The height of the map. Without it, the map fills its parent.
     pub fn height(mut self, height: impl Into<Pixels>) -> Self {
         self.height = Some(height.into());
         self
     }
 
-    /// Whether it has an edge and corners of its own.
+    /// Whether the map has its own border and corners.
     pub fn framed(mut self, framed: bool) -> Self {
         self.framed = framed;
         self
     }
 
-    /// Whether the pointer and the keys move it.
+    /// Whether the pointer and the keys move the map.
     pub fn interactive(mut self, interactive: bool) -> Self {
         self.interactive = interactive;
         self
     }
 
-    /// What a picture of it is saved as, without the ending; "map" without one.
+    /// The file name of a saved picture, without the extension. The default is "map".
     pub fn file(mut self, name: impl Into<SharedString>) -> Self {
         self.file = name.into();
         self
     }
 
-    /// Hears where the map is pressed, whatever lies there; a tool that takes the presses keeps them.
+    /// Called with the position of a press on the map, with or without a thing there. It is not
+    /// called when a tool takes the presses.
     pub fn on_press(mut self, press: impl Fn(&Position, &mut Window, &mut App) + 'static) -> Self {
         self.pressed = Some(Rc::new(press));
         self
     }
 
-    /// Whether a drag with the right button, or with Control held, turns it.
+    /// Whether a drag with the right button, or with Control, turns the map.
     pub fn turns(mut self, turns: bool) -> Self {
         self.turns = turns;
         self

@@ -1,5 +1,5 @@
-//! The legend beside a chart: what each kind lists, and the entries that hide and emphasize their
-//! series, as a wrapping row or as a table of figures.
+//! The legend of a chart: the entries of each kind, which hide and emphasize their series. It is a
+//! row that wraps, or a table of figures.
 
 use std::rc::Rc;
 
@@ -14,7 +14,7 @@ use crate::slices::scatter_groups;
 use crate::spec::{ChartKind, ChartSpec, Format};
 use crate::{flows, line_kinds, radial, spread_kinds, stacked};
 
-/// One entry of a chart's legend: its name, its color and, for a table's figures, its values.
+/// One entry of a legend: its name, its color and, for the figures of a table, its values.
 #[derive(Clone, Debug)]
 pub struct LegendItem {
     pub key: String,
@@ -23,11 +23,15 @@ pub struct LegendItem {
     pub values: Vec<Option<f64>>,
 }
 
-/// The legend a chart of `kind` lists for `spec`, as the web's `chartLegend`: a series per entry
-/// for bars, lines, areas and radars, and for a rose of several; the slices of a pie or a ring; the
-/// groups of a scatter or a parallel chart; the rings of a rings chart with their figures; the top
-/// branches of a treemap or a sunburst and the first stage of a sankey, each with its figure; and
-/// nothing for a heatmap or a calendar, whose shades say what they mean, or a gauge.
+/// The legend of a chart of `kind` for `spec`, as `chartLegend` on the web.
+///
+/// - Bars, lines, areas and radars, and a rose of several series, have an entry for each series.
+/// - A pie or a ring has its slices, and a scatter or a parallel chart has its groups.
+/// - A rings chart has its rings with their figures.
+/// - A treemap or a sunburst has its top branches, and a sankey has its first stage. Each has its
+///   figure.
+/// - A heatmap, a calendar and a gauge have no legend. The shades of the first two show their
+///   meaning.
 pub fn chart_legend(kind: ChartKind, spec: &ChartSpec, t: &Tokens, cx: &App) -> Vec<LegendItem> {
     // in the words the chart itself is drawn with, since an entry hides its series by them
     let spec = &spec.clone().said(cx);
@@ -199,13 +203,13 @@ fn candlestick_legend(t: &Tokens, spec: &ChartSpec) -> Vec<LegendItem> {
     items
 }
 
-/// A figure a legend's table works out from each series' values.
+/// A figure that the table of a legend calculates from the values of each series.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LegendStat {
     Min,
     Max,
     Avg,
-    /// The last figure there is.
+    /// The last figure that is not missing.
     Current,
 }
 
@@ -221,7 +225,7 @@ impl LegendStat {
         }
     }
 
-    /// The figure over the values there are; none without one.
+    /// The figure of the values, without the missing ones. It is `None` when there are no values.
     pub fn of(self, values: &[Option<f64>]) -> Option<f64> {
         let figures = || values.iter().flatten().copied().filter(|value| value.is_finite());
         match self {
@@ -241,7 +245,8 @@ fn figure_of(value: f64, locale: &str) -> String {
     number_to(value, 0..=if value.abs() < 10.0 { 2 } else { 1 }, locale)
 }
 
-/// What a legend holds for its chart: the series it hides, and the one hovered or focused.
+/// The state of a legend for its chart: the hidden series, and the series with the pointer or the
+/// focus.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LegendState {
     pub hidden: Vec<String>,
@@ -249,7 +254,7 @@ pub struct LegendState {
 }
 
 impl LegendState {
-    /// Hides `key`, or shows it again; one just hidden is no longer hovered.
+    /// Hides the series `key`, or shows it again. A hidden series does not keep the emphasis.
     pub fn toggle(&mut self, key: &str) {
         match self.hidden.iter().position(|one| one == key) {
             Some(at) => {
@@ -263,7 +268,7 @@ impl LegendState {
         }
     }
 
-    /// `spec` as the legend leaves it: what it hides dropped, what it hovers emphasized.
+    /// `spec` with the state of the legend: without the hidden series, and with the emphasized one.
     pub fn over(&self, spec: &ChartSpec) -> ChartSpec {
         let mut spec = spec.clone();
         for key in &self.hidden {
@@ -281,8 +286,8 @@ impl LegendState {
 type OnToggle = Rc<dyn Fn(&str, &mut Window, &mut App)>;
 type OnHover = Rc<dyn Fn(Option<&str>, &mut Window, &mut App)>;
 
-/// A legend beside a chart rather than in it. The app or a panel holds what is hidden and hovered
-/// ([`LegendState`]) and hands it to the chart's spec.
+/// A legend beside a chart and not in it. The app or a panel holds the state ([`LegendState`]) and
+/// gives it to the spec of the chart.
 #[derive(IntoElement)]
 pub struct ChartLegend {
     id: ElementId,
@@ -309,19 +314,19 @@ impl ChartLegend {
         }
     }
 
-    /// The keys whose series are hidden.
+    /// The keys of the hidden series.
     pub fn hidden(mut self, hidden: impl Into<Vec<String>>) -> Self {
         self.hidden = hidden.into();
         self
     }
 
-    /// Each entry a row of a table with these figures.
+    /// Shows each entry as a row of a table with these figures.
     pub fn table(mut self, stats: impl Into<Vec<LegendStat>>) -> Self {
         self.stats = Some(stats.into());
         self
     }
 
-    /// Each entry's last figure after its label.
+    /// Whether each entry shows its last figure after its label.
     pub fn figures(mut self, figures: bool) -> Self {
         self.figures = figures;
         self
@@ -337,7 +342,8 @@ impl ChartLegend {
         self
     }
 
-    /// Hears the key hovered or focused, and none once neither.
+    /// Called with the key of the entry with the pointer or the focus, and with `None` when there
+    /// is none.
     pub fn on_hover(mut self, hover: impl Fn(Option<&str>, &mut Window, &mut App) + 'static) -> Self {
         self.on_hover = Some(Rc::new(hover));
         self

@@ -1,4 +1,5 @@
-//! The system's own output, through cpal. Its callback only reads what the feeder has made.
+//! The output of the system, through cpal. Its callback only reads the sound that the feeder has
+//! made.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;

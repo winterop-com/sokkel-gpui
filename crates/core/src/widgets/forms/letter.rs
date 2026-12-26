@@ -1,5 +1,5 @@
-//! Letter (sokkel-design `parts/letter`): one letter in a thread of mail, folded to its first words
-//! or open with its body.
+//! Letter (sokkel-design `parts/letter`): one letter in a mail thread. It is folded and shows its first words, or it is
+//! open and shows its body.
 
 use std::rc::Rc;
 
@@ -29,7 +29,7 @@ pub struct Letter {
 }
 
 impl Letter {
-    /// A letter from `name`, sent at `time`, as the app writes it.
+    /// A letter from `name`, with its `time` in the app's own words.
     pub fn new(id: impl Into<ElementId>, name: impl Into<SharedString>, time: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -59,25 +59,25 @@ impl Letter {
         self
     }
 
-    /// Who it went to, shown while open.
+    /// The people who got the letter. They show while the letter is open.
     pub fn to(mut self, names: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.to = names.into_iter().map(Into::into).collect();
         self
     }
 
-    /// Files came along.
+    /// The letter has attached files.
     pub fn attached(mut self, attached: bool) -> Self {
         self.attached = attached;
         self
     }
 
-    /// Its first words, shown while folded.
+    /// The first words of the letter. They show while it is folded.
     pub fn snippet(mut self, words: impl Into<SharedString>) -> Self {
         self.snippet = Some(words.into());
         self
     }
 
-    /// Open or folded as the app says; pair it with [`Letter::on_open_change`].
+    /// Whether the letter is open, when the app controls it. Use it together with [`Letter::on_open_change`].
     pub fn open(mut self, open: bool) -> Self {
         self.open = Some(open);
         self
@@ -88,7 +88,7 @@ impl Letter {
         self
     }
 
-    /// Always open, its head no button: the thread's latest.
+    /// Always open, and its head is not a button. Use it for the latest letter of the thread.
     pub fn fixed(mut self) -> Self {
         self.foldable = false;
         self

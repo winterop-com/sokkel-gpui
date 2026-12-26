@@ -1,4 +1,5 @@
-//! What plays over the whole window: a dark room in every theme, arranged after the bar's layout.
+//! The fullscreen view of the current item: a dark room in every theme, arranged as the layout of
+//! the bar.
 
 use std::rc::Rc;
 

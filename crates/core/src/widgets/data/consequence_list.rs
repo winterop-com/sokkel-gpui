@@ -1,12 +1,12 @@
-//! What goes with the thing an action removes or changes (after sokkel-ui's `ConsequenceList`,
-//! which has no spec): a row for each kind, with how many. It stands in a confirm's body.
+//! The things that an action also removes or changes (after sokkel-ui's `ConsequenceList`, which has no spec). It has a
+//! row for each kind, with the number of them. Its place is the body of a confirm dialog.
 
 use gpui::{App, Role, SharedString, Window, div, prelude::*, px};
 
 use crate::numbers::locale_number;
 use crate::{Icon, TextExt, TextRole, Weight, col, row, tokens, word};
 
-/// One kind of thing that goes: 12 runs, 3 schedules.
+/// One kind of thing that the action also removes or changes: 12 runs, 3 schedules.
 #[derive(Clone, Debug)]
 pub struct Consequence {
     label: SharedString,
@@ -30,7 +30,7 @@ impl Consequence {
         self
     }
 
-    /// What that means, in a line.
+    /// The effect on these things, in one line.
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.detail = Some(detail.into());
         self
@@ -42,7 +42,7 @@ impl Consequence {
     }
 }
 
-/// It draws nothing where there is nothing to list.
+/// The list of consequences. It shows nothing if the list is empty.
 #[derive(IntoElement)]
 pub struct ConsequenceList {
     items: Vec<Consequence>,
@@ -59,13 +59,13 @@ impl ConsequenceList {
         }
     }
 
-    /// They are moved, kept or only told of, not lost.
+    /// The things are moved or kept, or the list only gives information. They are not lost.
     pub fn neutral(mut self) -> Self {
         self.neutral = true;
         self
     }
 
-    /// What happens to them, in place of "Also deleted" or, for a neutral list, "What this changes".
+    /// What happens to the things, in place of "Also deleted" or, for a neutral list, "What this changes".
     pub fn heading(mut self, heading: impl Into<SharedString>) -> Self {
         self.heading = Some(heading.into());
         self

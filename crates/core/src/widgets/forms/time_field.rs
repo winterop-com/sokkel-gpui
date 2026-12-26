@@ -1,5 +1,5 @@
-//! Time field (sokkel-design `parts/time-field`): a time of day typed on a 24 or a 12-hour clock,
-//! with a list of times to pick from.
+//! Time field (sokkel-design `parts/time-field`): a time of day that the user types on a 24 or a 12-hour clock, or
+//! chooses from a list.
 
 use std::rc::Rc;
 
@@ -26,7 +26,7 @@ pub struct TimeField {
 }
 
 impl TimeField {
-    /// Its value is a time on the wall clock, `HH:mm`, or `HH:mm:ss` with seconds.
+    /// The value is a time on the wall clock, `HH:mm`, or `HH:mm:ss` with seconds.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         let before = |a: &SharedString, b: &SharedString| time_before(a, b);
         Self {
@@ -41,7 +41,7 @@ impl TimeField {
         }
     }
 
-    /// Written on the 12-hour clock.
+    /// Shows the time on the 12-hour clock.
     pub fn twelve_hour(mut self) -> Self {
         self.twelve = true;
         self
@@ -52,25 +52,25 @@ impl TimeField {
         self
     }
 
-    /// The minutes between the times offered, 30 without it.
+    /// The minutes between the times in the list. The default is 30.
     pub fn step(mut self, minutes: u32) -> Self {
         self.step = minutes;
         self
     }
 
-    /// The zone's name after the time, as words only.
+    /// The name of the time zone after the time. These are only words, and have no effect on the value.
     pub fn zone(mut self, name: impl Into<SharedString>) -> Self {
         self.inner.suffix = Some(name.into());
         self
     }
 
-    /// In place of the clock's own shape, such as `hh:mm`.
+    /// The text in the empty field, in place of the format of the clock, such as `hh:mm`.
     pub fn placeholder(mut self, words: impl Into<SharedString>) -> Self {
         self.placeholder = Some(words.into());
         self
     }
 
-    /// Whether the list is open, held by the app; pair it with [`TimeField::on_open_change`].
+    /// Whether the list is open, when the app controls it. Use it together with [`TimeField::on_open_change`].
     pub fn open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.open = open.into();
         self

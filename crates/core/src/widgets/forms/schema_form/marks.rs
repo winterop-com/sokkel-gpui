@@ -1,4 +1,4 @@
-//! The strip along a scrolling form's edge that marks where each issue sits.
+//! The strip along the edge of a form that scrolls. It marks the place of each issue.
 
 use gpui::{
     AnyElement, App, AvailableSpace, Entity, Pixels, Role, ScrollHandle, SharedString, Window, canvas, div, point,

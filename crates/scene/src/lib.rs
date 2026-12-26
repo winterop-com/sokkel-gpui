@@ -1,5 +1,5 @@
-//! A 3D viewport of an app's objects ([`SceneCanvas`]), and what stands over it: the bars
-//! ([`ViewportOverlay`]) with the tools ([`TransformTools`], [`TransformSpace`]) and the axes
+//! A 3D viewport of an app's objects ([`SceneCanvas`]), and the parts on top of it. These are the
+//! bars ([`ViewportOverlay`]) with the tools ([`TransformTools`], [`TransformSpace`]) and the axes
 //! ([`AxisGizmo`]).
 
 mod canvas;

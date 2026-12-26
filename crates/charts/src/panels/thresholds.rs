@@ -1,5 +1,5 @@
-//! The key to a threshold scale (sokkel-ui's `ThresholdLegend`), the same scale that colors a stat
-//! tile, a gauge or a bar gauge.
+//! The key to a threshold scale (sokkel-ui's `ThresholdLegend`). It is the same scale that sets the
+//! color of a stat tile, a gauge or a bar gauge.
 
 use std::rc::Rc;
 
@@ -10,7 +10,8 @@ use crate::data::format_value_in;
 use crate::radial::step_at;
 use crate::{ChartStep, Format, token_color};
 
-/// The color token a reading takes on a scale: its step's, and the first step's for none.
+/// The color token of a reading on a scale. It is that of its step, or that of the first step when
+/// there is no reading.
 pub fn threshold_color(value: Option<f64>, steps: &[ChartStep]) -> Option<&str> {
     steps.get(step_at(value, steps))?.color.as_deref()
 }
@@ -72,7 +73,7 @@ pub struct ThresholdLegend {
 }
 
 impl ThresholdLegend {
-    /// Each step a band, named by its `label` where it has one.
+    /// A key with a band for each step. A step with a `label` shows it as its name.
     pub fn new(id: impl Into<ElementId>, steps: impl IntoIterator<Item = ChartStep>) -> Self {
         Self {
             id: id.into(),
@@ -91,7 +92,7 @@ impl ThresholdLegend {
         self
     }
 
-    /// The bands end to end in one strip, the values where they meet under it.
+    /// Puts the bands in one strip, with the values below the points where they meet.
     pub fn bar(mut self) -> Self {
         self.bar = true;
         self
@@ -107,19 +108,19 @@ impl ThresholdLegend {
         self
     }
 
-    /// Writes every value, its unit and all.
+    /// Writes every value, with its unit.
     pub fn format(mut self, format: impl Fn(f64) -> String + 'static) -> Self {
         self.format = Some(Rc::new(format));
         self
     }
 
-    /// Shows what a missing value looks like.
+    /// Adds the look of a missing value.
     pub fn no_data(mut self) -> Self {
         self.missing = Some(None);
         self
     }
 
-    /// Shows what a missing value looks like, named in the app's words.
+    /// Adds the look of a missing value, with the app's own words.
     pub fn no_data_words(mut self, words: impl Into<SharedString>) -> Self {
         self.missing = Some(Some(words.into()));
         self

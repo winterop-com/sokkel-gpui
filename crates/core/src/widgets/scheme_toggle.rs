@@ -1,4 +1,4 @@
-//! Scheme toggle (sokkel-ui `SchemeToggle`): the light and dark switch for a top bar.
+//! Scheme toggle (sokkel-ui `SchemeToggle`): the switch between light and dark for a top bar.
 
 use std::rc::Rc;
 
@@ -7,8 +7,8 @@ use gpui::{App, ElementId, Window, prelude::*};
 use super::values::Change;
 use crate::{Appearance, IconButton, Scheme, Side, appearance, icons, set_appearance, tokens, word};
 
-/// Its icon is the scheme the page wears, and its name says what a press does: put on the other one.
-/// Until pressed the scheme follows the system, where the app's appearance does.
+/// The switch. Its icon shows the current scheme, and its name gives the action of a press: a change to the other one.
+/// Until the first press, the scheme is that of the system, if the app's appearance follows the system.
 #[derive(IntoElement)]
 pub struct SchemeToggle {
     id: ElementId,
@@ -23,7 +23,7 @@ impl SchemeToggle {
         }
     }
 
-    /// Hears the scheme a press chose, once the app wears it, to keep it.
+    /// Called with the scheme that the user chose, after the app uses it, so that the app can save it.
     pub fn on_change(mut self, change: impl Fn(&Scheme, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

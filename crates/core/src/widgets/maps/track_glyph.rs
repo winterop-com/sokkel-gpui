@@ -1,4 +1,4 @@
-//! What a tracked thing is, as a map draws it (sokkel-design `parts/track-glyph`).
+//! The kind of a tracked thing, shown as a map shows it (sokkel-design `parts/track-glyph`).
 
 use gpui::{
     App, LineJoin, Path, PathBuilder, PathStyle, Pixels, Point, Role, SharedString, StrokeOptions, Window, canvas, div,
@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{PaintExt, TrackAffiliation, tokens, word};
 
-/// What a track is, which picks its glyph.
+/// The kind of a track, which sets its symbol.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TrackKind {
@@ -21,7 +21,7 @@ pub enum TrackKind {
 }
 
 impl TrackKind {
-    /// Every kind, in the order a filter lists them.
+    /// All the kinds, in the order for a filter.
     pub const ALL: [Self; 6] = [
         Self::Vessel,
         Self::Aircraft,
@@ -31,7 +31,8 @@ impl TrackKind {
         Self::Other,
     ];
 
-    /// The kind's outline pointing north, as the points of a polygon in a 48 square. A sensor has none; it is a ring around a dot.
+    /// The outline of the kind, pointing north, as the points of a polygon in a 48 square. A sensor has no outline,
+    /// because it is a ring around a dot.
     pub fn outline(self) -> &'static [[f32; 2]] {
         match self {
             // a hull: a pointed bow, straight sides and a narrower stern
@@ -86,13 +87,13 @@ impl TrackKind {
         }
     }
 
-    /// The kind's shape `side` wide around `center`, turned `heading` degrees clockwise from north;
-    /// a sensor never turns.
+    /// The shape of the kind, `side` wide around `center`, turned `heading` degrees clockwise from north. A sensor
+    /// never turns.
     pub fn path(self, center: Point<Pixels>, side: Pixels, heading: f32) -> Option<Path> {
         self.trace(PathBuilder::fill(), center, side, heading)
     }
 
-    /// The same shape's edge, `width` out from it, to lay under it as a halo.
+    /// The edge of the same shape, `width` out from it, to draw below it as a halo.
     pub fn halo(self, center: Point<Pixels>, side: Pixels, heading: f32, width: Pixels) -> Option<Path> {
         let edge = StrokeOptions {
             line_width: (width * 2.0).as_f32(),
@@ -128,7 +129,7 @@ impl TrackKind {
         path.build().ok()
     }
 
-    /// What it is called.
+    /// The name of the kind.
     pub fn name(self, cx: &App) -> SharedString {
         word(
             cx,
@@ -144,7 +145,7 @@ impl TrackKind {
     }
 }
 
-/// How big a glyph is: 14 beside small text, 16 in a line of text, 20 leading a card.
+/// The size of a symbol: 14 beside small text, 16 in a line of text, and 20 at the start of a card.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TrackGlyphSize {
     Sm,
@@ -154,7 +155,7 @@ pub enum TrackGlyphSize {
 }
 
 impl TrackGlyphSize {
-    /// The square's side.
+    /// The side of the square.
     pub fn side(self) -> Pixels {
         px(match self {
             Self::Sm => 14.0,
@@ -164,7 +165,7 @@ impl TrackGlyphSize {
     }
 }
 
-/// What an affiliation is called.
+/// The name of an affiliation.
 pub fn affiliation_name(affiliation: TrackAffiliation, cx: &App) -> SharedString {
     word(
         cx,
@@ -178,7 +179,7 @@ pub fn affiliation_name(affiliation: TrackAffiliation, cx: &App) -> SharedString
     )
 }
 
-/// A track named by its affiliation and kind ("Hostile vessel"), or by its kind alone.
+/// The name of a track, from its affiliation and kind ("Hostile vessel"), or from only its kind.
 pub fn track_name(kind: TrackKind, affiliation: Option<TrackAffiliation>, cx: &App) -> SharedString {
     match affiliation {
         Some(affiliation) => format!("{} {}", affiliation_name(affiliation, cx), kind.name(cx).to_lowercase()).into(),
@@ -191,8 +192,8 @@ enum Label {
     Named,
 }
 
-/// The kind's shape filled in the affiliation's color and turned to the heading, so a list, a card
-/// and a task's line show a track as the map does. Decoration, unless it is labelled.
+/// The shape of the kind, filled in the color of the affiliation and turned to the heading. A list, a card and the line
+/// of a task thus show a track as the map does. A screen reader ignores it, unless it has a label.
 #[derive(IntoElement)]
 pub struct TrackGlyph {
     kind: TrackKind,
@@ -213,13 +214,13 @@ impl TrackGlyph {
         }
     }
 
-    /// Fills it in the affiliation's color; without one it takes the ink around it.
+    /// Fills the symbol in the color of the affiliation. Without one, it has the text color around it.
     pub fn affiliation(mut self, affiliation: impl Into<Option<TrackAffiliation>>) -> Self {
         self.affiliation = affiliation.into();
         self
     }
 
-    /// Which way it points, in degrees clockwise from north.
+    /// The direction of the symbol, in degrees clockwise from north.
     pub fn heading(mut self, degrees: impl Into<Option<f32>>) -> Self {
         self.heading = degrees.into().filter(|degrees| degrees.is_finite());
         self
@@ -230,13 +231,13 @@ impl TrackGlyph {
         self
     }
 
-    /// Names it as an image.
+    /// Gives the symbol this name, as an image for a screen reader.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(Label::Text(label.into()));
         self
     }
 
-    /// Names it as an image by its affiliation and kind ("Hostile vessel").
+    /// Gives the symbol a name from its affiliation and kind ("Hostile vessel"), as an image for a screen reader.
     pub fn named(mut self) -> Self {
         self.label = Some(Label::Named);
         self

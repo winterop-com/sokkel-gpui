@@ -1,5 +1,5 @@
-//! The lines of what a model did on its way to an answer (sokkel-ui `ui/trace`), and the fold that
-//! opens one into its detail.
+//! The lines that show what a model did before its answer (sokkel-ui `ui/trace`), and the fold that opens a line into
+//! its detail.
 
 use std::f32::consts::TAU;
 use std::time::Duration;

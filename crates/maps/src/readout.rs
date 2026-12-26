@@ -1,4 +1,4 @@
-//! Where the pointer is on a map, after its scale (sokkel-design `parts/map-coordinates`).
+//! The position of the pointer on a map, after its scale (sokkel-design `parts/map-coordinates`).
 
 use std::rc::Rc;
 
@@ -14,7 +14,7 @@ use crate::{
 /// The longest the scale bar grows.
 const SCALE: f64 = 96.0;
 
-/// The pointer's position, latitude first, after a scale bar of a round length.
+/// The position of the pointer, with the latitude first, after a scale bar with a round length.
 #[derive(Clone)]
 pub struct MapCoordinates {
     corner: MapCorner,
@@ -51,19 +51,20 @@ impl MapCoordinates {
         self
     }
 
-    /// Writes the position in place of the format, for a reference system the map does not know.
+    /// Writes the position in place of the format, for a reference system that the map does not
+    /// know.
     pub fn format_position(mut self, write: impl Fn(Position) -> SharedString + 'static) -> Self {
         self.write = Some(Rc::new(write));
         self
     }
 
-    /// Whether the scale bar is drawn.
+    /// Whether the scale bar shows.
     pub fn scale(mut self, scale: bool) -> Self {
         self.scale = scale;
         self
     }
 
-    /// The scale bar's unit.
+    /// The unit of the scale bar.
     pub fn unit(mut self, unit: DistanceUnit) -> Self {
         self.unit = unit;
         self

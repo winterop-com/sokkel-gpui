@@ -1,13 +1,15 @@
-//! Usage line (sokkel-ui `UsageLine`): what an answer cost and how fast it came.
+//! Usage line (sokkel-ui `UsageLine`): the cost and the speed of an answer.
 
 use gpui::{App, Role, SharedString, Window, div, prelude::*, px};
 
 use crate::numbers::to_fixed;
 use crate::{TextExt, TextRole, phrase, row, tokens, word};
 
-/// The tokens in and out, the time to the first token, the rate and the time it took, in one quiet
-/// line under an answer: the figures in the text's ink and their units muted. What is not given is
-/// left out, so the line can start with the count alone and fill in as the answer ends.
+/// One muted line below an answer. It shows the tokens in and out, the time to the first token, the rate and the total
+/// time. The numbers have the color of the text, and their units are muted.
+///
+/// The line leaves out a value that the app does not give. Thus it can start with only the count, and add the other
+/// values when the answer ends.
 #[derive(Clone, Debug, Default, PartialEq, IntoElement)]
 pub struct UsageLine {
     input: Option<f64>,
@@ -20,7 +22,7 @@ pub struct UsageLine {
 }
 
 impl UsageLine {
-    /// The tokens written.
+    /// The number of tokens that the model wrote.
     pub fn new(output: f64) -> Self {
         Self {
             output,
@@ -28,37 +30,37 @@ impl UsageLine {
         }
     }
 
-    /// The tokens the prompt took.
+    /// The number of tokens in the prompt.
     pub fn input(mut self, tokens: f64) -> Self {
         self.input = Some(tokens);
         self
     }
 
-    /// Milliseconds from the request to the first token.
+    /// The milliseconds from the request to the first token.
     pub fn first_token(mut self, ms: impl Into<Option<f64>>) -> Self {
         self.first_token = ms.into();
         self
     }
 
-    /// Tokens written a second, from the first one on.
+    /// The number of tokens in a second, counted from the first token.
     pub fn rate(mut self, per_second: impl Into<Option<f64>>) -> Self {
         self.rate = per_second.into();
         self
     }
 
-    /// Milliseconds the whole answer took, or has taken so far.
+    /// The milliseconds for the full answer, or up to now.
     pub fn latency(mut self, ms: impl Into<Option<f64>>) -> Self {
         self.latency = ms.into();
         self
     }
 
-    /// The answer is still coming: the count says so far.
+    /// The answer is still in progress. Words after the count show that it is the count up to now.
     pub fn live(mut self, live: bool) -> Self {
         self.live = live;
         self
     }
 
-    /// A last quiet fact, such as why the answer ended: `max tokens`.
+    /// A last muted fact, such as why the answer ended: `max tokens`.
     pub fn note(mut self, note: impl Into<Option<SharedString>>) -> Self {
         self.note = note.into();
         self

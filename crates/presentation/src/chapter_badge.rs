@@ -1,4 +1,4 @@
-//! Chapter badge (sokkel-design `parts/chapter-badge`): where a long video stands among its chapters.
+//! Chapter badge (sokkel-design `parts/chapter-badge`): the current chapter of a long video.
 
 use std::cmp::Ordering;
 
@@ -8,8 +8,8 @@ use sokkel_gpui::{Arg, PaintExt, TextRole, VideoOverlayTone, Weight, col, in_the
 use crate::lines::Lines;
 use crate::overlay::{LG, Steps, Under, VideoOverlaySize, XL3, XL4, XL6, stepped, toned};
 
-/// The chapter playing at `position`: the last started by then, or none before the first. Starts
-/// are in order.
+/// The chapter at `position`: the last chapter that has started, or `None` before the first. The
+/// starts must be in order.
 pub fn chapter_at(starts: impl IntoIterator<Item = f64>, position: f64) -> Option<usize> {
     let started = starts.into_iter().take_while(|start| *start <= position).count();
     started.checked_sub(1)
@@ -51,7 +51,8 @@ fn look(size: VideoOverlaySize, width: f32) -> Look {
     }
 }
 
-/// Laid over the `relative()` box of the picture, or put on a slide, whose stage it then goes by.
+/// The badge of the current chapter. Put it on top of the `relative()` box of the picture, or on a
+/// slide. On a slide, it uses the size of the stage.
 #[derive(IntoElement)]
 pub struct ChapterBadge {
     index: Option<usize>,
@@ -62,7 +63,7 @@ pub struct ChapterBadge {
 }
 
 impl ChapterBadge {
-    /// The chapter at `index`, from 0, of `count`.
+    /// The chapter at `index`, counted from 0, of `count` chapters.
     pub fn new(index: usize, count: usize) -> Self {
         Self {
             index: Some(index),
@@ -73,8 +74,8 @@ impl ChapterBadge {
         }
     }
 
-    /// The chapter playing at `position`, of `chapters`, each its title and the second it starts at.
-    /// Before the first starts it draws nothing.
+    /// The chapter at `position`, from `chapters`. Each has its title and the second at which it
+    /// starts. Before the first chapter starts, the badge draws nothing.
     pub fn at(chapters: impl IntoIterator<Item = (impl Into<SharedString>, f64)>, position: f64) -> Self {
         let (titles, starts): (Vec<SharedString>, Vec<f64>) =
             chapters.into_iter().map(|(title, start)| (title.into(), start)).unzip();

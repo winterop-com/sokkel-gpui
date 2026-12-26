@@ -15,7 +15,7 @@ use crate::{PaintExt, TextExt, TextRole, Weight, col, phrase, row, tokens, word}
 pub enum CountdownShape {
     #[default]
     Bar,
-    /// A small ring in one line, for a list's row.
+    /// A small ring in one line, for the row of a list.
     Ring,
 }
 
@@ -34,7 +34,7 @@ pub struct Countdown {
 }
 
 impl Countdown {
-    /// From one moment to another, in milliseconds since the epoch.
+    /// From one time to another, in milliseconds since the epoch.
     pub fn new(id: impl Into<ElementId>, start: i64, end: i64) -> Self {
         Self {
             id: id.into(),
@@ -48,13 +48,13 @@ impl Countdown {
         }
     }
 
-    /// Draws it at this moment; without it, it keeps time itself until the end.
+    /// Shows the countdown at this time. Without it, the countdown reads the clock itself until the end.
     pub fn now(mut self, now: impl Into<Option<i64>>) -> Self {
         self.now = now.into();
         self
     }
 
-    /// How long before the end it turns critical.
+    /// The time before the end when the countdown becomes critical.
     pub fn critical(mut self, last: Duration) -> Self {
         self.critical = last;
         self
@@ -70,7 +70,7 @@ impl Countdown {
         self
     }
 
-    /// Hears, once, that the time is up.
+    /// Called one time, when no time is left.
     pub fn on_expire(mut self, expire: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.expire = Some(Rc::new(expire));
         self

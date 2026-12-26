@@ -1,20 +1,21 @@
-//! Sound as numbers to draw: what an analyser reads from samples, laid into bands spaced as the ear
-//! hears them, settled from one frame to the next, and where each stands in a box.
+//! Sound as numbers for a picture. The module calculates the frequencies in samples, as an analyser
+//! does, and puts them into bands spaced by pitch. It makes the changes between frames smooth, and
+//! calculates the position of each band in a box.
 
 use std::f32::consts::PI;
 use std::rc::Rc;
 use std::time::Duration;
 
-/// How a [`SoundVisualizer`](crate::SoundVisualizer) draws the sound.
+/// The kind of picture in a [`SoundVisualizer`](crate::SoundVisualizer).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum SoundKind {
     #[default]
     Spectrum,
-    /// The bars' tops joined into a filled curve.
+    /// A filled curve through the tops of the bars.
     Area,
-    /// The waveform itself, traced as an oscilloscope does.
+    /// The waveform itself, as on an oscilloscope.
     Wave,
-    /// Bars standing out from a circle.
+    /// Bars that point outward from a circle.
     Ring,
 }
 
@@ -22,20 +23,20 @@ impl SoundKind {
     pub const ALL: [Self; 4] = [Self::Spectrum, Self::Area, Self::Wave, Self::Ring];
 }
 
-/// The frequencies the bands are spread over, in hertz.
+/// The range of frequencies for the bands, in hertz.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SoundRange {
     pub low: f32,
     pub high: f32,
 }
 
-/// Where music has most of what a picture can show.
+/// The range with most of the visible content of music.
 pub const MUSIC_RANGE: SoundRange = SoundRange {
     low: 40.0,
     high: 14_000.0,
 };
 
-/// Where a voice has its fundamentals and formants.
+/// The range with the fundamentals and formants of a voice.
 pub const VOICE_RANGE: SoundRange = SoundRange {
     low: 80.0,
     high: 8000.0,
@@ -47,8 +48,8 @@ pub(crate) const FRAME_MS: f32 = 1000.0 / 60.0;
 /// How many samples are heard at a time, as the web's analyser takes them.
 const HEARD: usize = 2048;
 
-/// What is heard, from one frame to the next. The app gives it the samples about to sound and draws
-/// it with [`SoundVisualizer::meter`](crate::SoundVisualizer::meter), for as long as it moves.
+/// The current sound, from one frame to the next. The app gives it the samples that play now, and
+/// draws it with [`SoundVisualizer::meter`](crate::SoundVisualizer::meter) while it moves.
 #[derive(Clone, Debug)]
 pub struct SoundMeter {
     range: SoundRange,
@@ -65,7 +66,7 @@ impl Default for SoundMeter {
 }
 
 impl SoundMeter {
-    /// One that hears music in 96 bands.
+    /// A meter for music, with 96 bands.
     pub fn new() -> Self {
         Self {
             range: MUSIC_RANGE,
@@ -76,7 +77,7 @@ impl SoundMeter {
         }
     }
 
-    /// The frequencies its bands spread over, such as [`VOICE_RANGE`] for speech.
+    /// The range of frequencies for its bands, such as [`VOICE_RANGE`] for speech.
     pub fn range(mut self, range: SoundRange) -> Self {
         self.range = range;
         self
@@ -87,19 +88,22 @@ impl SoundMeter {
         self
     }
 
-    /// Loudness per band from low to high, each from 0 to 1.
+    /// The loudness of each band from low to high, each from 0 to 1.
     pub fn levels(&self) -> Rc<[f32]> {
         self.levels.clone()
     }
 
-    /// The waveform, each sample from -1 to 1.
+    /// The waveform, with each sample from -1 to 1.
     pub fn wave(&self) -> Rc<[f32]> {
         self.wave.clone()
     }
 
-    /// Hears the samples that sound now, the last 2048 of them, at `rate` a second, `elapsed` after
-    /// the last time; none for silence. Says whether it still moves: once it does not, it need not
-    /// be drawn again until something sounds.
+    /// Reads the samples that play now, and uses the last 2048 of them. `rate` is the number of
+    /// samples per second, and `elapsed` is the time since the last call. Give no samples for
+    /// silence.
+    ///
+    /// It returns whether the picture still moves. When it does not, it is not necessary to draw it
+    /// again until there is sound.
     pub fn hear(&mut self, samples: &[f32], rate: f32, elapsed: Duration) -> bool {
         let elapsed = elapsed.as_secs_f32() * 1000.0;
         let samples = &samples[samples.len().saturating_sub(HEARD)..];
@@ -126,9 +130,9 @@ impl SoundMeter {
 /// The quietest and the loudest an analyser's byte reads, in decibels, as Web Audio has them.
 const DECIBELS: (f32, f32) = (-100.0, -30.0);
 
-/// The frequency bins an analyser reads from a window of samples, as Web Audio's
-/// `getByteFrequencyData` does without its smoothing: half as many bins as samples, each a byte. It
-/// takes the last samples that are a power of two in number.
+/// The frequency bins of a window of samples, as from `getByteFrequencyData` of Web Audio without
+/// its smoothing. There are half as many bins as samples, and each is a byte. It uses the last
+/// samples, where their number is a power of two.
 pub fn frequency_bytes(samples: &[f32]) -> Vec<u8> {
     if samples.len() < 2 {
         return Vec::new();
@@ -194,8 +198,8 @@ pub(crate) fn shape_level(byte: f32, place: f32) -> f32 {
     ((byte.min(255.0) / 255.0).powf(CONTRAST) * weight).min(1.0)
 }
 
-/// Folds an analyser's frequency bins (bytes from 0 to half the sample rate) into `count` bands
-/// spaced evenly in pitch, low to high, each from 0 to 1.
+/// Combines the frequency bins of an analyser (bytes from 0 to half the sample rate) into `count`
+/// bands with equal steps in pitch. The bands go from low to high, each from 0 to 1.
 pub fn band_levels(bins: &[u8], count: usize, sample_rate: f32, range: SoundRange) -> Vec<f32> {
     if bins.is_empty() || count == 0 || sample_rate.is_nan() || sample_rate <= 0.0 {
         return Vec::new();

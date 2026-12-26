@@ -1,5 +1,6 @@
-//! What an editor draws over its boxes: their ports, the add buttons, the connection being drawn
-//! and why it is refused, the box drawn round nodes, and where a palette's block may be dropped.
+//! The layer of an editor above its boxes: their ports, the add buttons, the connection during a
+//! drag, and the reason to refuse it. It also has the box around nodes, and the place where the
+//! user can drop a block from a palette.
 
 use gpui::{AnyElement, App, Div, ElementId, Entity, Point, SharedString, Window, canvas, div, prelude::*, px};
 use sokkel_gpui::parts::pressable;

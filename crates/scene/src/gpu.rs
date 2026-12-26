@@ -1,5 +1,5 @@
-//! The scene on the GPU: gpui does not share its device, so the scene draws on one of its own, into
-//! a picture (four samples, with a depth buffer) that is read back and painted as an image. A
+//! The scene on the GPU. gpui does not share its device, so the scene uses its own. It draws into a
+//! picture (four samples, with a depth buffer), which the CPU reads and gpui paints as an image. A
 //! canvas draws again only when its picture has changed.
 
 use std::collections::HashMap;

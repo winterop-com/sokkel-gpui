@@ -1,12 +1,12 @@
-//! Progress cell (sokkel-design `parts/progress-cell`): how far a thing with counted steps has
-//! come, small enough for a table's cell.
+//! Progress cell (sokkel-design `parts/progress-cell`): the progress of a thing with counted steps, small enough for
+//! the cell of a table.
 
 use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
 use super::pieces::bar;
 use crate::{PaintExt, TextExt, TextRole, phrase, row, text_width, tokens, word};
 
-/// The share done, for a column's sort value; 0 for a thing without steps.
+/// The completed share, for the sort value of a column. It is 0 for a thing without steps.
 pub fn progress_share(done: usize, all: usize) -> f64 {
     if all == 0 {
         0.0
@@ -39,7 +39,7 @@ impl ProgressCell {
         }
     }
 
-    /// The bar in the good color from the first step on.
+    /// Shows the bar in the good color from the first step.
     pub fn good(mut self, good: bool) -> Self {
         self.good = good;
         self
@@ -50,13 +50,13 @@ impl ProgressCell {
         self
     }
 
-    /// Faded, for a row that is no longer going.
+    /// Makes the cell faint, for a row that is not in progress any more.
     pub fn quiet(mut self, quiet: bool) -> Self {
         self.quiet = quiet;
         self
     }
 
-    /// The count's room in figures, so a column's bars line up: 5 for `12/12`.
+    /// The width of the count in digits, so that the bars of a column align: 5 for `12/12`.
     pub fn room(mut self, figures: usize) -> Self {
         self.room = Some(figures);
         self

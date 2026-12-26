@@ -1,5 +1,5 @@
-//! Where a press on a link goes: to the app's own opener, or without one to the system, which gets
-//! only an address of the web, of mail or of a phone.
+//! The target of a press on a link. The app's own opener gets the link. Without an opener, the
+//! system gets it, but only for a web, email or phone address.
 
 use std::rc::Rc;
 
@@ -14,15 +14,17 @@ impl Global for Links {}
 /// The schemes that go to the system when the app has no opener.
 const SYSTEM: [&str; 4] = ["http", "https", "mailto", "tel"];
 
-/// Hears every link the library's parts follow, for an app that has pages of its own. An app that
-/// opens other addresses does it here: a path of its own, a file, or another scheme. Without an
-/// opener, only an `http`, `https`, `mailto` or `tel` address opens.
+/// Sets a function that is called with every link that the parts of the library follow, for an app
+/// with its own pages.
+///
+/// An app that opens other addresses does it here: a path of its own, a file, or another scheme.
+/// Without an opener, only an `http`, `https`, `mailto` or `tel` address opens.
 pub fn set_link_opener(cx: &mut App, open: impl Fn(&str, &mut Window, &mut App) + 'static) {
     cx.set_global(Links(Rc::new(open)));
 }
 
-/// Follows a link as every part does: the app's opener gets it. Without an opener, the system opens
-/// an `http`, `https`, `mailto` or `tel` address, and no other address opens.
+/// Follows a link in the same way as every part: the app's opener gets it. Without an opener, the
+/// system opens an `http`, `https`, `mailto` or `tel` address, and no other address opens.
 pub fn open_link(href: &str, window: &mut Window, cx: &mut App) {
     match cx.try_global::<Links>().map(|links| links.0.clone()) {
         Some(open) => open(href, window, cx),

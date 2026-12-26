@@ -1,7 +1,9 @@
-//! Simulated feeds for a console that has no live one at hand. Each is worked out from a seed and a
-//! simulated moment and written in the shape its real feed has, so it is read through the same
-//! readers a live feed is, and the same moment is the same picture whether it is reached live or
-//! played back. A seed gives what sokkel-ui's simulations give for it.
+//! Simulated feeds for a console without a live feed. Each is calculated from a seed and a
+//! simulated time, and has the shape of its real feed. Thus the readers of the live feeds also read
+//! it.
+//!
+//! The same time always gives the same picture, live or in a replay. A seed gives the same result
+//! as the simulations of sokkel-ui.
 
 mod clock;
 mod coast;

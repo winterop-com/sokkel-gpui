@@ -1,5 +1,5 @@
-//! A network of things and the links between them, with no direction to read them in: each thing a
-//! dot, laid out once by stress or live by forces.
+//! A network of things and the links between them, without a direction. Each thing is a dot. The
+//! layout is done one time by stress, or live by forces.
 
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -73,19 +73,19 @@ impl NetworkNode {
         }
     }
 
-    /// What it belongs to, such as its folder, which picks its color.
+    /// The group of the thing, such as its folder. It sets the color.
     pub fn group(mut self, group: impl Into<SharedString>) -> Self {
         self.group = Some(group.into());
         self
     }
 
-    /// Its color, over the one its group picks.
+    /// The color of the thing, in place of the color of its group.
     pub fn color(mut self, color: KindColor) -> Self {
         self.color = Some(color);
         self
     }
 
-    /// Drawn quieter, such as a note linked to that does not exist yet.
+    /// Makes the thing fainter, for example a linked note that does not exist yet.
     pub fn faint(mut self) -> Self {
         self.faint = true;
         self
@@ -97,8 +97,8 @@ impl NetworkNode {
     }
 }
 
-/// A link between two nodes, by their ids, read either way unless it is directed. A pair of ids is a
-/// plain one.
+/// A link between two nodes, by their ids. It has no direction unless it is directed. A pair of ids
+/// is a plain link.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NetworkLink {
     source: SharedString,
@@ -119,19 +119,19 @@ impl NetworkLink {
         }
     }
 
-    /// Written at its middle, such as how the one stands to the other.
+    /// The text at the middle of the link, such as the relation between the two nodes.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
-    /// Ends in an arrowhead at its target.
+    /// Adds an arrowhead at the target.
     pub fn directed(mut self) -> Self {
         self.directed = true;
         self
     }
 
-    /// Drawn dashed, such as a link no better than a guess.
+    /// Makes the line dashed, for example for a link that is only a guess.
     pub fn dashed(mut self) -> Self {
         self.dashed = true;
         self
@@ -144,14 +144,15 @@ impl<A: Into<SharedString>, B: Into<SharedString>> From<(A, B)> for NetworkLink 
     }
 }
 
-/// How a network is laid out.
+/// The layout of a network.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum NetworkLayout {
-    /// Once, by stress: linked things gather and the rest spread, each separate part alone, with the
-    /// nodes that have no link in a row under them.
+    /// One time, by stress. Linked things are near each other, and the others are farther away.
+    /// Each separate part has its own layout, and the nodes without a link are in a row below them.
     #[default]
     Stress,
-    /// Live, by forces: the network settles in place, and a dot is dragged, the others making room.
+    /// Live, by forces. The network moves until it is stable. The user can drag a dot, and the
+    /// others make room.
     Force,
 }
 
@@ -436,12 +437,13 @@ fn spots(simulation: &ForceSimulation) -> impl Iterator<Item = Spot> {
     simulation.bodies().iter().map(|body| (body.x, body.y))
 }
 
-/// Things and the links between them, such as notes that link to each other, laid out as
-/// [`NetworkLayout`] says; the view fits the whole of it until the reader moves it. Pointing at a
-/// dot, or coming to it with the keyboard, lights its links and its neighbors and fades the rest.
+/// Things and the links between them, such as notes that link to each other, with the layout of
+/// [`NetworkLayout`]. The view fits the full network until the user moves it. When the pointer or
+/// the keyboard focus is on a dot, its links and its neighbors are highlighted, and the others
+/// fade.
 ///
-/// It takes the name, the words for an empty one, the zoom buttons and the choice of
-/// [`GraphOptioned`]; nothing there of ranks, frames or editing means anything to it.
+/// From [`GraphOptioned`], it uses the name, the words of an empty canvas, the zoom buttons and the
+/// choice. The options for ranks, frames and editing have no effect.
 #[derive(IntoElement)]
 pub struct NetworkGraph {
     id: ElementId,
@@ -460,7 +462,7 @@ impl GraphOptioned for NetworkGraph {
 }
 
 impl NetworkGraph {
-    /// `links` join two nodes each: a [`NetworkLink`], or a pair of ids.
+    /// A network. Each of `links` connects two nodes: a [`NetworkLink`], or a pair of ids.
     pub fn new(
         id: impl Into<ElementId>,
         nodes: impl IntoIterator<Item = NetworkNode>,
@@ -482,13 +484,13 @@ impl NetworkGraph {
         self
     }
 
-    /// The node the reader stands on, such as the note open now: ringed, its name strong.
+    /// The current node of the user, such as the open note. It has a ring and a strong name.
     pub fn current(mut self, id: impl Into<Option<SharedString>>) -> Self {
         self.current = id.into();
         self
     }
 
-    /// The node chosen, ringed as the current one is.
+    /// The chosen node. It has a ring, as the current one.
     pub fn selected(mut self, id: impl Into<Option<SharedString>>) -> Self {
         self.selected = id.into();
         self

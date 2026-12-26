@@ -3,7 +3,7 @@ use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
 use super::press;
 use crate::{StatusColor, TextExt, TextRole, Tokens, col, dot, focus, focus_outline, icons, ring, row, tokens};
 
-/// What a check found, the worse the greater.
+/// The result of a check. A worse result is greater.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CheckVerdict {
     #[default]
@@ -22,7 +22,7 @@ impl CheckVerdict {
     }
 }
 
-/// One health check: what was checked, what it found, and what to do when it is not ok.
+/// One health check: its name, its result, and what to do if it is not ok.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CheckItem {
     name: SharedString,
@@ -33,7 +33,7 @@ pub struct CheckItem {
 }
 
 impl CheckItem {
-    /// Its name tells it from the others in the list.
+    /// The name must be unique in the list.
     pub fn new(name: impl Into<SharedString>, verdict: CheckVerdict) -> Self {
         Self {
             name: name.into(),
@@ -44,19 +44,19 @@ impl CheckItem {
         }
     }
 
-    /// What it found.
+    /// The details of the result.
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.detail = Some(detail.into());
         self
     }
 
-    /// What to do about it.
+    /// What to do about the result.
     pub fn hint(mut self, hint: impl Into<SharedString>) -> Self {
         self.hint = Some(hint.into());
         self
     }
 
-    /// The name of the check this one stands under.
+    /// The name of the check above this one.
     pub fn group(mut self, name: impl Into<SharedString>) -> Self {
         self.group = Some(name.into());
         self
@@ -71,9 +71,8 @@ impl CheckItem {
     }
 }
 
-/// The checks in two levels by their groups, in the order given: a check stands under the topmost
-/// check its groups lead to. One whose group is not in the list, or whose groups run in a circle,
-/// stays at the top rather than being dropped.
+/// The checks in two levels by their groups, in the given order. A check goes below the topmost check that its groups
+/// lead to. If its group is not in the list, or its groups make a circle, the check stays at the top and is not lost.
 pub fn check_tree(checks: &[CheckItem]) -> Vec<(&CheckItem, Vec<&CheckItem>)> {
     let place = |name: &SharedString| checks.iter().position(|check| check.name == *name);
     let parent = |at: usize| place(checks[at].group.as_ref()?).filter(|up| *up != at);
@@ -122,9 +121,9 @@ fn line(check: &CheckItem, verdict: CheckVerdict, t: &Tokens) -> gpui::Div {
         )
 }
 
-/// A health report: each check with its verdict as a dot, what it found, and a hint when it needs
-/// attention. A check with others under it wears the worst of them and opens to show them; one that
-/// is not ok starts open.
+/// A health report. Each check has its result as a dot, the details, and a hint when it needs attention. A check with
+/// others below it shows the worst of their results, and opens to show them. A check that is not ok is open at the
+/// start.
 #[derive(IntoElement)]
 pub struct CheckList {
     id: ElementId,
@@ -141,7 +140,7 @@ impl CheckList {
         }
     }
 
-    /// What a screen reader calls the list, where no heading names it.
+    /// The name of the list for a screen reader, if no heading names it.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self

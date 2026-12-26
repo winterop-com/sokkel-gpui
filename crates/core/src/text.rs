@@ -1,4 +1,4 @@
-//! Text by role, never by a size and a weight of its own.
+//! Text with a role. An element does not set its own size and weight.
 
 use std::ops::Range;
 
@@ -12,7 +12,7 @@ use crate::{TextSpec, Tokens};
 
 macro_rules! roles {
     ($($(#[$doc:meta])* $name:ident => $key:literal,)*) => {
-        /// The roles the tokens define, each a size, a line height, a weight and a tracking.
+        /// The text roles of the tokens. Each has a size, a line height, a weight and a tracking.
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         pub enum TextRole {
             $($(#[$doc])* $name,)*
@@ -21,7 +21,7 @@ macro_rules! roles {
         impl TextRole {
             pub const ALL: &'static [TextRole] = &[$(Self::$name,)*];
 
-            /// The role's name in the tokens.
+            /// The name of the role in the tokens.
             pub fn key(self) -> &'static str {
                 match self { $(Self::$name => $key,)* }
             }
@@ -34,7 +34,7 @@ roles! {
     DetailTitle => "detail-title",
     SectionTitle => "section-title",
     Head => "head",
-    /// A table's column head, one step above the body cells it heads.
+    /// The head of a table column, one step larger than the body cells below it.
     ColumnHead => "column-head",
     Body => "body",
     Action => "action",
@@ -61,8 +61,8 @@ roles! {
     Emoji => "emoji",
 }
 
-/// A weight heavier than the role asks for, as the web's `font-medium`, `font-semibold` and
-/// `font-bold`, in the theme's own numbers.
+/// A heavier weight than that of the role, as `font-medium`, `font-semibold` and `font-bold` on the
+/// web. The numbers come from the theme.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Weight {
     Regular,
@@ -79,13 +79,14 @@ const ASCENT: f32 = 1.025;
 const DESCENT: f32 = 0.275;
 
 impl TextSpec {
-    /// How far under its line's top the text stands. gpui lines a row up by boxes only, so a small
-    /// text beside a large one is pushed down by the difference between theirs.
+    /// The distance from the top of the line to the baseline of the text. gpui aligns a row only by
+    /// boxes. Thus a small text beside a large one must move down by the difference between their
+    /// baselines.
     pub fn baseline(&self) -> Pixels {
         px((self.line_height - (ASCENT + DESCENT) * self.size) / 2.0 + ASCENT * self.size)
     }
 
-    /// How wide `text` is on one line, a pixel over for what layout rounds.
+    /// The width of `text` on one line, plus one pixel because the layout rounds.
     pub fn width(&self, text: &SharedString, t: &Tokens, window: &Window) -> Pixels {
         let mut style = window.text_style();
         style.font_family = t.sans(self.weight);
@@ -101,8 +102,8 @@ impl Tokens {
         self.text(role.key())
     }
 
-    /// What is typed in a field that has the text of `role`: on a phone 16 over 24, so that nothing
-    /// zooms.
+    /// The text style for typed text in a field with the text of `role`. On a phone, it is 16 with
+    /// a line height of 24, so that the page does not zoom.
     pub fn typed(&self, role: TextRole) -> TextSpec {
         let mut spec = self.role(role);
         if self.phone {
@@ -120,8 +121,8 @@ impl Tokens {
         }
     }
 
-    /// The family of the theme's reading face at a weight: each weight is a family of its own,
-    /// since gpui cannot set a variable face's axis.
+    /// The family of the theme's reading font at a weight. Each weight is its own family, because
+    /// gpui cannot set the axis of a variable font.
     pub fn sans(&self, weight: f32) -> SharedString {
         if self
             .word("typeface-sans")
@@ -136,7 +137,7 @@ impl Tokens {
         format!("Sokkel Sans {cut}").into()
     }
 
-    /// The family of the code face at a weight.
+    /// The family of the code font at a weight.
     pub fn mono(&self, weight: f32) -> SharedString {
         let cut = if weight < 425.0 {
             400
@@ -148,8 +149,8 @@ impl Tokens {
         format!("Sokkel Mono {cut}").into()
     }
 
-    /// The code face for words of `size` in the reading face, already smaller by `mono_scale`: for
-    /// code inside a text, which gpui sets at one size.
+    /// The code font for words of `size` in the reading font, already made smaller by `mono_scale`.
+    /// Use it for code in a text, because gpui sets a text at one size.
     pub fn mono_within(&self, weight: f32, size: f32) -> SharedString {
         let face = self.mono(weight);
         match self.mono_scale(size) {
@@ -159,7 +160,7 @@ impl Tokens {
         }
     }
 
-    /// How much smaller code is set so its lowercase stands as tall as the text around it.
+    /// The scale of code, so that its lowercase letters are as tall as those of the text around it.
     pub fn mono_scale(&self, size: f32) -> f32 {
         // the face's own x-height over its size
         const MONO: f32 = 0.516;
@@ -172,8 +173,8 @@ impl Tokens {
     }
 }
 
-/// The text with a space for each line break: gpui measures and paints single lines by a call that
-/// takes no break.
+/// The text with a space in place of each line break. gpui measures and paints single lines with a
+/// function that does not accept a line break.
 pub fn one_line(text: &SharedString) -> SharedString {
     match text.contains(['\n', '\r']) {
         true => text.replace(['\n', '\r'], " ").into(),
@@ -181,14 +182,14 @@ pub fn one_line(text: &SharedString) -> SharedString {
     }
 }
 
-/// How wide `text` is on one line in `role`: for a part that must know a title's own width before
-/// it is laid out.
+/// The width of `text` on one line in `role`. Use it for a part that must know the width of a title
+/// before its layout.
 pub fn text_width(text: &SharedString, role: TextRole, t: &Tokens, window: &Window) -> Pixels {
     t.role(role).width(text, t, window)
 }
 
-/// How many lines `text` takes set as `spec` where it wraps `width` wide: for a part that must know
-/// its height before it is laid out.
+/// The number of lines of `text` in `spec` when it wraps at `width`. Use it for a part that must
+/// know its height before its layout.
 pub fn text_lines(text: &SharedString, spec: TextSpec, width: Pixels, t: &Tokens, window: &Window) -> usize {
     let mut style = window.text_style();
     style.font_family = t.sans(spec.weight);
@@ -200,7 +201,7 @@ pub fn text_lines(text: &SharedString, spec: TextSpec, width: Pixels, t: &Tokens
     shaped.map_or(1, |rows| rows.iter().map(|row| row.wrap_boundaries().len() + 1).sum())
 }
 
-/// [`text_width`] for a code, in the mono face.
+/// [`text_width`] for a code, in the code font.
 pub fn code_width(text: &SharedString, role: TextRole, t: &Tokens, window: &Window) -> Pixels {
     let spec = t.role(role);
     let mut style = window.text_style();
@@ -212,9 +213,9 @@ pub fn code_width(text: &SharedString, role: TextRole, t: &Tokens, window: &Wind
     line.width.ceil() + px(1.0)
 }
 
-/// Setting text by the tokens, on any element.
+/// Sets the text of any element from the tokens.
 pub trait TextExt: Styled + Sized {
-    /// `role`'s face, size, line height and weight.
+    /// Sets the font, size, line height and weight of `role`.
     fn text_role(self, t: &Tokens, role: TextRole) -> Self {
         let spec = t.role(role);
         self.text_spec(t, spec)
@@ -226,12 +227,13 @@ pub trait TextExt: Styled + Sized {
             .line_height(px(spec.line_height))
     }
 
-    /// The reading face at another weight.
+    /// Sets the reading font at another weight.
     fn weight(self, t: &Tokens, weight: Weight) -> Self {
         self.font_family(t.sans(t.weight(weight)))
     }
 
-    /// `role` in the code face, sized by its x-height, on the role's own line.
+    /// Sets `role` in the code font. The size comes from the x-height of the font, and the line
+    /// height is that of the role.
     fn code_role(self, t: &Tokens, role: TextRole) -> Self {
         let spec = t.role(role);
         self.font_family(t.mono(spec.weight))
@@ -239,7 +241,7 @@ pub trait TextExt: Styled + Sized {
             .line_height(px(spec.line_height))
     }
 
-    /// Figures all as wide as each other, for values that change in place or stand in a column.
+    /// Gives all figures the same width, for values that change in place or are in a column.
     fn tabular(self) -> Self {
         self.font_features(FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)])))
     }
@@ -263,10 +265,11 @@ fn is_joined(letter: char) -> bool {
         | '\u{1800}'..='\u{18af}' | '\u{fb50}'..='\u{fdff}' | '\u{fe70}'..='\u{fefc}')
 }
 
-/// One line of text with its role's tracking, which gpui has no style for: a title, an eyebrow.
-/// Text in a script whose letters are joined is set without it.
-/// It takes the text style around it, as any text does, and ends in an ellipsis where the room
-/// does.
+/// One line of text with the tracking of its role, such as a title or an eyebrow. gpui has no style
+/// for tracking. Text in a script with joined letters has no tracking.
+///
+/// It uses the text style around it, as all text does, and ends with an ellipsis when there is not
+/// sufficient room.
 pub fn tracked(text: impl Into<SharedString>, em: f32) -> Tracked {
     let text = one_line(&text.into());
     let em = if text.chars().any(is_joined) { 0.0 } else { em };
@@ -380,7 +383,7 @@ impl Element for Tracked {
     }
 }
 
-/// Every occurrence of `query` in `text`, whatever its case.
+/// All places of `query` in `text`, in upper or lower case.
 pub fn literal_ranges(text: &str, query: &str) -> Vec<Range<usize>> {
     let needle = query.trim().to_lowercase();
     if needle.is_empty() {
@@ -429,15 +432,14 @@ pub(crate) fn rule(words: SharedString, under: Pixels, color: Hsla, dotted: bool
     .inset_0()
 }
 
-/// Words with what a search for `query` matches in them marked.
+/// A text with marks on the parts that match a search for `query`.
 pub fn marked_text(text: impl Into<SharedString>, query: &str, t: &Tokens) -> StyledText {
     let text = text.into();
     let ranges = literal_ranges(&text, query);
     marked_at(text, ranges, t)
 }
 
-/// Words with every word of `query` marked in them, for a search that asks for its words in any
-/// order.
+/// A text with marks on every word of `query`, for a search that finds its words in any order.
 pub fn marked_words(text: impl Into<SharedString>, query: &str, t: &Tokens) -> StyledText {
     let text = text.into();
     let ranges = word_ranges(&text, query);

@@ -1,5 +1,5 @@
-//! What stands round and over the earth when a map is a globe: space with its stars, the light on the
-//! rim, and the ball itself.
+//! The drawing of a map as a globe: space with its stars, the light on the edge, and the globe
+//! itself.
 
 use std::sync::OnceLock;
 

@@ -1,7 +1,10 @@
-//! Placing a graph in ranks, as sokkel-ui's graphs ask elk's layered layout to: ranks by the
-//! longest path, edges against the nodes' order turned round to break cycles, the nodes of a rank
-//! ordered to cross fewer edges, placed to straighten their edges, and the edges routed in
-//! right-angled steps through the gaps between ranks.
+//! Puts a graph in ranks, as the layered layout of elk for the graphs of sokkel-ui.
+//!
+//! - The ranks come from the longest path. Edges against the order of the nodes are reversed to
+//!   break cycles.
+//! - The order of the nodes in a rank gives fewer crossings, and their positions make the edges
+//!   straighter.
+//! - The edges go in right-angled steps through the gaps between the ranks.
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -10,7 +13,7 @@ use gpui::{Bounds, Point, Size, point};
 
 use crate::edge::rough_route;
 
-/// Which way a graph's ranks run: left to right, or top to bottom.
+/// The direction of the ranks of a graph: left to right, or top to bottom.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum GraphDirection {
     #[default]
@@ -18,8 +21,8 @@ pub enum GraphDirection {
     Down,
 }
 
-/// The gaps a layout keeps, in points: between ranks, between nodes of a rank, between an edge and
-/// a node, and between two edges.
+/// The gaps in a layout, in points: between ranks, between nodes of a rank, between an edge and a
+/// node, and between two edges.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GraphSpacing {
     pub rank: f32,
@@ -55,8 +58,9 @@ impl Default for GraphSpacing {
     }
 }
 
-/// A graph placed: each node's box, and each edge's route from its source to its target (empty for
-/// an edge to the node it leaves), in the graph's own points with its top left at the origin.
+/// The layout of a graph, in the graph's own points with its top left at the origin. It has the box
+/// of each node, and the route of each edge from its source to its target. The route is empty for
+/// an edge from a node to itself.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlacedGraph {
     pub nodes: Vec<Bounds<f32>>,
@@ -64,7 +68,7 @@ pub struct PlacedGraph {
 }
 
 impl PlacedGraph {
-    /// What the drawing takes up, its edges' bends included.
+    /// The area of the drawing, with the bends of its edges.
     pub fn bounds(&self) -> Bounds<f32> {
         around(&self.nodes, self.edges.iter().flatten())
     }
@@ -150,7 +154,8 @@ pub(crate) struct Ranked {
     layers: Vec<Vec<usize>>,
 }
 
-/// Place a graph of nodes of these sizes, with edges between their indices, running `direction`.
+/// Does the layout of a graph in `direction`, for nodes of these sizes and edges between their
+/// indices.
 pub fn layout(
     sizes: &[Size<f32>],
     edges: &[(usize, usize)],

@@ -1,4 +1,4 @@
-//! Text a schema form's field holds itself, written into the value as it is typed.
+//! The text that a field of a schema form keeps itself. The field writes it into the value while the user types.
 
 use std::rc::Rc;
 

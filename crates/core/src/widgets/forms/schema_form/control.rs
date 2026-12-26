@@ -1,4 +1,4 @@
-//! The control a schema form gives a value, by its schema.
+//! The control of a schema form for a value, from its schema.
 
 use std::rc::Rc;
 

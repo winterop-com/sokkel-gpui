@@ -1,10 +1,10 @@
-//! The emoji a picker offers, as sokkel-ui's `emoji-data` keeps them: each with its English name,
-//! keywords and group, from the list sokkel-ui carries (`data/emoji-en.json`, after
-//! `emojibase-data`), and the search that ranks them.
+//! The emoji for a picker, as in `emoji-data` of sokkel-ui, and the search that puts them in order.
+//! Each has its English name, keywords and group. The list is that of sokkel-ui
+//! (`data/emoji-en.json`, after `emojibase-data`).
 
 use std::sync::OnceLock;
 
-/// The groups the emoji are sorted into, in the order a picker shows them.
+/// The groups of the emoji, in the order of a picker.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum EmojiGroup {
     Smileys,
@@ -39,7 +39,7 @@ pub struct EmojiItem {
     pub name: String,
     pub keywords: Vec<String>,
     pub group: EmojiGroup,
-    /// The same emoji in the five skin tones, lightest first, where it takes one.
+    /// The same emoji in the five skin tones, with the lightest first, when it has them.
     pub tones: Vec<String>,
 }
 
@@ -57,7 +57,7 @@ struct Row(
 
 const DATA: &str = include_str!("../data/emoji-en.json");
 
-/// Every emoji, in the picker's order; read once.
+/// All emoji, in the order of the picker. The list is read only one time.
 pub fn emoji_list() -> &'static [EmojiItem] {
     static LIST: OnceLock<Vec<EmojiItem>> = OnceLock::new();
     LIST.get_or_init(|| {
@@ -77,9 +77,17 @@ pub fn emoji_list() -> &'static [EmojiItem] {
     })
 }
 
-/// The emoji a query finds: every word of it in the name or a keyword; those named by it first,
-/// then those with a word of their name being its first word, whose name starts with it, with a
-/// word starting with it, with a keyword starting with it; shorter names first among equals.
+/// The emoji that match a query. Each word of the query must be in the name or in a keyword. The
+/// order is:
+///
+/// 1. The name is the query.
+/// 2. A word of the name is the first word of the query.
+/// 3. The name starts with the first word.
+/// 4. A word of the name starts with it.
+/// 5. A keyword starts with it.
+/// 6. All others.
+///
+/// In the same step, shorter names are first.
 pub fn search_emoji<'a>(list: &'a [EmojiItem], query: &str) -> Vec<&'a EmojiItem> {
     let query = query.trim().to_lowercase();
     let words: Vec<&str> = query.split_whitespace().collect();

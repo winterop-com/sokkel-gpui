@@ -1,4 +1,4 @@
-//! Form bar (sokkel-ui `FormBar`): a form's actions, with what state the form is in before them.
+//! Form bar (sokkel-ui `FormBar`): the actions of a form, with the state of the form before them.
 
 use gpui::{AnyElement, App, Role, Window, div, prelude::*, px};
 
@@ -13,9 +13,9 @@ enum Stands {
     End,
 }
 
-/// The actions at the end, the main verb last; where the row is too narrow for the note and them,
-/// they go under it. It stands at the foot of the shell's page however far the page is scrolled:
-/// a page has one, and gives it among its children.
+/// The bar, with the actions at its end and the main action last. If the row is too narrow for the note and the
+/// actions, the actions go below the note. The bar stays at the bottom of the shell's page at any scroll position. Use
+/// only one on a page, among the children of the page.
 #[derive(IntoElement, Default)]
 pub struct FormBar {
     start: Option<AnyElement>,
@@ -29,25 +29,25 @@ impl FormBar {
         Self::default()
     }
 
-    /// A control before the note, apart from the verbs: Reset, Cancel.
+    /// A control before the note, separate from the actions: Reset or Cancel.
     pub fn start(mut self, control: impl IntoElement) -> Self {
         self.start = Some(control.into_any_element());
         self
     }
 
-    /// What state the form is in, such as when its draft was saved.
+    /// The state of the form, such as the time when its draft was saved.
     pub fn note(mut self, note: impl IntoElement) -> Self {
         self.note = Some(note.into_any_element());
         self
     }
 
-    /// At the foot of a sheet or a panel: the last thing in it, under what scrolls.
+    /// For the bottom of a sheet or a panel. Put the bar last in it, below the content that scrolls.
     pub fn in_panel(mut self) -> Self {
         self.stands = Stands::Panel;
         self
     }
 
-    /// A plain row that closes a short form.
+    /// A plain row at the end of a short form.
     pub fn at_end(mut self) -> Self {
         self.stands = Stands::End;
         self

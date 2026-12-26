@@ -1,4 +1,4 @@
-//! Numbers drawn from a seed, bit for bit as sokkel-ui draws them.
+//! Random numbers from a seed. They are the same as those of sokkel-ui, to the last bit.
 
 /// FNV-1a over the key's letters.
 fn fnv(key: &str, seed: u32) -> u32 {
@@ -11,12 +11,13 @@ fn share(value: u32) -> f64 {
     f64::from(value) / 4_294_967_296.0
 }
 
-/// A number from 0 to 1 that is the same every time for the same key and seed.
+/// A number from 0 to 1 that is always the same for the same key and seed.
 pub fn plain(key: &str, seed: u32) -> f64 {
     share(fnv(key, seed))
 }
 
-/// The same with a last stir, so keys that differ in their last letter alone land far apart.
+/// A number as from `plain`, with one more mix step. Thus keys with only a different last letter
+/// give very different numbers.
 pub fn stirred(key: &str, seed: u32) -> f64 {
     let mut value = fnv(key, seed);
     value ^= value >> 15;
@@ -24,7 +25,7 @@ pub fn stirred(key: &str, seed: u32) -> f64 {
     share(value ^ value >> 13)
 }
 
-/// A number from 0 to 1 for the draw `which` of the thing numbered `index`.
+/// A number from 0 to 1 for the draw `which` of the item with the number `index`.
 pub fn numbered(seed: u32, index: i64, which: u32) -> f64 {
     let mut state = (seed ^ 0x9e37_79b9)
         .wrapping_mul(0x85eb_ca6b)
@@ -35,7 +36,7 @@ pub fn numbered(seed: u32, index: i64, which: u32) -> f64 {
     share(state ^ state >> 16)
 }
 
-/// A run of numbers from 0 to 1 (mulberry32).
+/// A sequence of numbers from 0 to 1 (mulberry32).
 pub struct Run(pub u32);
 
 impl Run {
@@ -50,7 +51,7 @@ impl Run {
         low + self.next() * (high - low)
     }
 
-    /// A place in a list of `count`.
+    /// An index into a list of `count` items.
     pub fn below(&mut self, count: usize) -> usize {
         (self.next() * count as f64) as usize
     }
@@ -61,7 +62,7 @@ pub fn whole(value: f64) -> f64 {
     (value + 0.5).floor()
 }
 
-/// Rounds to so many decimals.
+/// Rounds to `places` decimals.
 pub fn round(value: f64, places: i32) -> f64 {
     let unit = 10_f64.powi(places);
     whole(value * unit) / unit

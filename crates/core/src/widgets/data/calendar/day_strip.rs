@@ -1,4 +1,4 @@
-//! A row of days to choose from (after sokkel-ui's `DayStrip`), over a phone's list of one day.
+//! A row of days (after sokkel-ui's `DayStrip`). The user chooses a day in it, above the list of one day on a phone.
 
 use std::rc::Rc;
 
@@ -10,7 +10,8 @@ use crate::{Day, TextExt, TextRole, Weight, col, focus, focus_outline, phrase, r
 
 type Choose = Rc<dyn Fn(&Day, &mut Window, &mut App)>;
 
-/// Each day's letter over its number: the chosen day filled, today in the primary ink.
+/// The row of days, with the letter of each day above its number. The chosen day is filled, and today has the primary
+/// color.
 #[derive(IntoElement)]
 pub struct DayStrip {
     id: ElementId,

@@ -81,8 +81,8 @@ fn quake_of(slot: i64, seed: u32) -> Option<(i64, Value)> {
     Some((time, event))
 }
 
-/// The earthquakes of the day before a moment, round the world's seismic belts, newest first, as a
-/// USGS summary feed answers, for [`parse_usgs_quakes`](crate::parse_usgs_quakes).
+/// The earthquakes of the day before a time, along the seismic belts of the world, newest first.
+/// They have the form of a USGS summary feed, for [`parse_usgs_quakes`](crate::parse_usgs_quakes).
 pub fn simulate_quakes(at: i64, seed: u32) -> Value {
     let last = at.div_euclid(QUAKE_SLOT);
     let slots = (last - DAY / QUAKE_SLOT..=last).rev();
@@ -215,8 +215,8 @@ const DISASTERS: [Disaster; 8] = [
 /// How many days the disasters' calendar runs before it repeats, each starting on a day of its own.
 const CYCLE: i64 = 16;
 
-/// The disasters that hold at a moment, each lasting days, as a GDACS event list answers, for
-/// [`parse_gdacs`](crate::parse_gdacs).
+/// The active disasters at a time, in the form of a GDACS event list, for
+/// [`parse_gdacs`](crate::parse_gdacs). Each lasts for days.
 pub fn simulate_disasters(at: i64, seed: u32) -> Value {
     // GDACS writes its dates in UTC without a zone
     let plain = |at: i64| iso(at)[..19].to_owned();
@@ -327,8 +327,9 @@ fn warning_of(area: usize, slot: i64, seed: u32) -> Option<(i64, Value)> {
     Some((to, warning))
 }
 
-/// The weather warnings issued along a coast by a moment, those that hold and those for the hours
-/// ahead, as MetAlerts answers, for [`parse_met_alerts`](crate::parse_met_alerts).
+/// The weather warnings along a coast that were issued before a time, in the form of an answer from
+/// MetAlerts, for [`parse_met_alerts`](crate::parse_met_alerts). They are the active warnings and
+/// those for the next hours.
 pub fn simulate_warnings(at: i64, seed: u32) -> Value {
     let now = at.div_euclid(WARNING_SLOT);
     // a warning lasts at most 20 hours from its slot's start, and is issued a slot ahead

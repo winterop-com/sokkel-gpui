@@ -1,5 +1,6 @@
-//! Playback timeline (sokkel-design `parts/playback-timeline`): a time to look back at, with a
-//! playhead to drag or move with the keys, playing, and the way back to live.
+//! Playback timeline (sokkel-design `parts/playback-timeline`): a period of time for playback. It
+//! has a playhead that the user moves with a drag or the keys, a play button, and a button that
+//! goes back to live.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -27,7 +28,8 @@ const REACH: Pixels = px(8.0);
 type Change = Rc<dyn Fn(&Option<i64>, &mut Window, &mut App)>;
 type PlayingChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
-/// Every time in milliseconds since the epoch. The app holds the time shown.
+/// A playback timeline. Every time is in milliseconds since the epoch. The app holds the current
+/// time.
 #[derive(IntoElement)]
 pub struct PlaybackTimeline {
     id: ElementId,
@@ -64,55 +66,57 @@ impl PlaybackTimeline {
         }
     }
 
-    /// The time shown; `None`, as without, is live.
+    /// The current time. `None` is live, which is also the default.
     pub fn value(mut self, value: impl Into<Option<i64>>) -> Self {
         self.value = value.into();
         self
     }
 
-    /// The live edge, where it is not the axis's end; nothing is played back past it.
+    /// The live edge, when it is not the end of the axis. There is no playback after it.
     pub fn live(mut self, live: i64) -> Self {
         self.live = live.min(self.to);
         self
     }
 
-    /// Whether it plays, held by the app; the timeline holds it itself without.
+    /// Whether the timeline plays, when the app controls it. Without it, the timeline controls this
+    /// itself.
     pub fn playing(mut self, playing: bool) -> Self {
         self.playing = Some(playing);
         self
     }
 
-    /// How many times real time playing runs: 60 plays a minute a second.
+    /// The speed as a multiple of real time. At 60, one second plays one minute.
     pub fn rate(mut self, rate: f64) -> Self {
         self.rate = rate;
         self
     }
 
-    /// How far a step moves; a minute without.
+    /// The distance of one step. The default is one minute.
     pub fn step(mut self, step: Duration) -> Self {
         self.step = step.as_millis() as i64;
         self
     }
 
-    /// Counts in bins of one size over the axis.
+    /// The counts for the axis, in bins of the same size.
     pub fn activity(mut self, counts: impl IntoIterator<Item = f64>) -> Self {
         self.activity = counts.into_iter().collect();
         self
     }
 
-    /// What is played back, naming the playhead.
+    /// The name of the content, for the name of the playhead.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
         self
     }
 
-    /// The zone the ticks and the readout are written in; the app's without one.
+    /// The zone of the ticks and of the shown time. The default is the zone of the app.
     pub fn zone(mut self, zone: Zone) -> Self {
         self.zone = Some(zone);
         self
     }
 
-    /// Hears the time a scrub, a step or playing moves to, or `None` once it is live again.
+    /// Called with the new time after a drag, a step or during playback, and with `None` when it is
+    /// live again.
     pub fn on_change(mut self, change: impl Fn(&Option<i64>, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self

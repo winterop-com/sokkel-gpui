@@ -1,4 +1,4 @@
-//! What one node's box says, how large that makes it, and the box drawn.
+//! The words in the box of a node, the size of the box for these words, and the drawing of the box.
 
 use std::collections::HashMap;
 
@@ -37,7 +37,7 @@ const MARK: f32 = 20.0;
 const COUNT_GAP: f32 = 2.0;
 const BADGE_PAD: f32 = 12.0;
 
-/// A duration in milliseconds, said briefly in English.
+/// A duration in milliseconds as a short English text.
 pub fn format_duration(ms: f64) -> String {
     if ms.round() < 1000.0 {
         return format!("{} ms", ms.round());
@@ -57,7 +57,7 @@ pub fn format_duration(ms: f64) -> String {
     format!("{}h {}m", (minutes / 60.0).floor(), minutes % 60.0)
 }
 
-/// How a badge is drawn. One that is not neutral also gives the box the edge an issue would.
+/// The look of a badge. A badge that is not neutral also gives the box the edge color of an issue.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BadgeTone {
     #[default]
@@ -66,7 +66,7 @@ pub enum BadgeTone {
     Critical,
 }
 
-/// A short word at the end of a box's title line, such as "edited".
+/// A short word at the end of the title line of a box, such as "edited".
 #[derive(Clone, Debug)]
 pub struct GraphBadge {
     label: SharedString,
@@ -88,14 +88,14 @@ impl GraphBadge {
         self
     }
 
-    /// What pointing at the box says of it.
+    /// The text for the badge when the pointer is on the box.
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
         self
     }
 }
 
-/// How many a box stands for, such as a fan-out's runs.
+/// The number of things that a box represents, such as the runs of a fan-out.
 #[derive(Clone, Debug)]
 pub struct GraphCount {
     text: SharedString,
@@ -119,20 +119,20 @@ impl GraphCount {
         self
     }
 
-    /// What pointing at the box says of it.
+    /// The text for the count when the pointer is on the box.
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = Some(title.into());
         self
     }
 
-    /// At the end of the code line rather than of the title's.
+    /// Puts the count at the end of the code line, and not of the title line.
     pub fn on_line(mut self) -> Self {
         self.on_line = true;
         self
     }
 }
 
-/// One item of a fan-out, a chip inside its box.
+/// One item of a fan-out, as a chip in its box.
 #[derive(Clone, Debug)]
 pub struct GraphChip {
     label: SharedString,
@@ -156,13 +156,13 @@ impl GraphChip {
         self
     }
 
-    /// A short word after the label, such as a retry's countdown.
+    /// A short word after the label, such as the countdown to a retry.
     pub fn note(mut self, note: impl Into<SharedString>) -> Self {
         self.note = Some(note.into());
         self
     }
 
-    /// The note at its widest: the chip keeps room for it, so a changing note moves nothing.
+    /// The widest note. The chip keeps room for it, so a new note moves nothing.
     pub fn reserve(mut self, widest: impl Into<SharedString>) -> Self {
         self.reserve = Some(widest.into());
         self
@@ -176,7 +176,7 @@ pub(crate) enum Mark {
     Final,
 }
 
-/// One node of a graph; [`GraphNodeWords`] holds what else its box can say.
+/// One node of a graph. [`GraphNodeWords`] has the other words of its box.
 #[derive(Clone)]
 pub struct GraphNode {
     pub(crate) code: SharedString,
@@ -247,72 +247,74 @@ impl GraphNode {
         self.mark.is_some()
     }
 
-    /// A run state, or one the app named with `set_statuses`.
+    /// A run state, or a state that the app added with `set_statuses`.
     pub fn status(mut self, status: impl Into<SharedString>) -> Self {
         self.status = Some(status.into());
         self
     }
 
-    /// How long it took, in the app's words; [`format_duration`] says one briefly.
+    /// The duration, in the app's own words. [`format_duration`] gives a short text.
     pub fn duration(mut self, words: impl Into<SharedString>) -> Self {
         self.duration = Some(words.into());
         self
     }
 
-    /// How far along it is, from 0 to 1, drawn along its foot in its state's color.
+    /// The progress, from 0 to 1. It is a line along the bottom in the color of the state.
     pub fn progress(mut self, share: f32) -> Self {
         self.progress = Some(share.clamp(0.0, 1.0));
         self
     }
 
-    /// Wider corners, to tell a second kind of node apart without color.
+    /// Gives the box rounder corners, so that a second kind of node is different without color.
     pub fn round(mut self) -> Self {
         self.round = true;
         self
     }
 }
 
-/// What a box can say, on a [`GraphNode`] and on the steps of a pipeline and a run alike.
+/// The words of a box, for a [`GraphNode`] and for the steps of a pipeline and a run.
 pub trait GraphNodeWords: Sized {
     fn node_mut(&mut self) -> &mut GraphNode;
 
-    /// A title; without one the code is the title.
+    /// A title. Without it, the title is the code.
     fn name(mut self, name: impl Into<SharedString>) -> Self {
         self.node_mut().name = Some(name.into());
         self
     }
 
-    /// What sort of thing it is, on the code line after the code.
+    /// The kind of the thing, on the code line after the code.
     fn kind(mut self, kind: impl Into<SharedString>) -> Self {
         self.node_mut().kind = Some(kind.into());
         self
     }
 
-    /// A glyph ahead of the title.
+    /// An icon before the title.
     fn icon(mut self, icon: Icon) -> Self {
         self.node_mut().icon = Some(icon);
         self
     }
 
-    /// What is wrong with it: the box takes the worst issue's edge, and a mark opens the list.
+    /// The problems of the node. The box has the edge color of the worst issue, and a mark opens
+    /// the list.
     fn issues(mut self, issues: impl IntoIterator<Item = Issue>) -> Self {
         self.node_mut().issues.extend(issues);
         self
     }
 
-    /// What it is doing, said when the box is pointed at.
+    /// The current work of the node, as text when the pointer is on the box.
     fn hint(mut self, hint: impl Into<SharedString>) -> Self {
         self.node_mut().hint = Some(hint.into());
         self
     }
 
-    /// What the code line stands for, said when the box is pointed at.
+    /// The meaning of the code line, as text when the pointer is on the box.
     fn line_hint(mut self, hint: impl Into<SharedString>) -> Self {
         self.node_mut().line_hint = Some(hint.into());
         self
     }
 
-    /// It starts the graph rather than doing work: dashed, on the canvas's own ground.
+    /// Marks the node as the start of the graph, without its own work. Its box is dashed, on the
+    /// background of the canvas.
     fn source(mut self) -> Self {
         self.node_mut().source = true;
         self
@@ -323,20 +325,20 @@ pub trait GraphNodeWords: Sized {
         self
     }
 
-    /// A fan-out's items as chips; the box grows taller as they wrap.
+    /// The items of a fan-out as chips. The box becomes taller when they wrap.
     fn items(mut self, items: impl IntoIterator<Item = GraphChip>) -> Self {
         self.node_mut().items.extend(items);
         self
     }
 
-    /// One line in place of the chips, such as counts by state.
+    /// One line in place of the chips, such as the counts by state.
     fn items_summary(mut self, words: impl Into<SharedString>) -> Self {
         self.node_mut().items_summary = Some(words.into());
         self
     }
 
-    /// Other words the code line may come to say: the box keeps room for the widest, so nothing
-    /// moves as a run goes on.
+    /// Other words that the code line can show later. The box keeps room for the widest, so that
+    /// nothing moves during a run.
     fn reserve(mut self, words: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.node_mut().reserve.extend(words.into_iter().map(Into::into));
         self
@@ -347,19 +349,19 @@ pub trait GraphNodeWords: Sized {
         self
     }
 
-    /// The badges it may come to wear; it keeps room for the widest.
+    /// The badges that the box can have later. It keeps room for the widest.
     fn reserve_badges(mut self, words: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.node_mut().reserve_badges.extend(words.into_iter().map(Into::into));
         self
     }
 
-    /// Keeps room for an issue mark while it has none.
+    /// Keeps room for an issue mark while there is none.
     fn reserve_issue(mut self) -> Self {
         self.node_mut().reserve_issue = true;
         self
     }
 
-    /// Keeps room for a state's dot and duration while it has no state.
+    /// Keeps room for the dot and the duration of a state while there is no state.
     fn reserve_status(mut self) -> Self {
         self.node_mut().reserve_status = true;
         self

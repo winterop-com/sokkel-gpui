@@ -1,4 +1,4 @@
-//! A watch page: the player, what is under it, and what plays next beside both.
+//! A page for a video: the player, the content below it, and the next items beside both.
 
 use gpui::{AnyElement, ElementId, Pixels, Window, div, prelude::*, px, relative};
 use sokkel_gpui::parts::own_width;
@@ -12,7 +12,7 @@ const GAP: Pixels = px(24.0);
 /// What the window keeps for the rest of the page over a player that spans it.
 const KEPT: Pixels = px(144.0);
 
-/// The three stack on a narrow page, the aside last.
+/// The layout of the page. On a narrow page, the three parts are stacked, with the aside last.
 #[derive(IntoElement)]
 pub struct WatchLayout {
     id: ElementId,
@@ -33,19 +33,20 @@ impl WatchLayout {
         }
     }
 
-    /// What stands under the player: the title, the channel, the description and the comments.
+    /// The content below the player: the title, the channel, the description and the comments.
     pub fn under(mut self, under: impl IntoElement) -> Self {
         self.under = Some(under.into_any_element());
         self
     }
 
-    /// What stands beside them, such as what plays next.
+    /// The content beside them, such as the next items.
     pub fn aside(mut self, aside: impl IntoElement) -> Self {
         self.aside = Some(aside.into_any_element());
         self
     }
 
-    /// The player spans the aside's column too, no taller than the window, the aside starting under it.
+    /// Whether the player also fills the column of the aside. It is not taller than the window, and
+    /// the aside starts below it.
     pub fn theater(mut self, theater: bool) -> Self {
         self.theater = theater;
         self

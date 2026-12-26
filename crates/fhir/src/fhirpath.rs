@@ -1,17 +1,21 @@
-//! FHIRPath, as sokkel-ui-fhir's `fhirpath.ts` reads it: a name followed by `(` is a function, a
-//! name after `.` is a member even when it is spelled like a keyword, `%name` and `$this` are bound
-//! from outside the expression, a backticked name is a name, a single-quoted text is a string, and
-//! `@2026-01-01` is a date.
+//! FHIRPath, as in `fhirpath.ts` of sokkel-ui-fhir:
+//!
+//! - A name before `(` is a function.
+//! - A name after `.` is a member, also when it has the spelling of a keyword.
+//! - `%name` and `$this` get their values from outside the expression.
+//! - A name in backticks is a name.
+//! - A text in single quotes is a string.
+//! - `@2026-01-01` is a date.
 
 use sokkel_gpui::CodeToken;
 use sokkel_gpui::plugins::PluginLanguage;
 
 use crate::program::{Syntax, code_tokens};
 
-/// What `CodeLanguage::Plugin` calls the language.
+/// The name of the language for `CodeLanguage::Plugin`.
 pub const FHIRPATH: &str = "fhirpath";
 
-/// What `fhirpath` is written as.
+/// The media types of `fhirpath`.
 pub const FHIRPATH_MEDIA_TYPES: [&str; 2] = ["text/fhirpath", "application/fhirpath"];
 
 /// The words FHIRPath's grammar spells as operators and literals.
@@ -74,7 +78,7 @@ fn binding(s: &str) -> usize {
     0
 }
 
-/// FHIRPath's spelling.
+/// The spelling of FHIRPath.
 pub fn syntax() -> Syntax {
     Syntax {
         keywords: &KEYWORDS,
@@ -86,13 +90,13 @@ pub fn syntax() -> Syntax {
     }
 }
 
-/// A document's tokens as the code editor colors them.
+/// The tokens of a document, as the code editor colors them.
 pub fn fhirpath_tokens(text: &str) -> Vec<CodeToken> {
     code_tokens(text, &syntax())
 }
 
-/// FHIRPath as a plugin's language: `CodeLanguage::Plugin("fhirpath")`, written as `text/fhirpath`
-/// or `application/fhirpath`.
+/// FHIRPath as the language of a plugin: `CodeLanguage::Plugin("fhirpath")`, with the media types
+/// `text/fhirpath` and `application/fhirpath`.
 pub fn fhirpath_language() -> PluginLanguage {
     PluginLanguage::new(FHIRPATH, fhirpath_tokens).media_types(&FHIRPATH_MEDIA_TYPES)
 }

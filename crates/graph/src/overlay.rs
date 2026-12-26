@@ -1,5 +1,5 @@
-//! What is held over a canvas: something such as a block picker beside a place in the graph or in
-//! the window, and a short message across the canvas's foot.
+//! The things on top of a canvas. An overlay, such as a block picker, is beside a place in the
+//! graph or in the window. A short message is along the bottom of the canvas.
 
 use std::rc::Rc;
 
@@ -24,10 +24,14 @@ const LEAST_ROOM: f32 = 120.0;
 /// The dot a link line ends in.
 const LINK_DOT: f32 = 8.0;
 
-/// Where an overlay stands. In the graph, following the view as it pans and zooms: a point in the
-/// graph's own points, one beside a node's output (`dx` and `dy` from its port), or the middle of
-/// an edge. In the window, standing still: a point such as a pointer's, a box such as the button
-/// that opened it, or the middle of the canvas, for one opened from the keyboard.
+/// The place of an overlay.
+///
+/// - In the graph, it follows the view during a pan and a zoom. It is a point in the graph's own
+///   points, or the middle of an edge. It can also be a point beside the output of a node (`dx` and
+///   `dy` from its port).
+/// - In the window, it does not move. It is a point such as that of the pointer, a box such as the
+///   button that opened it, or the middle of the canvas. Use the middle for an overlay that the
+///   keyboard opened.
 #[derive(Clone, Debug, PartialEq)]
 pub enum GraphAnchor {
     Point(Point<f32>),
@@ -138,11 +142,12 @@ impl Target {
 type Close<E> = Rc<dyn Fn(&E, &mut Window, &mut App)>;
 type Content = Box<dyn FnOnce(Size<f32>, &mut Window, &mut App) -> AnyElement>;
 
-/// Something held over a canvas, such as a [`crate::BlockPicker`]: it opens on the side with room,
-/// never over the button it stands beside, and stays inside the canvas. With `link` a dashed line
-/// runs from that node's output to the place, as the edges do, for a step about to be added there.
-/// Escape and a press outside close it, though not a press on the box it stands beside, so the
-/// button that opened it can close it. Give it to the canvas's `over`.
+/// An element on top of a canvas, such as a [`crate::BlockPicker`]. It opens on the side with room,
+/// never covers its button, and stays inside the canvas. Give it to the `over` of the canvas.
+///
+/// With `link`, a dashed line goes from the output of that node to the place, for a step that the
+/// user adds there. It has the path of the edges. Escape and a press outside close it. A press on
+/// the box beside it does not, so the button that opened it can close it.
 #[derive(IntoElement)]
 pub struct GraphOverlay {
     id: ElementId,
@@ -154,7 +159,7 @@ pub struct GraphOverlay {
 }
 
 impl GraphOverlay {
-    /// `content` is drawn with the most room it has.
+    /// An overlay. `content` is drawn with the maximum room that is available.
     pub fn new<E: IntoElement>(
         id: impl Into<ElementId>,
         controls: &GraphControls,
@@ -171,13 +176,13 @@ impl GraphOverlay {
         }
     }
 
-    /// The node a step would come after.
+    /// The node before the new step.
     pub fn link(mut self, node: impl Into<Option<SharedString>>) -> Self {
         self.link = node.into();
         self
     }
 
-    /// Told what closed it, [`DialogClose::Escape`] or [`DialogClose::Outside`].
+    /// Called with the reason for the close, [`DialogClose::Escape`] or [`DialogClose::Outside`].
     pub fn on_close(mut self, close: impl Fn(&DialogClose, &mut Window, &mut App) + 'static) -> Self {
         self.close = Some(Rc::new(close));
         self
@@ -260,8 +265,8 @@ impl RenderOnce for GraphOverlay {
     }
 }
 
-/// A short message across the foot of a canvas: why a connection was refused, or what a gesture
-/// did. Give it to the canvas's `over`.
+/// A short message along the bottom of a canvas: the reason for a refused connection, or the result
+/// of a gesture. Give it to the `over` of the canvas.
 #[derive(IntoElement)]
 pub struct GraphNotice {
     id: ElementId,
@@ -280,13 +285,13 @@ impl GraphNotice {
         }
     }
 
-    /// Says a refusal.
+    /// Gives the message the look of a refusal.
     pub fn critical(mut self) -> Self {
         self.critical = true;
         self
     }
 
-    /// Has a button that closes it.
+    /// Adds a button that closes the message.
     pub fn on_close(mut self, close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.close = Some(Rc::new(close));
         self

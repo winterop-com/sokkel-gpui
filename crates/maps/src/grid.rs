@@ -1,4 +1,4 @@
-//! Values on a regular grid, such as rainfall, as sokkel-ui's `GridLayer` draws them.
+//! Values on a regular grid, such as rainfall, as `GridLayer` of sokkel-ui.
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -12,8 +12,8 @@ use crate::paint::{Brush, Sketch, shape};
 use crate::tiles::{edged, is_plain, render_image};
 use crate::{ColorScale, Drawn, MapBounds, MapFrame, MapPart, Position, Projection};
 
-/// Values on a regular grid of latitude and longitude, a row after the other: the northernmost
-/// first, and each from west to east.
+/// Values on a regular grid of latitude and longitude, row after row. The northernmost row is
+/// first, and each row goes from west to east.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapGrid {
     bounds: MapBounds,
@@ -23,7 +23,7 @@ pub struct MapGrid {
 }
 
 impl MapGrid {
-    /// Values that are missing at the end are cells without one.
+    /// Makes a grid. If values are missing at the end, those cells have no value.
     pub fn new(
         bounds: MapBounds,
         columns: usize,
@@ -46,7 +46,7 @@ impl MapGrid {
         self.values.get(row * self.columns + column).copied().flatten()
     }
 
-    /// The value of the cell a position falls in; none outside the grid.
+    /// The value of the cell that contains a position. It is `None` outside the grid.
     pub fn value_at(&self, (lat, lon): Position) -> Option<f64> {
         let [west, south, east, north] = self.bounds;
         let (wide, along) = (across(west, east), (lon - west).rem_euclid(360.0));
@@ -123,7 +123,7 @@ impl MapGrid {
     }
 }
 
-/// Gridded values, each cell in its class's color and one without a value left clear.
+/// Values on a grid. Each cell has the color of its class, and a cell without a value is clear.
 #[derive(Clone)]
 pub struct GridLayer {
     grid: Rc<MapGrid>,
@@ -144,7 +144,7 @@ impl GridLayer {
         }
     }
 
-    /// 0.85 without.
+    /// The opacity of the layer. The default is 0.85.
     pub fn opacity(mut self, opacity: f32) -> Self {
         self.opacity = opacity.clamp(0.0, 1.0);
         self
@@ -155,8 +155,8 @@ impl GridLayer {
         self
     }
 
-    /// Blends each cell into those beside it, in place of drawing it as a square. On a turned map and
-    /// on a globe they are squares all the same.
+    /// Blends each cell into the cells beside it, and does not draw squares. On a turned map and on
+    /// a globe, the cells are always squares.
     pub fn smooth(mut self, smooth: bool) -> Self {
         self.smooth = smooth;
         self

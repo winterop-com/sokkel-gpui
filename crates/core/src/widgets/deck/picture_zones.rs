@@ -1,5 +1,5 @@
-//! Picture zones (sokkel-design `parts/picture-zones`): the parts of a picture a finder watches,
-//! picked, reshaped by their corners and drawn point by point.
+//! Picture zones (sokkel-design `parts/picture-zones`): the parts of a picture that a detector monitors. The user
+//! selects a zone, changes its shape by its corners, and draws a new one point by point.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -15,15 +15,15 @@ use crate::{
     row, spoken, tokens, word,
 };
 
-/// A point of a picture, in shares of its width and height from its top left corner.
+/// A point of a picture, as shares of its width and height from its top left corner.
 pub type PicturePoint = [f32; 2];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ZoneKind {
-    /// A closed shape, of three points or more.
+    /// A closed shape with three points or more.
     #[default]
     Region,
-    /// A tripwire, of two or more.
+    /// A line that detects a crossing, with two points or more.
     Line,
 }
 
@@ -211,7 +211,7 @@ type Change = Rc<dyn Fn(&[PictureZone], &mut Window, &mut App)>;
 type Drawn = Rc<dyn Fn(&[PicturePoint], &mut Window, &mut App)>;
 type Cancel = Rc<dyn Fn(&KeyDownEvent, &mut Window, &mut App)>;
 
-/// Lies over the `relative()` box of the picture, leaving it its presses.
+/// The zones on top of the picture. The picture's box must be `relative()`, and still gets its own presses.
 #[derive(IntoElement)]
 pub struct PictureZones {
     id: ElementId,
@@ -238,38 +238,38 @@ impl PictureZones {
         }
     }
 
-    /// The zone picked, by its id.
+    /// The selected zone, by its id.
     pub fn selected(mut self, id: impl Into<Option<SharedString>>) -> Self {
         self.selected = id.into();
         self
     }
 
-    /// Makes the zones and their names pressable: told the zone picked, or none as the picked one is
-    /// let go.
+    /// Makes the zones and their names buttons. Called with the selected zone, or with `None` when the user clears the
+    /// selection.
     pub fn on_select(mut self, select: impl Fn(&Option<SharedString>, &mut Window, &mut App) + 'static) -> Self {
         self.select = Some(Rc::new(select));
         self
     }
 
-    /// Makes the picked zone's corners handles: told every zone, the one changed.
+    /// Makes the corners of the selected zone handles. Called with every zone, with the change in one of them.
     pub fn on_zones_change(mut self, change: impl Fn(&[PictureZone], &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
         self
     }
 
-    /// Draws a new zone of this kind, point by point.
+    /// Lets the user draw a new zone of this kind, point by point.
     pub fn draw(mut self, kind: impl Into<Option<ZoneKind>>) -> Self {
         self.draw = kind.into();
         self
     }
 
-    /// Told the points of a zone drawn to its end: three at least for a region, two for a line.
+    /// Called with the points of a complete new zone: at least three for a region, and two for a line.
     pub fn on_drawn(mut self, drawn: impl Fn(&[PicturePoint], &mut Window, &mut App) + 'static) -> Self {
         self.drawn = Some(Rc::new(drawn));
         self
     }
 
-    /// Told the Escape that gave up the zone being drawn.
+    /// Called with the Escape key event that cancels the new zone.
     pub fn on_draw_cancel(mut self, cancel: impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static) -> Self {
         self.cancel = Some(Rc::new(cancel));
         self

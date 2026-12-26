@@ -1,6 +1,6 @@
-//! Toast (sokkel-design `parts/toast`): a short card in the window's corner that says what an action
-//! just did and passes. `Toast::new("Saved").show(window, cx)` from anywhere; a [`Shell`](crate::Shell)
-//! draws them, and a window without one draws a [`Toaster`] itself.
+//! Toast (sokkel-design `parts/toast`): a short card in the corner of the window that tells the result of an action and
+//! then goes away. Call `Toast::new("Saved").show(window, cx)` from any place. A [`Shell`](crate::Shell) draws the
+//! toasts, and a window without a shell must draw a [`Toaster`] itself.
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -22,7 +22,7 @@ use crate::{
     word,
 };
 
-/// What it tells of; without one it has no mark.
+/// The kind of the message. A toast without a kind has no mark.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ToastKind {
     #[default]
@@ -31,11 +31,11 @@ pub enum ToastKind {
     Info,
     Warning,
     Error,
-    /// An action still running, which the app replaces or closes when it ends.
+    /// An action in progress. The app replaces or closes the toast when the action ends.
     Loading,
 }
 
-/// One toast shown, to replace or close it by.
+/// The id of a toast, to replace it or close it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ToastId(u64);
 
@@ -72,7 +72,7 @@ impl Toast {
         self
     }
 
-    /// Its one action, which closes it too.
+    /// The one action of the toast. It also closes the toast.
     pub fn action(
         mut self,
         label: impl Into<SharedString>,
@@ -82,20 +82,20 @@ impl Toast {
         self
     }
 
-    /// How long it stays while the reader is not on the toasts, 5 seconds without it; zero keeps it
+    /// The time that the toast stays while the user is not on the toasts. The default is 5 seconds. With zero, it stays
     /// until it is closed.
     pub fn timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self
     }
 
-    /// Said to a screen reader at once.
+    /// A screen reader reads the toast immediately.
     pub fn high_priority(mut self) -> Self {
         self.high = true;
         self
     }
 
-    /// Hears it close, whoever closed it.
+    /// Called when the toast closes, for any reason.
     pub fn on_close(mut self, closed: impl Fn(&ToastId, &mut Window, &mut App) + 'static) -> Self {
         self.closed = Some(Rc::new(closed));
         self
@@ -112,7 +112,7 @@ impl Toast {
         })
     }
 
-    /// Takes the place of one shown, its time starting over: a loading toast's end.
+    /// Replaces a toast that shows now, and starts its time again. Use it for the end of a loading toast.
     pub fn replace(self, id: ToastId, window: &mut Window, cx: &mut App) {
         let queue = queue(window, cx);
         queue.update(cx, |queue, cx| {
@@ -130,7 +130,7 @@ impl Toast {
     }
 }
 
-/// Closes a toast that is shown.
+/// Closes a toast that shows now.
 pub fn close_toast(id: ToastId, window: &mut Window, cx: &mut App) {
     queue(window, cx).update(cx, |queue, cx| queue.close(id, window, cx));
 }
@@ -380,7 +380,7 @@ impl Queue {
     }
 }
 
-/// The region the window's toasts stand in. Draw one at the end of a window's root.
+/// The area for the toasts of the window. Draw one at the end of the root of a window.
 #[derive(IntoElement)]
 pub struct Toaster {
     limit: usize,
@@ -397,7 +397,7 @@ impl Toaster {
         Self { limit: 3 }
     }
 
-    /// The most toasts in view; an older one waits its turn.
+    /// The maximum number of visible toasts. An older one waits.
     pub fn limit(mut self, limit: usize) -> Self {
         self.limit = limit.max(1);
         self

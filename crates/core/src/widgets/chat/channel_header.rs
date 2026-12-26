@@ -14,7 +14,7 @@ use crate::{
     focus_outline, icons, phrase, ring, row, tokens, word,
 };
 
-/// A person by name, drawn as their initials on their color, or as their picture when it is given.
+/// A person by name. They show as their picture if there is one, or as their initials on their color.
 #[derive(Clone)]
 pub struct ChatPerson {
     pub(super) name: SharedString,
@@ -43,9 +43,11 @@ impl ChatPerson {
     }
 }
 
-/// `#` and the channel's name, its topic muted after it, then the members as a stack of faces with
-/// their count, and the header's icon actions. The name keeps its width; the topic gives way first
-/// and is left out of a narrow header. `tabs` adds a row of views under it.
+/// The head of a channel. It shows `#` and the channel's name, with the muted topic after it. Then it shows the members
+/// as a stack of avatars with their number, and the icon actions of the header.
+///
+/// The name keeps its width. The topic becomes shorter first, and a narrow header leaves it out. `tabs` adds a row of
+/// views below.
 #[derive(IntoElement)]
 pub struct ChannelHeader {
     id: ElementId,
@@ -64,7 +66,7 @@ pub struct ChannelHeader {
 }
 
 impl ChannelHeader {
-    /// A channel's head, its name without the `#`.
+    /// The head of a channel, with its name without the `#`.
     pub fn new(id: impl Into<ElementId>, name: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -83,8 +85,7 @@ impl ChannelHeader {
         }
     }
 
-    /// The head of a conversation with one person: their picture, and whether they are around, in
-    /// place of the `#`.
+    /// The head of a conversation with one person. The person's picture and their presence replace the `#`.
     pub fn direct(id: impl Into<ElementId>, person: ChatPerson, presence: impl Into<Option<Presence>>) -> Self {
         let mut header = Self::new(id, person.name.clone());
         header.person = Some((person, presence.into()));
@@ -96,19 +97,19 @@ impl ChannelHeader {
         self
     }
 
-    /// A channel only its members see, marked with a lock.
+    /// A channel that only its members see, with a lock as its mark.
     pub fn private(mut self, private: bool) -> Self {
         self.private = private;
         self
     }
 
-    /// Makes the name a button that opens the channel's or the person's details.
+    /// Makes the name a button that opens the details of the channel or the person.
     pub fn on_details(mut self, open: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.details = Some(Rc::new(open));
         self
     }
 
-    /// Some of the members, the first three of whom are shown, and how many there are.
+    /// Some of the members, and the number of all members. The first three show.
     pub fn members(mut self, some: impl IntoIterator<Item = ChatPerson>, count: usize) -> Self {
         self.members = some.into_iter().take(3).collect();
         self.count = Some(count);
@@ -126,7 +127,7 @@ impl ChannelHeader {
         self
     }
 
-    /// The views of the conversation, each its id, its words and its icon, and the one showing.
+    /// The views of the conversation, each with its id, its words and its icon, and the current view.
     pub fn tabs<I: Into<SharedString>, L: Into<SharedString>>(
         mut self,
         tabs: impl IntoIterator<Item = (I, L, Option<Icon>)>,

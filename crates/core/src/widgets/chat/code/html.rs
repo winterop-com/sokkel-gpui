@@ -1,5 +1,5 @@
-//! HTML as the web's grammar tags it: tags, their attributes and values, comments and the names of
-//! characters. What stands in a `script` or a `style` is another language's, in the text's ink.
+//! HTML in the tags of the web's grammar: tags, their attributes and values, comments and the names of characters. The
+//! content of a `script` or a `style` is in another language, so it has the color of the text.
 
 use super::highlight::{CodeTag as Kind, Out};
 

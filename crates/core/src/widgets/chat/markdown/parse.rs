@@ -1,13 +1,17 @@
-//! The blocks of a markdown text, as GitHub-flavored markdown reads them: headings (`#` and
-//! underlined), paragraphs, bullet, numbered and task lists whose items hold blocks of their own,
-//! quotes and the callouts written as quotes, fenced and indented code, display math, rules, tables
-//! and the addresses links name. Raw HTML is read as paragraphs unless the app allows it. Linked
-//! notes are read as their vaults write them: a YAML frontmatter block at the top and every HTML or
-//! `%%` comment are left out, a callout's marker may carry a title and fold, and a `![[Note]]` alone
-//! on its lines embeds the note.
+//! The blocks of a markdown text, as GitHub-flavored markdown reads them:
 //!
-//! The text comes from anyone, so blocks nest only so deep, what stands deeper is words, and no
-//! mark is looked for twice over the same lines.
+//! - headings (`#` and underlined) and paragraphs
+//! - bullet, numbered and task lists, whose items can contain blocks of their own
+//! - quotes, and the callouts that are written as quotes
+//! - fenced and indented code, and display math
+//! - horizontal lines, tables, and the addresses that links name
+//!
+//! Raw HTML is read as paragraphs unless the app allows it. Linked notes are read as their vaults write them. A YAML
+//! frontmatter block at the top and every HTML or `%%` comment are left out. The marker of a callout can have a title
+//! and a fold. A `![[Note]]` that is alone on its lines embeds the note.
+//!
+//! The text can come from anyone. Thus the depth of nested blocks has a limit, and deeper content becomes words. The
+//! code never looks for a mark two times in the same lines.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -203,9 +207,9 @@ fn callout_kind(marker: &str) -> Option<Callout> {
     })
 }
 
-/// A text's YAML frontmatter, as sokkel-ui's `splitFrontmatter`: `---` on the first line, lines
-/// that read as properties, closed by `---` or `...` on a line of its own. Its YAML (`None` when
-/// there is none) and the text after it.
+/// The YAML frontmatter of a text, as in sokkel-ui's `splitFrontmatter`. It has `---` on the first line and then lines
+/// that read as properties. A `---` or `...` on a line of its own ends it. The result is the YAML (`None` if there is
+/// none) and the text after it.
 pub fn split_frontmatter(text: &str) -> (Option<&str>, &str) {
     let Some(first) = text.lines().next() else {
         return (None, text);
@@ -265,9 +269,9 @@ fn property_line(line: &str) -> bool {
     rest_ok && (quoted || keyed(key))
 }
 
-/// A frontmatter's properties in order, each value as one line, as the web reads them with its
-/// YAML reader: a list (`[a, b]` or `- a` lines under the key) joined by commas, a quoted scalar
-/// without its quotes, anything else as written.
+/// The properties of a frontmatter in order, each value as one line, as the web reads them with its YAML reader. A list
+/// (`[a, b]` or `- a` lines below the key) becomes one line with commas. A quoted scalar loses its quotes, and any
+/// other value stays as written.
 pub fn frontmatter_properties(yaml: &str) -> Vec<(String, String)> {
     fn scalar(value: &str) -> String {
         let value = value.trim();
@@ -331,9 +335,9 @@ pub fn frontmatter_properties(yaml: &str) -> Vec<(String, String)> {
     out
 }
 
-/// The part of a text under a heading, as sokkel-ui's `markdownSection`: named by its words in any
-/// case or by the id its link has (`-1` and on for a repeated one), the heading and what follows up
-/// to the next of its level or above; `None` when no heading has that name.
+/// The part of a text below a heading, as in sokkel-ui's `markdownSection`. Give the words of the heading in any case,
+/// or the id for links to it (with `-1` and up for a repeated heading). The result is the heading and the text up to
+/// the next heading of the same or a higher level. It is `None` if no heading has that name.
 pub fn markdown_section(text: &str, heading: &str) -> Option<String> {
     let read = lined(text);
     let mut ids = UniqueIds::default();
@@ -1412,8 +1416,8 @@ fn close_of(lines: &[String], at: usize, (line, from): (&str, usize), close: &'s
     None
 }
 
-/// The id a heading is given under `anchors`: its text lowercased, spaces as dashes, punctuation
-/// dropped, as sokkel-ui's `headingId` makes it.
+/// The id that a heading gets with `anchors`, as sokkel-ui's `headingId` makes it. It is the text in lowercase, with
+/// dashes for spaces and without punctuation.
 pub fn heading_id(text: &str) -> String {
     let mut out = String::new();
     let mut spaced = false;

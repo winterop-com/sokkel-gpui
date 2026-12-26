@@ -1,5 +1,6 @@
-//! A scatter's points, read from its rows once and placed once for a size, those that fall on the
-//! same place drawn as the few that are seen.
+//! The points of a scatter. They are read from the rows one time, and their positions are
+//! calculated one time for a size. Of the points at the same place, only the visible ones are
+//! drawn.
 
 use std::cell::RefCell;
 use std::collections::HashMap;

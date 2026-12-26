@@ -1,21 +1,21 @@
-//! Meter (sokkel-design `parts/meter`): how much of something there is on a known scale.
+//! Meter (sokkel-design `parts/meter`): an amount of something on a known scale.
 
 use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*};
 
 use super::pieces::bar;
 use crate::{PaintExt, TextExt, TextRole, Weight, col, numbers::percent, row, tokens};
 
-/// Which end of the scale is the good one.
+/// The end of the scale that is good.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MeterOptimum {
-    /// For what fills up, a disk or a quota: a fuller bar reads worse.
+    /// For a thing that fills up, such as a disk or a quota. A fuller bar is worse.
     #[default]
     Low,
-    /// For what should stay full, a battery.
+    /// For a thing that must stay full, such as a battery.
     High,
 }
 
-/// How a value stands against its bounds.
+/// The position of a value between its bounds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MeterTone {
     /// Without bounds.
@@ -36,7 +36,7 @@ impl MeterTone {
     }
 }
 
-/// Good up to the good bound, warning up to the bad one, critical past it.
+/// Good up to the good bound, warning up to the bad bound, and critical after it.
 pub fn meter_tone(value: f64, low: Option<f64>, high: Option<f64>, optimum: MeterOptimum) -> MeterTone {
     let (Some(low), Some(high)) = (low.or(high), high.or(low)) else {
         return MeterTone::None;
@@ -87,7 +87,7 @@ impl Meter {
         self
     }
 
-    /// Where the scale stops being good, and where it turns critical.
+    /// The value where the scale stops being good, and the value where it becomes critical.
     pub fn bounds(mut self, low: f64, high: f64) -> Self {
         self.low = Some(low);
         self.high = Some(high);
@@ -104,13 +104,13 @@ impl Meter {
         self
     }
 
-    /// The value as the app writes it, "41 of 64 GB"; a whole percent of the scale without.
+    /// The value in the app's own words, "41 of 64 GB". The default is a full percent of the scale.
     pub fn value_text(mut self, said: impl Into<SharedString>) -> Self {
         self.said = Some(said.into());
         self
     }
 
-    /// Draws the bar without its value.
+    /// Shows the bar without its value.
     pub fn no_value(mut self) -> Self {
         self.show_value = false;
         self

@@ -1,6 +1,9 @@
-//! sokkel-ui's decks and slides for gpui: a dark 16:9 stage, the layouts a slide is made of, the
-//! titles laid over a picture, and the deck that shows slides one by one, live or played to a
-//! narration.
+//! The decks and slides of sokkel-ui for gpui:
+//!
+//! - a dark 16:9 stage
+//! - the layouts of a slide
+//! - the titles on top of a picture
+//! - the deck that shows slides one by one, live or with a narration
 
 mod chapter_badge;
 mod deck;

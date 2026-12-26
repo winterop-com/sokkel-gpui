@@ -1,9 +1,8 @@
-//! Shell (sokkel-design `patterns/shell` and `parts/shell-panel`): the frame every app stands in.
-//! The rail, the top bar over the page, the panel beside it and the foot; on a phone the rail is a
-//! drawer and the panel a sheet.
+//! Shell (sokkel-design `patterns/shell` and `parts/shell-panel`): the frame of every app. It has the rail, the top bar
+//! above the page, the panel beside the page, and the foot. On a phone, the rail is a drawer and the panel is a sheet.
 //!
-//! The page is laid out before the frame around it, so what it says of the frame while it is
-//! built (its trail, its own panel, its head) is drawn there the same frame.
+//! The page gets its layout before the frame around it. A page can thus set parts of the frame while it is built: its
+//! trail, its own panel and its head. The shell shows them in the same frame.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -28,15 +27,15 @@ use crate::{
     word,
 };
 
-/// What the shell does with its rail, whatever the app holds.
+/// How the shell shows its rail, for any state in the app.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum RailMode {
-    /// As the rail itself says.
+    /// As the rail itself is set.
     #[default]
     App,
-    /// Its icons alone, until the reader widens it.
+    /// Only the icons, until the user makes the rail wide.
     Collapsed,
-    /// Behind the top bar's menu button at every width.
+    /// Hidden behind the menu button of the top bar, at every width.
     Hidden,
     /// No rail, no drawer and no menu button.
     None,
@@ -86,20 +85,20 @@ pub(super) fn state_foot(bar: &mut Option<AnyElement>, cx: &App) {
     state(cx, |stated| stated.foot = bar.take());
 }
 
-/// Asks the shell to narrow or hide its rail while the part that asks is drawn, as a page with
-/// lists and panes of its own does. Call it from a page's render.
+/// Asks the shell to make its rail narrow or to hide it, while the caller is drawn. An example is a page that has lists
+/// and panes of its own. Call it from the render of a page.
 pub fn ask_rail_mode(mode: RailMode, cx: &App) {
     state(cx, |stated| stated.mode = Some(mode));
 }
 
-/// Lists `groups` in the shell's palette while the part that says them is drawn, ahead of the
-/// app's own at equal rank. Call it from the render of what stands on the page.
+/// Adds `groups` to the palette of the shell while the caller is drawn. They come before the app's own groups of the
+/// same rank. Call it from the render of an element on the page.
 pub fn page_commands(groups: impl IntoIterator<Item = PaletteGroup>, cx: &App) {
     state(cx, |stated| stated.commands.extend(groups));
 }
 
-/// A page's own commands as an element among its children, for a page built before the shell is
-/// drawn, where [`page_commands`] finds none to tell.
+/// A page's own commands, as an element among its children. Use it for a page that is built before the shell is drawn,
+/// because [`page_commands`] finds no shell then.
 #[derive(IntoElement)]
 pub struct ShellCommands(pub Vec<PaletteGroup>);
 
@@ -110,7 +109,7 @@ impl RenderOnce for ShellCommands {
     }
 }
 
-/// A page's own top bar, in place of the shell's while the page is shown.
+/// A page's own top bar, in place of the shell's while the page shows.
 #[derive(IntoElement)]
 pub struct ShellTop(pub TopBar);
 
@@ -121,7 +120,8 @@ impl RenderOnce for ShellTop {
     }
 }
 
-/// Holds a page's header and its tabs above what scrolls. Outside a shell it draws them in place.
+/// Keeps the header of a page and its tabs above the content that scrolls. Outside a shell, it draws them in its own
+/// place.
 #[derive(IntoElement, Default)]
 pub struct ShellHead {
     bare: bool,
@@ -133,7 +133,7 @@ impl ShellHead {
         Self::default()
     }
 
-    /// Edge to edge with no rule, for a head that draws its own edges.
+    /// Makes the head fill the width, without a line below it, for a head that draws its own edges.
     pub fn bare(mut self) -> Self {
         self.bare = true;
         self
@@ -184,7 +184,7 @@ fn page_inset(id: &'static str, t: &Tokens, window: &mut Window, cx: &mut App) -
     (inset, ruler)
 }
 
-/// A page's content in the page's inset, its sections a page gap apart.
+/// The content of a page inside the padding of the page, with the page gap between its sections.
 #[derive(IntoElement, Default)]
 pub struct ShellPage {
     fill: bool,
@@ -196,7 +196,7 @@ impl ShellPage {
         Self::default()
     }
 
-    /// As tall as the room there is and no taller, for a page whose table scrolls by itself.
+    /// Gives the page exactly the available height, for a page whose table scrolls by itself.
     pub fn fill(mut self) -> Self {
         self.fill = true;
         self
@@ -228,9 +228,9 @@ impl RenderOnce for ShellPage {
     }
 }
 
-/// A page's own side panel, handed to the shell while the page is shown, in place of the app's. One
-/// whose panel has another id starts over, open or shut as at first.
-/// Outside a shell it draws nothing.
+/// A page's own side panel. The page gives it to the shell, which shows it in place of the app's panel while the page
+/// shows. If the id of the panel changes, the new panel starts again with its first state, open or closed. Outside a
+/// shell, it shows nothing.
 #[derive(IntoElement)]
 pub struct ShellPanel {
     panel: SidePanel,
@@ -253,13 +253,13 @@ impl ShellPanel {
         }
     }
 
-    /// Whether it shows, held by the page.
+    /// Whether the panel shows, when the page controls it.
     pub fn open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.open = open.into();
         self
     }
 
-    /// Open or shut at the start; without it, open on a wide window and shut on a narrow one.
+    /// Whether the panel is open at the start. The default is open on a wide window and closed on a narrow one.
     pub fn default_open(mut self, open: bool) -> Self {
         self.default_open = Some(open);
         self
@@ -270,7 +270,7 @@ impl ShellPanel {
         self
     }
 
-    /// The toggle's names while the panel is shut and while it is open, saying what it holds.
+    /// The names of the toggle while the panel is closed and while it is open. They must tell what the panel contains.
     pub fn words(mut self, show: impl Into<SharedString>, hide: impl Into<SharedString>) -> Self {
         self.show = Some(show.into());
         self.hide = Some(hide.into());
@@ -319,7 +319,7 @@ pub struct Shell {
 type Dress = Box<dyn FnOnce(CommandPalette) -> CommandPalette>;
 
 impl Shell {
-    /// Its children are the page.
+    /// The children are the page.
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
@@ -356,8 +356,8 @@ impl Shell {
         self
     }
 
-    /// The places to talk, in a column beside the rail and with it in the drawer: a team chat's
-    /// strip and its conversations.
+    /// The channels and conversations of a team chat, in a column beside the rail. They are with the rail in the
+    /// drawer.
     pub fn channels(mut self, channels: ChannelList) -> Self {
         self.channels = Some(channels);
         self
@@ -373,7 +373,7 @@ impl Shell {
         self
     }
 
-    /// A state that holds, between the top bar and the page, such as a `Banner`.
+    /// A state that continues, between the top bar and the page, such as a `Banner`.
     pub fn banner(mut self, banner: impl IntoElement) -> Self {
         self.banner = Some(banner.into_any_element());
         self
@@ -384,15 +384,15 @@ impl Shell {
         self
     }
 
-    /// Whether the panel shows, held by the app; without it the shell holds its own.
+    /// Whether the panel shows, when the app controls it. Without it, the shell controls this itself.
     pub fn panel_open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.panel_open = open.into();
         self
     }
 
-    /// The panel as `handle` holds it, in place of `panel_open`: the column stays as it was left while
-    /// the sheet comes and goes, and the app's own command turns the one that shows. A page's own
-    /// panel ([`ShellPanel`]) is not held by it.
+    /// Lets `handle` control the panel, in place of `panel_open`. The column stays as the user left it while the sheet
+    /// opens and closes. The app's own command then opens or closes the one that shows. The handle does not control a
+    /// page's own panel ([`ShellPanel`]).
     pub fn panel_held_by(mut self, handle: &PanelHandle) -> Self {
         self.panel_held = Some(handle.clone());
         self
@@ -403,31 +403,31 @@ impl Shell {
         self
     }
 
-    /// On a phone the panel's tabs stand in a strip at the foot, each raising it as a sheet.
+    /// On a phone, shows the tabs of the panel in a strip at the bottom. Each tab opens the panel as a sheet.
     pub fn panel_strip(mut self) -> Self {
         self.panel_strip = true;
         self
     }
 
-    /// On a phone the rail's first `count` places stand as a tab bar along the foot too.
+    /// On a phone, also shows the first `count` places of the rail as a tab bar at the bottom.
     pub fn phone_tabs(mut self, count: usize) -> Self {
         self.phone_tabs = count;
         self
     }
 
-    /// A strip across the whole window over the foot, such as a player.
+    /// A strip across the full window above the foot, such as a player.
     pub fn bottom(mut self, bottom: impl IntoElement) -> Self {
         self.bottom = Some(bottom.into_any_element());
         self
     }
 
-    /// The status line. Leave it out where the app has no live state to report.
+    /// The status line. Do not set it if the app has no live state to report.
     pub fn foot(mut self, foot: impl IntoElement) -> Self {
         self.foot = Some(foot.into_any_element());
         self
     }
 
-    /// Whether the rail's drawer is open, held by the app; without it the shell holds its own.
+    /// Whether the drawer of the rail is open, when the app controls it. Without it, the shell controls this itself.
     pub fn drawer_open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.drawer = open.into();
         self
@@ -438,34 +438,34 @@ impl Shell {
         self
     }
 
-    /// Where the app is. A new one closes the drawer, starts the page at its top and moves the
-    /// focus to its heading.
+    /// The current place in the app. When it changes, the shell closes the drawer, starts the page at its top, and
+    /// moves the focus to its heading.
     pub fn route(mut self, route: impl Into<SharedString>) -> Self {
         self.route = Some(route.into());
         self
     }
 
-    /// What the command palette lists, beside the page's own: Mod+K and the top bar open it. The
-    /// rail's places are listed through `place_commands`. Without any there is no palette.
+    /// The commands in the palette, in addition to those of the page. Mod+K and the top bar open the palette. Add the
+    /// places of the rail with `place_commands`. Without any commands, there is no palette.
     pub fn commands(mut self, groups: impl IntoIterator<Item = PaletteGroup>) -> Self {
         self.commands = groups.into_iter().collect();
         self
     }
 
-    /// The palette's width, foot or filter.
+    /// Changes the width, foot or filter of the palette.
     pub fn palette(mut self, dress: impl FnOnce(CommandPalette) -> CommandPalette + 'static) -> Self {
         self.palette = Some(Box::new(dress));
         self
     }
 
-    /// False where the app shows its keys itself, or has none: `?` opens no dialog.
+    /// Whether `?` opens the shortcuts dialog. Use false if the app shows its keys itself, or has none.
     pub fn shortcuts(mut self, shortcuts: bool) -> Self {
         self.shortcuts = shortcuts;
         self
     }
 
-    /// Whether the shortcuts dialog is open, held by the app that opens it from a menu too; without
-    /// it the shell holds its own.
+    /// Whether the shortcuts dialog is open, when the app controls it because a menu also opens it. Without it, the
+    /// shell controls this itself.
     pub fn shortcuts_open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.shortcuts_open = open.into();
         self
@@ -476,13 +476,13 @@ impl Shell {
         self
     }
 
-    /// Keys heard elsewhere, such as a canvas's own, for the shortcuts dialog to list.
+    /// Keys that another part handles, such as those of a canvas, for the list in the shortcuts dialog.
     pub fn shortcut_groups(mut self, groups: impl IntoIterator<Item = ShortcutGroup>) -> Self {
         self.keys = groups.into_iter().collect();
         self
     }
 
-    /// The window's toasts with a limit of the app's own; the shell draws them without this.
+    /// The toasts of the window, with the app's own limit. Without it, the shell draws them with the default limit.
     pub fn toaster(mut self, toaster: Toaster) -> Self {
         self.toaster = toaster;
         self

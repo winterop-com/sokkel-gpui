@@ -1,5 +1,5 @@
-//! Hotkey field (sokkel-design `parts/hotkey-field`): the keys that do something, recorded by
-//! pressing them. It hears and shows; whether they may be had is the app's to say.
+//! Hotkey field (sokkel-design `parts/hotkey-field`): the keys for an action, which the user records with a press. The
+//! field only records and shows the keys. The app decides whether the keys are available.
 
 use std::rc::Rc;
 
@@ -14,19 +14,19 @@ use crate::{
     prose, ring, row, spoken, tokens, word,
 };
 
-/// A press as a [`HotkeyField`] hears it.
+/// A press, in the form that a [`HotkeyField`] gives it.
 ///
-/// gpui does not tell where on the keyboard the key is. An app that registers keys by their place
-/// asks the platform inside `on_record`, while the press is still being handled.
+/// gpui does not tell where on the keyboard the key is. If an app registers keys by their position, it must ask the
+/// platform inside `on_record`, during the press.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyPress {
     pub modifiers: Modifiers,
-    /// The key by its name on the keyboard's layout: `a`, `\u{f8}`, `space`, `f5`.
+    /// The name of the key in the layout of the keyboard: `a`, `\u{f8}`, `space`, `f5`.
     pub key: SharedString,
 }
 
 impl KeyPress {
-    /// Its keys as this platform's keyboard writes them, one for each cap.
+    /// The names of the keys as the keyboard of this platform writes them, one for each cap.
     pub fn names(&self, cx: &App) -> Vec<SharedString> {
         let mac = cx.platform_info().is_mac();
         let mut names = held_names(&self.modifiers, mac);
@@ -69,8 +69,8 @@ pub struct HotkeyField {
 }
 
 impl HotkeyField {
-    /// `label` names it to a screen reader; `prompt` stands where it holds no keys and while it
-    /// records: "Press the keys".
+    /// `label` is the name for a screen reader. `prompt` shows while the field has no keys and while it records: "Press
+    /// the keys".
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>, prompt: impl Into<SharedString>) -> Self {
         Self {
             id: id.into(),
@@ -87,14 +87,14 @@ impl HotkeyField {
         }
     }
 
-    /// The names of the keys it holds, one for each cap, as [`KeyPress::names`] gives them.
+    /// The names of the keys in the field, one for each cap, as [`KeyPress::names`] gives them.
     pub fn value(mut self, names: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
         self.value = names.into_iter().map(Into::into).collect();
         self
     }
 
-    /// Hears a press while it records, any but a plain Escape: a letter alone and Tab too. `Ok`
-    /// ends the recording; an error is shown, and it goes on.
+    /// Called with each press while the field records, except a plain Escape. This includes a letter alone and Tab.
+    /// `Ok` ends the recording. An error shows, and the recording continues.
     pub fn on_record(
         mut self,
         record: impl Fn(&KeyPress, &mut Window, &mut App) -> Result<(), SharedString> + 'static,
@@ -103,28 +103,28 @@ impl HotkeyField {
         self
     }
 
-    /// Hears that recording starts, and that it ends, whatever ends it. Keys the app holds in every
-    /// program do not reach the field, so it lets go of them in between. There is no window to
-    /// give: it ends as its window closes, too.
+    /// Called when the recording starts and when it ends, for any reason. Keys that the app has registered for all
+    /// programs do not reach the field, so the app must release them during the recording. The function gets no window,
+    /// because the recording also ends when its window closes.
     pub fn on_recording(mut self, recording: impl Fn(&bool, &mut App) + 'static) -> Self {
         self.recording = Some(Rc::new(recording));
         self
     }
 
-    /// Records as it is first drawn, with the focus, as for a hotkey the reader has just added. Once
-    /// only, and not in a window that lies behind another program.
+    /// Starts to record when the field first shows, and moves the focus to it, as for a hotkey that the user added a
+    /// moment ago. This occurs only one time, and not in a window behind another program.
     pub fn record_at_start(mut self) -> Self {
         self.at_start = true;
         self
     }
 
-    /// Adds a button that gives the keys up.
+    /// Adds a button that removes the keys.
     pub fn on_clear(mut self, clear: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.clear = Some(Rc::new(clear));
         self
     }
 
-    /// Adds a button back to these keys, while it holds others.
+    /// Adds a button that sets these default keys again. It shows while the field has other keys.
     pub fn default_keys(
         mut self,
         names: impl IntoIterator<Item = impl Into<SharedString>>,
@@ -134,13 +134,13 @@ impl HotkeyField {
         self
     }
 
-    /// Why the keys it holds cannot be had, such as that the system refused them.
+    /// Why the keys in the field are not available, such as that the system refused them.
     pub fn error(mut self, words: impl Into<Option<SharedString>>) -> Self {
         self.error = words.into();
         self
     }
 
-    /// Why it cannot be changed, which shuts it.
+    /// Why the user cannot change the field. This disables the field.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
         self

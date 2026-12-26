@@ -1,4 +1,4 @@
-//! A board's card: one work item, and the copy of it that follows the pointer.
+//! The card of a board: one work item, and the copy of it that follows the pointer.
 
 use std::rc::Rc;
 
@@ -64,7 +64,7 @@ impl BoardCard {
         self
     }
 
-    /// A label in its name's own color, after those already there.
+    /// Adds a label after the others. Its color comes from its name.
     pub fn label(self, name: impl Into<SharedString>) -> Self {
         let name = name.into();
         let color = kind_of(&name);
@@ -81,7 +81,7 @@ impl BoardCard {
         self
     }
 
-    /// The assignee's own color in place of their name's.
+    /// The assignee's own color, in place of the color from their name.
     pub fn assignee_color(mut self, color: KindColor) -> Self {
         self.assignee_color = Some(color);
         self
@@ -92,13 +92,13 @@ impl BoardCard {
         self
     }
 
-    /// When it is due: critical once passed, warning on the day.
+    /// The due date. It is critical after that day, and a warning on that day.
     pub fn due(mut self, due: Day) -> Self {
         self.due = Some(due);
         self
     }
 
-    /// Finished: its due date is never overdue.
+    /// The item is complete, so its due date is never overdue.
     pub fn done(mut self, done: bool) -> Self {
         self.done = done;
         self
@@ -114,31 +114,31 @@ impl BoardCard {
         self
     }
 
-    /// Whether its item is the open one.
+    /// Whether the item is open now.
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
         self
     }
 
-    /// Opens the item: the whole card is one control.
+    /// Opens the item. The full card is one control.
     pub fn on_select(mut self, open: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.select = Some(Rc::new(open));
         self
     }
 
-    /// Behind the head's more button.
+    /// The menu of the more button in the head.
     pub fn menu(mut self, items: impl IntoIterator<Item = MenuItem>) -> Self {
         self.menu = items.into_iter().collect();
         self
     }
 
-    /// How many lines the title takes before it is cut short, 1 to 4.
+    /// The maximum number of lines for the title, 1 to 4. A longer title is cut.
     pub fn title_lines(mut self, lines: usize) -> Self {
         self.title_lines = lines.clamp(1, 4);
         self
     }
 
-    /// Stays where it is.
+    /// Whether the user cannot move the card.
     pub fn locked(mut self, locked: bool) -> Self {
         self.locked = locked;
         self

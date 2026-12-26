@@ -1,6 +1,7 @@
-//! Rows sized by a figure in nested rectangles, after sokkel-ui's `Chart kind="treemap"`: the
-//! rows grouped by each field of a `path` in turn, every group's rectangle as large as its share,
-//! laid out as ECharts' treemap lays them out, so the rectangles stay near square.
+//! Rows as nested rectangles whose size is a figure, after `Chart kind="treemap"` of sokkel-ui. The
+//! rows are grouped by each field of `path` in turn, and the rectangle of each group is as large as
+//! its share. The layout is that of the treemap of ECharts, which keeps the rectangles almost
+//! square.
 
 use std::collections::HashMap;
 

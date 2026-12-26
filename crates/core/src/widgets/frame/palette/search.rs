@@ -1,4 +1,4 @@
-//! The app's own search in the palette: what it finds stands under the commands.
+//! The app's own search in the palette. Its results show below the commands.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -35,7 +35,7 @@ fn listed(group: SearchGroup, open: &Open) -> PaletteGroup {
     PaletteGroup::new(group.title, commands.collect::<Vec<_>>())
 }
 
-/// What there is, found by the same query as what there is to do.
+/// A search for the app's things, with the same query as the search for commands.
 #[derive(Clone)]
 pub struct PaletteSearch {
     ask: Ask,
@@ -45,9 +45,9 @@ pub struct PaletteSearch {
 }
 
 impl PaletteSearch {
-    /// `ask` answers a query with a group for each kind found: a command with a `detail` or an
-    /// `artwork` stands as a search result does, and running it opens what was found. An older
-    /// query's task is dropped, which stops it.
+    /// `ask` returns, for a query, one group for each kind of result. A command with a `detail` or an `artwork` looks
+    /// like a search result, and it opens the result when it runs. The palette drops the task of an older query, which
+    /// stops it.
     pub fn new(ask: impl Fn(&SharedString, &mut App) -> Task<gpui::Result<Vec<PaletteGroup>>> + 'static) -> Self {
         Self {
             ask: Rc::new(ask),
@@ -57,7 +57,7 @@ impl PaletteSearch {
         }
     }
 
-    /// One that asks what a [`crate::Search`] asks and opens a result the same way.
+    /// Uses the same search as a [`crate::Search`], and opens a result in the same way.
     pub fn results(
         ask: impl Fn(&SharedString, &mut App) -> Task<gpui::Result<Vec<SearchGroup>>> + 'static,
         open: impl Fn(&SearchHit, &mut Window, &mut App) + 'static,
@@ -69,19 +69,20 @@ impl PaletteSearch {
         })
     }
 
-    /// Ends the results with a row that takes the query to the app's page of results.
+    /// Adds a row at the end of the results that opens the app's page of results for the query.
     pub fn on_see_all(mut self, see_all: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.see_all = Some(Rc::new(see_all));
         self
     }
 
-    /// The fewest characters the app is asked with, 1 without it.
+    /// The minimum number of characters before the palette asks the app. The default is 1.
     pub fn least(mut self, characters: usize) -> Self {
         self.least = characters;
         self
     }
 
-    /// The rest in typing before a changed query is asked, 150 ms without it; none asks each at once.
+    /// The time without typing before the palette asks for a changed query. The default is 150 ms. With zero, it asks
+    /// for each query immediately.
     pub fn pause(mut self, pause: Duration) -> Self {
         self.pause = pause;
         self

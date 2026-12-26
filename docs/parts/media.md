@@ -36,7 +36,8 @@ Beyond the contract:
   example from `SoundPlayer::heard`. A glow is a set of layers, not a blur. Trails keep the shapes of the last few frames.
 - video player: built. The app decodes, gives the frame, plays the sound, and tries again itself, which it reports as
   `VideoTrouble`.
-  - Full screen covers the full window. There is no picture in picture, because gpui has no window of that kind.
+  - Full screen covers the full window. There is no picture in picture. The player does not use
+    the window that shows above other programs (`desktop::Panel`).
   - The controls do not avoid items that the app draws at the bottom of the picture. `controls(false)` removes the
     controls while a layer needs all of the picture.
 - speak button: built. The app fetches and plays the sound and gives the state. The podcast example does this with a

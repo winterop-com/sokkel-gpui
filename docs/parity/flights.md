@@ -1,10 +1,13 @@
 # Flights: sokkel-ui's flight watch
 
-`examples/flights` is sokkel-ui's `examples/flights/web`, ported one to one with the public parts of sokkel-gpui, its
-maps, its timeline and its flight tracker, on the ground every example stands on (`examples/shared`). The aircraft are
-the tracking crate's simulated ones. Every value the pages write of them, their trails, the hour played back and how
-busy each two minutes of it was are the web's: the unit tests compare them with what the web's own code gives at the
-same moments. The pictures in `examples/flights/tests/snapshots` are taken at 2026-11-18 09:00 UTC.
+`examples/flights` is a port of sokkel-ui's `examples/flights/web`, one to one. It uses the public parts of sokkel-gpui,
+its maps, its timeline and its flight tracker, and the code that all examples share (`examples/shared`). The aircraft
+are the simulated aircraft of the tracking crate.
+
+These are the same as on the web: every value that the pages write about the aircraft, their trails, and the hour of the
+playback. How busy each two minutes of that hour was is also the same. The unit tests compare them with the output of
+the web's own code at the same moments. The pictures in `examples/flights/tests/snapshots` are taken at 2026-11-18 09:00
+UTC.
 
 ```sh
 make app NAME=flights      # the app in a window
@@ -13,24 +16,26 @@ make snap NAME=flights     # its pictures
 
 ## The live feed
 
-The app asks nobody anything until a person chooses Live under Settings, Source, or in the palette. From then on it
-reads the aircraft around the middle of the map from adsb.lol's public API, as the web's Electron shell does, at the
-interval chosen, sooner where the map has moved far, and never twice within ten seconds. It sends a point, a radius and
-the name `flight-watch`; nothing of the person. Where a read fails, the simulation stands in under a banner that says
-why, and the next one is tried at the interval or by Retry. The choice is kept for the next start, as on the web.
+The app sends no request until a person selects Live under Settings, Source, or in the palette. After that, it reads the
+aircraft around the middle of the map from adsb.lol's public API, as the web's Electron shell does. It reads at the
+selected interval, and sooner if the map moves far, but never twice in ten seconds. It sends a point, a radius and the
+name `flight-watch`, and nothing about the person.
 
-No test and no picture reaches the network. The client is given to gpui by a window alone (`Demo::http_client`), and
-the tests answer the reads themselves. The feed itself has not been tried from this app.
+If a read fails, the app shows the simulation under a banner that gives the reason. It tries again after the interval,
+or when a person presses Retry. The app keeps the selection for the next start, as on the web.
+
+No test and no picture uses the network. Only a window gives the client to gpui (`Demo::http_client`), and the tests
+answer the reads themselves. We have not tried the feed itself from this app.
 
 ## What differs
 
 | Where | What | Why |
 |:--|:--|:--|
-| Everywhere | The settings, the look and the rail are kept in `sokkel-gpui-flights/settings.json` under the person's config folder; the pictures and the tests never read or write it. | The web keeps them in the browser's storage. |
-| Everywhere | No address bar: a flight has an address, `map/f2e2f5`, but it can only be gone to from inside. | A window has none. |
-| Maps | The ground is the world the maps carry with them, in the theme's colors. There is no choice of street maps or of satellite pictures. | The web's street maps are vector tiles, which the map here does not draw, and its satellite pictures come over the network. No example here needs the network for its ground. |
-| Live | Offered always, with no word that it cannot be chosen. | The web can read it in its Electron shell only, as a page in a browser may not ask adsb.lol; a native app may. |
-| Live | The point asked for is rounded to two decimals, about a kilometer; the web's to four. | The tracking crate's address says no more of where a person looks than a radius of many kilometers needs. |
-| Live | The feed learns where the map is once it has rested for a second. | The web's map says when a movement ends; this one says that it moved. The least time between two reads is ten seconds either way. |
-| Live | An answer that sends the reader on to another address is a failed read. | The app asks the one host it names. |
-| Settings | A reset starts the app over on the page shown. | The web loads the page again, which comes to the same; a window has no page to load. |
+| Everywhere | The app keeps the settings, the look and the rail in `sokkel-gpui-flights/settings.json` in the config folder of the person. The pictures and the tests never read or write this file. | The web keeps them in the storage of the browser. |
+| Everywhere | There is no address bar. A flight has an address, `map/f2e2f5`, but a person can go to it only from inside the app. | A window has no address bar. |
+| Maps | The ground is the world that is in the maps crate, in the colors of the theme. A person cannot select street maps or satellite pictures. | The web's street maps and satellite pictures come over the network. No example here needs the network for its ground. The library can draw street maps (`Basemap::streets`), but this app does not use them. |
+| Live | A person can always select Live, and no text says that it is not available. | The web can read the feed only in its Electron shell, because a page in a browser is not permitted to ask adsb.lol. A native app is permitted to ask it. |
+| Live | The app rounds the point in the request to two decimals, about a kilometer. The web rounds it to four. | The radius is many kilometers. The address from the tracking crate thus gives the place that a person looks at only as accurately as necessary. |
+| Live | The feed gets the position of the map after the map does not move for a second. | The map of the web tells the app when a movement ends. This map tells the app that it moved. In both, the minimum time between two reads is ten seconds. |
+| Live | If an answer sends the reader to another address, the read fails. | The app asks only the one host that it names. |
+| Settings | A reset starts the app again on the same page. | The web loads the page again, with the same result. A window has no page to load. |

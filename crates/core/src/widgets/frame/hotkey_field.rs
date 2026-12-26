@@ -10,8 +10,8 @@ use gpui::{
 
 use super::{KeyCaps, key_name, pressable};
 use crate::{
-    Button, ControlSize, IconButton, PaintExt, TextExt, TextRole, Tooltip, col, focus_outline, icons, phrase, prose,
-    ring, row, spoken, tokens, word,
+    Button, ControlSize, IconButton, PaintExt, TextExt, TextRole, Tooltip, col, focus_outline, icons, phrase, probe,
+    prose, ring, row, spoken, tokens, word,
 };
 
 /// A press as a [`HotkeyField`] hears it.
@@ -61,6 +61,7 @@ pub struct HotkeyField {
     value: Vec<SharedString>,
     record: Option<Record>,
     recording: Option<Recording>,
+    at_start: bool,
     clear: Option<Click>,
     default: Option<(Vec<SharedString>, Click)>,
     error: Option<SharedString>,
@@ -78,6 +79,7 @@ impl HotkeyField {
             value: Vec::new(),
             record: None,
             recording: None,
+            at_start: false,
             clear: None,
             default: None,
             error: None,
@@ -106,6 +108,13 @@ impl HotkeyField {
     /// give: it ends as its window closes, too.
     pub fn on_recording(mut self, recording: impl Fn(&bool, &mut App) + 'static) -> Self {
         self.recording = Some(Rc::new(recording));
+        self
+    }
+
+    /// Records as it is first drawn, with the focus, as for a hotkey the reader has just added. Once
+    /// only, and not in a window that lies behind another program.
+    pub fn record_at_start(mut self) -> Self {
+        self.at_start = true;
         self
     }
 
@@ -145,6 +154,8 @@ struct Recorder {
     refused: Option<SharedString>,
     record: Option<Record>,
     recording: Option<Recording>,
+    /// Not drawn yet.
+    fresh: bool,
     _ends: [Subscription; 3],
 }
 
@@ -163,6 +174,7 @@ impl Recorder {
             refused: None,
             record: None,
             recording: None,
+            fresh: true,
             _ends: [blurred, behind, gone],
         }
     }
@@ -240,6 +252,14 @@ impl RenderOnce for HotkeyField {
             }
             (own.keys.is_some(), own.held, own.refused.clone())
         });
+        let fresh = own.update(cx, |own, _| std::mem::take(&mut own.fresh));
+        if fresh && self.at_start && !shut && window.is_window_active() {
+            let (own, handle) = (own.clone(), handle.clone());
+            window.defer(cx, move |window, cx| {
+                window.focus(&handle, cx);
+                own.update(cx, |own, cx| own.start(window, cx));
+            });
+        }
         let error = refused.or(self.error);
         let paint = |state: &str, piece: &str| t.paint(&format!("hotkey-field.base.{state}.{piece}"));
         let look = match (recording, error.is_some()) {
@@ -340,8 +360,10 @@ impl RenderOnce for HotkeyField {
             .children(error.map(|error| {
                 spoken((self.id, "error"), error.clone()).urgent(true).around(
                     div()
+                        .relative()
                         .text_role(&t, TextRole::Help)
                         .paint(paint("rest", "error"))
+                        .child(probe(error.clone()))
                         .child(prose(error)),
                 )
             }))

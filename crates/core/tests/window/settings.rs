@@ -15,6 +15,8 @@ pub const TESTS: &[Test] = &[
     ("a hotkey field gives the app each press", hotkey_presses),
     ("a hotkey field ends as it loses the focus", hotkey_loses_focus),
     ("a hotkey field that goes away ends", hotkey_goes_away),
+    ("a hotkey field that is added records at once", hotkey_at_start),
+    ("a setting's error is gone once it is mended", setting_error),
     (
         "a hotkey field started by a held key hears no repeat",
         hotkey_held_start,
@@ -95,6 +97,56 @@ fn hotkey_goes_away() {
     assert_eq!(play.held().log, ["recording true", "recording false"]);
     play.stage.keys("k");
     assert_eq!(play.held().log[2..], ["shortcut"]);
+}
+
+fn hotkey_at_start() {
+    let mut play = Play::new((500.0, 300.0), App::default(), |held: &App, _, cx| {
+        let (pressed, told) = (cx.entity(), cx.entity());
+        let field = |id: &'static str| HotkeyField::new(id, id, "Press the keys").record_at_start();
+        let added = field("Added")
+            .on_record(move |press: &KeyPress, _, cx| {
+                pressed.update(cx, |page, _| page.held.log.push(press.key.to_string()));
+                match press.modifiers.control {
+                    true => Ok(()),
+                    false => Err("Hold Ctrl too".into()),
+                }
+            })
+            .on_recording(move |on, cx| told.update(cx, |page, _| page.held.log.push(format!("recording {on}"))));
+        let add = put(cx, |held: &mut App, _: &gpui::ClickEvent| held.gone = true);
+        col()
+            .child(Button::new("add", "Add").on_click(add))
+            .child(field("Shut").reason(SharedString::from("Not here")))
+            .children(held.gone.then_some(added))
+            .into_any_element()
+    });
+    assert!(play.held().log.is_empty());
+    play.stage.click("Add");
+    play.stage.keys("k");
+    assert!(play.stage.has("Hold Ctrl too"));
+    play.stage.keys("ctrl-k");
+    assert_eq!(play.held().log, ["recording true", "k", "k", "recording false"]);
+    assert!(!play.stage.has("Hold Ctrl too"));
+    // it has the focus, and does not start again by itself
+    play.set(|held| held.log.clear());
+    play.stage.keys("k");
+    assert!(play.held().log.is_empty());
+    play.stage.keys("enter");
+    play.stage.click("Add");
+    assert_eq!(
+        play.held().log,
+        ["recording true", "recording false"],
+        "leaving it ends it"
+    );
+}
+
+fn setting_error() {
+    let mut play = Play::new((500.0, 300.0), true, |broken: &bool, _, _| {
+        let row = Setting::new("Export folder", div()).error(broken.then(|| SharedString::from("It is gone")));
+        row.into_any_element()
+    });
+    assert!(play.stage.has("It is gone"));
+    play.set(|broken| *broken = false);
+    assert!(!play.stage.has("It is gone"));
 }
 
 fn hotkey_held_start() {

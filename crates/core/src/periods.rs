@@ -425,7 +425,7 @@ mod tests {
         );
         assert_eq!(
             words.issue("2026Q4", PeriodType::Monthly).as_deref(),
-            Some("2026Q4 is a quarterly period; this one is monthly, such as 202611.")
+            Some("2026Q4 is a quarterly period. This one is monthly, such as 202611.")
         );
         let unread = words.issue("nope", PeriodType::Weekly);
         assert!(unread.is_some_and(|said| said.starts_with("nope is not a period id. A weekly period")));

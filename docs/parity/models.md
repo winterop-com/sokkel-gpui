@@ -2,7 +2,7 @@
 
 `examples/models` is a port of sokkel-ui's `examples/models/web`, one to one. It uses the public parts of sokkel-gpui
 and its charts, and the code that all examples share (`examples/shared`). All of it is simulated, as on the web. No
-model runs, the app downloads nothing, and it does not use the disk or the network.
+model runs, and the app downloads nothing. The simulated models use no disk and no network.
 
 These have exactly the values of the web:
 

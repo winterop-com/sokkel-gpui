@@ -22,6 +22,6 @@ cargo test -p mail          # the post's rules, and what is typed and pressed
 | Undo | If a conversation was snoozed, it stays snoozed after a person undoes a move. If a person snoozed it from the trash, Undo puts it back in the trash. | After a move, the web puts back only the box. After a snooze, it puts back only the snooze. |
 | A letter | If an attached file from the disk is not text, the app keeps its path, not its bytes. If the file moved after that, the app cannot open it, and a toast says so. | The web has no path to keep. The file belongs to the person, and a copy in the settings is not necessary. |
 | A letter | If the app cannot show a file, it opens the file in the system's app for it. Download asks for the place. | The web opens a tab of the browser, and saves into the folder of the browser. |
-| A letter | The app draws a picture that came with a letter from its scene each time, never as a JPEG. | The app draws it once and keeps it, so a JPEG has no advantage. |
+| A letter | The app draws a picture that came with a letter from its scene, never as a JPEG. | The app draws it once in each run and keeps it, so a JPEG has no advantage. |
 | A letter | The person's own letters show an A. | The web uses the bracket of "Ada (me)" as a second initial. |
 | Reset | The question is the same for every example, and the app does not load the page again. | A window has no page to load. |

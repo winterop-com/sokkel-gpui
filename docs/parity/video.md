@@ -51,7 +51,7 @@ app does not draw it while nothing changes.
 | Everywhere | There is no cover that says that the app makes the video, and no error if it cannot make it. | The app encodes no clip. It makes only the sound, in a moment. |
 | Everywhere | The app keeps its data in `sokkel-gpui-video/settings.json` in the config folder of the person. The data is the settings, the look and the rail. It is also what the person followed, liked, watched, listed, wrote and downloaded, after it changes. The pictures and the tests never read or write this file. | The web keeps them in the storage of the browser. |
 | Everywhere | There is no address bar. A video has an address, `watch/night-train/list/later`, but a person can go to it only from inside the app. | A window has no address bar. |
-| A video | There is no Picture in picture, and the app does not tell the system's own player panel what plays. | gpui has no window of that kind and cannot tell the system. |
+| A video | There is no Picture in picture, and the app does not tell the system's own player panel what plays. | The library has no picture in picture, and gpui cannot tell the system. |
 | Stats | "Picture: Painted as it plays" is in the place where the web names the codecs and the time to make the clip. | The app uses no codec. |
 | Stats | The app calculates the size of a clip from its bitrate and its length. The web gives the size of the file that it made. | There is no file. The web asks its encoder for the same bitrates. |
 | A video | The menu for the order of the comments shows its icon beside both of its entries, and not only on the button. | `Select` draws the icon of the selected entry itself. |

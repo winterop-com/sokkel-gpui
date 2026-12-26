@@ -43,7 +43,7 @@ These times do not include the work of the graphics card. A page with no live pi
 | Notices | If a critical alert came while the notices were off, the app does not show a notice for it when they are on again. | The alert is old at that time, and it is in the list of the bell. |
 | A camera | If a person selected a zone on another camera, or removed the zone on the zones page, the boxes of the finder stay visible here. | The web uses any selected zone as a zone that the person edits on this picture. |
 | A camera | While a person draws a zone or moves its corners, the controls of the player go away. | On the web, the controls are on top of the part's hint and the lowest corners, and a person cannot get to those corners. |
-| A camera | The live picture has no Picture in picture button. | gpui has no window of that kind. |
+| A camera | The live picture has no Picture in picture button. | The library has no picture in picture. |
 | Review, Sightings | If a thing leaves the picture and comes back, it is two sightings, and a person selects one at a time. An alert or a tag is on both. | The web gives both the same id, so it marks both. |
 | Review | If a recording began within this minute, its stretch has no length: it starts and ends at the same minute. | On the web, the stretch begins after it ends. |
 | Settings | The section for the look and the question before a reset are the same in every example. | All examples share one section. |

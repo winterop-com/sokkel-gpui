@@ -431,7 +431,7 @@ fn completed(
     let (count, picked) = (offered.len(), marked.map(|at| offered[at].name.clone()));
     if count > 0 {
         let naming = naming.clone();
-        field = field.popup(move |room, window, cx| {
+        field = field.hangs().popup(move |room, window, cx| {
             let t = tokens(window, cx);
             let rows = offered.into_iter().enumerate().map(|(at, hint)| {
                 let on = marked == Some(at);

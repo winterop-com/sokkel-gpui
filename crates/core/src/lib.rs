@@ -62,7 +62,7 @@ pub use money::{MoneyDisplay, MoneyFormat, MoneySign};
 pub use motion::eased;
 pub use overlay::{
     Align, Attach, Layer, Place, Popover, PopoverHandle, Room, Side, Tooltip, attach, fade_in, focus_inside,
-    held_focus, over_window, popover_state,
+    hangs_open, held_focus, over_window, popover_state,
 };
 pub use reactions::{Reaction, toggle_reaction};
 pub use search::{
@@ -77,7 +77,9 @@ pub use text::{
     TextExt, TextRole, Tracked, Weight, code_width, literal_ranges, marked_text, marked_words, one_line, text_lines,
     text_width, tracked,
 };
-pub use theme::{Theme, Themed, appearance, in_the_dark, set_appearance, set_phone, themed, tokens, zoomed};
+pub use theme::{
+    Theme, Themed, appearance, in_the_dark, set_appearance, set_phone, set_window_phone, themed, tokens, zoomed,
+};
 pub use time_axis::{TimeAxis, code_line, paint_line};
 pub use tokens::{
     Appearance, Motion, Outline, Paint, Scheme, Swatch, TextSpec, ThemeInfo, Tokens, densities, hex, mix_oklab,

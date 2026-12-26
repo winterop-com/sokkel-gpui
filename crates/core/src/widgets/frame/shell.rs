@@ -15,8 +15,8 @@ use gpui::{
 use gpui_base::FocusTrapElement as _;
 
 use super::{
-    Breakpoint, CommandPalette, Crumb, PaletteGroup, Rail, Shortcut, ShortcutGroup, ShortcutsDialog, SidePanel,
-    Toaster, TopBar, TrailEnds, listen, own_width, place_tabs, pressable, side_panel::Stands, tab_reached,
+    Breakpoint, CommandPalette, Crumb, PaletteGroup, PanelHandle, Rail, Shortcut, ShortcutGroup, ShortcutsDialog,
+    SidePanel, Toaster, TopBar, TrailEnds, listen, own_width, place_tabs, pressable, side_panel::Stands, tab_reached,
 };
 use crate::{
     ChannelList, Layer, PaintExt, TextExt, TextRole, Tokens, Tooltip, Weight, col, eased, focus_outline, icons,
@@ -295,6 +295,7 @@ pub struct Shell {
     banner: Option<AnyElement>,
     panel: Option<SidePanel>,
     panel_open: Option<bool>,
+    panel_held: Option<PanelHandle>,
     opens_panel: Option<Change<bool>>,
     panel_strip: bool,
     phone_tabs: usize,
@@ -329,6 +330,7 @@ impl Shell {
             banner: None,
             panel: None,
             panel_open: None,
+            panel_held: None,
             opens_panel: None,
             panel_strip: false,
             phone_tabs: 0,
@@ -385,6 +387,14 @@ impl Shell {
     /// Whether the panel shows, held by the app; without it the shell holds its own.
     pub fn panel_open(mut self, open: impl Into<Option<bool>>) -> Self {
         self.panel_open = open.into();
+        self
+    }
+
+    /// The panel as `handle` holds it, in place of `panel_open`: the column stays as it was left while
+    /// the sheet comes and goes, and the app's own command turns the one that shows. A page's own
+    /// panel ([`ShellPanel`]) is not held by it.
+    pub fn panel_held_by(mut self, handle: &PanelHandle) -> Self {
+        self.panel_held = Some(handle.clone());
         self
     }
 
@@ -495,6 +505,8 @@ struct ShellState {
     panel: Option<ElementId>,
     route: Option<SharedString>,
     over: Over,
+    /// Draws it again as the app's handle turns the panel.
+    held: Option<(gpui::EntityId, Subscription)>,
 }
 
 /// Where the focus goes when what held it is drawn no more and nothing nearer takes it: the page's
@@ -539,6 +551,17 @@ impl RenderOnce for Shell {
             }
             moved
         });
+        if let Some(handle) = &self.panel_held {
+            let state = handle.state().clone();
+            kept.update(cx, |kept, cx| {
+                if kept.held.as_ref().is_none_or(|(id, _)| *id != state.entity_id()) {
+                    kept.held = Some((state.entity_id(), cx.observe(&state, |_, _, cx| cx.notify())));
+                }
+            });
+            if moved {
+                state.update(cx, |state, _| state.drop_sheet());
+            }
+        }
         let paint = t.paint("shell.base.rest.page");
         let page = std::mem::take(&mut self.children);
         let area = ElementId::from((self.id.clone(), self.route.clone().unwrap_or_default()));
@@ -577,8 +600,12 @@ impl Shell {
         let (wide, roomy) = (width >= Breakpoint::Lg.width(t), width >= Breakpoint::Xl.width(t));
         let mode = stated.mode.unwrap_or(self.mode);
 
+        if let Some(handle) = &self.panel_held {
+            handle.state().update(cx, |state, _| state.stand(!wide));
+        }
         // the page's panel stands in place of the app's
         let own = stated.panel.as_ref().map(|own| own.panel.id.clone());
+        let holder = self.panel_held.take().filter(|_| own.is_none());
         let (panel, held, start, opens, show, hide) = match stated.panel.take() {
             Some(own) => (
                 Some(own.panel),
@@ -590,7 +617,7 @@ impl Shell {
             ),
             None => (
                 self.panel.take(),
-                self.panel_open,
+                holder.as_ref().map(|handle| handle.is_open(cx)).or(self.panel_open),
                 None,
                 self.opens_panel.take(),
                 word(cx, "shell.showPanel"),
@@ -615,6 +642,9 @@ impl Shell {
                         kept.open = Some(*to);
                         cx.notify();
                     });
+                }
+                if let Some(handle) = &holder {
+                    handle.set(*to, cx);
                 }
                 if let Some(opens) = &opens {
                     opens(to, window, cx);

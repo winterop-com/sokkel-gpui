@@ -1,7 +1,9 @@
 //! Command palette (sokkel-design `parts/command-palette`): one search over everything an app can
-//! do. Draw it while it is open, as a [`Dialog`](crate::Dialog) is.
+//! do. Draw it while it is open, as a [`Dialog`](crate::Dialog) is, or in the page itself, as the
+//! whole of a launcher's window.
 
 mod commands;
+mod launcher;
 mod score;
 mod search;
 
@@ -12,10 +14,12 @@ use gpui::{
     AnyElement, App, Context, ElementId, Entity, Focusable as _, Hsla, KeyDownEvent, Pixels, Role, ScrollHandle,
     SharedString, Subscription, Task, Window, div, prelude::*, px,
 };
-use gpui_base::input::{Input, MoveEnd, MoveHome};
+use gpui_base::input::{Backspace, IndentInline, Input, MoveEnd, MoveHome};
 
 pub use commands::{PaletteCommand, PaletteFilter, PaletteGroup, appearance_commands, place_commands};
 use commands::{Run, merge, narrow};
+pub use launcher::PaletteStep;
+use launcher::{Launcher, measure};
 use search::Found;
 pub use search::PaletteSearch;
 
@@ -35,6 +39,7 @@ pub struct PaletteFoot {
     name: Option<SharedString>,
     keys: Option<SharedString>,
     words: Option<SharedString>,
+    hints: Vec<(SharedString, SharedString)>,
 }
 
 impl PaletteFoot {
@@ -64,6 +69,12 @@ impl PaletteFoot {
         self.words = Some(words.into());
         self
     }
+
+    /// Another key the app answers and what it does, before the palette's own: "Save", `mod-s`.
+    pub fn hint(mut self, words: impl Into<SharedString>, keys: impl Into<SharedString>) -> Self {
+        self.hints.push((words.into(), keys.into()));
+        self
+    }
 }
 
 #[derive(IntoElement)]
@@ -82,6 +93,7 @@ pub struct CommandPalette {
     release: Option<Duration>,
     search: Option<PaletteSearch>,
     close: Close,
+    launcher: Launcher,
 }
 
 impl CommandPalette {
@@ -101,6 +113,7 @@ impl CommandPalette {
             release: None,
             search: None,
             close: Rc::new(|_, _, _| {}),
+            launcher: Launcher::default(),
         }
     }
 
@@ -184,6 +197,11 @@ struct PaletteState {
     busy: Option<SharedString>,
     released: bool,
     refusal: Option<SharedString>,
+    /// What was last typed or put in the search.
+    query: SharedString,
+    /// The row the app was last told of.
+    told: Option<Option<SharedString>>,
+    height: Option<Pixels>,
     /// Dropped as the palette closes, which lets the command go.
     run: Option<Task<()>>,
     found: Found,
@@ -191,18 +209,23 @@ struct PaletteState {
 }
 
 impl PaletteState {
-    fn new(query: SharedString, words: SharedString, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let input = cx.new(|cx| InputState::new(window, cx).default_value(query).placeholder(words));
+    fn new(
+        held: Option<Entity<InputState>>,
+        query: SharedString,
+        words: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let input =
+            held.unwrap_or_else(|| cx.new(|cx| InputState::new(window, cx).default_value(query).placeholder(words)));
         window.focus(&input.focus_handle(cx), cx);
         let typed = cx.subscribe(&input, |state, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
-                state.refusal = None;
-                // the best match stands first
-                state.chosen = None;
-                state.list.scroll_to_item(0);
+                state.begin();
                 cx.notify();
             }
         });
+        let query = input.read(cx).value();
         Self {
             input,
             list: ScrollHandle::new(),
@@ -210,10 +233,26 @@ impl PaletteState {
             busy: None,
             released: false,
             refusal: None,
+            query,
+            told: None,
+            height: None,
             run: None,
             found: Found::default(),
             _typed: typed,
         }
+    }
+
+    /// At the list's start, as each query is.
+    fn begin(&mut self) {
+        self.refusal = None;
+        // the best match stands first
+        self.chosen = None;
+        self.list.scroll_to_item(0);
+    }
+
+    /// Lets the running command go.
+    fn let_go(&mut self) {
+        (self.busy, self.released, self.run) = (None, false, None);
     }
 }
 
@@ -226,36 +265,58 @@ type Choice = (SharedString, Act);
 
 impl RenderOnce for CommandPalette {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let held = window.use_keyed_state((self.id.clone(), "dialog"), cx, DialogState::new);
         let words = self
             .placeholder
             .clone()
             .unwrap_or_else(|| word(cx, "commandPalette.placeholder"));
         let query = self.query.clone();
-        let state = window.use_keyed_state((self.id.clone(), "palette"), cx, |window, cx| {
-            PaletteState::new(query, words, window, cx)
-        });
+        let input = self.launcher.input.clone();
+        // another search of the app's is another palette
+        let known = input.as_ref().map(|input| input.entity_id());
+        let own = ElementId::from((self.id.clone(), format!("palette-{known:?}")));
+        if self.launcher.in_page {
+            let state =
+                window.use_keyed_state(own, cx, |window, cx| PaletteState::new(input, query, words, window, cx));
+            let room = window.viewport_size();
+            return self.sheet(None, state, room, window, cx);
+        }
+        let held = window.use_keyed_state((self.id.clone(), "dialog"), cx, DialogState::new);
+        let state = window.use_keyed_state(own, cx, |window, cx| PaletteState::new(input, query, words, window, cx));
         over_window(Layer::Dialog, move |room, window, cx| {
-            self.sheet(held, state, room, window, cx)
+            self.sheet(Some(held), state, room, window, cx)
         })
+        .into_any_element()
     }
 }
 
 impl CommandPalette {
     fn sheet(
         self,
-        held: Entity<DialogState>,
+        held: Option<Entity<DialogState>>,
         state: Entity<PaletteState>,
         room: gpui::Size<Pixels>,
         window: &mut Window,
         cx: &mut App,
-    ) -> impl IntoElement + use<> {
+    ) -> AnyElement {
+        let mut launcher = self.launcher;
+        let in_page = launcher.in_page;
         let t = tokens(window, cx);
         let paint = |state: &str, piece: &str| t.paint(&format!("command-palette.base.{state}.{piece}"));
-        let inset = t.length("palette-inset");
+        let inset = if in_page { px(8.0) } else { t.length("palette-inset") };
         let (across, down) = (t.length("palette-row-inset-x"), t.length("palette-row-inset-y"));
         let input = state.read(cx).input.clone();
         let query = input.read(cx).value();
+        // the app put these words there itself, which the search says nothing of
+        if state.read(cx).query != query {
+            state.update(cx, |state, _| {
+                state.begin();
+                state.query = query.clone();
+            });
+            if let Some(hear) = launcher.on_query.clone() {
+                let query = query.clone();
+                window.defer(cx, move |window, cx| hear(&query, window, cx));
+            }
+        }
         let release = self.release.unwrap_or(t.duration("busy-release"));
         let mut groups = narrow(merge(self.groups), &query, &self.filter);
         let shown_after = t.duration("wait-shown");
@@ -278,10 +339,22 @@ impl CommandPalette {
             (state.busy.clone(), state.released)
         };
         let close = self.close;
-        let (done, stop) = (
-            closing(&close, DialogClose::Done),
-            closing(&close, DialogClose::StopWaiting),
-        );
+        let (done, stop): (Act, Act) = if in_page {
+            // the page stays: what was chosen says itself whether the window goes
+            let state = state.clone();
+            let stop = move |_: &mut Window, cx: &mut App| {
+                state.update(cx, |state, cx| {
+                    state.let_go();
+                    cx.notify();
+                })
+            };
+            (Rc::new(|_, _| {}), Rc::new(stop))
+        } else {
+            (
+                closing(&close, DialogClose::Done),
+                closing(&close, DialogClose::StopWaiting),
+            )
+        };
         let mut choices: Vec<Choice> = Vec::new();
         let mut places: Vec<usize> = Vec::new();
         let mut drawn = 0;
@@ -291,7 +364,7 @@ impl CommandPalette {
             drawn = 1;
         }
         for (i, group) in groups.iter().enumerate() {
-            drawn += 1 + usize::from(i > 0);
+            drawn += usize::from(!group.title.is_empty()) + usize::from(i > 0);
             for command in &group.commands {
                 if !command.shut() && (i < own || !stale) {
                     let run = act(command, &state, done.clone(), release);
@@ -328,21 +401,45 @@ impl CommandPalette {
         let active = {
             let chosen = &state.read(cx).chosen;
             let at = choices.iter().position(|(value, _)| Some(value) == chosen.as_ref());
-            at.unwrap_or(0)
+            let start = || {
+                let start = launcher.start_at.as_ref()?;
+                let mut all = groups.iter().flat_map(|group| &group.commands);
+                let value = all.find(|command| command.id == *start)?.value();
+                choices.iter().position(|(known, _)| *known == value)
+            };
+            at.or_else(start).unwrap_or(0)
         };
         let lit = choices.get(active).map(|(value, _)| value.clone());
-        let verb = groups
+        let on = groups
             .iter()
-            .flat_map(|group| &group.commands)
-            .find(|command| Some(command.value()) == lit)
-            .and_then(|command| command.verb.clone())
+            .enumerate()
+            .flat_map(|(i, group)| group.commands.iter().map(move |command| (i, command)))
+            .find(|(_, command)| Some(command.value()) == lit);
+        let verb = on
+            .and_then(|(_, command)| command.verb.clone())
             .unwrap_or_else(|| word(cx, "commandPalette.open"));
+        let tab = on.and_then(|(_, command)| command.tab.clone());
+        // a result is told by the id the app's search gave it
+        let on = on.map(|(i, command)| match command.id.strip_prefix("search ") {
+            Some(id) if i >= own => id.to_owned().into(),
+            _ => command.id.clone(),
+        });
+        if state.read(cx).told.as_ref() != Some(&on) {
+            state.update(cx, |state, _| state.told = Some(on.clone()));
+            if state.read(cx).chosen.is_none() && active > 0 {
+                state.read(cx).list.scroll_to_item(places[active]);
+            }
+            if let Some(hear) = launcher.on_active.clone() {
+                window.defer(cx, move |window, cx| hear(&on, window, cx));
+            }
+        }
 
         let then = word(cx, "commandPalette.sequence");
         let running = word(cx, "commandPalette.running");
         let narrow_window = room.width < Breakpoint::Sm.width(&t);
         let rows = Rows {
             t: &t,
+            inset,
             across,
             down,
             wrap: self.wrap,
@@ -368,7 +465,7 @@ impl CommandPalette {
                 list.push(rule());
             }
             let dim = dimmed && i >= own;
-            list.push(
+            list.extend((!group.title.is_empty()).then(|| {
                 row()
                     .flex_none()
                     .h(px(28.0))
@@ -377,8 +474,8 @@ impl CommandPalette {
                     .paint(paint("rest", "groupTitle"))
                     .when(dim, |title| title.opacity(0.5))
                     .child(div().truncate().child(group.title.clone()))
-                    .into_any_element(),
-            );
+                    .into_any_element()
+            }));
             for command in &group.commands {
                 let value = command.value();
                 let on = lit.as_ref() == Some(&value);
@@ -470,23 +567,39 @@ impl CommandPalette {
             list.push(last(SEE_ALL, words, icons::ARROW_RIGHT));
         }
 
+        let sized = px(if in_page { 20.0 } else { 16.0 });
+        let lead = if launcher.working {
+            spinner("working", sized).into_any_element()
+        } else {
+            let ink = paint("rest", "searchIcon").ink;
+            let icon = launcher.mark.unwrap_or(icons::SEARCH).size(sized);
+            let faint = launcher.mark.is_none();
+            icon.ink(ink.map(|ink| if faint { ink.opacity(0.5) } else { ink }))
+                .into_any_element()
+        };
         let field = row()
             .flex_none()
-            .h(t.target(t.density("control")))
-            .mx(px(4.0))
-            .mt(px(4.0))
-            .mb(px(4.0))
-            .px(px(8.0))
-            .gap(px(8.0))
-            .border_1()
-            .rounded(t.radius("control"))
-            .text_role(&t, TextRole::Body)
-            .paint(paint("rest", "search"))
-            .child(
-                icons::SEARCH
-                    .size(px(16.0))
-                    .ink(paint("rest", "searchIcon").ink.map(|ink| ink.opacity(0.5))),
-            )
+            .map(|field| {
+                if in_page {
+                    // the search is the page's head: on the page's own ground, level with the rows
+                    field
+                        .h(launcher::SEARCH)
+                        .px(inset + across)
+                        .gap(px(12.0))
+                        .text_role(&t, TextRole::Title)
+                } else {
+                    field
+                        .h(t.target(t.density("control")))
+                        .m(px(4.0))
+                        .px(px(8.0))
+                        .gap(px(8.0))
+                        .border_1()
+                        .rounded(t.radius("control"))
+                        .text_role(&t, TextRole::Body)
+                        .paint(paint("rest", "search"))
+                }
+            })
+            .child(lead)
             .child(div().flex_1().min_w_0().child(Input::new(&input)));
         let ink = crate::Paint {
             ink: Some(t.color("foreground")),
@@ -501,7 +614,12 @@ impl CommandPalette {
             let (state, scroll) = (state.clone(), scroll.clone());
             let values: Vec<SharedString> = choices.iter().map(|(value, _)| value.clone()).collect();
             let run = choices.get(active).map(|(_, run)| run.clone());
+            let unfold = launcher.folded.clone();
             move |key: &str, window: &mut Window, cx: &mut App| {
+                if let Some(unfold) = unfold.as_ref().filter(|_| matches!(key, "enter" | "down" | "up")) {
+                    unfold(window, cx);
+                    return true;
+                }
                 let last = values.len().saturating_sub(1);
                 let to = match key {
                     "enter" => {
@@ -530,6 +648,28 @@ impl CommandPalette {
         let keys = Rc::new(keys);
         let (runs, again) = (busy.is_some(), closing(&close, DialogClose::Cancel));
         let (first, last) = (keys.clone(), keys.clone());
+        // one step back a press: the words, then the trail, then the page
+        let escape = {
+            let (state, input, close) = (state.clone(), input.clone(), closing(&close, DialogClose::Escape));
+            let back = launcher.on_back.clone().filter(|_| !launcher.steps.is_empty());
+            let stop = stop.clone();
+            move |window: &mut Window, cx: &mut App| {
+                if state.read(cx).busy.is_some() {
+                    if state.read(cx).released {
+                        stop(window, cx);
+                    }
+                } else if !input.read(cx).value().is_empty() {
+                    input.update(cx, |input, cx| {
+                        input.set_value("", window, cx);
+                        cx.emit(InputEvent::Change);
+                    });
+                } else if let Some(back) = &back {
+                    back(window, cx);
+                } else {
+                    close(window, cx);
+                }
+            }
+        };
 
         // no word that nothing matches while the app has yet to say so
         let empty = (groups.is_empty() && !searching && !failed).then(|| {
@@ -542,9 +682,12 @@ impl CommandPalette {
         });
         let most = px(384.0).min(room.height * 0.6);
         let list = scroll_area((self.id.clone(), "list"), window, cx, |area| {
-            area.role(Role::ListBox).pb(px(6.0)).children(list)
+            area.role(Role::ListBox)
+                .when(in_page, |area| area.pt(inset))
+                .pb(if in_page { inset } else { px(6.0) })
+                .children(list)
         })
-        .max_h(most);
+        .when(!in_page, |list| list.max_h(most));
         let list = col().relative().min_h_0().child(list).when(below > px(0.5), |l| {
             l.child(scroll_fade(&scroll, below, 0.0, t.color("popover")).bottom_0())
         });
@@ -559,7 +702,7 @@ impl CommandPalette {
                 .child(ProblemLine::new(why))
         });
         let holds = busy.is_some() && !released;
-        let foot = (self.foot.is_some() || t.phone).then(|| {
+        let foot = (self.foot.is_some() || (t.phone && !in_page)).then(|| {
             let look = paint("rest", "foot");
             let foot = self.foot.unwrap_or_default();
             let cap = |keys: &str, cx: &App| key_caps(shortcut_caps(keys, cx), &then, paint("rest", "keys"), &t);
@@ -567,8 +710,13 @@ impl CommandPalette {
             row()
                 .flex_none()
                 .gap(px(12.0))
-                .px(px(12.0))
-                .py(px(6.0))
+                .map(|foot| {
+                    if in_page {
+                        foot.h(px(40.0)).px(inset + across)
+                    } else {
+                        foot.px(px(12.0)).py(px(6.0))
+                    }
+                })
                 .border_t_1()
                 .text_role(&t, TextRole::Help)
                 .paint(look)
@@ -576,7 +724,7 @@ impl CommandPalette {
                 .children(foot.mark.map(|mark| mark.size(px(16.0))))
                 .children(foot.name.map(|name| div().min_w_0().truncate().child(name)))
                 .map(|f| {
-                    if t.phone {
+                    if t.phone && !in_page {
                         let close = Button::new("close", word(cx, "commandPalette.close"))
                             .ghost()
                             .size(ControlSize::Sm)
@@ -584,22 +732,29 @@ impl CommandPalette {
                             .on_click(move |_, window, cx| shut(window, cx));
                         f.child(div().flex_none().ml_auto().child(close))
                     } else {
-                        f.child(
-                            row()
-                                .flex_none()
-                                .ml_auto()
-                                .gap(px(6.0))
-                                .child(verb)
-                                .child(cap("enter", cx)),
-                        )
-                        .when(!narrow_window, |f| {
-                            f.child(
-                                row()
-                                    .flex_none()
-                                    .gap(px(6.0))
-                                    .child(foot.words.unwrap_or_else(|| word(cx, "commandPalette.palette")))
-                                    .child(cap(foot.keys.as_deref().unwrap_or("mod-k"), cx)),
-                            )
+                        let said = |words: SharedString, keys: &str, cx: &App| {
+                            row().flex_none().gap(px(6.0)).child(words).child(cap(keys, cx))
+                        };
+                        // in the page nothing opens it, unless the app says what does
+                        let opens = !in_page || foot.keys.is_some();
+                        let mut keys = Vec::new();
+                        if !narrow_window {
+                            keys.extend(foot.hints.into_iter().map(|(words, keys)| said(words, &keys, cx)));
+                        }
+                        keys.extend(tab.as_ref().map(|(verb, _)| said(verb.clone(), "tab", cx)));
+                        if !in_page || !choices.is_empty() {
+                            keys.push(said(verb, "enter", cx));
+                        }
+                        if opens && !narrow_window {
+                            keys.push(said(
+                                foot.words.unwrap_or_else(|| word(cx, "commandPalette.palette")),
+                                foot.keys.as_deref().unwrap_or("mod-k"),
+                                cx,
+                            ));
+                        }
+                        // one group at the end, so that nothing but its own gap is taken from the name
+                        f.when(!keys.is_empty(), |f| {
+                            f.child(row().flex_none().ml_auto().gap(px(12.0)).children(keys))
                         })
                     }
                 })
@@ -612,22 +767,55 @@ impl CommandPalette {
         };
         let most = room.width - px(32.0);
         let radius = t.radius("surface");
+        let folded = launcher.folded.is_some();
+        let trail = launcher.trail(inset + across, &t);
+        let on_tab = {
+            let (state, unfold) = (state.clone(), launcher.folded.clone());
+            move |_: &IndentInline, window: &mut Window, cx: &mut App| {
+                let act = match (&unfold, &tab) {
+                    (Some(unfold), _) => unfold,
+                    (None, Some((_, act))) => act,
+                    (None, None) => return,
+                };
+                cx.stop_propagation();
+                if state.read(cx).busy.is_none() {
+                    act(window, cx);
+                }
+            }
+        };
         let sheet = col()
             .id("box")
-            .role(Role::Dialog)
+            .role(if in_page { Role::Search } else { Role::Dialog })
             .aria_label(self.title.unwrap_or_else(|| word(cx, "commandPalette.title")))
-            .occlude()
-            .w(if room.width < Breakpoint::Md.width(&t) {
-                most
-            } else {
-                wide.min(most)
-            })
-            .border_1()
-            .rounded(radius)
-            .overflow_hidden()
             .paint(paint("rest", "box"))
-            .elevation(&t, "dialog")
-            .on_click(|_, _, cx| cx.stop_propagation())
+            .map(|sheet| {
+                if in_page {
+                    return sheet.size_full().overflow_hidden();
+                }
+                sheet
+                    .occlude()
+                    .w(if room.width < Breakpoint::Md.width(&t) {
+                        most
+                    } else {
+                        wide.min(most)
+                    })
+                    .border_1()
+                    .rounded(radius)
+                    .overflow_hidden()
+                    .elevation(&t, "dialog")
+                    .on_click(|_, _, cx| cx.stop_propagation())
+            })
+            .capture_action(on_tab)
+            .when_some(launcher.on_back.clone(), |sheet, back| {
+                let input = input.clone();
+                sheet.on_action(move |_: &Backspace, window, cx| {
+                    if input.read(cx).value().is_empty() {
+                        back(window, cx);
+                    } else {
+                        cx.propagate();
+                    }
+                })
+            })
             .capture_action(move |_: &MoveHome, window, cx| {
                 cx.stop_propagation();
                 first("home", window, cx);
@@ -638,12 +826,17 @@ impl CommandPalette {
             })
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
                 // the keys that open it close it too
-                if event.keystroke.key == "k" && event.keystroke.modifiers.secondary(cx) {
+                if !in_page && event.keystroke.key == "k" && event.keystroke.modifiers.secondary(cx) {
                     cx.stop_propagation();
                     if !runs {
                         again(window, cx);
                     }
-                } else if !event.keystroke.modifiers.modified() && keys(&event.keystroke.key, window, cx) {
+                } else if in_page && event.keystroke.key == "escape" && !event.keystroke.modifiers.modified() {
+                    cx.stop_propagation();
+                    escape(window, cx);
+                } else if (!event.keystroke.modifiers.modified() && keys(&event.keystroke.key, window, cx))
+                    || (in_page && launcher::arrow(&event.keystroke).is_some_and(|key| keys(key, window, cx)))
+                {
                     cx.stop_propagation();
                     window.prevent_default();
                 }
@@ -658,11 +851,34 @@ impl CommandPalette {
                     .paint(paint("rest", "description"))
                     .child(words)
             }))
-            .child(div().flex_none().px(inset).pt(inset).child(field))
-            .children(empty)
-            .child(list)
-            .children(refusal)
-            .children(foot);
+            .map(|sheet| {
+                if in_page {
+                    let ends = launcher::ends(sheet.child(field), folded, paint("rest", "separator"), trail);
+                    return if folded { ends } else { ends.children(empty).child(list) };
+                }
+                sheet
+                    .child(div().flex_none().px(inset).pt(inset).child(field))
+                    .children(trail)
+                    .children(empty)
+                    .child(list)
+            });
+        let Some(held) = held else {
+            let rest = (!folded).then(|| {
+                [
+                    refusal.map(IntoElement::into_any_element),
+                    foot.map(IntoElement::into_any_element),
+                ]
+            });
+            let scroll = (!folded).then_some(scroll);
+            return measure(
+                sheet,
+                rest.into_iter().flatten().flatten(),
+                scroll,
+                state,
+                launcher.on_height,
+            );
+        };
+        let sheet = sheet.children(refusal).children(foot);
 
         held.update(cx, |held, _| held.settled = true);
         let focus = held.read(cx).focus.clone();
@@ -691,6 +907,7 @@ impl CommandPalette {
                 .child(sheet)
                 .into_any_element(),
         )
+        .into_any_element()
     }
 }
 
@@ -752,6 +969,8 @@ fn act(command: &PaletteCommand, state: &Entity<PaletteState>, close: Act, relea
 
 struct Rows<'a> {
     t: &'a Rc<Tokens>,
+    /// Around the rows.
+    inset: Pixels,
     across: Pixels,
     down: Pixels,
     wrap: bool,
@@ -808,7 +1027,7 @@ impl Rows<'_> {
             .flex_none()
             .min_h(t.target(px(0.0)))
             .gap(px(8.0))
-            .mx(t.length("palette-inset"))
+            .mx(self.inset)
             .px(self.across)
             .py(self.down)
             .rounded(t.length("radius-lg"))

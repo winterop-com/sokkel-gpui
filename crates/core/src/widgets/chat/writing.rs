@@ -459,6 +459,7 @@ pub(super) fn suggestions(
     Some(
         attach(anchor)
             .place(Place::new(Side::Top, Align::Start).gap(px(4.0)))
+            .hangs()
             .popup(move |_, _, _| list),
     )
 }

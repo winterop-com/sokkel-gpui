@@ -17,6 +17,8 @@ desktop::open_window("Tidevann", cx, |window, cx| cx.new(|cx| Console::new(windo
   `hide_title_bar`.
 - `before_closing` has a window ask before it closes, by its button, by Cmd+W or as the app quits: one with changes not
   saved answers no, asks the person, and closes itself once they choose to leave.
+- A small window, such as a launcher or its settings, is narrow and no phone: `set_window_phone(Some(false), window, cx)`
+  says so for that window alone.
 - `Panel` is a small window over the other programs' windows, such as one a note is typed in from anywhere. The app keeps
   one, by its title, size and place (`PanelPlace`: above the middle, in the middle, or at a point), and opens, closes or
   toggles it; `window` hands back its handle. It has no title bar, so its head is a `drags_window`.

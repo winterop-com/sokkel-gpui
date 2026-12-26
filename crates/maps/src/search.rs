@@ -354,7 +354,7 @@ impl RenderOnce for Searching {
             field
         } else {
             let (search, room) = (search.clone(), self.room);
-            field.popup(move |_, window, cx| {
+            field.hangs().popup(move |_, window, cx| {
                 let width = (room.width - px(40.0)).min(px(512.0));
                 let height = (room.height - px(72.0)).min(px(480.0)).max(px(96.0));
                 list(&search, listed, &t, window, cx).occlude().w(width).max_h(height)

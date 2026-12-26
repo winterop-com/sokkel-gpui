@@ -1,9 +1,9 @@
 use std::time::Duration;
 
-use gpui::{AnyView, App, Context, Render, SharedString, Task, Window, prelude::*};
+use gpui::{AnyView, App, Context, Render, SharedString, Task, Window, div, prelude::*};
 use sokkel_gpui::{
-    Button, CommandPalette, DialogClose, DialogWidth, PaletteCommand, PaletteFoot, PaletteGroup, PaletteSearch,
-    StatusColor, icons,
+    Button, CommandPalette, DialogClose, DialogWidth, PaletteCommand, PaletteFilter, PaletteFoot, PaletteGroup,
+    PaletteSearch, PaletteStep, StatusColor, icons,
 };
 
 use crate::Story;
@@ -112,6 +112,80 @@ impl Render for Palettes {
     }
 }
 
+/// The palette as a launcher's window: what a row is comes first, then what happens to it.
+#[derive(Default)]
+struct Launcher {
+    run: Option<SharedString>,
+    folded: bool,
+}
+
+impl Render for Launcher {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let on = |id: &'static str, label: &'static str, meta: &'static str| {
+            let go = cx.listener(move |this: &mut Self, _: &(), _, cx| {
+                this.run = Some(label.into());
+                cx.notify();
+            });
+            PaletteCommand::new(id, label, |_, _| {})
+                .icon(icons::LAYERS)
+                .meta(meta)
+                .tab("Go on", move |window, cx| go(&(), window, cx))
+        };
+        let steps = |id: &'static str, label: &'static str, icon| {
+            PaletteCommand::new(id, label, |_, _| {}).icon(icon).verb("Do it")
+        };
+        let commands = if self.run.is_some() {
+            vec![
+                steps("again", "Run it again", icons::PLAY),
+                steps("log", "Copy its log", icons::COPY),
+                steps("compare", "Compare it with another run", icons::ROWS_3),
+            ]
+        } else {
+            // by habit, which no spelling says
+            vec![
+                on("nightly", "nightly-export", "02:00"),
+                on("sync", "sync-inventory", "every hour"),
+                on("tides", "tide-tables", "Monday"),
+                PaletteCommand::new("settings", "Settings", |_, _| {}).icon(icons::SETTINGS),
+            ]
+        };
+        let back = cx.listener(|this, _: &(), _, cx| {
+            this.run = None;
+            cx.notify();
+        });
+        let unfold = cx.listener(|this, _: &(), _, cx| {
+            this.folded = false;
+            cx.notify();
+        });
+        let palette = CommandPalette::new(
+            ("launcher", usize::from(self.run.is_some())),
+            [PaletteGroup::new("", commands)],
+        )
+        .in_page()
+        .filter(PaletteFilter::AsGiven)
+        .mark(icons::WAVES)
+        .title("Tidevann")
+        .placeholder(if self.run.is_some() {
+            "What should happen to it?"
+        } else {
+            "Search jobs and commands"
+        })
+        .foot(PaletteFoot::new().name("Two jobs run now").hint("Save", "mod-s"))
+        .on_back(move |window, cx| back(&(), window, cx))
+        .folded(self.folded, move |window, cx| unfold(&(), window, cx));
+        let palette = match &self.run {
+            Some(run) => palette
+                .trail([
+                    PaletteStep::new("Jobs").icon(icons::HOUSE),
+                    PaletteStep::new(run.clone()).icon(icons::LAYERS),
+                ])
+                .trail_detail("Its last run took 1 min 12 s."),
+            None => palette,
+        };
+        div().size_full().child(palette)
+    }
+}
+
 /// Answers after half a second, and never for `down`.
 fn found(query: &SharedString, cx: &mut App) -> Task<gpui::Result<Vec<PaletteGroup>>> {
     let query = query.to_lowercase();
@@ -201,6 +275,18 @@ pub fn stories() -> Vec<Story> {
         .act("empty", |s| {
             s.type_text("xyzzy");
             s.advance(Duration::from_secs(2));
+        }),
+        Story::new("command palette", "launcher", (720.0, 420.0), |_, cx| {
+            cx.new(|_| Launcher::default()).into()
+        })
+        .act("moved", |s| s.keys("down down down"))
+        .act("trail", |s| s.keys("down tab")),
+        Story::new("command palette", "launcher folded", (720.0, 60.0), |_, cx| {
+            cx.new(|_| Launcher {
+                run: None,
+                folded: true,
+            })
+            .into()
         }),
         Story::new("command palette", "phone", (390.0, 640.0), palette)
             .phone()

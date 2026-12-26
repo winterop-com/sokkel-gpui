@@ -42,6 +42,8 @@ pub struct PaletteCommand {
     /// The query it answers, marked in its words.
     pub(super) found_by: Option<SharedString>,
     pub(super) run: Run,
+    /// What Tab does on it, and the foot's word for that.
+    pub(super) tab: Option<(SharedString, Rc<dyn Fn(&mut Window, &mut App)>)>,
 }
 
 impl PaletteCommand {
@@ -67,6 +69,7 @@ impl PaletteCommand {
             kind: None,
             found_by: None,
             run,
+            tab: None,
         }
     }
 
@@ -183,6 +186,13 @@ impl PaletteCommand {
         self
     }
 
+    /// What Tab does on it beside its Enter, such as going on with what it found, and the foot's word
+    /// for it. The palette stays open. On a row without one Tab moves the focus, as anywhere.
+    pub fn tab(mut self, verb: impl Into<SharedString>, act: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.tab = Some((verb.into(), Rc::new(act)));
+        self
+    }
+
     /// What it is, said at its end where its group does not say it: Page, Form, Receipt.
     pub fn kind(mut self, kind: impl Into<SharedString>) -> Self {
         self.kind = Some(kind.into());
@@ -220,7 +230,7 @@ impl PaletteGroup {
         }
     }
 
-    /// Another heading, such as "Lists" over the places [`place_commands`] gives.
+    /// Another heading, or none where it is empty, as over a launcher's one list; such as "Lists" over the places [`place_commands`] gives.
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
         self.title = title.into();
         self
@@ -257,6 +267,8 @@ pub enum PaletteFilter {
     Terms,
     /// The app's own score of a command, the query and its group's title: 0 leaves it out.
     Score(Score),
+    /// None: the app has already matched and sorted what it gives, by habit or by its own search.
+    AsGiven,
 }
 
 impl PaletteFilter {
@@ -273,6 +285,7 @@ impl PaletteFilter {
             }
             Self::Terms => term_score(command, query, group),
             Self::Score(score) => score(command, query, group),
+            Self::AsGiven => 1.0,
         }
     }
 }
@@ -500,6 +513,14 @@ mod tests {
         assert_eq!(ids(&merged), [vec!["b"], vec!["a", "c"]]);
         assert_eq!(merged[0].commands[0].verb.as_deref(), Some("Open"));
         assert_eq!(merged[1].commands[0].label, "Run now");
+    }
+
+    #[test]
+    fn what_the_app_sorted_stays_as_given() {
+        let groups = || vec![PaletteGroup::new("", [command("b", "Runs"), command("a", "Open runs")])];
+        let left = narrow(groups(), "open", &PaletteFilter::AsGiven);
+        assert_eq!(ids(&left), [vec!["b", "a"]]);
+        assert_eq!(ids(&narrow(groups(), "open", &PaletteFilter::Terms)), [vec!["a"]]);
     }
 
     #[test]

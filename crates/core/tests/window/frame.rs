@@ -2,12 +2,12 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 
 use gpui::{App, ClickEvent, Context, Render, SharedString, Task, Window, div, point, prelude::*, px, size};
 use sokkel_gpui::{
-    Appearance, Banner, BannerTone, Button, CommandPalette, DialogClose, InputState, Kiosk, KioskScale, Motion, Moved,
-    NoAccess, Notice, NotificationInbox, PageState, PaletteCommand, PaletteFilter, PaletteGroup, PaletteSearch,
-    PaletteStep, PaneTab, PaneTabs, PanelHandle, Rail, RailBody, RailEntry, RailGroup, RefreshControl, SearchField,
-    SearchGroup, SearchHit, SearchResult, Select, Setting, SettingsDialog, SettingsGroup, SettingsSection, Shell,
-    Shortcut, SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col, desktop, icons, listen, reveal, scroll_area,
-    scroll_state, set_appearance, tour_target,
+    Appearance, Banner, BannerTone, Button, CommandPalette, DepartureBoard, DialogClose, InputState, Kiosk, KioskScale,
+    Motion, Moved, NoAccess, Notice, NotificationInbox, PageState, PaletteCommand, PaletteFilter, PaletteGroup,
+    PaletteSearch, PaletteStep, PaneTab, PaneTabs, PanelHandle, Rail, RailBody, RailEntry, RailGroup, RefreshControl,
+    SearchField, SearchGroup, SearchHit, SearchResult, Select, Setting, SettingsDialog, SettingsGroup, SettingsSection,
+    Shell, Shortcut, SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col, desktop, icons, listen, reveal,
+    scroll_area, scroll_state, set_appearance, tour_target,
 };
 use sokkel_gpui_testkit::Stage;
 
@@ -50,6 +50,8 @@ pub const TESTS: &[Test] = &[
     ("no access says the app's own words", no_access_words),
     ("the page keys scroll a kiosk", kiosk_keys),
     ("the page keys scroll a kiosk's aside", kiosk_aside),
+    ("a kiosk takes any row under its head", kiosk_row),
+    ("two departure boards say their own words", board_words),
     ("a kiosk's keys work once its button is gone", kiosk_focus),
     ("a kiosk sized to the room grows with the window", kiosk_room),
     #[cfg(target_os = "macos")]
@@ -806,6 +808,38 @@ fn kiosk_keys() {
     assert_eq!(stage.find("At the foot"), foot, "the foot stays");
     stage.keys("home");
     assert_eq!(stage.find("Leave").top(), start);
+}
+
+fn kiosk_row() {
+    let mut play = Play::new((1000.0, 500.0), (), |_, _, _| {
+        let row = div().w_full().child(Button::new("row", "In the row"));
+        bare(kiosk(100.0).figures_row(row))
+    });
+    let stage = &mut play.stage;
+    let row = stage.find("In the row");
+    assert!(row.top() >= stage.find("Leave").bottom());
+    assert!(row.bottom() <= stage.find("On the stage").top());
+    assert!(
+        row.bottom() <= stage.find("First of the aside").top(),
+        "over the aside too"
+    );
+}
+
+fn board_words() {
+    let mut play = Play::new((1000.0, 500.0), (), |_, _, _| {
+        bare(
+            col()
+                .child(
+                    DepartureBoard::new("in", [])
+                        .title("Arrivals")
+                        .empty_word("None before noon"),
+                )
+                .child(DepartureBoard::new("out", [])),
+        )
+    });
+    // the part not told its own words says the catalog's
+    let (own, usual) = (play.stage.find("Arrivals"), play.stage.find("Departures"));
+    assert!(own.bottom() <= usual.top());
 }
 
 fn kiosk_aside() {

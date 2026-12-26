@@ -195,6 +195,9 @@ pub enum DepartureBoardSize {
 pub struct DepartureBoard {
     id: ElementId,
     departures: Vec<Departure>,
+    title: Option<SharedString>,
+    track_word: Option<SharedString>,
+    empty_word: Option<SharedString>,
     subtitle: Option<SharedString>,
     clock: Option<SharedString>,
     show_via: bool,
@@ -208,6 +211,9 @@ impl DepartureBoard {
         Self {
             id: id.into(),
             departures: departures.into_iter().collect(),
+            title: None,
+            track_word: None,
+            empty_word: None,
             subtitle: None,
             clock: None,
             show_via: true,
@@ -215,6 +221,30 @@ impl DepartureBoard {
             fit: false,
             more: 0,
         }
+    }
+
+    /// In place of "Departures", such as where boards stand side by side.
+    pub fn title(mut self, words: impl Into<SharedString>) -> Self {
+        self.title = Some(words.into());
+        self
+    }
+
+    /// Over the tracks in place of "Track"; empty words leave the column without a head.
+    pub fn track_word(mut self, word: impl Into<SharedString>) -> Self {
+        self.track_word = Some(word.into());
+        self
+    }
+
+    /// In place of "No departures".
+    pub fn empty_word(mut self, words: impl Into<SharedString>) -> Self {
+        self.empty_word = Some(words.into());
+        self
+    }
+
+    fn track_head(&self, cx: &App) -> SharedString {
+        self.track_word
+            .clone()
+            .unwrap_or_else(|| word(cx, "departureBoard.track"))
     }
 
     /// A second title beside the first, such as the same word in another language.
@@ -385,7 +415,7 @@ impl Set {
                 (said, mark) => said.unwrap_or(mark),
             }
         });
-        let head = words(&word(cx, "departureBoard.track"), self.track_head, Weight::Regular);
+        let head = words(&board.track_head(cx), self.track_head, Weight::Regular);
         let track = track.max(head).max(t.px(40.0));
         let operator = widest(&|one| {
             let words = |operator| words(operator, self.aside, Weight::Regular);
@@ -441,7 +471,7 @@ impl RenderOnce for DepartureBoard {
         let columns = set.columns(&self, own - side * 2.0, &t, window, cx);
         let paint = |state: &str, piece: &str| t.paint(&format!("departure-board.base.{state}.{piece}"));
 
-        let title = word(cx, "departureBoard.title");
+        let title = self.title.clone().unwrap_or_else(|| word(cx, "departureBoard.title"));
         let heading = row()
             .min_w_0()
             .gap(t.px(8.0))
@@ -485,7 +515,7 @@ impl RenderOnce for DepartureBoard {
                     .w(columns.track)
                     .text_role(&t, set.track_head)
                     .text_center()
-                    .child(word(cx, "departureBoard.track")),
+                    .child(self.track_head(cx)),
             )
             .child(row().flex_1().min_w_0().justify_end().children(clock))
         } else {
@@ -555,7 +585,11 @@ impl RenderOnce for DepartureBoard {
                 .text_center()
                 .text_role(&t, TextRole::Body)
                 .paint(paint("rest", "empty"))
-                .child(word(cx, "departureBoard.empty"))
+                .child(
+                    self.empty_word
+                        .clone()
+                        .unwrap_or_else(|| word(cx, "departureBoard.empty")),
+                )
                 .into_any_element()
         } else {
             col()

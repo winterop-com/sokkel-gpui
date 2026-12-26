@@ -54,6 +54,7 @@ pub struct Kiosk {
     clock: Option<SharedString>,
     actions: Vec<AnyElement>,
     figures: Vec<Stat>,
+    figures_row: Option<AnyElement>,
     stage: Vec<AnyElement>,
     aside: Option<AnyElement>,
     aside_width: KioskAsideWidth,
@@ -73,6 +74,7 @@ impl Kiosk {
             clock: None,
             actions: Vec::new(),
             figures: Vec::new(),
+            figures_row: None,
             stage: Vec::new(),
             aside: None,
             aside_width: KioskAsideWidth::default(),
@@ -104,6 +106,13 @@ impl Kiosk {
     /// Counters in a row under the head, each on a tile.
     pub fn figures(mut self, figures: impl IntoIterator<Item = Stat>) -> Self {
         self.figures = figures.into_iter().collect();
+        self
+    }
+
+    /// Anything else in the counters' place, as wide as the frame and laid out by the app, such as a
+    /// status wall beside two counters. Counters given too stand over it.
+    pub fn figures_row(mut self, row: impl IntoElement) -> Self {
+        self.figures_row = Some(row.into_any_element());
         self
     }
 
@@ -288,6 +297,9 @@ impl RenderOnce for Framed {
                 .gap(t.px(FIGURE_GAP))
                 .children(kiosk.figures.into_iter().map(Stat::tile))
         });
+        let figures_row = kiosk
+            .figures_row
+            .map(|row| div().flex_none().w_full().min_w_0().child(row));
 
         // each child takes its share of the stage, whatever height it would have by itself
         let fills = |child: AnyElement| div().flex_1().min_h_0().grid().grid_cols(1).grid_rows(1).child(child);
@@ -342,6 +354,7 @@ impl RenderOnce for Framed {
             .when(foot.is_some(), |column| column.pb_0())
             .child(head)
             .children(figures)
+            .children(figures_row)
             .child(body.children(aside));
         // the foot stands under what scrolls: the frame is never shorter than its room, so that is
         // where it would stand anyway

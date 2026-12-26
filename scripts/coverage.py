@@ -1,7 +1,8 @@
 """Which of sokkel-design's parts and patterns are here, read from docs/parts: `uv run scripts/coverage.py [--check]`.
 
 A part stands in its family's page as `- <id>: built ...` or `| <id> | Built ... |`. With --check it fails on
-a part that no page names, a part named twice, and an id the contract does not have.
+a part that no page names, a part named twice, and an id the contract does not have. It always fails when no
+checkout of sokkel-design is beside this repository.
 """
 
 import re
@@ -15,6 +16,9 @@ LINE = re.compile(r"^(?:- |\| ?)`?([a-z][a-z0-9-]*)`?\s*(?:[:|(,.]|$)(.*)")
 
 patterns = {p.stem for p in (DESIGN / "patterns").glob("*.json")}
 ids = {p.stem for p in (DESIGN / "parts").glob("*.json")} | patterns
+if not ids:
+    # Without the contract, the count is 0 of 0, and that looks like a result.
+    sys.exit(f"No contract: {DESIGN} has no parts. Put a checkout of sokkel-design beside this repository.")
 found, strange = defaultdict(list), []
 for page in sorted((ROOT / "docs/parts").glob("*.md")):
     for line in page.read_text().splitlines():

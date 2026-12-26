@@ -47,6 +47,54 @@ Button::new("run", "Run now")
 `sokkel_gpui::init` and a window of [`desktop`](docs/desktop.md). `desktop` gives the app menus, keys and a page that
 goes up to the top edge of the window.
 
+### In an app of your own
+
+The license permits you to read the source only (see [License](#license)). Get written permission from the copyright
+holder before you use the library in an app.
+
+sokkel-gpui is not on crates.io. An app depends on a tag of this repository. Put these lines in the `Cargo.toml` of
+the app:
+
+```toml
+[dependencies]
+sokkel-gpui = { git = "https://github.com/winterop-com/sokkel-gpui", tag = "v0.46.2" }
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["font-kit"] }
+
+# gpui draws text and icons on the CPU. Without this, a debug build is too slow.
+[profile.dev.package."*"]
+opt-level = 1
+```
+
+- `gpui` and `gpui_platform` must have the versions that the [`Cargo.toml`](Cargo.toml) of the tag gives. gpui changes
+  between its releases.
+- Each add-on is a dependency of its own from the same tag, such as
+  `sokkel-gpui-charts = { git = "https://github.com/winterop-com/sokkel-gpui", tag = "v0.46.2" }`.
+- On Linux, install the packages that [`.github/workflows/ci.yml`](.github/workflows/ci.yml) installs.
+
+Then copy [`hello.rs`](crates/core/examples/hello.rs) to `src/main.rs`. Its `main` has the three things that every app
+needs:
+
+```rust
+fn main() {
+    gpui_platform::application()
+        .with_assets(sokkel_gpui::Assets::new())
+        .run(|cx: &mut App| {
+            sokkel_gpui::init(cx);
+            desktop::start("Hello", cx);
+            desktop::open_window("Hello", cx, |_, cx| cx.new(|_| Hello { runs: 0 }));
+        });
+}
+```
+
+- `with_assets(sokkel_gpui::Assets::new())` gives gpui the icons of the library. An app with assets of its own uses
+  `Assets::with(..)`.
+- `sokkel_gpui::init(cx)` loads the fonts, sets the default appearance and binds the keys. Call it one time, before the
+  first window.
+- `desktop::start` and `desktop::open_window` give the app its menus and its window.
+
+Run the app with `cargo run`.
+
 `make storybook` opens every part in its states. There are also full apps, ported one to one from those of sokkel-ui.
 `make app NAME=mail` opens one of them:
 
@@ -84,8 +132,16 @@ add an app.
 
 ### In another language
 
-`Catalog::from_json(..).locale("nb-NO").install(cx)` puts the messages of an app in every part. Numbers, days, moments,
-sums of money and plural forms follow the locale. They come from CLDR through
+An app gives its messages as a catalog: JSON with the message of each id, in the form of the `messages/en.json` of
+sokkel-design.
+
+```rust
+let catalog = Catalog::from_json(include_str!("../messages/nb.json")).expect("the catalog is valid JSON");
+catalog.locale("nb-NO").install(cx);
+```
+
+`from_json` returns an error when the text is not such JSON. `install` puts the messages in every part. Numbers, days,
+moments, sums of money and plural forms follow the locale. They come from CLDR through
 [ICU4X](https://github.com/unicode-org/icu4x), which adds about 1.2 MB to a program. An app writes its own values with
 `numbers::number`, `numbers::percent`, `dates::short_day` and `words::fill_in`. If the catalog does not have a message,
 that message is in English, and its numbers and days are also in English.
@@ -106,8 +162,10 @@ make snap ONLY=button UPDATE=1   # save them, after you look at each one
 make tokens     # copy the tokens and words from main of sokkel-design; make tokens-check compares them
 ```
 
-Run `make check` before a merge. GitHub does not run the picture tests, so a green result there does not show that a part
-looks correct.
+GitHub opens no window and compares no picture, so a green result there does not show that a part looks correct. Thus
+`make lint`, `make test` and `make snap` must pass locally on the exact version before a merge of code, and before a
+tag. `make check` runs the three with the format check. A tag needs the approval of the owner.
+[`CLAUDE.md`](CLAUDE.md) gives the steps of a merge and of a release.
 
 The picture tests need a GPU (Metal or Vulkan) but no screen. [`CLAUDE.md`](CLAUDE.md) contains the rules of the project.
 

@@ -38,7 +38,8 @@ impl Catalog {
         Self { messages, locale: None }
     }
 
-    /// A catalog as sokkel-design's `messages/<locale>.json` writes one.
+    /// A catalog from JSON: one object with the message of each id. sokkel-design's
+    /// `messages/en.json` has this form, and so do the catalogs of sokkel-ui (`messages/nb.json`).
     pub fn from_json(json: &str) -> Result<Self, serde_json::Error> {
         Ok(Self {
             messages: read(json)?,

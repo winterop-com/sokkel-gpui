@@ -5849,6 +5849,7 @@ dependencies = [
  "anyhow",
  "entities",
  "fixed_decimal",
+ "flate2",
  "gpui",
  "gpui-base",
  "gpui_platform",

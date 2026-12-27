@@ -131,6 +131,11 @@ pub fn stories() -> Vec<Story> {
         })
         .act("hover", |stage| stage.hover("Open cutover-plan.csv")),
         Story::new("FilePreview", "", (900.0, 600.0), |_, cx| still(cx, |_, _| previews())),
+        Story::new("FilePreview", "pdf", (480.0, 200.0), |_, cx| {
+            still(cx, |_, _| {
+                FilePreview::new("pdf", "mooring-lease.pdf", FileKind::Pdf).path("/files/mooring-lease.pdf")
+            })
+        }),
         Story::new("ImageLightbox", "", (560.0, 170.0), |_, cx| lightbox(false, cx))
             .light_only()
             .act("focus", |stage| {

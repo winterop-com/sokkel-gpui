@@ -59,10 +59,10 @@ coverage: ## Count which of sokkel-design's parts are built
 
 ##@ Housekeeping
 
-tokens: ## Copy the tokens and English words of sokkel-design's main
+tokens: ## Copy the tokens and English words of sokkel-design's main, and record its commit
 	bun scripts/design.ts
 
-tokens-check: ## Are the copies the same as sokkel-design's
+tokens-check: ## Are the copies those of the recorded commit of sokkel-design
 	bun scripts/design.ts --check
 
 clean: ## Remove what was built

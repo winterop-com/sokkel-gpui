@@ -1,7 +1,8 @@
 use gpui::{AnyView, App, Context, IntoElement, Render, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{
-    Button, ControlSize, HotkeyField, KeyCaps, KeyPress, Setting, SettingCard, SettingRow, SettingsGroup, SettingsPage,
-    SettingsSection, Switch, TextExt, TextRole, ThemePicker, col, desktop, icons, row, tokens,
+    Button, ControlSize, HotkeyField, KeyCaps, KeyPress, Setting, SettingCard, SettingRow, SettingsDialog,
+    SettingsGroup, SettingsPage, SettingsSection, Switch, TextExt, TextRole, ThemePicker, col, desktop, icons, row,
+    tokens,
 };
 
 use super::window_buttons;
@@ -168,8 +169,53 @@ fn caps(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     )
 }
 
+/// A section with a setting of its own and two parts, and a section with parts only.
+fn parted() -> [SettingsGroup; 1] {
+    let switch = |name: &'static str, on| Switch::new(name, name).checked(on).on_change(|_, _, _| {});
+    let job = |name: &'static str, words: &'static str| Setting::new(name, switch(name, true)).description(words);
+    let limit = Button::new("limit", "Four").size(ControlSize::Sm).outline();
+    let mail = |name: &'static str| Setting::new(name, switch(name, false));
+    let jobs = SettingsSection::new("jobs", "Jobs", [Setting::new("Jobs at one time", limit)])
+        .part("Your jobs", [job("sync-inventory", "Each hour, for harbor.")])
+        .part(
+            "Shared jobs",
+            [
+                job("nightly-export", "Each night, for all projects."),
+                job("weekly-copy", "Each Sunday, for juniper."),
+            ],
+        );
+    let mail = SettingsSection::new("mail", "Mail", [])
+        .part("For you", [mail("Failed runs")])
+        .part("For the project", [mail("Weekly summary")]);
+    [SettingsGroup::new(
+        None,
+        [jobs.icon(icons::SETTINGS), mail.icon(icons::BELL)],
+    )]
+}
+
+fn parts_page(_: &mut Window, _: &mut App) -> gpui::AnyElement {
+    let page = SettingsPage::new("settings", parted()).on_reset(|_, _, _| {});
+    div().size_full().child(page).into_any_element()
+}
+
 pub fn stories() -> Vec<Story> {
     vec![
+        Story::new("settings page", "parts", (900.0, 520.0), |_, cx| still(cx, parts_page))
+            .act("only", |s| s.click("Mail"))
+            .act("search", |s| {
+                s.click("Search the settings");
+                s.type_text("night");
+            }),
+        Story::new("settings dialog", "parts", (1000.0, 640.0), |_, cx| {
+            still(cx, |_, _| {
+                SettingsDialog::new("settings", parted())
+                    .on_close(|_, _, _| {})
+                    .on_reset(|_, _, _| {})
+                    .into_any_element()
+            })
+        })
+        .light_only()
+        .act("only", |s| s.click("Mail")),
         Story::new("settings page", "", (840.0, 520.0), |_, cx| {
             settings(Look::default(), cx)
         })

@@ -10,8 +10,8 @@ use gpui_base::input::{Enter, Input};
 
 use super::field::{Field, halo};
 use crate::{
-    ControlSize, Icon, InputEvent, InputState, Issue, TextExt, TextRole, icons, probe, row, spinner, style_input,
-    tokens, word,
+    ControlSize, Icon, InputEvent, InputState, Issue, TextExt, TextRole, icons, name_input, probe, row, spinner,
+    style_input, tokens, word,
 };
 
 struct Adding {
@@ -129,6 +129,7 @@ impl RenderOnce for QuickAdd {
             ..Default::default()
         };
         style_input(&input, paint, &t, cx);
+        name_input(&input, Role::TextInput, words.clone(), cx);
         input.update(cx, |input, cx| {
             input.set_disabled(self.disabled, cx);
             input.set_readonly(self.adding, cx);

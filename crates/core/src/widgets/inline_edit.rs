@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Div, ElementId, Entity, FocusHandle, Focusable as _, KeyDownEvent, SharedString, Styled,
+    AnyElement, App, Div, ElementId, Entity, FocusHandle, Focusable as _, KeyDownEvent, Role, SharedString, Styled,
     Subscription, Window, div, prelude::*, px,
 };
 use gpui_base::input::{Enter, Input};
@@ -13,7 +13,7 @@ use super::field::{Field, halo};
 use crate::{
     Button, CellSave, ControlSize, DateField, Day, Fielded, InputEvent, InputState, Issue, NumberField, Select,
     SelectOption, TextExt, TextField, TextRole, TextareaState, TimeField, Tokens, Typed, col, focus, icons, locale,
-    numbers, pressable, row, spinner, style_input, tokens, word, write_number,
+    name_input, numbers, pressable, row, spinner, style_input, tokens, word, write_number,
 };
 
 /// A value of a kind that an editor edits. It is a text if the editor has no type of its own.
@@ -477,6 +477,7 @@ impl<V: Edited> InlineEdit<V> {
                     ..Default::default()
                 };
                 style_input(&input, paint, t, cx);
+                name_input(&input, Role::TextInput, label, cx);
                 let words = input.read(cx).value();
                 let wide = crate::text_width(&words, TextRole::PageTitle, t, window) + px(8.0);
                 let edge = t.color(if refusal.is_some() { "critical" } else { "ring" });

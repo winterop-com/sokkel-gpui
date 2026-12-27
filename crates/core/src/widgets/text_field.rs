@@ -25,6 +25,17 @@ pub fn style_input<M: InputModeKind>(state: &Entity<InputBaseState<M>>, paint: P
     state.update(cx, |state, _| state.set_editor_style(style));
 }
 
+/// Tells a screen reader that the input is a text field, and its name. An input without this has no role there.
+pub fn name_input<M: InputModeKind>(
+    state: &Entity<InputBaseState<M>>,
+    role: Role,
+    name: impl Into<SharedString>,
+    cx: &mut App,
+) {
+    let name = InputAccessibility::new(Some(role)).with_label(Some(name.into()));
+    state.update(cx, |state, _| state.set_accessibility(name));
+}
+
 #[derive(Clone)]
 enum Text {
     Line(Entity<InputState>),
@@ -325,5 +336,51 @@ impl RenderOnce for TextField {
         let control = control.child(probe(field.label.clone()));
         let framed = field.clone().frame(control, Some(handle), window, cx);
         field.explain(framed, window, cx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{App, Context, Render, TestAppContext, Window};
+
+    use super::*;
+    use crate::{QuickAdd, SearchField, search_bar};
+
+    struct Page([Entity<InputState>; 3]);
+
+    impl Render for Page {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let t = tokens(window, cx);
+            let [search, quick, bar] = &self.0;
+            col()
+                .child(SearchField::new(search).label("Search the runs"))
+                .child(QuickAdd::new(quick).placeholder("Add a job"))
+                .child(search_bar(bar, &t, cx))
+        }
+    }
+
+    #[gpui::test]
+    fn a_screen_reader_finds_a_text_field_in_each_search(cx: &mut TestAppContext) {
+        cx.update(crate::init);
+        let (_, cx) = cx.add_window_view(|window, cx| {
+            let mut input = |words: &'static str| cx.new(|cx| InputState::new(window, cx).placeholder(words));
+            Page([input(""), input(""), input("Find a project")])
+        });
+        cx.simulate_accessibility_activation();
+        let tree = cx.update(|window, cx: &mut App| {
+            window.draw(cx).clear(cx);
+            window.debug_a11y_tree_json()
+        });
+        let tree: serde_json::Value = serde_json::from_str(&tree.expect("the tree is on")).expect("it is JSON");
+        let nodes = tree["nodes"].as_object().expect("it has nodes");
+        for (role, name) in [
+            ("SearchInput", "Search the runs"),
+            ("TextInput", "Add a job"),
+            ("SearchInput", "Find a project"),
+        ] {
+            let field = nodes.values().map(|node| &node["aria"]);
+            let mut field = field.filter(|aria| aria["role"] == role && aria["label"] == name);
+            assert!(field.next().is_some(), "no {role} named {name}");
+        }
     }
 }

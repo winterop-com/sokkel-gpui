@@ -10,7 +10,7 @@ use gpui_base::input::Input;
 use super::nodes::{TreeDropPart, tail_starts};
 use super::{Act, ROW, Renaming, Shown, TreeMode, TreeRow, TreeStatus, TreeToggled};
 use crate::widgets::data::{DragData, DragPreview, RangePress, drop_place, press};
-use crate::widgets::text_field::style_input;
+use crate::widgets::text_field::{name_input, style_input};
 use crate::{
     Align, ControlSize, Icon, IconButton, IconElement, Menu, Paint, PaintExt, Place, Side, TextExt, TextRole, Tokens,
     Tooltip, Weight, attach, context_menu, dot, focus, icons, marked_text, phrase, probe, ring, row, spinner, spoken,
@@ -422,10 +422,12 @@ impl Shown {
             "tree.base.rest.renameField"
         });
         style_input(input, paint, t, cx);
+        let name = phrase(cx, "tree.rename", &[("item", each.node.label.clone().into())]);
+        name_input(input, Role::TextInput, name.clone(), cx);
         let shown = self.clone();
         row()
             .id("rename")
-            .aria_label(phrase(cx, "tree.rename", &[("item", each.node.label.clone().into())]))
+            .aria_label(name)
             .flex_1()
             .min_w_0()
             .h(px(24.0))

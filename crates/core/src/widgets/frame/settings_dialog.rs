@@ -112,6 +112,7 @@ pub struct SettingsSection {
     lead: Option<AnyElement>,
     foot: Option<AnyElement>,
     settings: Vec<Setting>,
+    parts: Vec<(SharedString, Vec<Setting>)>,
     reset: bool,
 }
 
@@ -129,6 +130,7 @@ impl SettingsSection {
             lead: None,
             foot: None,
             settings: settings.into_iter().collect(),
+            parts: Vec::new(),
             reset: true,
         }
     }
@@ -156,6 +158,13 @@ impl SettingsSection {
         self
     }
 
+    /// Adds more settings under a title of their own, after the settings of the section. You can call it again for
+    /// each part. A part without settings does not show.
+    pub fn part(mut self, title: impl Into<SharedString>, settings: impl IntoIterator<Item = Setting>) -> Self {
+        self.parts.push((title.into(), settings.into_iter().collect()));
+        self
+    }
+
     /// Nothing in this section has a default to go back to.
     pub fn no_reset(mut self) -> Self {
         self.reset = false;
@@ -165,17 +174,22 @@ impl SettingsSection {
     /// Keeps the settings that hold every word searched for; whether any is left.
     fn narrow(&mut self, words: &[String]) -> bool {
         let own = format!("{}\n{}", self.label, self.heading.as_deref().unwrap_or_default());
-        self.settings.retain(|setting| {
-            let text = format!(
-                "{own}\n{}\n{}\n{}",
-                setting.title,
-                setting.description.as_deref().unwrap_or_default(),
-                setting.keywords.join("\n"),
-            )
-            .to_lowercase();
-            words.iter().all(|word| text.contains(word))
-        });
-        !self.settings.is_empty()
+        let keep = |settings: &mut Vec<Setting>, part: &str| {
+            settings.retain(|setting| {
+                let text = format!(
+                    "{own}\n{part}\n{}\n{}\n{}",
+                    setting.title,
+                    setting.description.as_deref().unwrap_or_default(),
+                    setting.keywords.join("\n"),
+                )
+                .to_lowercase();
+                words.iter().all(|word| text.contains(word))
+            });
+            !settings.is_empty()
+        };
+        let own_left = keep(&mut self.settings, "");
+        self.parts.retain_mut(|(title, settings)| keep(settings, title));
+        own_left || !self.parts.is_empty()
     }
 }
 
@@ -746,29 +760,56 @@ fn pane(
             .into_any_element(),
         Some(section) => {
             let rule = paint("rowRule").rule.unwrap_or_else(|| t.color("border"));
-            let rows = section.settings.into_iter().enumerate();
-            let rows = rows.map(|(i, setting)| setting.row(("setting", i)));
-            let rows = if card {
-                div().py(px(8.0)).child(SettingCard::new(rows)).into_any_element()
-            } else {
+            // one count over all the parts, so no two rows of a section have the same id
+            let mut count = 0..;
+            let mut gather = |settings: Vec<Setting>| {
+                let rows = settings.into_iter().zip(&mut count);
+                let rows = rows.map(|(setting, i): (_, usize)| setting.row(("setting", i)));
+                if card {
+                    return div().py(px(8.0)).child(SettingCard::new(rows));
+                }
                 let ruled = rows
                     .enumerate()
                     .map(|(i, row)| div().when(i > 0, |r| r.border_t_1().border_color(rule)).child(row));
-                col().children(ruled).into_any_element()
+                col().children(ruled)
             };
+            let parts: Vec<_> = section.parts.into_iter().filter(|(_, rows)| !rows.is_empty()).collect();
+            let first = section.settings.is_empty() && !parts.is_empty();
+            let rows = (!first).then(|| gather(section.settings));
+            let parts: Vec<_> = parts
+                .into_iter()
+                .enumerate()
+                .map(|(i, (title, settings))| {
+                    let head = div()
+                        .id(("part", i))
+                        .role(Role::Heading)
+                        .aria_level(3)
+                        .aria_label(title.clone())
+                        .relative()
+                        .child(probe(format!("{title} part")))
+                        // 16 in all: a card has 8 of them under it
+                        .pt(px(if card || (first && i == 0) { 8.0 } else { 16.0 }))
+                        .text_role(t, TextRole::Badge)
+                        .paint(paint("partTitle"))
+                        .child(title);
+                    col().child(head).child(gather(settings))
+                })
+                .collect();
             let heading = section.heading.unwrap_or(section.label);
             col()
                 .child(
                     div()
                         .id("heading")
                         .role(Role::Heading)
+                        .aria_level(2)
                         .aria_label(heading.clone())
                         .pb(px(4.0))
                         .text_role(t, TextRole::DetailTitle)
                         .child(heading),
                 )
                 .children(section.lead.map(|lead| div().paint(paint("lead")).child(lead)))
-                .child(rows)
+                .children(rows)
+                .children(parts)
                 .children(section.foot)
                 .into_any_element()
         }
@@ -843,5 +884,28 @@ mod tests {
         assert_eq!(left("general"), [("general".to_owned(), 2)]);
         assert_eq!(left("general language"), [("general".to_owned(), 1)]);
         assert!(left("nothing").is_empty());
+    }
+
+    #[test]
+    fn a_search_keeps_only_the_parts_with_a_result() {
+        let setting = |title: &'static str| Setting::new(title, div());
+        let left = |own: Vec<Setting>, search: &str| {
+            let section = SettingsSection::new("jobs", "Jobs", own)
+                .part("Your jobs", [setting("sync-inventory"), setting("weekly-copy")])
+                .part("Shared jobs", [setting("nightly-export").keywords(["copy"])]);
+            let groups = narrowed(vec![SettingsGroup::new(None, [section])], search);
+            let section = groups.into_iter().flat_map(|group| group.sections).next()?;
+            let parts = section.parts.iter();
+            let parts: Vec<_> = parts.map(|(title, rows)| (title.to_string(), rows.len())).collect();
+            Some((section.settings.len(), parts))
+        };
+        let yours = |count| ("Your jobs".to_owned(), count);
+        let shared = || ("Shared jobs".to_owned(), 1);
+        assert_eq!(left(vec![], ""), Some((0, vec![yours(2), shared()])));
+        assert_eq!(left(vec![], "copy"), Some((0, vec![yours(1), shared()])));
+        assert_eq!(left(vec![], "nightly"), Some((0, vec![shared()])));
+        assert_eq!(left(vec![], "your"), Some((0, vec![yours(2)])), "the title of a part");
+        assert_eq!(left(vec![setting("Limit")], "jobs limit"), Some((1, vec![])));
+        assert_eq!(left(vec![setting("Limit")], "nothing"), None);
     }
 }

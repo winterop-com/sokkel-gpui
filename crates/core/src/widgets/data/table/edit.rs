@@ -3,8 +3,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Div, Entity, Focusable as _, MouseButton, Pixels, SharedString, Stateful, Subscription, TextAlign,
-    Window, div, point, prelude::*, px,
+    AnyElement, App, Div, Entity, Focusable as _, MouseButton, Pixels, Role, SharedString, Stateful, Subscription,
+    TextAlign, Window, div, point, prelude::*, px,
 };
 use gpui_base::input::{Input, InputBaseState, InputModeKind, Textarea};
 
@@ -14,7 +14,7 @@ use super::{CellEditor, CellSave, SavedCell, View};
 use crate::dates::{ISO_DATE, format_date, format_time, read_date, read_time_in, times_of_day};
 use crate::numbers::{plain_in, ungrouped_in};
 use crate::widgets::forms::{TimeList, clock_format};
-use crate::widgets::text_field::style_input;
+use crate::widgets::text_field::{name_input, style_input};
 use crate::{
     Align, ControlSize, DayPicker, InputEvent, InputState, Paint, Place, Popover, PopoverHandle, Select, SelectOption,
     Side, TextExt, TextRole, TextareaState, TimeFormat, Tokens, attach, icons, locale, popup_surface, row, spinner,
@@ -55,10 +55,16 @@ impl Draft {
         }
     }
 
-    fn style(&self, paint: Paint, t: &Tokens, cx: &mut App) {
+    fn style(&self, name: SharedString, paint: Paint, t: &Tokens, cx: &mut App) {
         match self {
-            Draft::Line(input) => style_input(input, paint, t, cx),
-            Draft::Lines(input) => style_input(input, paint, t, cx),
+            Draft::Line(input) => {
+                style_input(input, paint, t, cx);
+                name_input(input, Role::TextInput, name, cx);
+            }
+            Draft::Lines(input) => {
+                style_input(input, paint, t, cx);
+                name_input(input, Role::MultilineTextInput, name, cx);
+            }
         }
     }
 }
@@ -612,7 +618,7 @@ impl<R: 'static> View<R> {
         } else {
             "text-field.base.rest.control"
         });
-        draft.style(paint, t, cx);
+        draft.style(column.name(), paint, t, cx);
         let color = if refusal.is_some() { "critical" } else { "ring" };
         let (keys, tab, back) = (self.clone(), self.clone(), self.clone());
         let pick = match (&draft, &edit.editor) {

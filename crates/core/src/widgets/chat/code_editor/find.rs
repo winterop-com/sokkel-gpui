@@ -5,7 +5,9 @@ use gpui_base::input::{Input, InputEvent, InputState};
 
 use super::super::code::edit::{self, Query};
 use super::CodeEditorState;
-use crate::{Checkbox, ControlSize, IconButton, PaintExt, TextExt, TextRole, Tokens, icons, probe, row, style_input};
+use crate::{
+    Checkbox, ControlSize, IconButton, PaintExt, TextExt, TextRole, Tokens, icons, name_input, probe, row, style_input,
+};
 
 pub(super) struct Find {
     /// The bar is drawn; shut, it keeps what it looked for.
@@ -181,6 +183,7 @@ pub(super) fn field(input: &Entity<InputState>, name: SharedString, t: &Tokens, 
         "code-editor.base.rest.searchField"
     });
     style_input(input, paint, t, cx);
+    name_input(input, Role::TextInput, name.clone(), cx);
     div()
         .relative()
         .w(px(160.0))

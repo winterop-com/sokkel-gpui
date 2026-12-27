@@ -24,6 +24,7 @@ pub const TESTS: &[Test] = &[
     ("a hotkey field's keys are cleared and put back", hotkey_buttons),
     ("a settings page finds, asks and closes", page_whole),
     ("a settings page goes by its own width", page_narrow),
+    ("a search drops the parts of a section without a result", page_parts),
     ("a dense row is as tall as the density's", dense_rows),
 ];
 
@@ -229,6 +230,36 @@ fn page_narrow() {
     play.set(|width| *width = 700.0);
     play.stage.click("History");
     assert!(play.stage.has("General") && !play.stage.has("Back"));
+}
+
+fn page_parts() {
+    let mut play = Play::new((800.0, 500.0), Vec::<&'static str>::new(), |_, _, cx| {
+        let press = |name: &'static str| {
+            let told = put(cx, move |held: &mut Vec<&'static str>, _: &gpui::ClickEvent| {
+                held.push(name)
+            });
+            Setting::new(name, Button::new("press", name).on_click(told))
+        };
+        let section = SettingsSection::new("jobs", "Jobs", [])
+            .part("Your jobs", [press("weekly-copy")])
+            .part("Shared jobs", [press("nightly-export")])
+            .part("Old jobs", []);
+        let page = SettingsPage::new("settings", [SettingsGroup::new(None, [section])]);
+        div().w_full().h(px(440.0)).child(page).into_any_element()
+    });
+    assert!(play.stage.has("Your jobs part") && play.stage.has("Shared jobs part"));
+    assert!(
+        !play.stage.has("Old jobs part"),
+        "a part without settings does not show"
+    );
+    // the buttons have the same id: the row of each one keeps them apart
+    play.stage.click("weekly-copy");
+    play.stage.click("nightly-export");
+    assert_eq!(play.held(), ["weekly-copy", "nightly-export"]);
+    play.stage.click("Search the settings");
+    play.stage.type_text("nightly");
+    assert!(play.stage.has("Jobs") && play.stage.has("Shared jobs part"));
+    assert!(!play.stage.has("Your jobs part"));
 }
 
 fn dense_rows() {

@@ -14,8 +14,8 @@ use gpui_base::input::{Input, InputEvent, InputState};
 use super::menu::Highlight;
 use super::select::{RowLook, letters, list_rows, option_row};
 use crate::{
-    Button, ControlSize, SelectOption, TextExt, TextRole, Tokens, col, icons, phrase, row, scroll_area, scroll_state,
-    spinner, spoken, style_input, tokens, word,
+    Button, ControlSize, SelectOption, TextExt, TextRole, Tokens, col, icons, name_input, phrase, row, scroll_area,
+    scroll_state, spinner, spoken, style_input, tokens, word,
 };
 
 /// Typing rests this long before the app is asked.
@@ -431,6 +431,8 @@ impl<T: Searched> SearchList<T> {
 /// The bar with the search field of a popover.
 pub fn search_bar(input: &Entity<InputState>, t: &Tokens, cx: &mut App) -> Div {
     style_input(input, t.paint("tree-select.base.rest.search"), t, cx);
+    let name = input.read(cx).presentation().placeholder().clone();
+    name_input(input, Role::SearchInput, name, cx);
     row()
         .flex_none()
         .h(t.target(px(36.0)))

@@ -5,8 +5,8 @@ use gpui_base::input::Input;
 
 use super::{Shortcut, listen};
 use crate::{
-    ControlSize, InputState, TextExt, TextRole, Tooltip, dialogs_open, focus, icons, probe, row, style_input, tokens,
-    word,
+    ControlSize, InputState, TextExt, TextRole, Tooltip, dialogs_open, focus, icons, name_input, probe, row,
+    style_input, tokens, word,
 };
 
 /// The search box. The app keeps the text in an [`InputState`] and gets its `InputEvent`s.
@@ -90,6 +90,7 @@ impl RenderOnce for SearchField {
             ..Default::default()
         };
         style_input(&self.state, paint, &t, cx);
+        name_input(&self.state, Role::SearchInput, name.clone(), cx);
         self.state.update(cx, |state, cx| {
             state.set_disabled(shut, cx);
             state.set_placeholder(words, window, cx);

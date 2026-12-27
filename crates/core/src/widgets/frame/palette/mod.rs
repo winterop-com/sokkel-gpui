@@ -26,8 +26,8 @@ pub use search::PaletteSearch;
 use super::{Breakpoint, key_caps, scroll_fade, shortcut_caps};
 use crate::{
     Button, ControlSize, DialogClose, DialogWidth, Icon, InputEvent, InputState, Layer, PaintExt, ProblemLine,
-    StatusColor, TextExt, TextRole, Tokens, col, icons, marked_words, over_window, phrase, probe, row, scroll_area,
-    scroll_state, spinner, spoken, style_input, tokens,
+    StatusColor, TextExt, TextRole, Tokens, col, icons, marked_words, name_input, over_window, phrase, probe, row,
+    scroll_area, scroll_state, spinner, spoken, style_input, tokens,
     widgets::dialog::{Act, Close, DialogState, backdrop, closing},
     word,
 };
@@ -605,6 +605,8 @@ impl CommandPalette {
             ..Default::default()
         };
         style_input(&input, ink, &t, cx);
+        let name = input.read(cx).presentation().placeholder().clone();
+        name_input(&input, Role::SearchInput, name, cx);
 
         let scroll = scroll_state((self.id.clone(), "list"), window, cx);
         state.update(cx, |state, _| state.list = scroll.clone());

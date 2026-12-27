@@ -5,7 +5,7 @@ use std::rc::Rc;
 use gpui::{App, Context, Entity, Focusable as _, Role, SharedString, Subscription, Window, div, prelude::*, px};
 use sokkel_gpui::{
     Field, Fielded, IconButton, Input, InputEvent, InputState, IssuePlacement, PaintExt, TextExt, TextRole, icons,
-    probe, row, spoken, style_input, word,
+    name_input, probe, row, spoken, style_input, word,
 };
 
 use crate::control::{Heard, plate};
@@ -157,6 +157,7 @@ impl MapPart for MapGoTo {
             t,
             cx,
         );
+        name_input(&input, Role::TextInput, label.clone(), cx);
         let card = plate(t.paint("map-go-to.base.rest.container"), t.radius("surface"), t)
             .id("go-to")
             .role(Role::Search)

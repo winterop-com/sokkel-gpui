@@ -18,6 +18,8 @@ serde.workspace = true
 serde_json.workspace = true
 regex.workspace = true
 unicode-general-category = "1.1"
+# the tokens are compressed; gpui reads its pictures with the same crate
+flate2 = "1.1"
 # numbers, plurals and days as CLDR has them for each locale, its data compiled in
 icu_calendar = "2.2"
 icu_datetime = "2.2"

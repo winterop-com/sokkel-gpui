@@ -99,7 +99,7 @@ in `base/`, `forms/`, `frame/`, `values/` and `data/`.
 | `StarButton` | `StarButton` | |
 | `SelectionBar` | `SelectionBar` | |
 | `AttachmentList` | `AttachmentList` | The player for a sound comes from the app, because the player of `sokkel-gpui-media` is not in the core. |
-| `FilePreview` | `FilePreview` | No PDF, because gpui has no viewer for it. |
+| `FilePreview` | `FilePreview` | A PDF has no preview, because gpui has no viewer for it. With `path` or `on_open`, a button opens it in another program. |
 | `ImageLightbox` | `ImageLightbox` | |
 | `AddressInput` | `AddressInput` | |
 | `InlineField` | `InlineField` | The app gives the focus handle of the control. A press on the label moves the focus to it. |

@@ -128,7 +128,8 @@ A release is a signed tag `vX.Y.Z` on `main`. An app depends on a tag. The minor
 contract (sokkel-design). The patch version is ours.
 
 1. Get the approval of the owner. Never make a tag without it.
-2. Run `make tokens-check`. Its message gives the commit of sokkel-design that the copies agree with.
+2. Run `make tokens` for the newest tokens and words. It records the commit of sokkel-design in
+   `crates/core/tokens/design.commit`. If the files change, merge that change first, with its pictures.
 3. Open a pull request `chore: X.Y.Z`. It sets `version` in `[workspace.package]` of `Cargo.toml`, updates `Cargo.lock`
    and changes the tag in "In an app of your own" in `README.md`. Write the commit of sokkel-design in its description.
 4. After the merge, run `make lint`, `make test` and `make snap` on that commit of `main`.

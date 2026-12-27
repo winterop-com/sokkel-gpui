@@ -162,7 +162,7 @@ make apps       # build every example as a macOS app with an icon, in dist/apps;
 make check      # check the format, clippy with warnings denied, unit tests and every picture
 make snap ONLY=button            # compare some pictures; a difference writes .new.png and .diff.png beside the saved one
 make snap ONLY=button UPDATE=1   # save them, after you look at each one
-make tokens     # copy the tokens and words from main of sokkel-design; make tokens-check compares them
+make tokens     # copy the tokens and words from main of sokkel-design, and record the commit; make tokens-check compares them
 ```
 
 GitHub opens no window and compares no picture, so a green result there does not show that a part looks correct. Thus

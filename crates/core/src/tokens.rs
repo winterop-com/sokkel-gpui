@@ -1,13 +1,18 @@
 //! The tokens of sokkel-ui, as resolved by sokkel-design (`tokens/tokens.resolved.json`, which
 //! `make tokens` copies), and the appearance that an app chooses from them.
+//!
+//! An app contains them compressed, in `tokens/tokens.packed`. The paints of a theme in a scheme are a
+//! block of their own there, which is read when the app first draws them (`scripts/design.ts`).
 
 use std::collections::HashMap;
+use std::io::Read;
 use std::sync::OnceLock;
 
+use flate2::read::ZlibDecoder;
 use gpui::{BoxShadow, Hsla, Pixels, Rgba, point, px};
 use serde::{Deserialize, Serialize};
 
-const SOURCE: &str = include_str!("../tokens/tokens.resolved.json");
+const PACKED: &[u8] = include_bytes!("../tokens/tokens.packed");
 
 #[derive(Deserialize)]
 struct Source {
@@ -16,8 +21,8 @@ struct Source {
     density: HashMap<String, HashMap<String, f32>>,
     #[serde(default, rename = "textSize")]
     text_size: serde_json::Map<String, serde_json::Value>,
-    #[serde(default)]
-    paints: HashMap<String, HashMap<String, HashMap<String, serde_json::Value>>>,
+    /// Theme, then `light` or `dark`, then the start and the length of the block with the paints.
+    paints: HashMap<String, HashMap<String, (usize, usize)>>,
 }
 
 #[derive(Deserialize)]
@@ -87,8 +92,34 @@ struct Catalog {
     text_sizes: Vec<String>,
     themes: Vec<(ThemeInfo, ThemeSource)>,
     density: HashMap<String, HashMap<String, f32>>,
-    /// Theme, then `light` or `dark`, then the paint's key.
-    paints: HashMap<String, HashMap<String, HashMap<String, Paint>>>,
+    /// Theme, then `light` or `dark`.
+    paints: HashMap<String, HashMap<String, Block>>,
+}
+
+/// The paints of one theme in one scheme, by key. They are read at their first use.
+struct Block {
+    packed: &'static [u8],
+    paints: OnceLock<HashMap<String, Paint>>,
+}
+
+impl Block {
+    fn paints(&self) -> &HashMap<String, Paint> {
+        self.paints.get_or_init(|| {
+            let keys: HashMap<String, serde_json::Value> = unpack(self.packed);
+            keys.into_iter()
+                .map(|(key, value)| (key, Paint::read(&value)))
+                .collect()
+        })
+    }
+}
+
+/// The value of one block of [`PACKED`].
+fn unpack<T: serde::de::DeserializeOwned>(block: &[u8]) -> T {
+    let mut text = Vec::new();
+    ZlibDecoder::new(block)
+        .read_to_end(&mut text)
+        .expect("a block of tokens.packed is whole");
+    serde_json::from_slice(&text).expect("a block of tokens.packed is valid")
 }
 
 /// The focus outline of a part: its color, its width and its distance from the box. A negative
@@ -162,7 +193,9 @@ impl Paint {
 fn catalog() -> &'static Catalog {
     static CATALOG: OnceLock<Catalog> = OnceLock::new();
     CATALOG.get_or_init(|| {
-        let source: Source = serde_json::from_str(SOURCE).expect("tokens.resolved.json is valid");
+        let (length, blocks) = PACKED.split_first_chunk().expect("tokens.packed has its first length");
+        let (first, rest) = blocks.split_at(u32::from_le_bytes(*length) as usize);
+        let source: Source = unpack(first);
         let themes = source
             .themes
             .into_iter()
@@ -176,10 +209,9 @@ fn catalog() -> &'static Catalog {
                 (info, theme)
             })
             .collect();
-        let read = |keys: HashMap<String, serde_json::Value>| {
-            keys.iter()
-                .map(|(key, value)| (key.clone(), Paint::read(value)))
-                .collect()
+        let block = |(start, length): (usize, usize)| Block {
+            packed: &rest[start..start + length],
+            paints: OnceLock::new(),
         };
         Catalog {
             default: source.default,
@@ -189,7 +221,7 @@ fn catalog() -> &'static Catalog {
             paints: source
                 .paints
                 .into_iter()
-                .map(|(theme, schemes)| (theme, schemes.into_iter().map(|(s, keys)| (s, read(keys))).collect()))
+                .map(|(theme, schemes)| (theme, schemes.into_iter().map(|(s, place)| (s, block(place))).collect()))
                 .collect(),
         }
     })
@@ -369,7 +401,7 @@ impl Tokens {
                 .collect(),
             durations: scheme.durations.clone(),
             easings: scheme.easings.clone(),
-            paints: &catalog.paints[&info.name][if dark { "dark" } else { "light" }],
+            paints: catalog.paints[&info.name][if dark { "dark" } else { "light" }].paints(),
         }
     }
 
@@ -619,6 +651,31 @@ mod used_keys;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_packed_tokens_are_those_of_the_json() {
+        let json: serde_json::Value = serde_json::from_str(include_str!("../tokens/tokens.resolved.json")).unwrap();
+        let (length, blocks) = PACKED.split_first_chunk().unwrap();
+        let (first, _) = blocks.split_at(u32::from_le_bytes(*length) as usize);
+        let first: serde_json::Map<String, serde_json::Value> = unpack(first);
+        for (key, value) in json.as_object().unwrap() {
+            match key.as_str() {
+                "paints" => {}
+                "paintSources" => assert!(!first.contains_key(key), "no app reads the sources of the paints"),
+                _ => assert_eq!(first.get(key), Some(value), "{key}"),
+            }
+        }
+        let paints = json["paints"].as_object().unwrap();
+        assert_eq!(catalog().paints.len(), paints.len());
+        for (theme, schemes) in paints {
+            let schemes = schemes.as_object().unwrap();
+            assert_eq!(catalog().paints[theme].len(), schemes.len(), "{theme}");
+            for (scheme, keys) in schemes {
+                let block: serde_json::Value = unpack(catalog().paints[theme][scheme].packed);
+                assert_eq!(&block, keys, "{theme} {scheme}");
+            }
+        }
+    }
 
     #[test]
     fn every_theme_resolves_in_both_schemes() {

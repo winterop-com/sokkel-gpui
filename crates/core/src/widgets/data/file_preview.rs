@@ -1,5 +1,6 @@
 //! File preview (sokkel-ui `FilePreview`): shows the content of a file in the form for its kind.
 
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use gpui::{AnyElement, App, ElementId, Entity, ImageSource, SharedString, Window, checkerboard, div, prelude::*, px};
@@ -8,7 +9,10 @@ use serde_json::Value;
 use super::{Column, JsonTree, Table};
 use crate::widgets::chat::{CodeBlock, CodeLanguage};
 use crate::widgets::media::ImageLightbox;
-use crate::{FileKind, PaintExt, TextExt, TextRole, Tokens, col, phrase, row, scroll_area, tokens, word};
+use crate::{
+    Button, ControlSize, FileKind, PaintExt, TextExt, TextRole, Tokens, col, icons, phrase, row, scroll_area, tokens,
+    word,
+};
 
 /// How tall a text, a tree or a picture grows before it scrolls or shrinks.
 const TALLEST: f32 = 448.0;
@@ -20,7 +24,8 @@ const TALLEST: f32 = 448.0;
 /// - JSON shows as a tree.
 /// - Text and code show as a block.
 ///
-/// For any other kind, or if the app does not give the content, a text tells that there is no preview.
+/// For any other kind, or if the app does not give the content, a text tells that there is no preview. gpui has no
+/// viewer for a PDF. With [`path`](Self::path) or [`on_open`](Self::on_open), a button opens the PDF in another program.
 #[derive(IntoElement)]
 pub struct FilePreview {
     id: ElementId,
@@ -31,7 +36,11 @@ pub struct FilePreview {
     language: Option<CodeLanguage>,
     rows: usize,
     length: usize,
+    path: Option<PathBuf>,
+    open: Option<Open>,
 }
+
+type Open = Rc<dyn Fn(&mut Window, &mut App)>;
 
 impl FilePreview {
     pub fn new(id: impl Into<ElementId>, name: impl Into<SharedString>, kind: FileKind) -> Self {
@@ -44,6 +53,8 @@ impl FilePreview {
             language: None,
             rows: 12,
             length: 1_000_000,
+            path: None,
+            open: None,
         }
     }
 
@@ -76,6 +87,38 @@ impl FilePreview {
         self.length = bytes;
         self
     }
+
+    /// The place of the file on the computer. For a PDF, a button then opens it in the program that the system uses
+    /// for a PDF.
+    ///
+    /// There is no button if the path does not end in `.pdf`, because the system could then start a program.
+    pub fn path(mut self, path: impl Into<PathBuf>) -> Self {
+        self.path = Some(path.into());
+        self
+    }
+
+    /// Called for a press on the button of a PDF, in place of the system. An app uses it for a PDF that is not a file
+    /// on the computer.
+    pub fn on_open(mut self, open: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.open = Some(Rc::new(open));
+        self
+    }
+
+    /// What the button of a PDF does. It is `None` when there is no button.
+    fn opener(&self) -> Option<Open> {
+        if self.kind != FileKind::Pdf {
+            return None;
+        }
+        self.open.clone().or_else(|| {
+            let path = self.path.clone().filter(|path| is_pdf(path))?;
+            Some(Rc::new(move |_, cx| cx.open_with_system(&path)))
+        })
+    }
+}
+
+/// Whether the name of a file ends as that of a PDF.
+fn is_pdf(path: &Path) -> bool {
+    path.extension().is_some_and(|end| end.eq_ignore_ascii_case("pdf"))
 }
 
 /// The cells of a CSV text, from its first `limit` rows. Commas separate the cells. Double quotes can contain commas,
@@ -276,6 +319,7 @@ impl RenderOnce for FilePreview {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);
         let id = self.id.clone();
+        let opener = self.opener();
         let reads = matches!(
             self.kind,
             FileKind::Table | FileKind::Json | FileKind::Text | FileKind::Code
@@ -313,6 +357,13 @@ impl RenderOnce for FilePreview {
                 .text_color(t.color("muted-foreground"))
                 .child(self.kind.icon().thin().size(px(32.0)).ink(self.kind.ink(&t)))
                 .child(word(cx, "filePreview.none"))
+                .children(opener.map(|open| {
+                    Button::new("open", word(cx, "filePreview.open"))
+                        .outline()
+                        .size(ControlSize::Sm)
+                        .icon(icons::EXTERNAL_LINK)
+                        .on_click(move |_, window, cx| open(window, cx))
+                }))
                 .into_any_element(),
         };
         div().id(id).w_full().min_w_0().child(body)
@@ -336,6 +387,26 @@ mod tests {
             ]
         );
         assert!(parse_csv("", 9).is_empty());
+    }
+
+    #[test]
+    fn only_a_pdf_gets_a_button_and_only_for_a_path_of_a_pdf() {
+        let preview = |kind, path: &str| FilePreview::new("file", "lease.pdf", kind).path(path);
+        assert!(preview(FileKind::Pdf, "/files/lease.pdf").opener().is_some());
+        assert!(preview(FileKind::Pdf, "/files/LEASE.PDF").opener().is_some());
+        for path in [
+            "/files/lease.app",
+            "/files/lease.pdf.exe",
+            "/files/lease",
+            "/files/.pdf",
+            "",
+        ] {
+            assert!(preview(FileKind::Pdf, path).opener().is_none(), "{path}");
+        }
+        assert!(preview(FileKind::Archive, "/files/lease.pdf").opener().is_none());
+        assert!(FilePreview::new("file", "lease.pdf", FileKind::Pdf).opener().is_none());
+        let own = FilePreview::new("file", "lease.pdf", FileKind::Pdf).on_open(|_, _| {});
+        assert!(own.opener().is_some());
     }
 
     #[test]

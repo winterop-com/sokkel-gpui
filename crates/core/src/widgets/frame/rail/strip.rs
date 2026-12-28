@@ -160,6 +160,7 @@ impl Rows {
         if entry.entries.is_empty() {
             return self
                 .strip_face(entry, self.look(entry), false, window, cx)
+                .children(self.follow(entry, false, cx))
                 .on_click(self.go(entry, None))
                 .into_any_element();
         }
@@ -168,6 +169,7 @@ impl Rows {
         self.opens(entry, 8.0, window, cx, move |menu, window, cx| {
             let open = menu.is_open(cx);
             rows.strip_face(&parent, look, open, window, cx)
+                .children(rows.follow(&parent, true, cx))
                 .aria_expanded(open)
                 .on_click(menu.toggles())
                 .into_any_element()

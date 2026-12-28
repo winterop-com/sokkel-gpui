@@ -3,11 +3,11 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, Div, ElementId, Entity, FocusHandle, KeyDownEvent, Pixels, Role, ScrollHandle,
+    AnyElement, App, Bounds, ClickEvent, Div, ElementId, Entity, FocusHandle, KeyDownEvent, Pixels, Role, ScrollHandle,
     SharedString, Stateful, Window, div, prelude::*, px,
 };
 
-use super::{Act, Go, Moves, Rail, RailEntry, RailGroup, RailState, Takes};
+use super::{Act, Go, Moves, Rail, RailEntry, RailGroup, RailState, Seek, Takes};
 use crate::{
     Align, ControlSize, DragData, DragPreview, GroupLabel, Icon, IconButton, Menu, MenuItem, Moved, PaintExt, Place,
     Popover, Side, TextExt, TextRole, Tokens, Tooltip, Weight, col, context_menu, dot, drop_place, focus_outline,
@@ -56,6 +56,20 @@ pub(in crate::widgets::frame) struct Rows {
     shows: Change<bool>,
     /// The scroll of the places.
     scroll: ScrollHandle,
+}
+
+/// Scrolls the places as little as possible to show what stands at `bounds`, clear of the fades.
+fn bring(scroll: &ScrollHandle, bounds: Bounds<Pixels>, window: &mut Window) {
+    let view = scroll.bounds();
+    let clear = (view.size.height * 0.12).min(px(40.0));
+    let up = (view.top() + clear - bounds.top()).max(px(0.0));
+    let down = (bounds.bottom() + clear - view.bottom()).max(px(0.0));
+    let at = scroll.offset();
+    let to = (at.y + up - down).clamp(-scroll.max_offset().y, px(0.0));
+    if to != at.y {
+        scroll.set_offset(gpui::point(at.x, to));
+        window.refresh();
+    }
 }
 
 impl Rows {
@@ -131,21 +145,43 @@ impl Rows {
                     return;
                 }
                 state.update(cx, |state, _| state.revealed = Some(id));
-                let view = scroll.bounds();
-                let clear = (view.size.height * 0.12).min(px(40.0));
-                let up = (view.top() + clear - bounds.top()).max(px(0.0));
-                let down = (bounds.bottom() + clear - view.bottom()).max(px(0.0));
-                let at = scroll.offset();
-                let to = (at.y + up - down).clamp(-scroll.max_offset().y, px(0.0));
-                if to != at.y {
-                    scroll.set_offset(gpui::point(at.x, to));
-                    window.refresh();
-                }
+                bring(&scroll, bounds, window);
             },
             |_, _, _, _| {},
         )
         .absolute()
         .inset_0()
+    }
+
+    /// Brings the row of `entry` into view if it is the place shown, or a folded parent of it (`folded`). It does this
+    /// one time for each place: after that, the places stay where a person scrolls them. A row in view does not move.
+    pub(super) fn follow(&self, entry: &RailEntry, folded: bool, cx: &App) -> Option<impl IntoElement + use<>> {
+        let own = entry.is_place_shown();
+        let holds = folded && entry.entries.iter().any(RailEntry::is_place_shown);
+        let wanted = match self.state.read(cx).seek {
+            Seek::Place => own || holds,
+            Seek::Unfolding => own,
+            Seek::Done => false,
+        };
+        let (state, scroll) = (self.state.clone(), self.scroll.clone());
+        wanted.then(|| {
+            gpui::canvas(
+                move |bounds, window, cx| {
+                    let view = scroll.bounds();
+                    if view.size.height <= px(0.0) {
+                        return;
+                    }
+                    let seek = if own { Seek::Done } else { Seek::Unfolding };
+                    state.update(cx, |state, _| state.seek = seek);
+                    if bounds.top() < view.top() || bounds.bottom() > view.bottom() {
+                        bring(&scroll, bounds, window);
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .inset_0()
+        })
     }
 
     pub(super) fn paint(&self, state: &str, piece: &str) -> crate::Paint {
@@ -437,7 +473,8 @@ impl Rows {
         let menu = self.menu(entry, then.is_some());
         let showing = menu.is_some() && self.showing(entry, window, cx);
         let face = self.face(entry, look, start, None, showing, window, cx);
-        let face = face.on_click(self.go(entry, then));
+        let follow = then.is_none().then(|| self.follow(entry, false, cx)).flatten();
+        let face = face.children(follow).on_click(self.go(entry, then));
         self.with_menu(entry, face.into_any_element(), menu, 4.0, showing, window, cx)
     }
 
@@ -562,7 +599,11 @@ impl Rows {
                 })
         });
         // the button draws the mark the row leaves room for
-        let head = div().relative().child(face).children(fold);
+        let head = div()
+            .relative()
+            .child(face)
+            .children(fold)
+            .children(self.follow(entry, !open, cx));
         let end = if turns { 4.0 } else { 32.0 };
         let head = carry(self.with_menu(entry, head.into_any_element(), menu, end, showing, window, cx));
         let start = if entry.icon.is_some() || entry.dot.is_some() {
@@ -606,6 +647,8 @@ impl Rows {
     }
 
     fn fold(&self, id: &SharedString, open: bool, window: &mut Window, cx: &mut App) {
+        // the row that a person presses does not move
+        self.state.update(cx, |state, _| state.seek = Seek::Done);
         let mut list = self.unfolded.clone();
         list.retain(|other| other != id);
         if open {
@@ -753,6 +796,7 @@ impl Rows {
             .children(self.mark(entry, None, true, 16.0))
             .children(self.corner(entry, (4.0, 4.0), cx))
             .children(entry.tour.clone().map(tour_target))
+            .children(self.follow(entry, true, cx))
             .when(focus.visible, |f| {
                 f.child(ring(focus_outline(t), radius, px(0.0)))
                     .child(self.reveal(self.key(entry)))

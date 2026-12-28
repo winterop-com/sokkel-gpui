@@ -171,6 +171,11 @@ impl RailEntry {
         self.entries.iter().any(|entry| entry.active)
     }
 
+    /// The place shown itself, and not a press that is on.
+    fn is_place_shown(&self) -> bool {
+        self.active && !self.presses()
+    }
+
     /// The place shown, or a parent holding it.
     fn shown(&self) -> bool {
         self.active || self.holds_active()
@@ -295,6 +300,19 @@ struct RailState {
     over: Option<ElementId>,
     /// The entry the keyboard last brought into view.
     revealed: Option<ElementId>,
+    /// The place shown, by its group, its parent and itself.
+    place: Option<[SharedString; 3]>,
+    seek: Seek,
+}
+
+/// What of the place shown is still to come into view.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Seek {
+    /// Its row, or the row of its folded parent.
+    Place,
+    /// Its row, if the app unfolds the parent for it.
+    Unfolding,
+    Done,
 }
 
 /// The unfolded parents once the shown place has moved: each reached now and not before is added.
@@ -523,6 +541,18 @@ impl Rail {
         self
     }
 
+    fn place_shown(&self) -> Option<[SharedString; 3]> {
+        let mut rows = self.groups.iter().flat_map(|group| {
+            group.entries.iter().flat_map(move |entry| {
+                let under = entry.entries.iter().map(move |child| (group, Some(entry), child));
+                under.chain([(group, None, entry)])
+            })
+        });
+        let (group, parent, entry) = rows.find(|(_, _, entry)| entry.is_place_shown())?;
+        let parent = parent.map(|parent| parent.id.clone()).unwrap_or_default();
+        Some([group.id.clone(), parent, entry.id.clone()])
+    }
+
     fn state(&self, window: &mut Window, cx: &mut App) -> Entity<RailState> {
         let reached: Vec<_> = self
             .groups
@@ -542,6 +572,8 @@ impl Rail {
             reached: Vec::new(),
             over: None,
             revealed: None,
+            place: None,
+            seek: Seek::Done,
         });
         let told = state.update(cx, |state, _| {
             if state.was_narrowed != self.narrowed {
@@ -552,6 +584,11 @@ impl Rail {
                 state.places = false;
             }
             state.had_body = self.body.is_some();
+            let place = self.place_shown();
+            if state.place != place {
+                state.seek = if place.is_some() { Seek::Place } else { Seek::Done };
+                state.place = place;
+            }
             if state.reached == reached {
                 return None;
             }

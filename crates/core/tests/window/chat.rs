@@ -10,8 +10,8 @@ use gpui::{
 };
 use gpui_base::TextSelection;
 use sokkel_gpui::{
-    CodeEditor, CodeEditorState, CodeLanguage, Conversation, ConversationEntry, ConversationHistory, LazyColumn,
-    MarkPlace, MarkdownView, SharedDocument, col, probe,
+    CodeEditor, CodeEditorEvent, CodeEditorState, CodeLanguage, Conversation, ConversationEntry, ConversationHistory,
+    LazyColumn, MarkPlace, MarkdownNote, MarkdownView, SharedDocument, col, probe,
 };
 
 use crate::{Held, Test, stage};
@@ -27,6 +27,10 @@ pub const TESTS: &[Test] = &[
     (
         "code editor: words in a weight of their own stay under the pointer",
         words_in_a_weight_stay_under_the_pointer,
+    ),
+    (
+        "code editor: a link is followed with the key held, and shows it",
+        a_link_is_followed_with_the_key_held,
     ),
     (
         "lazy column: a long conversation draws its end alone",
@@ -228,6 +232,81 @@ fn words_in_a_weight_stay_under_the_pointer() {
     assert!(shaped.iter().all(|(width, _)| *width == shaped[0].0), "{shaped:?}");
     let faces: HashSet<_> = shaped.iter().map(|(_, face)| *face).collect();
     assert_eq!(faces.len(), 6);
+}
+
+fn a_link_is_followed_with_the_key_held() {
+    let heard = |text: String, language: CodeLanguage, links: bool| {
+        let (mut stage, view) = stage(None::<Entity<CodeEditorState>>, move |state, _, _| {
+            let editor = state.as_ref().map(|state| {
+                let editor = CodeEditor::new(state, "Note").language(language).line_numbers(false);
+                let editor = if links { editor.links(Vec::new()) } else { editor };
+                editor.max_height(px(200.0))
+            });
+            div().w(px(480.0)).children(editor)
+        });
+        let followed = Rc::new(RefCell::new(Vec::new()));
+        stage.update(|window, cx| {
+            let state = cx.new(|cx| CodeEditorState::new(text, window, cx));
+            let followed = followed.clone();
+            cx.subscribe(&state, move |_, event, _| {
+                if let CodeEditorEvent::Follow(link) = event {
+                    followed.borrow_mut().push(link.clone());
+                }
+            })
+            .detach();
+            view.update(cx, |view, cx| {
+                view.state = Some(state);
+                cx.notify();
+            });
+        });
+        stage.settle();
+        let note = stage.find("Note");
+        let on = note.origin + point(px(60.0), px(18.0));
+        let below = note.origin + point(px(60.0), px(38.0));
+        let held = stage.update(|_, cx| Modifiers::secondary_key(cx));
+
+        // the editor does not have the focus: only the pointer reports the key
+        let mut shows = |at, held| {
+            stage.move_with(at, held);
+            stage.settle();
+            stage.has("follow the link")
+        };
+        let shown = [
+            shows(on, Modifiers::default()),
+            shows(on, held),
+            shows(below, held),
+            shows(on, held),
+            shows(on, Modifiers::default()),
+        ];
+        stage.press_at(on, 1);
+        assert!(followed.borrow().is_empty(), "a plain press follows nothing");
+        stage.press_with(below, held);
+        assert!(followed.borrow().is_empty(), "there is no link");
+        stage.press_with(on, held);
+        let followed = followed.borrow().clone();
+        (shown, followed)
+    };
+    let text = "[[Nightly export#Steps|the export]]\nno link in this line";
+    let link = MarkdownNote {
+        note: "Nightly export".into(),
+        heading: Some("Steps".into()),
+    };
+    let (shown, followed) = heard(text.into(), CodeLanguage::Markdown, true);
+    assert_eq!(shown, [false, true, false, true, false]);
+    assert_eq!(followed, [link]);
+
+    let long = format!("{text}\n{}", "a line\n".repeat(150_000));
+    for (text, language, links) in [
+        (text.to_owned(), CodeLanguage::Markdown, false),
+        (text.to_owned(), CodeLanguage::Text, true),
+        (long, CodeLanguage::Markdown, true),
+    ] {
+        assert_eq!(
+            heard(text, language, links),
+            ([false; 5], Vec::new()),
+            "{language:?}, {links}"
+        );
+    }
 }
 
 fn a_message_nested_deep_is_drawn() {

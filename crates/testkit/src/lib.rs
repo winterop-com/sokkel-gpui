@@ -207,9 +207,15 @@ impl Stage {
     }
 
     pub fn move_to(&mut self, at: Point<Pixels>) {
+        self.move_with(at, Modifiers::default());
+    }
+
+    /// Moves the pointer to a point, with modifier keys.
+    pub fn move_with(&mut self, at: Point<Pixels>, held: Modifiers) {
         self.at = at;
         self.send(PlatformInput::MouseMove(MouseMoveEvent {
             position: at,
+            modifiers: held,
             ..Default::default()
         }));
     }
@@ -230,7 +236,7 @@ impl Stage {
     }
 
     fn press(&mut self, at: Point<Pixels>, button: MouseButton, modifiers: Modifiers, click_count: usize) {
-        self.move_to(at);
+        self.move_with(at, modifiers);
         self.send(PlatformInput::MouseDown(MouseDownEvent {
             button,
             position: at,

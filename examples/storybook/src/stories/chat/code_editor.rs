@@ -1,7 +1,7 @@
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{AnyView, App, Entity, Window, point, prelude::*, px};
+use gpui::{AnyView, App, Entity, Modifiers, Window, point, prelude::*, px};
 use serde_json::{Value, json};
 use sokkel_gpui::{
     ActiveLine, CodeCompletion, CodeEditor, CodeEditorState, CodeLanguage, CodeMark, CodeSize, CodeVariant,
@@ -231,7 +231,11 @@ pub fn stories() -> Vec<Story> {
                 s.type_text("sel");
                 s.keys("down");
             }),
-        Story::new("Code", "Editor looks", (496.0, 500.0), looks),
+        Story::new("Code", "Editor looks", (496.0, 500.0), looks).act("link_held", |stage| {
+            let note = stage.find("Notes").origin;
+            let held = stage.update(|_, cx| Modifiers::secondary_key(cx));
+            stage.move_with(note + point(px(220.0), px(30.0)), held);
+        }),
         Story::new("Code", "Editor at a line", (440.0, 280.0), far_down).light_only(),
     ]
 }

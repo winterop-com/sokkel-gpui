@@ -58,5 +58,7 @@
 - With the line numbers off, a line with a problem has no dot, because gpui-base's gutter is also off.
 - `plugins::register_plugins` installs the languages of a domain crate, and `CodeLanguage::Plugin(name)` draws them.
   `CodeLanguage::for_media_type` finds them, or a language of this crate, by media type.
+- The web's `onFollowLink` is an event. With `links`, also an empty list, a click on a `[[link]]` with Mod held emits
+  `CodeEditorEvent::Follow`. While the key is held, the links are underlined, and the pointer is a hand over a link.
 - An app's own keys (`keys`) are gpui actions that are bound around the editor.
 - The keyboard hint `codeEditor.leave` is the description of the box for a screen reader.

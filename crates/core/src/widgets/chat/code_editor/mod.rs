@@ -18,9 +18,10 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, Bounds, ContentMask, Context, Entity, EventEmitter, FocusHandle, Focusable, FontStyle, FontWeight,
-    HighlightStyle, Hsla, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Point, Role, ScrollStrategy, SharedString,
-    Subscription, Task, UnderlineStyle, UniformListScrollHandle, Window, div, prelude::*, px,
+    AnyElement, App, Bounds, ContentMask, Context, CursorStyle, Entity, EventEmitter, FocusHandle, Focusable,
+    FontStyle, FontWeight, HighlightStyle, HitboxBehavior, Hsla, KeyDownEvent, MouseButton, MouseDownEvent, Pixels,
+    Point, Role, ScrollStrategy, SharedString, Subscription, Task, UnderlineStyle, UniformListScrollHandle, Window,
+    canvas, div, prelude::*, px,
 };
 use gpui_base::input::{
     Editor, EditorState, Enter, Escape, GutterColumn, IndentInline, InputAccessibility, InputEditorStyle, InputEvent,
@@ -37,7 +38,7 @@ use super::code::check::{self, Rules};
 use super::code::document::{self, ReadDocument};
 use super::code::edit::{self, Offsets};
 use super::code::{CodeLanguage, CodeTag, MarkTone, YamlVersion, complete};
-use crate::wiki_links::wiki_links_in;
+use crate::wiki_links::{WikiLink, wiki_links_in};
 use crate::{
     Align, MarkdownNote, PaintExt, Place, Side, TextRole, TextSpec, Tokens, Weight, attach, col, icons, phrase, probe,
     ring, row, tokens, word,
@@ -376,6 +377,8 @@ pub struct CodeEditorState {
     quieted: bool,
     /// Mod is held over links.
     held: bool,
+    /// The pointer is on a link while Mod is held.
+    on_link: bool,
     frame: Rc<Cell<Bounds<Pixels>>>,
     aim: Option<Aim>,
     /// The text's laid-out height.
@@ -445,6 +448,7 @@ impl CodeEditorState {
             leaving: None,
             quieted: false,
             held: false,
+            on_link: false,
             frame: Rc::default(),
             aim: None,
             height: Rc::default(),
@@ -786,6 +790,9 @@ impl CodeEditorState {
             }
             InputEvent::Blur => {
                 self.focused = false;
+                // the release of the key goes to another window
+                self.held = false;
+                self.on_link = false;
                 self.open = None;
                 self.leaving = None;
                 cx.emit(CodeEditorEvent::Blur);
@@ -1291,15 +1298,36 @@ impl CodeEditorState {
         (!parts.is_empty()).then_some((at, parts))
     }
 
-    fn follow(&self, event: &MouseDownEvent, cx: &mut Context<Self>) -> bool {
-        if self.config.links.is_none() || !event.modifiers.secondary(cx) {
-            return false;
-        }
-        let Some(Spot::Text(at)) = self.spot(event.position, cx) else {
-            return false;
+    /// Whether the user can follow the links of this text.
+    fn follows(&self) -> bool {
+        self.config.links.is_some()
+            && self.config.language == CodeLanguage::Markdown
+            && self.reading.borrow().text.len() <= LARGE_DOCUMENT
+    }
+
+    fn link_at(&self, position: Point<Pixels>, cx: &App) -> Option<WikiLink> {
+        let Some(Spot::Text(at)) = self.spot(position, cx) else {
+            return None;
         };
         let links = wiki_links_in(&self.reading.borrow().text);
-        let Some(link) = links.into_iter().find(|link| link.from <= at && at < link.to) else {
+        links.into_iter().find(|link| link.from <= at && at < link.to)
+    }
+
+    /// Takes the state of Mod, with the pointer at `position`, or outside of the editor.
+    fn hold(&mut self, held: bool, position: Option<Point<Pixels>>, cx: &mut Context<Self>) {
+        let held = held && self.follows();
+        let on_link = held && position.is_some_and(|at| self.link_at(at, cx).is_some());
+        if (self.held, self.on_link) != (held, on_link) {
+            (self.held, self.on_link) = (held, on_link);
+            cx.notify();
+        }
+    }
+
+    fn follow(&self, event: &MouseDownEvent, cx: &mut Context<Self>) -> bool {
+        if !event.modifiers.secondary(cx) || !self.follows() {
+            return false;
+        }
+        let Some(link) = self.link_at(event.position, cx) else {
             return false;
         };
         cx.emit(CodeEditorEvent::Follow(MarkdownNote {
@@ -1435,7 +1463,7 @@ impl CodeEditorState {
         let marks: Vec<_> = MarkTone::ALL
             .map(|tone| base(&format!("{}.rangeMark", tone.key())).mark)
             .into();
-        let held = self.held && self.config.links.is_some();
+        let held = self.held && self.follows();
         let underlines = (self.checks, held, marks);
         let underlines = (self.drawn.underlines.1.as_ref() != Some(&underlines)).then(|| {
             let placed = self.checked.placed.iter();
@@ -1657,6 +1685,9 @@ impl CodeEditor {
 
     /// The names that a Markdown `[[link]]` can go to. The editor suggests them while the user types a link. A
     /// `detail`, such as the folder of a note, separates two notes with the same name.
+    ///
+    /// With links, also an empty list, a click with Mod held (Cmd on a Mac, Ctrl elsewhere) follows the link:
+    /// the state emits [`CodeEditorEvent::Follow`].
     pub fn links(mut self, names: impl Into<Rc<[CodeCompletion]>>) -> Self {
         self.config.links = Some(names.into());
         self
@@ -1732,6 +1763,7 @@ impl RenderOnce for CodeEditor {
         state.update(cx, |state, cx| state.dress(focused, ground, &t, cx));
 
         let this = state.read(cx);
+        let on_link = this.on_link;
         let editor = this.editor.clone();
         let numbers = Numbers {
             lines: editor.read(cx).text().lines_len(),
@@ -2050,14 +2082,10 @@ impl RenderOnce for CodeEditor {
             })
             .on_modifiers_changed({
                 let state = state.clone();
-                move |event, _, cx| {
+                move |event, window, cx| {
                     let held = event.modifiers.secondary(cx);
-                    if state.read(cx).held != held {
-                        state.update(cx, |state, cx| {
-                            state.held = held;
-                            cx.notify();
-                        });
-                    }
+                    let at = window.mouse_position();
+                    state.update(cx, |state, cx| state.hold(held, Some(at), cx));
                 }
             })
             .capture_any_mouse_down({
@@ -2076,13 +2104,29 @@ impl RenderOnce for CodeEditor {
             .on_mouse_move({
                 let state = state.clone();
                 move |event, window, cx| {
-                    state.update(cx, |state, cx| state.point(Some(event.position), window, cx));
+                    // a key event goes only to the element with the focus
+                    let held = event.modifiers.secondary(cx);
+                    state.update(cx, |state, cx| {
+                        state.hold(held, Some(event.position), cx);
+                        state.point(Some(event.position), window, cx);
+                    });
                 }
             })
             .on_hover(move |over, window, cx| {
                 if !over {
-                    state.update(cx, |state, cx| state.point(None, window, cx));
+                    state.update(cx, |state, cx| {
+                        state.hold(false, None, cx);
+                        state.point(None, window, cx);
+                    });
                 }
+            })
+            // after the text, whose own pointer is the one for typing
+            .when(on_link, |el| {
+                let hand = canvas(
+                    |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+                    |_, hitbox, window, _| window.set_cursor_style(CursorStyle::PointingHand, &hitbox),
+                );
+                el.child(hand.absolute().inset_0()).child(probe("follow the link"))
             })
     }
 }

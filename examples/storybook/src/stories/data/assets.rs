@@ -3,8 +3,8 @@ use std::sync::Arc;
 use gpui::{Image, ImageFormat, SharedString, div, prelude::*, px};
 use serde_json::{Value, json};
 use sokkel_gpui::{
-    ApiLink, Asset, AssetGrid, AssetTile, AssetView, CodeReadout, FileKind, JsonTree, PaintExt, Reference,
-    ReferenceField, SearchSource, TextExt, TextRole, col, row, tokens,
+    ApiLink, Asset, AssetGrid, AssetTile, AssetView, CodeReadout, FileKind, JsonTree, PaintExt, QrCode, QrLevel,
+    Reference, ReferenceField, SearchSource, TextExt, TextRole, col, row, tokens,
 };
 
 use super::wide;
@@ -200,6 +200,30 @@ pub fn stories() -> Vec<Story> {
                             .bg(t.color("muted"))
                             .text_role(&t, TextRole::Body)
                             .child(CodeReadout::new("recovery", "Recovery code", "H4RB7Q2XLARK").group(4)),
+                    ))
+            })
+        }),
+        Story::new("QrCode", "Codes to scan", (720.0, 980.0), |_, cx| {
+            still(cx, |window, cx| {
+                let key = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+                let setup = format!(
+                    "otpauth://totp/Tidevann:ada@example.org?secret={key}&issuer=Tidevann&algorithm=SHA1&digits=6&period=30"
+                );
+                let app = "Code for your authenticator app";
+                col().w_full().gap(px(24.0))
+                    .child(shelf("a link", window, cx).child(
+                        QrCode::new("pair", "Code that pairs this screen", "https://tidevann.example.org/pair/481226")
+                            .note("Scan it with your phone to pair this screen."),
+                    ))
+                    .child(shelf("the setup of an authenticator app", window, cx).child(
+                        col().w(px(460.0)).gap(px(16.0))
+                            .child(QrCode::new("setup", app, setup.clone()).size(240.0).note("Scan it with your authenticator app."))
+                            .child(CodeReadout::new("key", "Setup key", key).group(4).note("Type this key if you cannot scan the code.")),
+                    ))
+                    .child(shelf("too long, and in a narrow container", window, cx).child(
+                        row().items_start().gap(px(24.0))
+                            .child(QrCode::new("long", "Code of the run", "nightly-export ".repeat(80)).note("Scan it to open the run."))
+                            .child(div().w(px(150.0)).child(QrCode::new("narrow", app, setup).level(QrLevel::Low))),
                     ))
             })
         }),

@@ -5,9 +5,9 @@ use gpui::{IntoElement, SharedString, div, point, prelude::*, px};
 use sokkel_gpui::{
     ActivityItem, ActivityList, Agenda, ApiLink, Appearance, Asset, AssetGrid, Board, BoardCard, BoardColumn,
     BoardMove, CalendarEvent, Cell as TableCell, CellEditor, Column, Day, DragData, FileKind, ItemCard, Motion, Moved,
-    Reference, ReferenceField, RepeatedGroup, RowAction, RunTimeline, SavedCell, SearchSource, SortableGrid,
-    SortableItem, Table, TableGroup, TablePage, TableView, TaskAction, TaskCard, TaskState, TimelineLane, TimelineRun,
-    TimelineShift, Tree, TreeNode, WeekStart, Zone, col, drop_place, probe, row as gpui_row, scroll_area,
+    QrCode, QrLevel, Reference, ReferenceField, RepeatedGroup, RowAction, RunTimeline, SavedCell, SearchSource,
+    SortableGrid, SortableItem, Table, TableGroup, TablePage, TableView, TaskAction, TaskCard, TaskState, TimelineLane,
+    TimelineRun, TimelineShift, Tree, TreeNode, WeekStart, Zone, col, drop_place, probe, row as gpui_row, scroll_area,
 };
 use sokkel_gpui_testkit::Stage;
 
@@ -26,6 +26,7 @@ pub const TESTS: &[Test] = &[
     ),
     ("sorting: the others glide aside", the_others_glide_aside),
     ("table: no column is shown", no_column_is_shown),
+    ("qr code: a scanner reads it", a_scanner_reads_the_code),
     ("cards: a title holds a line break", a_title_holds_a_line_break),
     (
         "activity: a list fits its items to its height",
@@ -1006,4 +1007,32 @@ fn a_name_refused_later_is_kept_open() {
     stage.keys("f2");
     stage.keys("escape");
     stage.update(|_, cx| assert_eq!(view.read(cx).state, 2));
+}
+
+const SETUP: &str = "otpauth://totp/Tidevann:ada@example.org?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Tidevann";
+
+/// The text that a scanner reads from what the window draws.
+fn scanned(stage: &mut Stage) -> Option<String> {
+    let image = stage.image();
+    let (width, height) = (image.width() as usize, image.height() as usize);
+    let mut gray =
+        rqrr::PreparedImage::prepare_from_greyscale(width, height, |x, y| image.get_pixel(x as u32, y as u32).0[1]);
+    let grids = gray.detect_grids();
+    grids.first().and_then(|grid| grid.decode().ok()).map(|(_, text)| text)
+}
+
+fn a_scanner_reads_the_code() {
+    for level in [QrLevel::Low, QrLevel::Medium, QrLevel::Quartile, QrLevel::High] {
+        for (side, room) in [(200.0, 400.0), (240.0, 187.0), (333.0, 400.0)] {
+            let (mut stage, _) = stage((), move |(), _, _| {
+                let code = QrCode::new("setup", "Setup", SETUP).level(level).size(side);
+                div().p(px(7.5)).child(div().w(px(room)).child(code))
+            });
+            assert_eq!(
+                scanned(&mut stage).as_deref(),
+                Some(SETUP),
+                "{level:?} at {side} in {room}"
+            );
+        }
+    }
 }

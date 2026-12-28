@@ -39,6 +39,7 @@
 - asset-grid: built. A field that accepts an asset uses the asset's own kind (`DragData::what`).
 - json-tree: built. A long string wraps at its words, not at any character.
 - code-readout: built.
+- qr-code: built. A module is a whole number of pixels of the screen, also in a narrow container.
 - api-link: built.
 
 ## Carrying from the keyboard

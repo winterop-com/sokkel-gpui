@@ -1188,6 +1188,7 @@
     "promptDialog.failed": "Could not submit. Try again.",
     "promptDialog.submit": "Submit",
     "promptDialog.submitting": "Submitting",
+    "qrCode.tooLong": "This text is too long for a QR code.",
     "questionnaire.next": "Next",
     "questionnaire.previous": "Previous",
     "questionnaire.skip": "Skip",

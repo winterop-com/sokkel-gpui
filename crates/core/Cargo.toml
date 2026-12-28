@@ -30,6 +30,8 @@ fixed_decimal = "0.7"
 writeable = "0.6"
 # the names HTML gives characters, as Markdown reads them
 entities = "1"
+# QR codes, made on the device
+qrcodegen = "1.8"
 # KaTeX's layout and its faces, for formulas; without the tables of chemistry's
 ratex-parser = { version = "0.1.16", default-features = false }
 ratex-layout = { version = "0.1.16", default-features = false }
@@ -48,6 +50,8 @@ raw-window-handle = "0.6"
 gpui_platform.workspace = true
 sokkel-gpui-testkit.workspace = true
 ttf-parser = "0.25"
+# reads the drawn QR codes, as a scanner does
+rqrr = { version = "0.11", default-features = false }
 # the time a thread has worked, for the tests that bound it
 rustix = { version = "1.1", features = ["time"] }
 

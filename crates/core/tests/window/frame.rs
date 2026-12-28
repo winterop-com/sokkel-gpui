@@ -60,6 +60,7 @@ pub const TESTS: &[Test] = &[
     ("a key held down", a_held_key),
     ("the rail folds with what it holds in place", rail_folds),
     ("a rail shows every place over its body", rail_places_over_a_body),
+    ("a rail follows the place shown", rail_follows_the_place),
     ("a launcher's keys", launcher_keys),
     ("a launcher tells what it holds", launcher_tells),
     ("a launcher's running command is let go", launcher_lets_go),
@@ -980,6 +981,67 @@ fn rail_places_over_a_body() {
         let last = play.stage.find("Place 4");
         play.stage.press_at(last.center(), 1);
         assert_eq!(play.held().0, 4);
+    }
+}
+
+/// The place shown comes into view when the app goes there without a press on the rail. After that, the places stay
+/// where a person scrolls them.
+fn rail_follows_the_place() {
+    for (narrow, strip) in [(false, false), (true, false), (true, true)] {
+        let mut play = Play::new(
+            (900.0, 420.0),
+            (0, narrow, strip),
+            |held: &(usize, bool, bool), _, _| {
+                let (at, narrow, strip) = *held;
+                let page = |n: usize| {
+                    let entry = RailEntry::new(format!("page-{n}"), format!("Page {n}")).icon(icons::MAP_PIN);
+                    entry.on_go(|_, _, _| {}).active(at == n)
+                };
+                let home = page(0);
+                let entries: Vec<_> = if narrow {
+                    (0..16).map(page).collect()
+                } else {
+                    vec![
+                        home,
+                        RailEntry::new("jobs", "Jobs").entries((1..12).map(page)),
+                        page(12),
+                    ]
+                };
+                let rail = Rail::new("rail", "Tidevann", [RailGroup::new("places", entries)]);
+                let rail = match (narrow, strip) {
+                    (_, true) => rail.strip(),
+                    (true, _) => rail.collapsed(true).on_collapsed_change(|_, _, _| {}),
+                    _ => rail.body(RailBody::new("the vault").under_places()),
+                };
+                Shell::new("shell").rail(rail).into_any_element()
+            },
+        );
+        let far = if narrow { 14 } else { 10 };
+        let home = play.stage.find("Page 0");
+        // over a body, the places have half the height of the rail
+        let room = home.top()..if narrow { px(420.0) } else { home.top() + px(210.0) };
+        let shown = |play: &mut Play<(usize, bool, bool)>, n: usize| {
+            let row = play.stage.find(&format!("Page {n}"));
+            assert!(
+                room.start <= row.top() && row.bottom() <= room.end,
+                "Page {n} at {row:?} in {room:?}"
+            );
+            row
+        };
+        play.set(|held| held.0 = far);
+        let row = shown(&mut play, far);
+        play.set(|held| held.0 = far - 1);
+        shown(&mut play, far - 1);
+        assert_eq!(
+            play.stage.find(&format!("Page {far}")),
+            row,
+            "one in view moves nothing"
+        );
+        play.stage
+            .scroll(row.center(), point(px(0.0), px(2000.0)), gpui::Modifiers::default());
+        assert_eq!(play.stage.find("Page 0"), home, "a person scrolls back, and it stays");
+        play.set(|held| held.0 = far);
+        shown(&mut play, far);
     }
 }
 

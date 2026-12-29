@@ -124,6 +124,7 @@ pub struct VideoPlayer {
     cover: Option<AnyElement>,
     actions: Option<AnyElement>,
     fullscreen: Option<bool>,
+    fills: bool,
     keys: bool,
     bare: bool,
     change: Option<Rc<dyn Fn(&VideoChange, &mut Window, &mut App)>>,
@@ -158,6 +159,7 @@ impl VideoPlayer {
             cover: None,
             actions: None,
             fullscreen: None,
+            fills: false,
             keys: true,
             bare: false,
             change: None,
@@ -292,6 +294,14 @@ impl VideoPlayer {
         self
     }
 
+    /// Makes the player as large as its box, which must have a size, with square corners. This is
+    /// for a window or a pane that is only the player. Without it, the player is as wide as its
+    /// container, at sixteen by nine. Full screen is separate from this.
+    pub fn fill(mut self) -> Self {
+        self.fills = true;
+        self
+    }
+
     /// Whether the player uses the keys while it has the focus: Space or K, the arrows, M and F.
     /// When it is off, use the app's own shortcuts.
     pub fn keys(mut self, keys: bool) -> Self {
@@ -321,6 +331,8 @@ struct Own {
     shown: Option<bool>,
     turns: usize,
     rest: Option<Task<()>>,
+    /// Its focus over the window, while it is there and will give the keyboard back to its place.
+    screen: Option<FocusHandle>,
 }
 
 impl Own {
@@ -370,16 +382,32 @@ impl RenderOnce for VideoPlayer {
             .id(self.id.clone())
             .relative()
             .w_full()
-            .aspect_ratio(16.0 / 9.0)
             .bg(t.color("terminal"))
-            .corner(&t, "surface");
+            .map(|place| match self.fills {
+                true => place.h_full(),
+                false => place.aspect_ratio(16.0 / 9.0).corner(&t, "surface"),
+            });
+        let id: ElementId = (self.id.clone(), "player").into();
+        // read in each frame, also over the window: a focus that no frame reads is forgotten
+        let here = focus(id.clone(), window, cx).handle;
+        let screen = own.read(cx).screen.clone();
         if !open {
-            let id = (self.id.clone(), "player").into();
+            if let Some(screen) = screen {
+                own.update(cx, |own, _| own.screen = None);
+                if screen.contains_focused(window, cx) {
+                    window.focus(&here, cx);
+                }
+            }
             return place.child(self.player(id, false, own, ask, window, cx));
         }
+        let back = screen.is_none() && (window.focused(cx).is_none() || here.contains_focused(window, cx));
         // its place keeps its room on the page while the player is over the window
         place.child(over_window(Layer::Dialog, move |_, window, cx| {
             let id: ElementId = (self.id.clone(), "whole").into();
+            if back {
+                let screen = held_focus((id.clone(), "screen"), window, cx);
+                own.update(cx, |own, _| own.screen = Some(screen));
+            }
             self.player(id, true, own, ask, window, cx)
         }))
     }
@@ -396,7 +424,8 @@ impl VideoPlayer {
         cx: &mut App,
     ) -> AnyElement {
         let t = tokens(window, cx);
-        let square = whole || self.picture.as_ref().is_some_and(VideoPicture::is_square);
+        let edge = whole || self.fills;
+        let square = edge || self.picture.as_ref().is_some_and(VideoPicture::is_square);
         let radius = if square { px(0.0) } else { t.radius("surface") };
         let focus = match whole {
             true => Focus::of(held_focus((id.clone(), "screen"), window, cx), window),
@@ -441,7 +470,7 @@ impl VideoPlayer {
             .absolute()
             .inset_0()
             .when(!covered, |b| b.on_click(press))
-            .children(self.picture.take().map(|picture| picture.square(whole).fill()));
+            .children(self.picture.take().map(|picture| picture.square(edge).fill()));
         let said = (!self.cue.is_empty() && chosen_caption_track(&self.tracks, &self.choice).is_some()).then(|| {
             let (cue, style) = (self.cue.clone(), self.caption_style);
             div().absolute().inset_0().child(container_query(move |room, _, _| {

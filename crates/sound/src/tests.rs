@@ -12,8 +12,10 @@ use gpui::TestAppContext;
 
 use crate::engine::{Engine, Opened, Outputs};
 use crate::player::run;
-use crate::shared::{Cue, RAMP, Shared, Voice};
+use crate::shared::{Cue, RAMP, Shared, Voice, What};
 use crate::{Sound, SoundEvent, SoundPlayer, play_aloud};
+
+mod source;
 
 /// The frames a callback asks for.
 const ASKED: usize = 512;
@@ -74,10 +76,14 @@ impl Desk {
     }
 
     fn cue(&mut self, sound: &Sound, from: f64, fade: f64) {
+        self.place(What::Sound(sound.clone()), from, fade);
+    }
+
+    fn place(&mut self, what: What, from: f64, fade: f64) {
         self.cues += 1;
         *self.shared.cue.lock().unwrap() = Some(Cue {
             id: self.cues,
-            sound: Some(sound.clone()),
+            what,
             from,
             fade,
         });
@@ -584,7 +590,7 @@ fn the_feeders_thread_plays_by_the_clock_and_ends_with_the_player() {
     let feeder = std::thread::spawn(move || run(&fed, Box::new(NoOutputs)));
     *shared.cue.lock().unwrap() = Some(Cue {
         id: 1,
-        sound: Some(sine(440.0, 60.0, 32_000)),
+        what: What::Sound(sine(440.0, 60.0, 32_000)),
         from: 0.0,
         fade: 0.0,
     });

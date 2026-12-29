@@ -7,10 +7,10 @@ use std::time::{Duration, Instant};
 
 use gpui::{App, BackgroundExecutor, Global};
 
-use crate::Sound;
 use crate::device::SystemOutput;
 use crate::engine::{Engine, Outputs};
-use crate::shared::{Cue, Shared};
+use crate::shared::{Cue, Shared, What};
+use crate::{Sound, SoundSource};
 
 /// Set where an app's players are to be heard.
 struct Aloud;
@@ -28,13 +28,17 @@ pub fn play_aloud(cx: &mut App) {
 pub enum SoundEvent {
     /// The sound played to its end. The player reports this one time.
     Ended,
+    /// The player played all that its [`SoundSource`] gave, and now waits for more.
+    Waiting,
+    /// The player plays again after [`Waiting`](Self::Waiting).
+    Resumed,
     /// There is no output. The player continues in silence, by the clock. The sound is audible
     /// again when there is an output. The player reports this one time.
     NoOutput,
 }
 
-/// Plays a [`Sound`] and gives its position. Use one player for each thing that can make sound by
-/// itself. Call [`tick`](Self::tick) regularly while it plays.
+/// Plays a [`Sound`] or a [`SoundSource`] and gives its position. Use one player for each thing
+/// that can make sound by itself. Call [`tick`](Self::tick) regularly while it plays.
 pub struct SoundPlayer {
     shared: Arc<Shared>,
     feeder: Feeder,
@@ -43,12 +47,15 @@ pub struct SoundPlayer {
     volume: f32,
     muted: bool,
     told_silent: bool,
+    told_waiting: bool,
 }
 
 struct Loaded {
-    sound: Sound,
+    /// None for a source.
+    sound: Option<Sound>,
     from: f64,
-    ended: bool,
+    /// The second it ended at.
+    ended: Option<f64>,
 }
 
 enum Feeder {
@@ -113,6 +120,7 @@ impl SoundPlayer {
             volume: 1.0,
             muted: false,
             told_silent: false,
+            told_waiting: false,
         }
     }
 
@@ -132,54 +140,82 @@ impl SoundPlayer {
         }
     }
 
-    fn place(&mut self, sound: Option<Sound>, from: f64, fade: f64) {
+    fn place(&mut self, what: What, from: f64, fade: f64) {
         self.turn();
         self.cues += 1;
-        let from = from.clamp(0.0, sound.as_ref().map_or(0.0, Sound::duration));
-        let cue = Cue {
-            id: self.cues,
-            sound: sound.clone(),
-            from,
-            fade,
-        };
-        *self.shared.cue.lock().unwrap() = Some(cue);
-        self.loaded = sound.map(|sound| Loaded {
+        self.loaded = match &what {
+            What::Silence => None,
+            What::Sound(sound) => Some(Some(sound.clone())),
+            What::Source(_) | What::Again => Some(None),
+        }
+        .map(|sound| Loaded {
             sound,
             from,
-            ended: false,
+            ended: None,
         });
+        self.told_waiting &= self.loaded.is_some();
+        let mut next = self.shared.cue.lock().unwrap();
+        let what = match (what, next.take().map(|cue| cue.what)) {
+            // the source has not started yet
+            (What::Again, Some(What::Source(mut source))) => {
+                source.seek(from);
+                What::Source(source)
+            }
+            (what, _) => what,
+        };
+        *next = Some(Cue {
+            id: self.cues,
+            what,
+            from,
+            fade,
+        });
+        drop(next);
         self.turn();
     }
 
     /// Replaces the current sound with another, at second `from`. It plays if the player plays.
     pub fn cue(&mut self, sound: &Sound, from: f64) {
-        self.place(Some(sound.clone()), from, 0.0);
+        self.place(What::Sound(sound.clone()), from.clamp(0.0, sound.duration()), 0.0);
     }
 
     /// Fades from the current sound to another, which starts now. The fade takes `seconds`.
     pub fn fade_to(&mut self, sound: &Sound, seconds: f64) {
-        self.place(Some(sound.clone()), 0.0, seconds);
+        self.place(What::Sound(sound.clone()), 0.0, seconds);
     }
 
-    /// Moves to second `to` of the sound.
+    /// Replaces the current sound with a source. `from` is the second that the source is at: the
+    /// player does not call [`SoundSource::seek`] for it. If the source has no frames yet, the
+    /// player waits for them.
+    pub fn cue_source(&mut self, source: impl SoundSource, from: f64) {
+        self.place(What::Source(Box::new(source)), from.max(0.0), 0.0);
+    }
+
+    /// Fades from the current sound to a source, which starts now. The fade takes `seconds`, also
+    /// while the source has no frames. Thus call this when the source has its first frames.
+    pub fn fade_to_source(&mut self, source: impl SoundSource, seconds: f64) {
+        self.place(What::Source(Box::new(source)), 0.0, seconds);
+    }
+
+    /// Moves to second `to` of the sound. A source gets a [`SoundSource::seek`].
     pub fn seek(&mut self, to: f64) {
-        if let Some(loaded) = &self.loaded {
-            let sound = loaded.sound.clone();
-            self.place(Some(sound), to, 0.0);
+        match self.loaded.as_ref().map(|loaded| loaded.sound.clone()) {
+            Some(Some(sound)) => self.cue(&sound, to),
+            Some(None) => self.place(What::Again, to.max(0.0), 0.0),
+            None => {}
         }
     }
 
     /// Removes the sound.
     pub fn clear(&mut self) {
         if self.loaded.is_some() {
-            self.place(None, 0.0, 0.0);
+            self.place(What::Silence, 0.0, 0.0);
         }
     }
 
     /// Plays or pauses. At the end of the sound, it plays from the start.
     pub fn set_playing(&mut self, on: bool) {
         if on != self.shared.is_playing() {
-            if on && self.loaded.as_ref().is_some_and(|loaded| loaded.ended) {
+            if on && self.loaded.as_ref().is_some_and(|loaded| loaded.ended.is_some()) {
                 self.seek(0.0);
             }
             self.turn();
@@ -220,14 +256,16 @@ impl SoundPlayer {
         }
     }
 
-    /// The second of the sound that the user hears now.
+    /// The second of the sound that the user hears now. After a seek it is the new place, also while
+    /// a source has no frames from there yet.
     pub fn position(&self) -> f64 {
         let Some(loaded) = &self.loaded else { return 0.0 };
-        if loaded.ended {
-            return loaded.sound.duration();
+        if let Some(ended) = loaded.ended {
+            return ended;
         }
         let position = self.voice().map(|voice| voice.position(self.now()));
-        position.unwrap_or(loaded.from).min(loaded.sound.duration())
+        let last = loaded.sound.as_ref().map_or(f64::INFINITY, Sound::duration);
+        position.unwrap_or(loaded.from).min(last)
     }
 
     /// The voice of what was cued last, once the feeder has started it.
@@ -245,10 +283,17 @@ impl SoundPlayer {
             engine.turn(now);
         }
         let mut events = Vec::new();
-        let over = self.is_playing() && self.voice().is_some_and(|voice| voice.is_over(now));
-        if let Some(loaded) = self.loaded.as_mut().filter(|loaded| over && !loaded.ended) {
-            loaded.ended = true;
-            events.push(SoundEvent::Ended);
+        let voice = self.voice().filter(|_| self.is_playing());
+        let heard = voice.map(|voice| (voice.is_dry(now), voice.is_over(now)));
+        if let Some((dry, over)) = heard {
+            if std::mem::replace(&mut self.told_waiting, dry) != dry {
+                events.push(if dry { SoundEvent::Waiting } else { SoundEvent::Resumed });
+            }
+            let at = self.position();
+            if let Some(loaded) = self.loaded.as_mut().filter(|loaded| over && loaded.ended.is_none()) {
+                loaded.ended = Some(loaded.sound.as_ref().map_or(at, Sound::duration));
+                events.push(SoundEvent::Ended);
+            }
         }
         if self.shared.silent.swap(false, Relaxed) && !std::mem::replace(&mut self.told_silent, true) {
             events.push(SoundEvent::NoOutput);

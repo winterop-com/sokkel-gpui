@@ -1,6 +1,6 @@
 [package]
 name = "sokkel-gpui-sound"
-description = "Sound out of an app: a player for samples it makes, with its speed, its volume and where it is."
+description = "Sound out of an app: a player for samples it makes or gets while it plays, with its speed, its volume and where it is."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -10,7 +10,7 @@ use std::sync::atomic::Ordering::{Acquire, Relaxed, Release};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, AtomicUsize, fence};
 use std::time::{Duration, Instant};
 
-use crate::Sound;
+use crate::{Sound, SoundSource};
 
 /// The frames a voice's ring holds: a third of a second at 48,000 a second.
 pub(crate) const RING: usize = 1 << 14;
@@ -121,7 +121,7 @@ impl Stamp {
 struct Frame {
     left: AtomicU32,
     right: AtomicU32,
-    at: AtomicU32,
+    at: Real,
 }
 
 pub(crate) struct Voice {
@@ -131,6 +131,8 @@ pub(crate) struct Voice {
     read: AtomicUsize,
     /// How many there are in all, once the feeder has come to the sound's end.
     total: AtomicUsize,
+    /// Its source had no more frames when it was last asked.
+    pub(crate) waiting: AtomicBool,
     /// It is the output's until the output lets it go, and then the feeder's.
     live: AtomicBool,
     /// Which of the app's cues it plays.
@@ -152,13 +154,14 @@ impl Voice {
         let frame = || Frame {
             left: AtomicU32::new(0),
             right: AtomicU32::new(0),
-            at: AtomicU32::new(0),
+            at: Real::new(0.0),
         };
         Self {
             ring: std::iter::repeat_with(frame).take(RING).collect(),
             written: AtomicUsize::new(0),
             read: AtomicUsize::new(0),
             total: AtomicUsize::new(usize::MAX),
+            waiting: AtomicBool::new(false),
             live: AtomicBool::new(false),
             cue: AtomicU64::new(0),
             from: Real::new(0.0),
@@ -180,10 +183,17 @@ impl Voice {
         self.written.store(0, Relaxed);
         self.read.store(0, Relaxed);
         self.total.store(usize::MAX, Relaxed);
+        self.waiting.store(false, Relaxed);
         self.from.set(from);
         self.soft.set(1.0);
         self.last.iter().for_each(|last| last.set(0.0));
         self.clock.write(from, from, 0, 0);
+    }
+
+    /// Its first frame is from second `at`, which may be before the one that was asked for. Said
+    /// before that frame is written.
+    pub(crate) fn starts_at(&self, at: f64) {
+        self.from.set(at.min(self.from.get()));
     }
 
     /// Hands a voice that was begun and filled to the output.
@@ -206,7 +216,7 @@ impl Voice {
             let frame = &self.ring[(written + nth) % RING];
             frame.left.store(left.to_bits(), Relaxed);
             frame.right.store(right.to_bits(), Relaxed);
-            frame.at.store((*at as f32).to_bits(), Relaxed);
+            frame.at.set(*at);
         }
         self.written.store(written + frames.len(), Release);
     }
@@ -225,13 +235,26 @@ impl Voice {
     pub(crate) fn is_over(&self, now: u64) -> bool {
         self.read.load(Acquire) == self.total.load(Acquire) && self.clock.is_over(now)
     }
+
+    /// Whether all has been heard that its source has given so far.
+    pub(crate) fn is_dry(&self, now: u64) -> bool {
+        self.waiting.load(Relaxed) && self.ahead() == 0 && self.clock.is_over(now)
+    }
+}
+
+/// What a cue plays.
+pub(crate) enum What {
+    Silence,
+    Sound(Sound),
+    Source(Box<dyn SoundSource>),
+    /// The source that plays already, from another place.
+    Again,
 }
 
 /// What the app asks the feeder to play next.
 pub(crate) struct Cue {
     pub(crate) id: u64,
-    /// None for silence.
-    pub(crate) sound: Option<Sound>,
+    pub(crate) what: What,
     pub(crate) from: f64,
     /// How long it comes up and the one before it goes, in seconds.
     pub(crate) fade: f64,
@@ -379,7 +402,7 @@ struct Reading<'a> {
     soft: f64,
     last: [f32; 2],
     /// The first and the last second read.
-    span: Option<(f32, f32)>,
+    span: Option<(f64, f64)>,
 }
 
 impl<'a> Reading<'a> {
@@ -400,6 +423,8 @@ impl<'a> Reading<'a> {
     }
 
     fn next(&mut self, step: f64) -> [f32; 2] {
+        // also with nothing to play, or one that waits for its source would never fade out
+        self.gain += (self.target - self.gain).clamp(-self.step, self.step);
         if self.read == self.written {
             // at its end, or the feeder is late: what was heard last dies away
             self.soft = 0.0;
@@ -408,10 +433,9 @@ impl<'a> Reading<'a> {
         }
         let frame = &self.voice.ring[self.read % RING];
         self.read += 1;
-        self.gain += (self.target - self.gain).clamp(-self.step, self.step);
         self.soft = (self.soft + step).min(1.0);
         let gain = (self.gain * self.soft) as f32;
-        let at = number(&frame.at);
+        let at = frame.at.get();
         self.span = Some((self.span.map_or(at, |(from, _)| from), at));
         self.last = [number(&frame.left) * gain, number(&frame.right) * gain];
         self.last
@@ -420,7 +444,7 @@ impl<'a> Reading<'a> {
     /// Writes down how far it was read, and lets the voice go once it has faded out.
     fn leave(self, at: u64, nanos: impl Fn(usize) -> u64, was_still: bool, still: bool) {
         let voice = self.voice;
-        if let Some((from, to)) = self.span.map(|(from, to)| (f64::from(from), f64::from(to))) {
+        if let Some((from, to)) = self.span {
             let frames = self.read - voice.read.load(Relaxed);
             // to where the frame after the last one is
             let to = to + (to - from) / (frames.max(2) - 1) as f64;
@@ -436,7 +460,7 @@ impl<'a> Reading<'a> {
         voice.last[1].set(self.last[1].into());
         voice.read.store(self.read, Release);
         let quiet = self.last.iter().all(|last| last.abs() < 1e-4);
-        let gone = still || self.gain <= 0.0 || (self.read == self.total && quiet);
+        let gone = still || (quiet && (self.gain <= 0.0 || self.read == self.total));
         if self.target <= 0.0 && gone {
             voice.live.store(false, Release);
         }

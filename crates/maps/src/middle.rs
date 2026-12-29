@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use gpui::{App, Pixels, Point, SharedString, Window, point, px};
-use sokkel_gpui::icons;
+use sokkel_gpui::{icons, spoken};
 
 use crate::control::{Heard, MapButton};
 use crate::paint::{Brush, Stroke, lines};
@@ -19,6 +19,7 @@ pub struct MapMiddle {
     label: SharedString,
     corner: MapCorner,
     take: Option<Heard<Position>>,
+    taken_message: Option<SharedString>,
 }
 
 impl MapMiddle {
@@ -28,6 +29,7 @@ impl MapMiddle {
             label: label.into(),
             corner: MapCorner::TopLeft,
             take: None,
+            taken_message: None,
         }
     }
 
@@ -42,6 +44,13 @@ impl MapMiddle {
         self.take = Some(Rc::new(take));
         self
     }
+
+    /// The words that a screen reader says after each press, such as "The mooring is set". A person who does not see
+    /// the new point needs them. Without them, the part says nothing.
+    pub fn taken_message(mut self, message: impl Into<SharedString>) -> Self {
+        self.taken_message = Some(message.into());
+        self
+    }
 }
 
 fn arms(middle: Point<Pixels>) -> [[Point<Pixels>; 2]; 4] {
@@ -50,10 +59,16 @@ fn arms(middle: Point<Pixels>) -> [[Point<Pixels>; 2]; 4] {
 }
 
 impl MapPart for MapMiddle {
-    fn draw(self: Box<Self>, frame: &mut MapFrame, _: &mut Window, _: &mut App) -> Drawn {
+    fn draw(self: Box<Self>, frame: &mut MapFrame, window: &mut Window, cx: &mut App) -> Drawn {
         let look = frame.t.paint("map-middle.base.rest.cross");
         let view = frame.map.bounds;
         let (state, take) = (frame.state.clone(), self.take);
+        let taken = window.use_keyed_state("taken", cx, |_, _| 0);
+        let said = self.taken_message.map(|message| {
+            let times = *taken.read(cx);
+            let message = if times == 0 { SharedString::default() } else { message };
+            spoken("taken", message).again(times)
+        });
         let button = MapButton::new("middle", self.label, icons::CROSSHAIR)
             .corner(self.corner)
             .worded()
@@ -65,8 +80,14 @@ impl MapPart for MapMiddle {
                 if let Some(take) = &take {
                     take(&map.position(map.bounds.center()), window, cx);
                 }
+                taken.update(cx, |times, cx| {
+                    *times += 1;
+                    cx.notify();
+                });
             });
-        Drawn::new().corner(self.corner, button).over(move |window, cx| {
+        let drawn = Drawn::new().corner(self.corner, button);
+        let drawn = said.into_iter().fold(drawn, Drawn::child);
+        drawn.over(move |window, cx| {
             let arms = arms(view.center());
             let mut brush = Brush::new(window, cx);
             for (width, ink) in [(4.0, look.edge), (2.0, look.ink)] {

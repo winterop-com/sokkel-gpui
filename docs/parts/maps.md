@@ -135,7 +135,7 @@ date line as GeoJSON writes them, with their east less than their west. In the b
 | map-follow | Built (`MapFollow`). The map calls `on_release` once, for the drag or the press that ends the follow mode. |
 | map-go-to | Built (`MapGoTo`). If an app `parse`s another reference system, `placeholder` and `invalid` say which text it accepts. |
 | map-layer-toggle | Built (`MapLayerToggle`). |
-| map-middle | Built (`MapMiddle`). The app gives the words of the button. The app also draws the position that a person takes, as a point of its own. |
+| map-middle | Built (`MapMiddle`). The app gives the words of the button. The app also draws the position that a person takes, as a point of its own. `taken_message` gives the words that a screen reader says after each press. |
 | map-note | Built (`MapNote`). |
 | map-ruler | Built (`MapRuler`). |
 | map-search | Built (`MapSearch`, `MapPlace`). A newer query drops the task of the older query. This is the equivalent of the web's abort signal. |

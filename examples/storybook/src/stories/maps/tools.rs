@@ -209,10 +209,14 @@ pub fn stories() -> Vec<Story> {
                 let take = taken.clone();
                 plain(map)
                     .with(PointLayer::new(berth.into_iter().collect::<Vec<_>>()).labels(true))
-                    .with(MapMiddle::new("Moor here").on_take(move |at, window, _| {
-                        take.set(Some(*at));
-                        window.refresh();
-                    }))
+                    .with(
+                        MapMiddle::new("Moor here")
+                            .on_take(move |at, window, _| {
+                                take.set(Some(*at));
+                                window.refresh();
+                            })
+                            .taken_message("The mooring is set"),
+                    )
                     .with(MapCoordinates::new())
             })
         })

@@ -700,8 +700,11 @@ fn the_middle_is_taken_without_a_pointer() {
     let heard = taken.clone();
     let (mut stage, state, _) = map(MapState::at(HARBOR, 9.0), move |map, _| {
         let heard = heard.clone();
-        map.controls(MapControls::none())
-            .with(MapMiddle::new("Moor here").on_take(move |at, _, _| heard.borrow_mut().push(*at)))
+        map.controls(MapControls::none()).with(
+            MapMiddle::new("Moor here")
+                .on_take(move |at, _, _| heard.borrow_mut().push(*at))
+                .taken_message("The mooring is set"),
+        )
     });
     let near = |a: Position, b: Position| (a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6;
     // past the button before the map, to the map, moved under the cross, and on to its button
@@ -709,8 +712,10 @@ fn the_middle_is_taken_without_a_pointer() {
     settled(&mut stage);
     let at = camera(&mut stage, &state).center;
     assert!(at.1 > HARBOR.1 && at.0 < HARBOR.0, "the map was moved");
+    assert!(!stage.heard().iter().any(|said| said == "The mooring is set"));
     stage.keys("tab enter");
     assert_eq!(taken.borrow().len(), 1);
+    assert_eq!(stage.heard(), ["The mooring is set"]);
     assert!(near(taken.borrow()[0], at));
     // a press on the cross itself is one on the map
     let middle = middle(&mut stage, &state);
@@ -725,6 +730,7 @@ fn the_middle_is_taken_without_a_pointer() {
     });
     settled(&mut stage);
     stage.click("Moor here");
+    assert_eq!(stage.heard(), ["The mooring is set"], "said again");
     let last = taken.borrow()[1];
     assert!(near(last, (10.0, -170.0)), "{last:?}");
 }

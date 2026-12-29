@@ -65,8 +65,10 @@ player.cue_source(radio, 0.0);
 - `cue_source(source, from)` does not call `seek`. The app opens the source at second `from` before that.
 - After `player.seek(to)`, `position` is `to` immediately. The source answers `Waiting` until it has frames from there.
   It must not give frames from before the seek.
-- If a source can only start at some places, such as the start of a packet, give the true second in `starts_at`. The
-  position is then correct from the first frame.
+- If a source can only start at some places, such as the start of a packet, give the true second in `starts_at`. It can
+  be earlier or later than the second asked for. The position is then correct from the first frame.
+- A source has no answer for a failure, because the app knows the reason. If the connection is lost, answer `Waiting`
+  while the app tries again, and `End` when it stops.
 - When all that the source gave has been heard, `tick` gives `Waiting`, and `Resumed` when it plays again. The position
   stands still between the two. There are no events while the player is paused.
 - A fade runs by the clock, also while a source has no frames. Call `fade_to_source` when the next source has its first

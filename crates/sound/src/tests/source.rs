@@ -11,6 +11,8 @@ struct Store {
     /// How many frames there are to read, counted from the start of the sound.
     ready: usize,
     seeks: Vec<f64>,
+    /// How much later than the place asked for it starts again, as where a file has a gap.
+    late: usize,
     dropped: bool,
 }
 
@@ -87,10 +89,11 @@ impl SoundSource for Pieces {
     }
 
     fn seek(&mut self, to: f64) {
-        self.store.lock().unwrap().seeks.push(to);
+        let mut store = self.store.lock().unwrap();
+        store.seeks.push(to);
         let rate = f64::from(self.sound.rate);
-        self.next = ((to * rate) as usize / self.packet * self.packet).min(self.sound.len());
-        self.starts = (self.packet > 1).then_some(self.next as f64 / rate);
+        self.next = ((to * rate) as usize / self.packet * self.packet + store.late).min(self.sound.len());
+        self.starts = (self.packet > 1 || store.late > 0).then_some(self.next as f64 / rate);
     }
 
     fn starts_at(&self) -> Option<f64> {
@@ -198,6 +201,24 @@ fn a_seek_says_the_new_place_at_once_and_plays_nothing_from_before_it() {
     let live = desk.shared.voices.iter().filter(|voice| voice.is_live()).count();
     assert_eq!(live, 1, "the voices before it are free again");
     assert!(!store.lock().unwrap().dropped);
+}
+
+#[test]
+fn a_source_that_starts_later_than_asked_is_where_it_says() {
+    let sound = seconds_told(9.0, 44_100);
+    let (source, store) = Pieces::ready(&sound);
+    store.lock().unwrap().late = 44_100 * 3 / 2;
+    let mut desk = playing(source);
+    desk.run(0.5);
+    for speed in [1.0, 2.0] {
+        desk.shared.speed.set(speed);
+        desk.place(What::Again, 2.0, 0.0);
+        assert_eq!(desk.position(), 2.0, "the place asked for, until it is heard");
+        desk.run(0.3);
+        near(desk.position(), 3.5 + 0.3 * speed, 0.03, "and then the true one");
+        let heard = f64::from(desk.heard_at(desk.now)) * 10.0;
+        near(desk.position(), heard, 0.016, "which is what is heard");
+    }
 }
 
 #[test]

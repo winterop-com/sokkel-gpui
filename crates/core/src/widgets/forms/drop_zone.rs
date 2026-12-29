@@ -6,6 +6,7 @@ use std::rc::Rc;
 use gpui::{AnyElement, App, ElementId, ExternalPaths, SharedString, Window, div, prelude::*, px};
 
 use super::{FileLimits, FileRefusal};
+use crate::files::dropped_on;
 use crate::{BroughtFile, TextExt, TextRole, Weight, col, icons, tokens, widgets::values::Change, word};
 
 /// Files after the check of a [`FileLimits`].
@@ -133,13 +134,10 @@ impl RenderOnce for DropZone {
             .relative()
             .children(self.children)
             .when_some(self.files, |zone, files| {
-                zone.can_drop(|dragged, _, _| dragged.is::<ExternalPaths>()).on_drop(
-                    move |paths: &ExternalPaths, window, cx| {
-                        let brought = paths.paths().iter().map(|path| BroughtFile::read(path)).collect();
-                        let (taken, refused) = limits.check(brought, held);
-                        files(&DroppedFiles { taken, refused }, window, cx);
-                    },
-                )
+                dropped_on(zone, move |brought, window, cx| {
+                    let (taken, refused) = limits.check(brought, held);
+                    files(&DroppedFiles { taken, refused }, window, cx);
+                })
             })
             .child(cover)
     }

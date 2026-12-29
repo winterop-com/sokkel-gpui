@@ -355,6 +355,12 @@ fn files_dropped() {
     play.stage.hold_files(&[here, source], at);
     play.stage.drop_files();
     assert_eq!(play.held(), (1, 1));
+    // the last thing that the person did in this window was to type
+    play.set(|held| *held = (0, 0));
+    play.stage.keys("a");
+    play.stage.hold_files(&[here, source], at);
+    play.stage.drop_files();
+    assert_eq!(play.held(), (1, 1), "also after a key");
 }
 
 fn field_noted() {

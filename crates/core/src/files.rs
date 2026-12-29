@@ -4,12 +4,34 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use gpui::{
-    App, AppContext as _, ClipboardEntry, ClipboardItem, Hsla, Image, ImageSource, PathPromptOptions, SharedString,
-    Task, Window,
+    App, AppContext as _, ClipboardEntry, ClipboardItem, DragMoveEvent, ExternalPaths, Hsla, Image, ImageSource,
+    InteractiveElement, PathPromptOptions, PlatformInput, SharedString, Task, Window,
 };
 
 use crate::numbers::{file_size_in, sized};
 use crate::{Icon, Tokens, icons};
+
+/// Hears the files that are dropped on an element, also when the last input was a key.
+pub(crate) fn dropped_on<E: InteractiveElement>(
+    el: E,
+    hear: impl Fn(Vec<BroughtFile>, &mut Window, &mut App) + 'static,
+) -> E {
+    el.can_drop(|dragged, _, _| dragged.is::<ExternalPaths>())
+        .on_drag_move(|event: &DragMoveEvent<ExternalPaths>, window, cx| {
+            // after a key nothing is under the pointer for gpui, until the mouse moves in the window.
+            // A drag from another program is no such move for it, so it gets one
+            if window.last_input_was_keyboard() {
+                let moved = PlatformInput::MouseMove(event.event.clone());
+                window.defer(cx, move |window, cx| {
+                    window.dispatch_event(moved, cx);
+                });
+            }
+        })
+        .on_drop(move |paths: &ExternalPaths, window, cx| {
+            let files = paths.paths().iter().map(|path| BroughtFile::read(path)).collect();
+            hear(files, window, cx);
+        })
+}
 
 /// One file from the user. A pasted picture without a file, such as a screenshot, has its bytes and
 /// no path.

@@ -5,14 +5,14 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use gpui::{
-    App, ClickEvent, Context, Div, Entity, ExternalPaths, FocusHandle, Focusable, Global, MouseButton, Pixels, Role,
-    ScrollHandle, SharedString, Stateful, Subscription, Window, div, prelude::*, px,
+    App, ClickEvent, Context, Div, Entity, FocusHandle, Focusable, Global, MouseButton, Pixels, Role, ScrollHandle,
+    SharedString, Stateful, Subscription, Window, div, prelude::*, px,
 };
 use gpui_base::input::{
     Enter, Escape, IndentInline, InputAccessibility, MoveDown, MoveEnd, MoveHome, MoveUp, Paste, Textarea,
 };
 
-use crate::files::{pasted_files, pick_files, sort_files};
+use crate::files::{dropped_on, pasted_files, pick_files, sort_files};
 use crate::mentions::{MentionPerson, insert_mention, match_people, mention_query, mentions_in};
 use crate::{
     Align, AvatarSize, BroughtFile, InputEvent, PersonAvatar, Place, Side, TextExt, TextRole, TextareaState, Tokens,
@@ -616,24 +616,19 @@ pub(super) fn bringing(el: Stateful<Div>, text_wins: bool, take: Option<Take>) -
         return el;
     };
     let drop = take.clone();
-    el.can_drop(|dragged, _, _| dragged.is::<ExternalPaths>())
-        .on_drop(move |paths: &ExternalPaths, window, cx| {
-            let files = paths.paths().iter().map(|path| BroughtFile::read(path)).collect();
-            drop(files, window, cx);
-        })
-        .capture_action(move |_: &Paste, window, cx| {
-            let Some(item) = cx.read_from_clipboard() else {
-                return;
-            };
-            let (files, text) = pasted_files(&item);
-            if files.is_empty() || (text_wins && text.is_some()) {
-                return;
-            }
-            if text.is_none() {
-                cx.stop_propagation();
-            }
-            take(files, window, cx);
-        })
+    dropped_on(el, move |files, window, cx| drop(files, window, cx)).capture_action(move |_: &Paste, window, cx| {
+        let Some(item) = cx.read_from_clipboard() else {
+            return;
+        };
+        let (files, text) = pasted_files(&item);
+        if files.is_empty() || (text_wins && text.is_some()) {
+            return;
+        }
+        if text.is_none() {
+            cx.stop_propagation();
+        }
+        take(files, window, cx);
+    })
 }
 
 #[cfg(test)]

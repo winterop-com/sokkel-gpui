@@ -41,6 +41,8 @@ Beyond the contract:
     `VideoSurface::new` accepts only the format that gpui draws: `420YpCbCr8BiPlanarFullRange`, with an `IOSurface`.
     The picture and its player have square corners, because gpui cannot round such a frame. gpui reads the colors by
     BT.601. If the video uses BT.709, as most video in high definition does, the app must convert the colors.
+  - `fill()` makes the player as large as its box, with square corners, for a window that is only the player. This is
+    separate from full screen: the button says which of the two is on.
   - Full screen covers the full window. There is no picture in picture. The player does not use
     the window that shows above other programs (`desktop::Panel`).
   - The controls do not avoid items that the app draws at the bottom of the picture. `controls(false)` removes the

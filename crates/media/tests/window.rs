@@ -44,6 +44,7 @@ const TESTS: &[Test] = &[
     ("a_players_words_lead_to_what_plays", a_players_words_lead_on),
     ("a_video_is_played_by_presses_and_keys", a_video_is_played),
     ("a_videos_controls_rest_while_it_plays", a_videos_controls_rest),
+    ("a_video_fills_its_box", a_video_fills),
     #[cfg(target_os = "macos")]
     (
         "a_decoders_frame_is_drawn_as_an_image_is",
@@ -369,6 +370,33 @@ fn played() -> (Stage, Entity<Held<Played>>) {
             .on_change(change);
         div().w(px(640.0)).child(player)
     })
+}
+
+fn a_video_fills() {
+    let (mut stage, view) = stage((false, false), |&(fills, open), _, cx| {
+        let picture = Arc::new(RenderImage::new(vec![Frame::new(RgbaImage::new(16, 9))]));
+        let player = VideoPlayer::new("video", VideoPicture::new("frame", picture))
+            .started(true)
+            .fullscreen(open)
+            .on_change(cx.listener(|view, change: &VideoChange, _, cx| {
+                if let VideoChange::Fullscreen(open) = change {
+                    view.state.1 = *open;
+                    cx.notify();
+                }
+            }));
+        let player = if fills { player.fill() } else { player };
+        div().w(px(480.0)).h(px(460.0)).child(player)
+    });
+    // sixteen by nine: 270 tall
+    assert!(stage.find("Fullscreen").bottom() < px(270.0));
+    stand(&mut stage, &view, |state| state.0 = true);
+    let foot = stage.find("Fullscreen").bottom();
+    assert!(foot > px(430.0) && foot < px(460.0), "at the foot of the box: {foot:?}");
+    // it fills its box and is still not in full screen, until someone asks for it
+    stage.click("Fullscreen");
+    assert!(stage.has("Exit fullscreen") && !stage.has("Fullscreen"));
+    stage.click("Exit fullscreen");
+    assert_eq!(stage.find("Fullscreen").bottom(), foot);
 }
 
 fn a_video_is_played() {

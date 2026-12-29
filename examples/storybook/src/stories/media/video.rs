@@ -173,6 +173,12 @@ fn states(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         ))
 }
 
+/// A pane that is only the player.
+fn fills(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let t = tokens(window, cx);
+    div().size_full().child(plain("fills", &t).started(true).fill())
+}
+
 fn speak(_: &mut Window, _: &mut App) -> impl IntoElement + use<> {
     let states = [
         ("idle", SpeakState::Idle),
@@ -204,6 +210,7 @@ pub fn stories() -> Vec<Story> {
             .light_only()
             .act("more", |s: &mut Stage| s.click("More")),
         Story::new("Video player", "states", (900.0, 800.0), |_, cx| still(cx, states)).light_only(),
+        Story::new("Video player", "fills", (480.0, 420.0), |_, cx| still(cx, fills)).light_only(),
         Story::new("Speak button", "kinds", (560.0, 200.0), |_, cx| still(cx, speak)),
     ]
 }

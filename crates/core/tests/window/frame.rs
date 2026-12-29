@@ -57,6 +57,7 @@ pub const TESTS: &[Test] = &[
     #[cfg(target_os = "macos")]
     ("a kiosk keeps the screen awake while it is drawn", kiosk_awake),
     ("a key bound alone, beside a button's own", bound_keys),
+    ("keys with Alt", bound_keys_with_alt),
     ("a key held down", a_held_key),
     ("the rail folds with what it holds in place", rail_folds),
     ("a rail shows every place over its body", rail_places_over_a_body),
@@ -932,6 +933,22 @@ fn bound_keys() {
     play.stage.keys("tab space");
     assert_eq!(play.held(), ["space", "escape", "saved"]);
     play.stage.keys("escape");
+    assert_eq!(play.held().len(), 4);
+}
+
+fn bound_keys_with_alt() {
+    let mut play = Play::new((400.0, 300.0), Log::new(), |_, window, cx| {
+        let keys = ["mod-w", "mod-alt-w", "mod-alt-left", "mod-alt-right"].map(|keys| {
+            let said = say::<()>(cx, keys);
+            Shortcut::new(keys, move |window, cx| said(&(), window, cx))
+        });
+        listen("keys", keys.to_vec(), window, cx);
+        div().into_any_element()
+    });
+    // Ctrl is also the main key on a Mac
+    play.stage.keys("ctrl-alt-left ctrl-alt-right ctrl-alt-w ctrl-w");
+    assert_eq!(play.held(), ["mod-alt-left", "mod-alt-right", "mod-alt-w", "mod-w"]);
+    play.stage.keys("ctrl-left alt-left ctrl-alt-shift-left");
     assert_eq!(play.held().len(), 4);
 }
 

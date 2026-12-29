@@ -78,6 +78,9 @@ Give the shortcut to one only, as on the web.
 A shortcut runs once, however long a person holds its key, unless it calls `repeats()`, the web's `repeat: true`. On X11,
 gpui does not report that a person holds a key, so there the shortcut runs each time.
 
+The keys of a shortcut have `mod-`, `alt-` and `shift-` before the key, such as `mod-alt-left`. With `alt-`, the shortcut
+goes by the key and not by the character that Option types. In a debug build, `Shortcut::new` panics on any other word.
+
 An item of a list takes its action as its last argument, because an item has no use without an action. Examples are
 `ToolbarItem`, `PaletteCommand` and `Shortcut`.
 

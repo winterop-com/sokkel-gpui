@@ -1,8 +1,9 @@
 # media
 
 The parts of `sokkel-gpui-media`. The app controls playback: it gives a part the frames as images and the position as a
-number. On macOS it can also give a frame as the video decoder made it (see the video player). `sokkel-gpui-sound` ([sound.md](../sound.md)) plays the sound, and these parts do not need it. Numbers, speeds
-and days are in the language of the app.
+number. On macOS it can also give a frame as the video decoder made it (see the video player). `sokkel-gpui-sound`
+([sound.md](../sound.md)) plays the sound, and these parts do not need it. Numbers, speeds and days are in the language
+of the app.
 
 - playback-timeline: built. Its axis is `TimeAxis` in the core, which the run timeline can share.
 - clip-timeline: built.

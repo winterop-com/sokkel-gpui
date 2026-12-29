@@ -1,7 +1,7 @@
 # media
 
 The parts of `sokkel-gpui-media`. The app controls playback: it gives a part the frames as images and the position as a
-number. `sokkel-gpui-sound` ([sound.md](../sound.md)) plays the sound, and these parts do not need it. Numbers, speeds
+number. On macOS it can also give a frame as the video decoder made it (see the video player). `sokkel-gpui-sound` ([sound.md](../sound.md)) plays the sound, and these parts do not need it. Numbers, speeds
 and days are in the language of the app.
 
 - playback-timeline: built. Its axis is `TimeAxis` in the core, which the run timeline can share.
@@ -36,6 +36,10 @@ Beyond the contract:
   example from `SoundPlayer::heard`. A glow is a set of layers, not a blur. Trails keep the shapes of the last few frames.
 - video player: built. The app decodes, gives the frame, plays the sound, and tries again itself, which it reports as
   `VideoTrouble`.
+  - On macOS, `VideoPicture::surface` takes a `CVPixelBuffer` from the video decoder, and no copy of the frame is made.
+    `VideoSurface::new` accepts only the format that gpui draws: `420YpCbCr8BiPlanarFullRange`, with an `IOSurface`.
+    The picture and its player have square corners, because gpui cannot round such a frame. gpui reads the colors by
+    BT.601. If the video uses BT.709, as most video in high definition does, the app must convert the colors.
   - Full screen covers the full window. There is no picture in picture. The player does not use
     the window that shows above other programs (`desktop::Panel`).
   - The controls do not avoid items that the app draws at the bottom of the picture. `controls(false)` removes the

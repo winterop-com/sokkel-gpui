@@ -14,6 +14,24 @@ sokkel-gpui.workspace = true
 gpui.workspace = true
 serde.workspace = true
 
+# the same as gpui's own, which takes the frames of macOS in these types
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
+objc2-core-video = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "CVBuffer",
+    "CVImageBuffer",
+    "CVPixelBuffer",
+    "CVPixelBufferIOSurface",
+    "objc2-io-surface",
+] }
+# only so that the call which finds a frame's shared memory is built
+objc2-io-surface = { version = "0.3.2", default-features = false, features = ["std", "IOSurfaceRef", "objc2-core-foundation"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFDictionary"] }
+objc2-core-video = { version = "0.3.2", default-features = false, features = ["std", "CVReturn"] }
+
 [dev-dependencies]
 image.workspace = true
 sokkel-gpui-testkit.workspace = true

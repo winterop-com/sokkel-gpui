@@ -26,6 +26,8 @@ mod sleep_timer;
 mod sound;
 mod sound_visualizer;
 mod speak_button;
+#[cfg(target_os = "macos")]
+mod surface;
 mod tiles;
 mod track_list;
 mod transcript;
@@ -63,6 +65,8 @@ pub use sleep_timer::{SLEEP_MINUTES, SleepState, SleepTimer, SleepTimerMenu};
 pub use sound::{MUSIC_RANGE, SoundKind, SoundMeter, SoundRange, VOICE_RANGE, band_levels, frequency_bytes};
 pub use sound_visualizer::{SoundEffect, SoundRamp, SoundRampBy, SoundVisualizer};
 pub use speak_button::{SpeakButton, SpeakPress, SpeakState};
+#[cfg(target_os = "macos")]
+pub use surface::VideoSurface;
 pub use track_list::{Track, TrackList, TrackProgress};
 pub use transcript::{Transcript, TranscriptLine, transcript_line_at};
 pub use up_next::UpNext;

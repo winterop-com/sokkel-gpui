@@ -44,7 +44,18 @@ const TESTS: &[Test] = &[
     ("a_players_words_lead_to_what_plays", a_players_words_lead_on),
     ("a_video_is_played_by_presses_and_keys", a_video_is_played),
     ("a_videos_controls_rest_while_it_plays", a_videos_controls_rest),
+    #[cfg(target_os = "macos")]
+    (
+        "a_decoders_frame_is_drawn_as_an_image_is",
+        surface::is_drawn_as_an_image_is,
+    ),
+    #[cfg(target_os = "macos")]
+    ("a_frame_that_cannot_be_drawn_is_refused", surface::is_refused),
 ];
+
+#[cfg(target_os = "macos")]
+#[path = "window/surface.rs"]
+mod surface;
 
 fn main() {
     run(TESTS);

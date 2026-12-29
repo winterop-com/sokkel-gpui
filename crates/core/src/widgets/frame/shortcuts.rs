@@ -19,6 +19,8 @@ use crate::{Dialog, DialogClose, Paint, PaintExt, TextExt, TextRole, Tokens, dia
 struct Press {
     /// Command on a Mac, Ctrl elsewhere.
     main: bool,
+    /// Option on a Mac.
+    alt: bool,
     shift: bool,
     key: String,
 }
@@ -27,6 +29,7 @@ impl Press {
     fn parse(text: &str) -> Self {
         let mut press = Self {
             main: false,
+            alt: false,
             shift: false,
             key: String::new(),
         };
@@ -34,6 +37,7 @@ impl Press {
         while let Some((word, after)) = rest.split_once('-').filter(|(word, _)| !word.is_empty()) {
             match word {
                 "mod" => press.main = true,
+                "alt" => press.alt = true,
                 "shift" => press.shift = true,
                 _ => break,
             }
@@ -43,7 +47,14 @@ impl Press {
         press
     }
 
-    /// A symbol goes by the character typed, wherever its key is; a letter by its key.
+    /// Whether a keyboard can make this press. A word before the key that [`Press::parse`] does not know stays in the
+    /// key, with its hyphen.
+    fn can_occur(&self) -> bool {
+        self.key == "-" || (!self.key.is_empty() && !self.key.contains('-'))
+    }
+
+    /// A symbol goes by the character typed, wherever its key is; a letter by its key. A symbol with Alt also goes by
+    /// its key, because Option types another character on a Mac.
     fn heard(&self, stroke: &Keystroke, mac: bool) -> bool {
         let held = &stroke.modifiers;
         let main = if mac {
@@ -52,18 +63,25 @@ impl Press {
             held.control
         };
         let symbol = self.key.chars().count() == 1 && !self.key.chars().all(char::is_alphanumeric);
-        if symbol && !self.main {
+        if symbol && !self.main && !self.alt {
             return !main && stroke.key_char.as_deref().unwrap_or(&stroke.key) == self.key;
         }
-        main == self.main && held.shift == self.shift && !held.alt && stroke.key.eq_ignore_ascii_case(&self.key)
+        main == self.main
+            && held.alt == self.alt
+            && held.shift == self.shift
+            && stroke.key.eq_ignore_ascii_case(&self.key)
     }
 
     /// Its keys, each as this platform's keyboard writes it.
     fn labels(&self, mac: bool) -> Vec<SharedString> {
         let held = if mac {
-            [(self.shift, "\u{21e7}"), (self.main, "\u{2318}")]
+            [
+                (self.alt, "\u{2325}"),
+                (self.shift, "\u{21e7}"),
+                (self.main, "\u{2318}"),
+            ]
         } else {
-            [(self.main, "Ctrl"), (self.shift, "Shift")]
+            [(self.main, "Ctrl"), (self.alt, "Alt"), (self.shift, "Shift")]
         };
         held.into_iter()
             .filter(|(held, _)| *held)
@@ -126,11 +144,17 @@ pub struct Shortcut {
 
 impl Shortcut {
     /// `keys` is a key such as `"?"`, `"mod-k"`, or a sequence such as `"g d"`. In a sequence, the second press must
-    /// come within a second.
+    /// come within a second. Before a key, `mod-` is Command on a Mac and Ctrl elsewhere, `alt-` is Option or Alt, and
+    /// `shift-` is Shift. In a debug build, any other word before a key is a panic, because the shortcut can never run.
     pub fn new(keys: &str, act: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        let presses: Vec<Press> = keys.split_whitespace().map(Press::parse).collect();
+        debug_assert!(
+            presses.iter().all(Press::can_occur),
+            "no keyboard can press the keys {keys:?}: use mod-, alt- and shift- before a key"
+        );
         Self {
             text: keys.to_owned().into(),
-            keys: keys.split_whitespace().map(Press::parse).collect(),
+            keys: presses,
             label: None,
             group: None,
             in_fields: false,
@@ -511,9 +535,42 @@ mod tests {
     }
 
     #[test]
+    fn alt_goes_by_the_key_and_not_by_what_it_types() {
+        let close = Press::parse("mod-alt-w");
+        assert!(close.heard(&stroke("cmd-alt-w", None), true));
+        assert!(close.heard(&stroke("ctrl-alt-w", None), false));
+        assert!(!close.heard(&stroke("cmd-w", None), true));
+        assert!(!Press::parse("mod-w").heard(&stroke("cmd-alt-w", None), true));
+        assert!(Press::parse("alt-w").heard(&stroke("alt-w", Some("\u{2211}")), true));
+        assert!(Press::parse("alt-/").heard(&stroke("alt-/", Some("\u{f7}")), true));
+        assert!(!Press::parse("/").heard(&stroke("alt-/", Some("\u{f7}")), true));
+        assert!(Press::parse("shift-alt-mod-left").heard(&stroke("cmd-alt-shift-left", None), true));
+        // a symbol that needs Option on this keyboard is still that symbol
+        assert!(Press::parse("[").heard(&stroke("alt-8", Some("[")), true));
+    }
+
+    #[test]
+    fn keys_that_no_keyboard_can_press_are_known() {
+        for keys in ["k", "-", "mod--", "mod-alt-left", "alt-shift-f6", "\u{e5}"] {
+            assert!(Press::parse(keys).can_occur(), "{keys}");
+        }
+        for keys in ["", "mod-", "ctrl-k", "mod-option-left"] {
+            assert!(!Press::parse(keys).can_occur(), "{keys}");
+        }
+    }
+
+    #[test]
     fn keys_are_written_as_the_platform_does() {
         assert_eq!(Press::parse("mod-k").labels(true), ["\u{2318}", "K"]);
         assert_eq!(Press::parse("mod-shift-p").labels(false), ["Ctrl", "Shift", "P"]);
+        assert_eq!(
+            Press::parse("shift-mod-alt-w").labels(true),
+            ["\u{2325}", "\u{21e7}", "\u{2318}", "W"]
+        );
+        assert_eq!(
+            Press::parse("shift-mod-alt-left").labels(false),
+            ["Ctrl", "Alt", "Shift", "\u{2190}"]
+        );
         assert_eq!(Press::parse("?").labels(true), ["?"]);
         assert_eq!(Press::parse("enter").labels(false), ["Enter"]);
         assert_eq!(Press::parse("shift-escape").labels(false), ["Shift", "Esc"]);

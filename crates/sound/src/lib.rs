@@ -1,5 +1,5 @@
-//! Sound from an app: a player for samples that the app has made. Its position is that of the sound
-//! that the user hears. It plays one sound at a time, and two during a fade from one to the next.
+//! Sound from an app: a player for samples that the app has made, or for a [`SoundSource`] that
+//! gives them while it plays. Its position is that of the sound that the user hears. It plays one sound at a time, and two during a fade from one to the next.
 //! It plays at any speed and keeps the pitch.
 //!
 //! Nothing plays aloud until the app calls [`play_aloud`]. Before that, and thus in every test and
@@ -11,10 +11,12 @@ mod feed;
 mod kernel;
 mod player;
 mod shared;
+mod source;
 #[cfg(test)]
 mod tests;
 
 pub use player::{SoundEvent, SoundPlayer, play_aloud};
+pub use source::{SoundRead, SoundSource};
 
 use std::sync::Arc;
 

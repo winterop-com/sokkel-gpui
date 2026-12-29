@@ -8,10 +8,10 @@ use std::any::Any;
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 
-use crate::Sound;
 use crate::feed::{Feed, MOST};
 use crate::kernel::Kernel;
-use crate::shared::{Cue, RAMP, RING, Shared, VOICES};
+use crate::shared::{Cue, RAMP, RING, Shared, VOICES, Voice, What};
+use crate::source::{Input, Stream};
 
 /// The rate where no output has one.
 pub(crate) const RATE: u32 = 48_000;
@@ -53,6 +53,8 @@ pub(crate) struct Engine {
     outputs: Option<Box<dyn Outputs>>,
     output: Option<Box<dyn Any>>,
     feeds: [Option<Feed>; VOICES],
+    /// The cue that was started last.
+    cue: u64,
     kernels: Vec<Arc<Kernel>>,
     rate: u32,
     /// How far the sound is made where no output asks for it.
@@ -69,6 +71,7 @@ impl Engine {
             outputs,
             output: None,
             feeds: std::array::from_fn(|_| None),
+            cue: 0,
             kernels: Vec::new(),
             rate: RATE,
             made_to: 0,
@@ -138,13 +141,12 @@ impl Engine {
     fn wind_back(&mut self, now: u64) {
         for nth in 0..VOICES {
             let voice = &self.shared.voices[nth];
-            let Some(feed) = self.feeds[nth].take().filter(|_| voice.is_live()) else {
+            let Some(mut feed) = self.feeds[nth].take().filter(|_| voice.is_live()) else {
                 continue;
             };
-            let (sound, at) = (feed.sound().clone(), voice.position(now));
-            let feed = self.feed(sound, at);
-            self.feeds[nth] = Some(feed);
-            self.shared.voices[nth].begin(at);
+            let at = voice.position(now);
+            voice.begin(at);
+            self.feeds[nth] = feed.take_input().map(|input| self.feed(input, at));
         }
         self.fill();
     }
@@ -182,7 +184,14 @@ impl Engine {
         let Some(cue) = free.and_then(|_| shared.cue.lock().unwrap().take()) else {
             return;
         };
-        let Cue { id, sound, from, fade } = cue;
+        let Cue { id, what, from, fade } = cue;
+        let input = match what {
+            What::Silence => None,
+            What::Sound(sound) => Some(Input::Whole(sound)),
+            What::Source(source) => Some(Input::Stream(Stream::new(source, from))),
+            What::Again => self.take_stream(from),
+        };
+        self.cue = id;
         let step = 1.0 / (fade.max(RAMP) * f64::from(self.rate));
         for voice in shared.voices.iter().filter(|voice| voice.is_live()) {
             let going = voice.target.get() <= 0.0;
@@ -190,8 +199,8 @@ impl Engine {
             voice.step.set(if going { voice.step.get().max(step) } else { step });
             voice.target.set(0.0);
         }
-        if let (Some(nth), Some(sound)) = (free, sound) {
-            let mut feed = self.feed(sound, from);
+        if let (Some(nth), Some(input)) = (free, input) {
+            let mut feed = self.feed(input, from);
             let voice = &shared.voices[nth];
             voice.begin(from);
             feed.fill(voice, self.ahead(), shared.speed.get());
@@ -200,10 +209,22 @@ impl Engine {
         }
     }
 
-    fn feed(&mut self, sound: Sound, from: f64) -> Feed {
-        let rates = (sound.rate, self.rate);
+    /// Takes the source from the voice of the last cue, which fades with what it has, and has it go
+    /// to second `to`.
+    fn take_stream(&mut self, to: f64) -> Option<Input> {
+        let last = |voice: &Voice| voice.is_live() && voice.cue.load(Relaxed) == self.cue;
+        let nth = self.shared.voices.iter().position(last)?;
+        let Some(Input::Stream(mut stream)) = self.feeds[nth].as_mut()?.take_input() else {
+            return None;
+        };
+        stream.seek(to);
+        Some(Input::Stream(stream))
+    }
+
+    fn feed(&mut self, input: Input, from: f64) -> Feed {
+        let rates = (input.rate(), self.rate);
         if rates.0 == rates.1 {
-            return Feed::new(sound, from, None);
+            return Feed::new(input, from, None);
         }
         let known = self.kernels.iter().find(|kernel| kernel.rates == rates).cloned();
         let kernel = known.unwrap_or_else(|| {
@@ -211,7 +232,7 @@ impl Engine {
             self.kernels.push(kernel.clone());
             kernel
         });
-        Feed::new(sound, from, Some(kernel))
+        Feed::new(input, from, Some(kernel))
     }
 
     fn ahead(&self) -> usize {

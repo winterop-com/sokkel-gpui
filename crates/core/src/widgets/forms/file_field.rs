@@ -8,7 +8,7 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 
-use crate::files::{accepts, pick_files};
+use crate::files::{accepts, dropped_on, pick_files};
 use crate::numbers::file_size;
 use crate::{
     AttachmentFile, AttachmentList, BroughtFile, Button, Chip, ChipTone, ControlSize, Field, Fielded, IconButton,
@@ -370,23 +370,18 @@ impl RenderOnce for FileField {
 fn drops(el: Stateful<Div>, take: Option<Add>, room: Pixels, t: &Tokens) -> Stateful<Div> {
     let Some(take) = take else { return el };
     let (over, primary) = (t.color_at("primary", 0.05), t.color("primary"));
-    el.drag_over::<ExternalPaths>(move |el, _, _, _| el.bg(over))
-        .can_drop(|dragged, _, _| dragged.is::<ExternalPaths>())
-        .on_drop(move |paths: &ExternalPaths, window, cx| {
-            let files = paths.paths().iter().map(|path| BroughtFile::read(path)).collect();
-            take(&files, window, cx);
-        })
-        .child(
-            div()
-                .absolute()
-                .inset(-room)
-                .rounded(t.radius("control"))
-                .border_2()
-                .border_dashed()
-                .border_color(primary)
-                .invisible()
-                .drag_over::<ExternalPaths>(|el, _, _, _| el.visible()),
-        )
+    let el = el.drag_over::<ExternalPaths>(move |el, _, _, _| el.bg(over));
+    dropped_on(el, move |files, window, cx| take(&files, window, cx)).child(
+        div()
+            .absolute()
+            .inset(-room)
+            .rounded(t.radius("control"))
+            .border_2()
+            .border_dashed()
+            .border_color(primary)
+            .invisible()
+            .drag_over::<ExternalPaths>(|el, _, _, _| el.visible()),
+    )
 }
 
 /// The small form: a button and the files as chips after it.

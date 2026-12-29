@@ -396,6 +396,8 @@ impl VideoPlayer {
         cx: &mut App,
     ) -> AnyElement {
         let t = tokens(window, cx);
+        let square = whole || self.picture.as_ref().is_some_and(VideoPicture::is_square);
+        let radius = if square { px(0.0) } else { t.radius("surface") };
         let focus = match whole {
             true => Focus::of(held_focus((id.clone(), "screen"), window, cx), window),
             false => focus(id.clone(), window, cx),
@@ -463,6 +465,7 @@ impl VideoPlayer {
             id: (id.clone(), "controls").into(),
             player: self,
             whole,
+            radius,
             own: own.clone(),
             ask: ask.clone(),
         };
@@ -508,7 +511,6 @@ impl VideoPlayer {
                 )
             }))
         });
-        let radius = if whole { px(0.0) } else { t.radius("surface") };
         let room = window.viewport_size();
         let (moved, left, escape) = (own.clone(), own, ask);
         let player = div()
@@ -659,6 +661,8 @@ struct Controls {
     id: ElementId,
     player: VideoPlayer,
     whole: bool,
+    /// The corners of the player.
+    radius: Pixels,
     own: Entity<Own>,
     ask: Ask,
 }
@@ -719,7 +723,6 @@ impl Controls {
                 .child(end.ml_auto()),
         });
         let own = self.own.clone();
-        let radius = if self.whole { px(0.0) } else { t.radius("surface") };
         div()
             .id(self.id)
             .relative()
@@ -732,7 +735,7 @@ impl Controls {
                 let over = *over;
                 own.update(cx, |own, cx| own.set(|own| own.held = over, cx))
             })
-            .child(foot_fade(t.color_at("terminal", 0.9), radius))
+            .child(foot_fade(t.color_at("terminal", 0.9), self.radius))
             .child(col().relative().children(position).child(line))
     }
 

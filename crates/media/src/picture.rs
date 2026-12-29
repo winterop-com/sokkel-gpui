@@ -65,6 +65,44 @@ pub(crate) fn aspect_of(image: &RenderImage) -> f32 {
     size.width.0.max(1) as f32 / size.height.0.max(1) as f32
 }
 
+/// What an app gives as the current frame.
+enum Source {
+    Image(ImageSource),
+    #[cfg(target_os = "macos")]
+    Surface(crate::VideoSurface),
+}
+
+/// A frame that is there to be drawn.
+enum Shown {
+    Image(Arc<RenderImage>),
+    #[cfg(target_os = "macos")]
+    Surface(crate::VideoSurface),
+}
+
+impl Shown {
+    fn aspect(&self) -> f32 {
+        match self {
+            Self::Image(image) => aspect_of(image),
+            #[cfg(target_os = "macos")]
+            Self::Surface(surface) => surface.aspect(),
+        }
+    }
+
+    fn draw(self, radius: Pixels, place: impl FnOnce(Bounds<Pixels>) -> Bounds<Pixels> + 'static) -> Canvas<()> {
+        match self {
+            Self::Image(image) => frame(image, radius, place),
+            // the box around it cuts what a view leaves out
+            #[cfg(target_os = "macos")]
+            Self::Surface(surface) => canvas(
+                |_, _, _| (),
+                move |bounds, _, window, _| window.paint_surface(place(bounds), surface.buffer()),
+            )
+            .absolute()
+            .inset_0(),
+        }
+    }
+}
+
 /// Paints an image over the `relative()` box it is put in, cut to the box and its corners, where
 /// `place` puts the whole of it.
 pub(crate) fn frame(
@@ -124,11 +162,11 @@ struct Glide {
 }
 
 /// The picture of a video: its current frame in a dark box with the shape of the frame. The app
-/// plays the video and gives each frame as an image.
+/// plays the video and gives each frame as an image, or on macOS as a [`VideoSurface`](crate::VideoSurface).
 #[derive(IntoElement)]
 pub struct VideoPicture {
     id: ElementId,
-    frame: ImageSource,
+    frame: Source,
     layers: Vec<AnyElement>,
     overlay: Option<AnyElement>,
     view: Option<PictureRegion>,
@@ -139,9 +177,20 @@ pub struct VideoPicture {
 
 impl VideoPicture {
     pub fn new(id: impl Into<ElementId>, frame: impl Into<ImageSource>) -> Self {
+        Self::of(id.into(), Source::Image(frame.into()))
+    }
+
+    /// A picture whose frame is still in the memory of the video decoder. Its corners, and those of
+    /// a [`VideoPlayer`](crate::VideoPlayer) around it, are square, because gpui cannot round them.
+    #[cfg(target_os = "macos")]
+    pub fn surface(id: impl Into<ElementId>, frame: crate::VideoSurface) -> Self {
+        Self::of(id.into(), Source::Surface(frame)).square(true)
+    }
+
+    fn of(id: ElementId, frame: Source) -> Self {
         Self {
-            id: id.into(),
-            frame: frame.into(),
+            id,
+            frame,
             layers: Vec::new(),
             overlay: None,
             view: None,
@@ -186,16 +235,24 @@ impl VideoPicture {
 
     /// Without round corners, as over the whole window.
     pub(crate) fn square(mut self, square: bool) -> Self {
-        self.square = square;
+        self.square |= square;
         self
+    }
+
+    pub(crate) fn is_square(&self) -> bool {
+        self.square
     }
 }
 
 impl RenderOnce for VideoPicture {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);
-        let image = loaded(&self.frame, window, cx);
-        let aspect = image.as_deref().map_or(WIDE, aspect_of);
+        let shown = match self.frame {
+            Source::Image(source) => loaded(&source, window, cx).map(Shown::Image),
+            #[cfg(target_os = "macos")]
+            Source::Surface(surface) => Some(Shown::Surface(surface)),
+        };
+        let aspect = shown.as_ref().map_or(WIDE, Shown::aspect);
         if let Some(follow) = self.follow.take() {
             self.view = follow.view(window, cx);
             self.overlay = Some(follow.into_any_element());
@@ -208,7 +265,7 @@ impl RenderOnce for VideoPicture {
             since: clock,
         });
         let still = cx.reduce_motion();
-        let shown = glide.update(cx, |glide, _| {
+        let region = glide.update(cx, |glide, _| {
             let share = ((clock - glide.since).as_secs_f32() / t.duration("motion-base").as_secs_f32()).min(1.0);
             let now = glide.from.toward(glide.to, 1.0 - (1.0 - share).powi(3));
             if still {
@@ -226,16 +283,15 @@ impl RenderOnce for VideoPicture {
         let radius = if self.square { px(0.0) } else { t.radius("surface") };
         let layers = self.layers;
         let inside = gpui::container_query(move |room, _, _| {
-            let at = viewed(room, aspect, shown);
+            let at = viewed(room, aspect, region);
             div()
                 .relative()
                 .size_full()
                 .overflow_hidden()
-                .children(image.map(|image| {
-                    frame(image, radius, move |bounds| {
-                        Bounds::new(bounds.origin + at.origin, at.size)
-                    })
-                }))
+                .children(
+                    shown
+                        .map(|shown| shown.draw(radius, move |bounds| Bounds::new(bounds.origin + at.origin, at.size))),
+                )
                 .child(
                     div()
                         .absolute()

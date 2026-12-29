@@ -331,6 +331,8 @@ struct Own {
     shown: Option<bool>,
     turns: usize,
     rest: Option<Task<()>>,
+    /// Its focus over the window, while it is there and will give the keyboard back to its place.
+    screen: Option<FocusHandle>,
 }
 
 impl Own {
@@ -385,13 +387,27 @@ impl RenderOnce for VideoPlayer {
                 true => place.h_full(),
                 false => place.aspect_ratio(16.0 / 9.0).corner(&t, "surface"),
             });
+        let id: ElementId = (self.id.clone(), "player").into();
+        // read in each frame, also over the window: a focus that no frame reads is forgotten
+        let here = focus(id.clone(), window, cx).handle;
+        let screen = own.read(cx).screen.clone();
         if !open {
-            let id = (self.id.clone(), "player").into();
+            if let Some(screen) = screen {
+                own.update(cx, |own, _| own.screen = None);
+                if screen.contains_focused(window, cx) {
+                    window.focus(&here, cx);
+                }
+            }
             return place.child(self.player(id, false, own, ask, window, cx));
         }
+        let back = screen.is_none() && (window.focused(cx).is_none() || here.contains_focused(window, cx));
         // its place keeps its room on the page while the player is over the window
         place.child(over_window(Layer::Dialog, move |_, window, cx| {
             let id: ElementId = (self.id.clone(), "whole").into();
+            if back {
+                let screen = held_focus((id.clone(), "screen"), window, cx);
+                own.update(cx, |own, _| own.screen = Some(screen));
+            }
             self.player(id, true, own, ask, window, cx)
         }))
     }

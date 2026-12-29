@@ -45,6 +45,10 @@ const TESTS: &[Test] = &[
     ("a_video_is_played_by_presses_and_keys", a_video_is_played),
     ("a_videos_controls_rest_while_it_plays", a_videos_controls_rest),
     ("a_video_fills_its_box", a_video_fills),
+    (
+        "a_video_keeps_its_keys_in_and_out_of_full_screen",
+        a_video_keeps_its_keys,
+    ),
     #[cfg(target_os = "macos")]
     (
         "a_decoders_frame_is_drawn_as_an_image_is",
@@ -397,6 +401,62 @@ fn a_video_fills() {
     assert!(stage.has("Exit fullscreen") && !stage.has("Fullscreen"));
     stage.click("Exit fullscreen");
     assert_eq!(stage.find("Fullscreen").bottom(), foot);
+}
+
+fn a_video_keeps_its_keys() {
+    for fills in [false, true] {
+        let (mut stage, view) = stage((false, 0), move |&(open, _): &(bool, usize), _, cx| {
+            let picture = Arc::new(RenderImage::new(vec![Frame::new(RgbaImage::new(16, 9))]));
+            let player = VideoPlayer::new("video", VideoPicture::new("frame", picture))
+                .started(true)
+                .fullscreen(open)
+                .on_change(cx.listener(|view, change: &VideoChange, _, cx| {
+                    match change {
+                        VideoChange::Fullscreen(open) => view.state.0 = *open,
+                        VideoChange::Playing(_) => view.state.1 += 1,
+                        _ => {}
+                    }
+                    cx.notify();
+                }));
+            let player = if fills { player.fill() } else { player };
+            div().w(px(480.0)).h(px(460.0)).child(player)
+        });
+        let state = |stage: &mut Stage| {
+            stage.settle();
+            stage.update(|_, cx| view.read(cx).state)
+        };
+        // a press on the picture gives the player the keyboard; it also plays
+        stage.press_at(point(px(240.0), px(100.0)), 1);
+        assert_eq!(state(&mut stage), (false, 1));
+        let mut played = 1;
+        for turn in 0..3 {
+            for (key, open) in [("f", true), ("f", false), ("f", true), ("escape", false)] {
+                stage.keys(key);
+                assert_eq!(state(&mut stage), (open, played), "{key}, turn {turn}, fills {fills}");
+                stage.keys("space");
+                played += 1;
+                assert_eq!(
+                    state(&mut stage),
+                    (open, played),
+                    "space after {key}, turn {turn}, fills {fills}"
+                );
+            }
+        }
+        // by the button, and by the app itself
+        for name in ["Fullscreen", "Exit fullscreen"] {
+            stage.click(name);
+            state(&mut stage);
+            stage.keys("k");
+            played += 1;
+            assert_eq!(state(&mut stage).1, played, "k after {name}, fills {fills}");
+        }
+        for open in [true, false] {
+            stand(&mut stage, &view, |state| state.0 = open);
+            stage.keys("k");
+            played += 1;
+            assert_eq!(state(&mut stage), (open, played), "the app set {open}, fills {fills}");
+        }
+    }
 }
 
 fn a_video_is_played() {

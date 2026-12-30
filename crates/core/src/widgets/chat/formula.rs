@@ -18,6 +18,8 @@ use ratex_types::path_command::PathCommand;
 const SCALE: f32 = 1.21;
 /// What a formula that names no color is laid out in: no color can be named so.
 const INK: Color = Color::new(-1.0, -1.0, -1.0, 1.0);
+/// The widest and the highest a formula and its lines are, in em. What someone else wrote can ask for more.
+const MOST: f64 = 10_000.0;
 /// So many formulas are kept laid out.
 const KEPT: usize = 512;
 
@@ -120,9 +122,16 @@ impl Formula {
                     dashed,
                 } => {
                     let (from, high, ink) = (at(*x, *y), rule(*thickness), inked(color, ink));
-                    let (mut done, width) = (px(0.0), px(*width as f32 * em));
+                    let width = px(*width as f32 * em);
                     let dash = if *dashed { high * 4.0 } else { width };
-                    while done < width {
+                    let line = Bounds::new(from - point(px(0.0), high / 2.0), size(width, high));
+                    let seen = line.intersect(&window.content_mask().bounds);
+                    if seen.is_empty() {
+                        continue;
+                    }
+                    // the dashes out of sight take no time
+                    let mut done = dash * 2.0 * ((seen.left() - from.x) / (dash * 2.0)).floor();
+                    while done < seen.right() - from.x {
                         let part = Bounds::new(from + point(done, -high / 2.0), size(dash.min(width - done), high));
                         window.paint_quad(fill(part, ink));
                         done += dash * 2.0;
@@ -232,10 +241,12 @@ fn lay_out(source: &str, display: bool) -> Option<DisplayList> {
     );
     validate_layout(&laid).ok()?;
     let list = to_display_list(&laid);
-    [list.width, list.height, list.depth]
-        .iter()
-        .all(|side| side.is_finite())
-        .then_some(list)
+    let fits = |side: &f64| side.abs() <= MOST;
+    let lines = list.items.iter().all(|item| match item {
+        DisplayItem::Line { x, y, width, .. } => [x, y, width].into_iter().all(fits),
+        _ => true,
+    });
+    (lines && [list.width, list.height, list.depth].iter().all(fits)).then_some(list)
 }
 
 fn inked(color: &Color, ink: Hsla) -> Hsla {
@@ -296,6 +307,13 @@ mod tests {
             assert!(lay_out(wrong, true).is_none(), "{wrong}");
         }
         // what someone else wrote cannot use up the stack
+        // nor ask for more ink than a page has
+        for wide in [
+            r"\begin{array}{c}\hdashline\rule{100000000em}{1em}\end{array}",
+            r"\rule{1em}{99999em}",
+        ] {
+            assert!(lay_out(wide, true).is_none(), "{wide}");
+        }
         assert!(lay_out(&("{".repeat(5000) + "x" + &"}".repeat(5000)), true).is_none());
     }
 

@@ -199,6 +199,7 @@ impl TopBar {
                 .enumerate()
                 .filter(|(i, _)| !t.phone || *i == last)
                 .map(|(i, crumb)| {
+                    let short = crumb.label.chars().count() < 7;
                     let current = i == last && ends == TrailEnds::Current;
                     let words = div()
                         .min_w_0()
@@ -227,8 +228,13 @@ impl TopBar {
                             }),
                     };
                     let back = i == last && ends == TrailEnds::Ancestor && t.phone;
+                    // the places above give way first, down to a letter or two, but a short one stays whole
                     row()
-                        .min_w_0()
+                        .map(|c| match (i == last, short) {
+                            (true, _) => c.min_w_0(),
+                            (false, true) => c.flex_none(),
+                            (false, false) => c.min_w(px(42.0)).flex_shrink(99_999.0),
+                        })
                         .gap(px(4.0))
                         .when(back, |c| {
                             c.gap(px(2.0))

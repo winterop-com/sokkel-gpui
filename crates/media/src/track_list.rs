@@ -2,6 +2,7 @@
 //! second line, a muted column, and the length. The user can put the tracks in their own order, or
 //! drag a track to another place on the page.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
@@ -286,12 +287,7 @@ impl RenderOnce for TrackList {
                     .bg(t.color("card"))
             });
         if self.moves.is_some() {
-            // every row, so each can be carried past the rest; one row as tall as all of them says
-            // how wide they are
-            let total = RowHeights::Even(1, heights.iter().fold(px(0.0), |sum, height| sum + *height));
-            return list.child(rows_in_view(total, move |shown, width, window, cx| {
-                shown.map(|_| self.sorted(width, window, cx)).collect()
-            }));
+            return list.child(self.sorted(&t, window, cx));
         }
         let followed = window.use_keyed_state((self.id.clone(), "followed"), cx, |_, _| None::<usize>);
         let news = current.filter(|_| *followed.read(cx) != current);
@@ -320,7 +316,7 @@ impl RenderOnce for TrackList {
 }
 
 impl TrackList {
-    fn sorted(&self, width: Pixels, window: &mut Window, cx: &mut App) -> AnyElement {
+    fn sorted(self, t: &Tokens, window: &mut Window, cx: &mut App) -> AnyElement {
         let names = self.tracks.iter().map(|track| (track.id.clone(), track.title.clone()));
         let mut sorting = Sorting::new((self.id.clone(), "order"), names, window, cx);
         if let Some(moves) = self.moves.clone() {
@@ -331,20 +327,40 @@ impl TrackList {
         }
         let order = sorting.order(cx);
         let last = order.len().saturating_sub(1);
-        let mut rows = Vec::new();
-        for (place, nth) in order.into_iter().enumerate() {
+        // the rule under a row goes with its place, and the last place has none
+        let tall = |(place, nth): (usize, usize)| {
+            let rule = if place < last { self.line() } else { px(0.0) };
+            self.height(&self.tracks[nth], t) + rule
+        };
+        let heights = RowHeights::each(order.iter().copied().enumerate().map(tall));
+        let sorting = sorting.heights((0..order.len()).map(|nth| tall((nth, nth))));
+        let kept = sorting.kept(cx);
+        let kept = order.iter().enumerate().filter(|(_, nth)| kept.contains(nth));
+        let kept: Vec<usize> = kept.map(|(place, _)| place).collect();
+        let area = sorting.clone();
+        let draw = Rc::new(move |place: usize, list: Pixels, window: &mut Window, cx: &mut App| {
+            let nth = order[place];
             let standing = Standing {
                 nth,
                 first: place == 0,
                 last: place == last,
-                list: width,
+                list,
             };
             let faded = sorting.moving(nth, cx);
             let grip = sorting.grip(nth, window, cx);
             let row = self.row(standing, Some(grip), window, cx);
-            rows.push(sorting.item(nth, div().child(row).when(faded, |row| row.opacity(0.4))));
-        }
-        sorting.area(col().w_full().children(rows), cx).into_any_element()
+            let row = div().w_full().child(row).when(faded, |row| row.opacity(0.4));
+            sorting.item(nth, row).into_any_element()
+        });
+        let one = draw.clone();
+        let wide = Rc::new(Cell::new(px(0.0)));
+        let width = wide.clone();
+        let rows = rows_in_view(heights, move |shown, list, window, cx| {
+            width.set(list);
+            shown.map(|place| draw(place, list, window, cx)).collect()
+        })
+        .keeping(kept, move |place, window, cx| one(place, wide.get(), window, cx));
+        area.area(div().w_full().child(rows), cx).into_any_element()
     }
 
     fn head(&self, nth: usize, t: &Tokens, cx: &App) -> Div {

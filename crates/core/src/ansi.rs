@@ -55,6 +55,9 @@ enum Escape<'a> {
     None,
 }
 
+/// The longest title that waits for its end in the next piece.
+const TITLE: usize = 4096;
+
 fn escape(text: &str) -> Escape<'_> {
     let after = &text[ESC.len_utf8()..];
     let Some(second) = after.chars().next() else {
@@ -77,6 +80,8 @@ fn escape(text: &str) -> Escape<'_> {
             let body = &after[1..];
             let end = body.find(['\u{7}', ESC]).unwrap_or(body.len());
             let close = match &body[end..] {
+                // its end is in the next piece, as long as it can still be a title
+                "" | "\u{1b}" if end <= TITLE => return Escape::Cut,
                 rest if rest.starts_with('\u{7}') => 1,
                 rest if rest.starts_with("\u{1b}\\") => 2,
                 _ => 0,
@@ -261,5 +266,22 @@ mod tests {
         let next = parse_ansi(&format!("{}1med", first.rest), first.style);
         assert_eq!(next.runs[0].style, ink(AnsiColor::Index(1)));
         assert_eq!(next.runs[0].text, "ed");
+    }
+
+    #[test]
+    fn a_title_cut_in_two_is_not_text() {
+        let plain = AnsiStyle::default();
+        for (from, to) in [
+            ("ok \u{1b}]0;Build ti", "tle\u{7}go"),
+            ("ok \u{1b}]0;Build title\u{1b}", "\\go"),
+        ] {
+            let first = parse_ansi(from, plain);
+            assert_eq!(first.runs[0].text, "ok ");
+            let next = parse_ansi(&format!("{}{to}", first.rest), plain);
+            assert_eq!(next.runs[0].text, "go", "{from:?}");
+        }
+        // a title that never ends does not hold the text back for ever
+        let endless = format!("\u{1b}]0;{}", "x".repeat(TITLE + 1));
+        assert_eq!(parse_ansi(&endless, plain).rest, "");
     }
 }

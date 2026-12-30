@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use gpui::{App, ElementId, Entity, KeyDownEvent, SharedString, Window, div, prelude::*, px};
 
+use crate::parts::in_text;
 use crate::{
     Align, Button, ConfirmDialog, DialogConfirm, Fielded, InputState, Menu, MenuItem, Place, Popover, Side, TextField,
     icons, phrase, popup_surface, row, tokens, word,
@@ -301,7 +302,7 @@ impl<S: Clone + PartialEq + 'static> SavedViews<S> {
                     .p(px(16.0))
                     .gap(px(12.0))
                     .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                        if event.keystroke.key == "enter" {
+                        if event.keystroke.key == "enter" && in_text(window) {
                             cx.stop_propagation();
                             submit(window, cx);
                         }

@@ -232,7 +232,9 @@ struct Queue {
     /// Where the focus was before it came to the toasts.
     before: Option<WeakFocusHandle>,
     inside: bool,
-    _heard: [Subscription; 2],
+    /// What had the focus when Tab was pressed, until another key.
+    tabbed: Option<WeakFocusHandle>,
+    _heard: [Subscription; 3],
 }
 
 #[derive(Default)]
@@ -249,13 +251,23 @@ fn queue(window: &mut Window, cx: &mut App) -> Entity<Queue> {
     let queue = cx.new(|cx| {
         let focus = cx.focus_handle();
         let active = cx.observe_window_activation(window, |_, _, cx| cx.notify());
-        // Tab past the last goes back to where the focus came from
-        let out = cx.on_focus_out(&focus, window, |queue: &mut Queue, _, window, cx| {
+        // Tab past the last goes back to where the focus came from. A dialog or a palette that takes the
+        // focus keeps it, so only the element that Tab left counts.
+        let out = cx.on_focus_out(&focus, window, |queue: &mut Queue, event, window, cx| {
             queue.inside = false;
-            if window.last_input_was_keyboard() {
+            if queue.tabbed.take().is_some_and(|from| from == event.blurred) {
                 queue.go_back(window, cx);
             }
             cx.notify();
+        });
+        let this = cx.weak_entity();
+        let keys = cx.intercept_keystrokes(move |event, window, cx| {
+            if window.window_handle().window_id() != own {
+                return;
+            }
+            let from = window.focused(cx).filter(|_| event.keystroke.key == "tab");
+            this.update(cx, |queue, _| queue.tabbed = from.map(|from| from.downgrade()))
+                .ok();
         });
         Queue {
             next: 0,
@@ -266,7 +278,8 @@ fn queue(window: &mut Window, cx: &mut App) -> Entity<Queue> {
             focus,
             before: None,
             inside: false,
-            _heard: [active, out],
+            tabbed: None,
+            _heard: [active, out, keys],
         }
     });
     let toasts = &mut cx.global_mut::<Toasts>().0;

@@ -7,7 +7,8 @@ use std::time::Instant;
 
 use gpui::{
     AnyElement, App, Bounds, Div, ElementId, Entity, FocusHandle, KeyDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
-    Point, Render, ScrollHandle, SharedString, Size, Stateful, Subscription, Window, canvas, div, prelude::*, px,
+    Point, Render, ScrollHandle, SharedString, Size, Stateful, Subscription, Window, canvas, div, point, prelude::*,
+    px, size,
 };
 
 use super::surface::Glide;
@@ -36,6 +37,8 @@ struct Order {
     carried: Option<Carried>,
     /// The thing picked up by a key, and the place it was picked up from.
     held: Option<Held>,
+    /// The thing whose grip has the focus.
+    focused: Option<SharedString>,
     said: SharedString,
     glide: Glide,
     /// The things on their way to the places they were moved aside to: from how far off.
@@ -72,6 +75,7 @@ pub struct Sorting {
     moves: Option<Moves>,
     grid: bool,
     kind: Option<SharedString>,
+    heights: Option<Rc<[Pixels]>>,
     /// The area's own focus, for when a thing that has it leaves the list.
     home: FocusHandle,
 }
@@ -179,6 +183,7 @@ impl Sorting {
             moves: None,
             grid: false,
             kind: None,
+            heights: None,
         }
     }
 
@@ -197,6 +202,22 @@ impl Sorting {
     pub fn kind(mut self, kind: impl Into<SharedString>) -> Self {
         self.kind = Some(kind.into());
         self
+    }
+
+    /// The height of each item, for a column that draws only the rows in view. The places of the items then come from
+    /// these heights, and not from the items drawn. Draw the items of [`Sorting::kept`] also when they are out of view.
+    pub fn heights(mut self, heights: impl IntoIterator<Item = Pixels>) -> Self {
+        self.heights = Some(heights.into_iter().collect());
+        self
+    }
+
+    /// The items that must stay drawn: the one that the user moves, and the one whose grip has the focus.
+    pub fn kept(&self, cx: &App) -> Vec<usize> {
+        let order = self.state.read(cx);
+        let held = order.held.as_ref().map(|held| &held.key);
+        let carried = order.carried.as_ref().map(|carried| &carried.key);
+        let keys = [held, carried, order.focused.as_ref()].into_iter().flatten();
+        keys.filter_map(|key| self.place(key)).collect()
     }
 
     fn place(&self, key: &SharedString) -> Option<usize> {
@@ -255,11 +276,19 @@ impl Sorting {
     pub fn area(&self, el: Div, cx: &App) -> Stateful<Div> {
         let said = self.state.read(cx).said.clone();
         let (state, sorting, fresh) = (self.state.clone(), self.clone(), self.fresh);
+        let heights = self.heights.clone();
         let areas = around::<ScrollHandle>(cx);
         let ruler = canvas(
             move |bounds, _, cx| {
                 if fresh || !cx.has_active_drag() {
-                    state.update(cx, |order, _| order.area = bounds);
+                    state.update(cx, |order, _| {
+                        order.area = bounds;
+                        let mut top = bounds.top();
+                        for (each, height) in order.boxes.iter_mut().zip(heights.iter().flat_map(|all| all.iter())) {
+                            *each = Bounds::new(point(bounds.left(), top), size(bounds.size.width, *height));
+                            top += *height;
+                        }
+                    });
                 }
             },
             move |bounds, _, window, cx| {
@@ -479,6 +508,12 @@ impl Sorting {
     pub fn grip(&self, at: usize, window: &mut Window, cx: &mut App) -> AnyElement {
         let (key, label) = (self.key(at), &self.items[at].1);
         let focus = focus((key.clone(), "grip"), window, cx).handle;
+        let own = &self.items[at].0;
+        let marked = self.state.read(cx).focused.as_ref() == Some(own);
+        if focus.is_focused(window) != marked {
+            self.state
+                .update(cx, |order, _| order.focused = (!marked).then(|| own.clone()));
+        }
         let name = phrase(cx, "sortable.move", &[("item", label.into())]);
         let button = IconButton::new((key.clone(), "grip"), icons::GRIP_VERTICAL, name)
             .focus(focus.clone())
@@ -490,8 +525,6 @@ impl Sorting {
 
 #[cfg(test)]
 mod tests {
-    use gpui::{point, px, size};
-
     use super::*;
 
     fn boxes(all: &[(f32, f32, f32, f32)]) -> Vec<Bounds<Pixels>> {

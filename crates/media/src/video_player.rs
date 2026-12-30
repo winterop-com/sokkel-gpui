@@ -676,7 +676,11 @@ impl VideoPlayer {
             };
             cx.stop_propagation();
             own.update(cx, |own, cx| own.reveal(cx));
+            let heard = muted && matches!(change, VideoChange::Volume(level) if level > 0.0);
             ask(change, window, cx);
+            if heard {
+                ask(VideoChange::Muted(false), window, cx);
+            }
         }
     }
 }

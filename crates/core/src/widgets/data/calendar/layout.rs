@@ -98,7 +98,8 @@ pub fn layout_day<'a>(events: &'a [CalendarEvent], day: Day, least: i64, zone: &
     let minute = |at: i64| on_clock(at, zone).1;
     let mut touching: Vec<PlacedEvent> = events
         .iter()
-        .filter(|event| !event.all_day && event.start < next && event.end > midnight)
+        // one with no length at midnight is on the day that begins there
+        .filter(|event| !event.all_day && event.start < next && (event.end > midnight || event.start >= midnight))
         .map(|event| PlacedEvent {
             event,
             from: if event.start < midnight { 0 } else { minute(event.start) },
@@ -225,6 +226,17 @@ mod tests {
             timed("b", at(5, 10, 0), at(5, 11, 0)),
         ];
         assert_eq!(lanes(&events), named(&[("a", 0, 1), ("b", 0, 1)]));
+    }
+
+    #[test]
+    fn an_event_of_no_length_at_midnight_is_on_the_day_that_begins() {
+        let events = [timed("backup", at(5, 0, 0), at(5, 0, 0))];
+        assert_eq!(lanes(&events), named(&[("backup", 0, 1)]));
+        let before = [
+            timed("backup", at(6, 0, 0), at(6, 0, 0)),
+            timed("late", at(4, 23, 0), at(5, 0, 0)),
+        ];
+        assert_eq!(lanes(&before), named(&[]));
     }
 
     #[test]

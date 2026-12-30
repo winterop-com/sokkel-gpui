@@ -2,6 +2,8 @@
 //! embeds, frontmatter and the app's own parts.
 
 mod entities;
+#[cfg(test)]
+mod fuzz;
 mod html;
 mod inline;
 mod outline;

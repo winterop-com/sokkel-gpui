@@ -568,8 +568,10 @@ impl Reader<'_> {
             b')' | b']' | b'}' => {
                 self.open.pop();
                 let deep = self.open.len();
-                self.lambdas.retain(|open| *open <= deep);
-                self.loops.retain(|open| *open <= deep);
+                // each is at its place or deeper than the one before it
+                for open in [&mut self.lambdas, &mut self.loops] {
+                    while open.pop_if(|open| *open > deep).is_some() {}
+                }
                 (self.parameter, self.value) = (false, true);
                 out.push(at, at + 1, Kind::Punctuation);
             }

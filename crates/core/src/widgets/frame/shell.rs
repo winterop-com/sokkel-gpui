@@ -763,7 +763,7 @@ impl Shell {
         if has_palette {
             let open = show(Over::Palette);
             let keys = Shortcut::new("mod-k", move |window, cx| open(window, cx));
-            heard.push(keys.label(word(cx, "shell.openPalette")).in_fields());
+            heard.push(keys.label(word(cx, "shell.openPalette")).in_fields().also_control());
         }
         let turn_keys: Change<bool> = {
             let (own, held, opens) = (kept.clone(), self.shortcuts_open.is_some(), self.opens_shortcuts.take());

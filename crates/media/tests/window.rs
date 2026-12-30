@@ -9,12 +9,12 @@ use gpui::{
     Point, RenderImage, SharedString, div, point, prelude::*, px,
 };
 use image::{Frame, RgbaImage};
-use sokkel_gpui::{Button, IconButton, MenuItem, ToolbarItem, col, icons};
+use sokkel_gpui::{Button, IconButton, MenuItem, Moved, ToolbarItem, col, icons};
 use sokkel_gpui_media::{
     Camera as Feed, CameraControl, CameraMove, CameraState, CameraWall, CaptionChoice, CaptionStyle, CaptionTrack,
     ClipChange, ClipTimeline, ClipTrackKind, MediaActions, MediaBar, MediaCard, MediaChange, MediaGrid, MediaRating,
-    MediaSlider, TimelineClip, TimelineTrack, Transcript, TranscriptLine, UpNext, VideoChange, VideoPicture,
-    VideoPlayer, VideoQuality, VideoSoundTrack,
+    MediaSlider, TimelineClip, TimelineTrack, Track, TrackList, Transcript, TranscriptLine, UpNext, VideoChange,
+    VideoPicture, VideoPlayer, VideoQuality, VideoSoundTrack,
 };
 use sokkel_gpui_testkit::{Held, Stage, Test, run, stage};
 
@@ -44,6 +44,7 @@ const TESTS: &[Test] = &[
     ("a_transcript_line_seeks_to_its_start", a_transcript_line_seeks),
     ("a_players_words_lead_to_what_plays", a_players_words_lead_on),
     ("a_video_is_played_by_presses_and_keys", a_video_is_played),
+    ("a_louder_video_is_not_muted", a_louder_video_is_not_muted),
     ("a_videos_controls_rest_while_it_plays", a_videos_controls_rest),
     ("a_video_fills_its_box", a_video_fills),
     ("a_video_in_full_screen_stays_in_its_place", a_video_stays_in_place),
@@ -58,6 +59,7 @@ const TESTS: &[Test] = &[
         "a_decoders_frame_is_drawn_as_an_image_is",
         surface::is_drawn_as_an_image_is,
     ),
+    ("a_long_list_draws_what_is_in_view", a_long_list_draws_what_is_in_view),
     #[cfg(target_os = "macos")]
     ("a_frame_that_cannot_be_drawn_is_refused", surface::is_refused),
 ];
@@ -608,6 +610,34 @@ fn a_video_is_played() {
     assert!(asked(&mut stage).contains(&VideoChange::Fullscreen(true)));
 }
 
+/// The arrows make a muted video sound again, as the slider does.
+fn a_louder_video_is_not_muted() {
+    let asked = |volume: f32, key: &'static str| {
+        let (mut stage, view) = stage(Played::default(), move |_, _, cx| {
+            let picture = Arc::new(RenderImage::new(vec![Frame::new(RgbaImage::new(16, 9))]));
+            let player = VideoPlayer::new("video", VideoPicture::new("frame", picture))
+                .started(true)
+                .volume(volume)
+                .muted(true)
+                .on_change(cx.listener(|view: &mut Held<Played>, change: &VideoChange, _, _| {
+                    view.state.asked.push(change.clone())
+                }));
+            div().w(px(640.0)).child(player)
+        });
+        stage.press_at(point(px(320.0), px(120.0)), 1);
+        stage.settle();
+        stage.update(|_, cx| view.update(cx, |view, _| view.state.asked.clear()));
+        stage.keys(key);
+        stage.update(|_, cx| view.read(cx).state.asked.clone())
+    };
+    assert_eq!(asked(0.5, "up"), [VideoChange::Volume(0.6), VideoChange::Muted(false)]);
+    assert_eq!(
+        asked(0.0, "down"),
+        [VideoChange::Volume(0.0)],
+        "there is nothing to hear"
+    );
+}
+
 /// A tile of a wall says what it shows itself.
 fn a_player_in_a_tile_has_no_controls() {
     let (mut stage, _) = stage(Played::default(), |_, _, _| {
@@ -686,4 +716,37 @@ fn a_cards_menu_stays() {
     stage.click("Share");
     stage.press_at(point(px(40.0), px(40.0)), 1);
     assert_eq!(stage.update(|_, cx| told.read(cx).state.clone()), ["share", "open"]);
+}
+
+fn a_long_list_draws_what_is_in_view() {
+    let order: Vec<usize> = (0..400).collect();
+    let (mut stage, view) = stage(order, |order, _, cx| {
+        let moved = cx.listener(|view: &mut Held<Vec<usize>>, moved: &Moved, _, cx| {
+            let track = view.state.remove(moved.from);
+            view.state.insert(moved.to, track);
+            cx.notify();
+        });
+        let track = |nth: &usize| Track::new(format!("t{nth}"), format!("Track {nth}"), 60.0);
+        let tracks: Vec<Track> = order.iter().map(track).collect();
+        let list = TrackList::new("queue", tracks).on_play(|_, _, _| {}).on_move(moved);
+        div()
+            .id("page")
+            .w(px(400.0))
+            .h(px(300.0))
+            .overflow_y_scroll()
+            .child(list)
+    });
+    let order = |stage: &mut Stage| -> Vec<usize> { stage.update(|_, cx| view.read(cx).state.clone()) };
+    assert!(stage.has("Move Track 0") && !stage.has("Move Track 200"));
+    // past two rows, by the pointer
+    let (from, to) = (stage.find("Move Track 0").center(), stage.find("Move Track 2").center());
+    stage.drag(from, to + point(px(0.0), px(4.0)));
+    assert_eq!(order(&mut stage)[..4], [1, 2, 0, 3]);
+    // and out of view by the keys, which keep the focus
+    stage.click("Move Track 1");
+    for _ in 0..30 {
+        stage.keys("down");
+    }
+    assert_eq!(order(&mut stage)[30], 1);
+    assert!(stage.has("Move Track 1") && !stage.has("Move Track 20"));
 }

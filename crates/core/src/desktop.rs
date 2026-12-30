@@ -319,13 +319,17 @@ impl Panel {
     /// Closes the panel, unless it asks first ([`before_closing`]).
     pub fn close(&self, cx: &mut App) {
         let Some(window) = self.window(cx) else { return };
-        window
-            .update(cx, |_, window, cx| {
-                if may_close(window, cx) {
-                    window.remove_window();
-                }
-            })
-            .ok();
+        let close = |_: AnyView, window: &mut Window, cx: &mut App| {
+            if may_close(window, cx) {
+                window.remove_window();
+            }
+        };
+        // a window at work cannot be reached, so what the panel itself asks for comes after that
+        if window.update(cx, close).is_err() {
+            cx.defer(move |cx| {
+                window.update(cx, close).ok();
+            });
+        }
     }
 
     /// Closes the panel when it has the keys. Otherwise it opens the panel or gives it the keys.
@@ -333,9 +337,13 @@ impl Panel {
     pub fn toggle<V: Into<AnyView>>(&self, cx: &mut App, build: impl FnOnce(&mut Window, &mut App) -> V + 'static) {
         let typed_in = self
             .window(cx)
-            .and_then(|window| window.update(cx, |_, window, _| window.is_window_active()).ok());
+            .map(|window| window.update(cx, |_, window, _| window.is_window_active()));
         match typed_in {
-            Some(true) => self.close(cx),
+            Some(Ok(true)) => self.close(cx),
+            Some(Err(_)) => {
+                let panel = self.clone();
+                cx.defer(move |cx| panel.toggle(cx, build));
+            }
             _ => self.open(cx, build),
         }
     }

@@ -10,6 +10,7 @@ use gpui::{
 };
 
 use super::frame::{drags_window, window_strip};
+use crate::parts::in_text;
 use crate::{
     Button, CheckboxField, ControlSize, Fielded as _, Icon, IconButton, InputEvent, InputState, IssuePlacement,
     Problem, ResizeEdge, TextExt, TextField, TextRole, Tokens, col, desktop, focus_outline, icons, in_the_dark,
@@ -632,7 +633,7 @@ impl SignIn {
             .max_w(px(448.0))
             .gap(px(20.0))
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                if event.keystroke.key == "enter" {
+                if event.keystroke.key == "enter" && in_text(window) {
                     cx.stop_propagation();
                     submit(window, cx);
                 }

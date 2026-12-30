@@ -144,6 +144,11 @@ pub fn home_focus(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -
     home
 }
 
+/// Whether a text input has the focus, not a button beside it: Enter on a button is a press on that alone.
+pub(crate) fn in_text(window: &Window) -> bool {
+    window.context_stack().iter().any(|context| context.contains("Input"))
+}
+
 /// Gives `to` the focus when the element inside `around` that had it is not drawn anymore. An
 /// example is a row that its own button removes.
 ///

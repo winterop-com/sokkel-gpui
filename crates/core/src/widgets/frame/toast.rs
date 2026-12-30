@@ -1,4 +1,4 @@
-//! Toast (sokkel-design `parts/toast`): a short card in the corner of the window that tells the result of an action and
+//! Toast (sokkel-design `parts/toast`): a short card at an edge of the window that tells the result of an action and
 //! then goes away. Call `Toast::new("Saved").show(window, cx)` from any place. A [`Shell`](crate::Shell) draws the
 //! toasts, and a window without a shell must draw a [`Toaster`] itself.
 
@@ -33,6 +33,28 @@ pub enum ToastKind {
     Error,
     /// An action in progress. The app replaces or closes the toast when the action ends.
     Loading,
+}
+
+/// Where the toasts are in the window. At the top, the stack grows down, and a swipe up closes a toast.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ToastPlace {
+    #[default]
+    BottomEnd,
+    /// The middle of the bottom edge.
+    Bottom,
+    TopEnd,
+    /// The middle of the top edge.
+    Top,
+}
+
+impl ToastPlace {
+    fn is_top(self) -> bool {
+        matches!(self, Self::TopEnd | Self::Top)
+    }
+
+    fn is_end(self) -> bool {
+        matches!(self, Self::BottomEnd | Self::TopEnd)
+    }
 }
 
 /// The id of a toast, to replace it or close it.
@@ -146,7 +168,7 @@ struct Shown {
     focus: FocusHandle,
     /// Its own, as last drawn; none yet at zero.
     height: Rc<Cell<Pixels>>,
-    /// How many stand in front of it, and how far above the edge it is in the open column.
+    /// How many stand in front of it, and how far from the edge it is in the open column.
     place: (usize, Pixels),
     entered: bool,
     /// How far the pointer carries it, and the way it is swiped.
@@ -159,7 +181,7 @@ struct Shown {
 #[derive(Clone, Default)]
 struct Motion {
     place: TransitionState<f32>,
-    below: TransitionState<Pixels>,
+    along: TransitionState<Pixels>,
     by: TransitionState<Point<Pixels>>,
     seen: TransitionState<f32>,
 }
@@ -167,7 +189,8 @@ struct Motion {
 /// The ways a toast is swiped off.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Way {
-    Down,
+    /// Past the edge of the window that the toasts are at.
+    Edge,
     End,
 }
 
@@ -200,6 +223,8 @@ impl Shown {
 /// The toasts of one window, the newest last.
 struct Queue {
     next: u64,
+    /// As its toaster was last drawn.
+    place: ToastPlace,
     shown: Vec<Shown>,
     hovered: bool,
     swipe: Option<Swipe>,
@@ -234,6 +259,7 @@ fn queue(window: &mut Window, cx: &mut App) -> Entity<Queue> {
         });
         Queue {
             next: 0,
+            place: ToastPlace::default(),
             shown: Vec::new(),
             hovered: false,
             swipe: None,
@@ -251,7 +277,7 @@ fn queue(window: &mut Window, cx: &mut App) -> Entity<Queue> {
 
 /// How long a toast takes to slide in and out, and the stack to open and close.
 const SLIDE: Duration = Duration::from_millis(500);
-/// Between toasts in the open column, and how far each shows above the one in front in the stack.
+/// Between toasts in the open column, and how far each shows past the one in front in the stack.
 const GAP: Pixels = px(12.0);
 const PEEK: Pixels = px(12.0);
 /// A card's height until it is drawn once.
@@ -289,7 +315,7 @@ impl Queue {
         Some(shown.height.get()).filter(|height| *height > px(0.0))
     }
 
-    /// Carries the toast held to the pointer, down or toward the end, whichever it set out for.
+    /// Carries the toast held to the pointer, past the edge or toward the end, whichever it set out for.
     fn carry(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         let Some(swipe) = &self.swipe else { return };
         let (id, by) = (swipe.id, at - swipe.from);
@@ -298,11 +324,12 @@ impl Queue {
             return;
         };
         if shown.way.is_none() && by.x.abs().max(by.y.abs()) > HELD {
-            shown.way = Some(if by.x.abs() > by.y.abs() { Way::End } else { Way::Down });
+            shown.way = Some(if by.x.abs() > by.y.abs() { Way::End } else { Way::Edge });
         }
         shown.carried = match shown.way {
             Some(Way::End) => point(by.x.max(px(0.0)), px(0.0)),
-            Some(Way::Down) => point(px(0.0), by.y.max(px(0.0))),
+            Some(Way::Edge) if self.place.is_top() => point(px(0.0), by.y.min(px(0.0))),
+            Some(Way::Edge) => point(px(0.0), by.y.max(px(0.0))),
             None => Point::default(),
         };
         cx.notify();
@@ -317,7 +344,7 @@ impl Queue {
         let Some(shown) = self.shown.iter_mut().find(|shown| shown.id == id) else {
             return;
         };
-        if shown.carried.x.max(shown.carried.y) > SWIPED {
+        if shown.carried.x.max(shown.carried.y.abs()) > SWIPED {
             self.close(id, window, cx);
         } else {
             (shown.carried, shown.way) = (Point::default(), None);
@@ -384,6 +411,7 @@ impl Queue {
 #[derive(IntoElement)]
 pub struct Toaster {
     limit: usize,
+    place: ToastPlace,
 }
 
 impl Default for Toaster {
@@ -394,12 +422,22 @@ impl Default for Toaster {
 
 impl Toaster {
     pub fn new() -> Self {
-        Self { limit: 3 }
+        Self {
+            limit: 3,
+            place: ToastPlace::default(),
+        }
     }
 
     /// The maximum number of visible toasts. An older one waits.
     pub fn limit(mut self, limit: usize) -> Self {
         self.limit = limit.max(1);
+        self
+    }
+
+    /// Where the toasts are. The default is the bottom corner at the end. Use the top when the bottom
+    /// has controls that a toast must not cover, such as those of a video.
+    pub fn place(mut self, place: ToastPlace) -> Self {
+        self.place = place;
         self
     }
 }
@@ -417,7 +455,10 @@ impl RenderOnce for Toaster {
                 .in_dialogs()
         });
         listen("toasts", keys.into_iter().collect(), window, cx);
-        queue.update(cx, |queue, cx| queue.watch(window, cx));
+        queue.update(cx, |queue, cx| {
+            queue.place = self.place;
+            queue.watch(window, cx)
+        });
         // the focus a press leaves on a toast's button holds nothing
         let within = window.last_input_was_keyboard() && queue.read(cx).focus.contains_focused(window, cx);
         let held = queue.read(cx).hovered || queue.read(cx).swipe.is_some() || within || !window.is_window_active();
@@ -433,7 +474,7 @@ impl RenderOnce for Toaster {
 struct Card {
     id: ToastId,
     place: f32,
-    below: Pixels,
+    along: Pixels,
     height: Pixels,
     by: Point<Pixels>,
     seen: f32,
@@ -442,7 +483,7 @@ struct Card {
 }
 
 /// Moves every card on toward where it belongs, the oldest first: how many stand in front of it,
-/// how far above the edge it is in the open column, and how far it is carried off its place.
+/// how far from the edge it is in the open column, and how far it is carried off its place.
 fn cards(queue: &mut Queue, limit: usize, width: Pixels, window: &mut Window, cx: &mut App) -> Vec<Card> {
     let still = cx.reduce_motion();
     let slide = |swiped: bool| {
@@ -450,7 +491,7 @@ fn cards(queue: &mut Queue, limit: usize, width: Pixels, window: &mut Window, cx
         Transition::new(time).ease(gpui::ease_out_quint())
     };
     let held = queue.swipe.as_ref().map(|swipe| swipe.id);
-    let (mut index, mut below) = (0, px(0.0));
+    let (mut index, mut along) = (0, px(0.0));
     let mut cards = Vec::new();
     for shown in queue.shown.iter_mut().rev() {
         let height = match shown.height.get() {
@@ -458,21 +499,22 @@ fn cards(queue: &mut Queue, limit: usize, width: Pixels, window: &mut Window, cx
             _ => FIRST,
         };
         if !shown.leaving {
-            shown.place = (index, below);
+            shown.place = (index, along);
             index += 1;
-            below += height + GAP;
+            along += height + GAP;
             // the oldest over the limit wait out of view
             if index > limit {
                 continue;
             }
         }
-        let under = point(px(0.0), height + GAP);
+        let past = height + GAP;
+        let past = point(px(0.0), if queue.place.is_top() { -past } else { past });
         let enters = !shown.entered && !still && shown.place.0 == 0;
         shown.entered = true;
         let (by, seen) = match (shown.leaving, shown.way) {
             (true, Some(Way::End)) => (point(width + px(16.0), px(0.0)), 0.0),
-            (true, _) => (under, 0.0),
-            _ if enters => (under, 0.0),
+            (true, _) => (past, 0.0),
+            _ if enters => (past, 0.0),
             _ => (shown.carried, 1.0),
         };
         if enters {
@@ -485,7 +527,7 @@ fn cards(queue: &mut Queue, limit: usize, width: Pixels, window: &mut Window, cx
                 .place
                 .sample(shown.place.0 as f32, slide(false), window, cx)
                 .value,
-            below: motion.below.sample(shown.place.1, slide(false), window, cx).value,
+            along: motion.along.sample(shown.place.1, slide(false), window, cx).value,
             by: motion.by.sample(by, slide(held == Some(shown.id)), window, cx).value,
             seen: motion.seen.sample(seen, slide(false), window, cx).value,
             height,
@@ -513,10 +555,10 @@ fn region(
         px(384.0).min(full)
     };
     let cards = queue.update(cx, |queue, cx| cards(queue, limit, width, window, cx));
-    let (open, focus, swiping) = {
+    let (open, focus, swiping, place) = {
         let queue = queue.read(cx);
         let open = queue.hovered || within || queue.swipe.is_some();
-        (open, queue.focus.clone(), queue.swipe.is_some())
+        (open, queue.focus.clone(), queue.swipe.is_some(), queue.place)
     };
     let ease = || Transition::new(SLIDE).ease(gpui::ease_out_quint());
     let share = transition("open", if open { 1.0 } else { 0.0 }, ease(), window, cx);
@@ -532,9 +574,9 @@ fn region(
             0 => at.height,
             _ => between(front, at.height),
         };
-        let bottom = between(PEEK * at.place, at.below);
+        let along = between(PEEK * at.place, at.along);
         if !at.leaving {
-            tall = tall.max(bottom + height);
+            tall = tall.max(along + height);
         }
         // a tenth smaller for each in front of it
         let side = width * 0.05 * at.place * (1.0 - share);
@@ -546,7 +588,10 @@ fn region(
             .tab_index(at.index as isize)
             .left(side + at.by.x)
             .right(side - at.by.x)
-            .bottom(bottom - at.by.y)
+            .map(|card| match place.is_top() {
+                true => card.top(along + at.by.y),
+                false => card.bottom(along - at.by.y),
+            })
             .when(known, |card| card.h(height))
             .when(at.seen < 1.0, |card| card.opacity(at.seen));
         layers.push(card.into_any_element());
@@ -560,8 +605,14 @@ fn region(
         .tab_group()
         .track_focus(&focus)
         .absolute()
-        .right(px(16.0))
-        .bottom(px(16.0))
+        .right(match place.is_end() {
+            true => px(16.0),
+            false => (room - width) / 2.0,
+        })
+        .map(|region| match place.is_top() {
+            true => region.top(px(16.0)),
+            false => region.bottom(px(16.0)),
+        })
         .w(width)
         .h(tall)
         .on_hover(move |on, _, cx| {

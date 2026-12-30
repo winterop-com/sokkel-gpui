@@ -46,6 +46,7 @@ pub const TESTS: &[Test] = &[
     ("a panel folded leaves the focus on its toggle", folded_panel),
     ("a column folded leaves the focus on its edge", folded_column),
     ("a toast swiped far enough closes", swiped_toast),
+    ("a toast at the top is swiped up", toast_at_the_top),
     ("notices all read leave the focus in the inbox", read_inbox),
     ("no access says the app's own words", no_access_words),
     ("the page keys scroll a kiosk", kiosk_keys),
@@ -369,6 +370,53 @@ fn swiped_toast() {
         assert!(!gone(&mut play), "it goes neither up nor toward the start");
         play.stage.drag(at, at + way);
         assert!(gone(&mut play));
+    }
+}
+
+fn toast_at_the_top() {
+    use sokkel_gpui::ToastPlace;
+    let start = (ToastPlace::Top, Log::new());
+    let mut play = Play::new((800.0, 500.0), start, |(place, _), _, _| {
+        sokkel_gpui::Toaster::new().place(*place).into_any_element()
+    });
+    let show = |play: &mut Play<(ToastPlace, Log)>, title: &'static str| {
+        play.stage
+            .update(|window, cx| Toast::new(title).timeout(Duration::ZERO).show(window, cx));
+        play.stage.advance(Duration::from_millis(600));
+        play.stage.find(title)
+    };
+    // a toast is found inside its edge of 1
+    let first = show(&mut play, "Saved");
+    assert!(
+        (first.center().x - px(400.0)).abs() < px(1.0),
+        "in the middle: {first:?}"
+    );
+    assert_eq!(first.top(), px(17.0));
+    let at = first.center();
+    play.stage.drag(at, at + gpui::point(px(4.0), px(80.0)));
+    play.stage.advance(Duration::from_millis(600));
+    assert!(play.stage.has("Saved"), "it does not go down");
+    play.stage.drag(at, at - gpui::point(px(4.0), px(80.0)));
+    play.stage.advance(Duration::from_millis(600));
+    assert!(!play.stage.has("Saved"));
+    // the newest stays at the edge, and the column grows into the window
+    show(&mut play, "Older");
+    show(&mut play, "Newer");
+    play.stage.hover("Newer");
+    play.stage.advance(Duration::from_millis(600));
+    let (older, newer) = (play.stage.find("Older"), play.stage.find("Newer"));
+    assert_eq!(newer.top(), px(17.0));
+    assert_eq!(older.top(), newer.bottom() + px(14.0));
+    for (place, right, top) in [
+        (ToastPlace::TopEnd, 783.0, true),
+        (ToastPlace::Bottom, 591.0, false),
+        (ToastPlace::BottomEnd, 783.0, false),
+    ] {
+        play.set(|state| state.0 = place);
+        let newer = play.stage.find("Newer");
+        assert_eq!(newer.right(), px(right), "{place:?}");
+        assert_eq!(newer.top() == px(17.0), top, "{place:?}");
+        assert_eq!(newer.bottom() == px(483.0), !top, "{place:?}");
     }
 }
 

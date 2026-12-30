@@ -4,7 +4,7 @@ use gpui::{AnyView, App, Context, Div, IntoElement, Render, SharedString, Window
 use sokkel_gpui::{IconButton, Tokens, col, icons, row, tokens};
 use sokkel_gpui_media::{
     CaptionChoice, CaptionStyle, CaptionTrack, DetectionOverlay, SpeakButton, SpeakPress, SpeakState, UpNext,
-    VideoChange, VideoPicture, VideoPlayer, VideoQuality, VideoTrouble,
+    VideoChange, VideoPicture, VideoPlayer, VideoQuality, VideoSoundTrack, VideoTrouble,
 };
 
 use super::street::{self, LENGTH};
@@ -20,6 +20,14 @@ fn qualities() -> [VideoQuality; 3] {
     ]
 }
 
+fn sound_tracks() -> [VideoSoundTrack; 3] {
+    [
+        VideoSoundTrack::new("en", "English").detail(SharedString::from("5.1")),
+        VideoSoundTrack::new("nb", "Norwegian").detail(SharedString::from("Stereo")),
+        VideoSoundTrack::new("commentary", "English").detail(SharedString::from("Commentary")),
+    ]
+}
+
 /// The drawn street as a video that plays: no sound, a frame ten times a second.
 struct Video {
     at: f64,
@@ -29,6 +37,7 @@ struct Video {
     muted: bool,
     rate: f64,
     quality: SharedString,
+    sound: SharedString,
     choice: CaptionChoice,
     style: CaptionStyle,
 }
@@ -45,6 +54,7 @@ impl Video {
             muted: false,
             rate: 1.0,
             quality: "auto".into(),
+            sound: "en".into(),
             choice: CaptionChoice::default(),
             style: CaptionStyle::default(),
         })
@@ -87,6 +97,7 @@ impl Video {
             VideoChange::Muted(muted) => self.muted = muted,
             VideoChange::Rate(rate) => self.rate = rate,
             VideoChange::Quality(quality) => self.quality = quality,
+            VideoChange::SoundTrack(sound) => self.sound = sound,
             VideoChange::Captions(choice) => self.choice = choice,
             VideoChange::CaptionStyle(style) => self.style = style,
             VideoChange::Fullscreen(_) | VideoChange::Retry => {}
@@ -109,6 +120,7 @@ impl Render for Video {
             .muted(self.muted)
             .rate(self.rate)
             .qualities(qualities(), self.quality.clone())
+            .sound_tracks(sound_tracks(), self.sound.clone())
             .captions(
                 [CaptionTrack::new("English").language("en").first()],
                 self.choice.clone(),
@@ -205,7 +217,13 @@ pub fn stories() -> Vec<Story> {
         Story::new("Video player", "paused", (872.0, 506.0), |_, cx| Video::view(cx))
             .light_only()
             .act("captions", |s: &mut Stage| s.click("Captions"))
+            .act("sound", |s: &mut Stage| s.click("Sound track: English"))
             .act("whole", |s: &mut Stage| s.click("Fullscreen")),
+        // no room for the title, and then for one line
+        Story::new("Video player", "medium", (600.0, 380.0), |_, cx| Video::view(cx)).light_only(),
+        Story::new("Video player", "medium finger", (520.0, 340.0), |_, cx| Video::view(cx))
+            .phone()
+            .light_only(),
         Story::new("Video player", "narrow", (390.0, 380.0), |_, cx| Video::view(cx))
             .light_only()
             .act("more", |s: &mut Stage| s.click("More")),

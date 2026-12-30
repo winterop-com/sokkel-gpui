@@ -1822,6 +1822,7 @@
     "videoPlayer.retry": "Retry",
     "videoPlayer.retrying": "Trying again",
     "videoPlayer.seek": "Seek",
+    "videoPlayer.soundTrack": "Sound track",
     "videoPlayer.speed": "Playback speed",
     "videoPlayer.unmute": "Unmute",
     "videoPlayer.unsupported": "This video cannot be played in this browser",

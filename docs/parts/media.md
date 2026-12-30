@@ -45,8 +45,13 @@ Beyond the contract:
     scale the frame first.
   - `fill()` makes the player as large as its box, with square corners, for a window that is only the player. This is
     separate from full screen: the button says which of the two is on.
-  - Full screen covers the full window. There is no picture in picture. The player does not use
+  - Full screen covers the full window. With `in_place()`, the player stays in its box, and nothing is over the app.
+    This is for an app that makes the window itself full screen. There is no picture in picture. The player does not use
     the window that shows above other programs (`desktop::Panel`).
+  - `sound_tracks()` adds a menu of sound tracks. The app plays the chosen track, which it gets as
+    `VideoChange::SoundTrack`.
+  - When the controls have no room on one line, the title gives way first. Then the buttons use a second line, and the
+    captions stay above it.
   - The controls do not avoid items that the app draws at the bottom of the picture. `controls(false)` removes the
     controls while a layer needs all of the picture.
 - speak button: built. The app fetches and plays the sound and gives the state. The podcast example does this with a

@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use gpui::{AnyView, App, Context, Render, Window, prelude::*, px};
-use sokkel_gpui::{Button, Toast, ToastKind, Toaster, row};
+use sokkel_gpui::{Button, Toast, ToastKind, ToastPlace, Toaster, row};
 
 use crate::{Story, page};
 
@@ -36,7 +36,10 @@ fn running() -> Toast {
         .timeout(Duration::ZERO)
 }
 
-struct Toasts;
+#[derive(Default)]
+struct Toasts {
+    place: ToastPlace,
+}
 
 impl Render for Toasts {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -53,14 +56,14 @@ impl Render for Toasts {
                     make().show(window, cx);
                 })
             })))
-            .child(Toaster::new())
+            .child(Toaster::new().place(self.place))
     }
 }
 
 const SLIDE: Duration = Duration::from_millis(600);
 
 fn view(_: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| Toasts).into()
+    cx.new(|_| Toasts::default()).into()
 }
 
 fn stacked(window: &mut Window, cx: &mut App) -> AnyView {
@@ -68,6 +71,10 @@ fn stacked(window: &mut Window, cx: &mut App) -> AnyView {
         toast.show(window, cx);
     }
     view(window, cx)
+}
+
+fn above(place: ToastPlace, cx: &mut App) -> AnyView {
+    cx.new(|_| Toasts { place }).into()
 }
 
 pub fn stories() -> Vec<Story> {
@@ -91,6 +98,17 @@ pub fn stories() -> Vec<Story> {
                 s.keys("f6 escape");
                 s.advance(SLIDE);
             }),
+        Story::new("toast", "top", (640.0, 440.0), |window, cx| {
+            stacked(window, cx);
+            above(ToastPlace::Top, cx)
+        })
+        .light_only()
+        .act("hover", |s| s.hover("Running nightly-export")),
+        Story::new("toast", "top corner", (640.0, 240.0), |window, cx| {
+            paused().show(window, cx);
+            above(ToastPlace::TopEnd, cx)
+        })
+        .light_only(),
         Story::new("toast", "phone", (390.0, 400.0), view)
             .phone()
             .light_only()

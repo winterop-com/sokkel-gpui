@@ -270,7 +270,8 @@ impl VideoSite {
                     playing.fullscreen = *open;
                 }
             }
-            VideoChange::Retry => {}
+            // its films have one sound track
+            VideoChange::SoundTrack(_) | VideoChange::Retry => {}
         }
     }
 

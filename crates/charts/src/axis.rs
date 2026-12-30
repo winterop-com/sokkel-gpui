@@ -38,19 +38,22 @@ impl Scale {
         (min, max): (Option<f64>, Option<f64>),
         least: Option<f64>,
     ) -> Self {
-        let (low, high) = (min.unwrap_or(low), max.unwrap_or(high));
-        let (start, end, step) = ticks::value_ticks_in(low, high, fit, steps, least);
-        match (min, max) {
-            (Some(min), Some(max)) if max > min => Self {
-                low: min,
-                high: max,
-                step: ticks::at_least(ticks::nice_step(max - min, steps), least),
-            },
-            _ => Self {
-                low: min.unwrap_or(start),
-                high: max.filter(|max| *max > min.unwrap_or(start)).unwrap_or(end),
-                step,
-            },
+        let (mut low, mut high) = (min.unwrap_or(low), max.unwrap_or(high));
+        if !fit {
+            // an end that is fixed does not reach for zero
+            low = if min.is_none() { low.min(0.0) } else { low };
+            high = if max.is_none() { high.max(0.0) } else { high };
+        }
+        if low > high {
+            // every figure is past the fixed end: the range between them, as ECharts turns it
+            let (low, high, step) = ticks::value_ticks_in(high, low, true, steps, least);
+            return Self { low, high, step };
+        }
+        let (start, end, step) = ticks::value_ticks_in(low, high, true, steps, least);
+        Self {
+            low: min.unwrap_or(start),
+            high: max.filter(|max| *max > low).unwrap_or(end),
+            step,
         }
     }
 
@@ -101,11 +104,15 @@ impl Scale {
         )
     }
 
-    /// The ticks a step apart from the start, and the end where a fixed range stops between two.
+    /// The multiples of the step, and the two ends where a fixed range starts or stops between two.
     pub fn ticks(&self) -> Vec<f64> {
-        let count = ((self.high - self.low) / self.step + 1e-9).floor().max(0.0) as usize;
-        let mut ticks: Vec<f64> = (0..=count).map(|i| self.low + self.step * i as f64).collect();
-        if ticks.last().is_some_and(|last| self.high - last > self.step * 1e-6) {
+        let near = self.step * 1e-6;
+        let first = ((self.low + near) / self.step).floor() + 1.0;
+        let between = ((self.high - near) / self.step).ceil() - first;
+        let mut ticks = vec![self.low];
+        // adding zero makes a negative zero a plain one
+        ticks.extend((0..between.max(0.0) as usize).map(|i| (first + i as f64) * self.step + 0.0));
+        if self.high - self.low > near {
             ticks.push(self.high);
         }
         ticks
@@ -667,6 +674,50 @@ mod tests {
         assert!(scale.high >= 7.3);
         let fixed = Scale::new(0.0, 50.0, false, 5, (Some(0.0), Some(120.0)), None);
         assert_eq!((fixed.low, fixed.high), (0.0, 120.0));
+    }
+
+    #[test]
+    fn a_fixed_range_ticks_at_round_figures_between_its_ends() {
+        // each as ECharts 6.1 ticks it
+        let ticks = |low: f64, high: f64, fit: bool, min: Option<f64>, max: Option<f64>| {
+            let ticks = Scale::new(low, high, fit, 5, (min, max), None).ticks();
+            let clean = ticks.iter().map(|tick| (tick * 1e6).round() / 1e6);
+            clean.collect::<Vec<_>>()
+        };
+        assert_eq!(
+            ticks(620.0, 1000.0, false, Some(500.0), None),
+            [500.0, 600.0, 700.0, 800.0, 900.0, 1000.0]
+        );
+        assert_eq!(
+            ticks(120.0, 980.0, false, Some(50.0), None),
+            [50.0, 200.0, 400.0, 600.0, 800.0, 1000.0]
+        );
+        assert_eq!(
+            ticks(20.0, 80.0, false, Some(5.0), Some(95.0)),
+            [5.0, 20.0, 40.0, 60.0, 80.0, 95.0]
+        );
+        assert_eq!(
+            ticks(20.0, 80.0, false, None, Some(95.0)),
+            [0.0, 20.0, 40.0, 60.0, 80.0, 95.0]
+        );
+        assert_eq!(
+            ticks(20.0, 80.0, false, Some(-30.0), Some(100.0)),
+            [-30.0, 0.0, 30.0, 60.0, 90.0, 100.0]
+        );
+        assert_eq!(
+            ticks(-500.0, -200.0, false, None, Some(-100.0)),
+            [-500.0, -400.0, -300.0, -200.0, -100.0]
+        );
+        assert_eq!(
+            ticks(0.2, 0.8, false, Some(0.0), Some(1.0)),
+            [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
+        );
+        assert_eq!(
+            ticks(91.0, 99.0, true, Some(90.0), None),
+            [90.0, 92.0, 94.0, 96.0, 98.0, 100.0]
+        );
+        // every figure is below the start
+        assert_eq!(ticks(1.0, 3.0, false, Some(5.0), None), [3.0, 3.5, 4.0, 4.5, 5.0]);
     }
 
     #[test]

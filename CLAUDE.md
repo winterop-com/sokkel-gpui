@@ -96,8 +96,8 @@ The rules for a part:
 
 - `make check` runs the format check, clippy, the unit tests and every picture.
 - If no picture shows what a part does in a window, test it in `crates/core/tests/window`.
-- A window test finds a title as "<title> dialog", "<title> panel" or "<title> section". It finds a composer by its
-  placeholder. `Stage::tap(name)` is a tap with a finger, and `Stage::hold_key` is a key that a person holds. The window
+- A window test finds a title as "<title> dialog", "<title> panel" or "<title> section". It finds the current page of a
+  trail as "<name> page", and a composer by its placeholder. `Stage::tap(name)` is a tap with a finger, and `Stage::hold_key` is a key that a person holds. The window
   of a story is not in front: a field gets no blur event before `stage.activate()`.
 - A picture test that presses a map by its pixels moves when the fit or a corner card changes.
 - `scripts/world.py` makes the finer coasts. `bun scripts/web.ts <app> --from <checkout>` makes the web's answers for the

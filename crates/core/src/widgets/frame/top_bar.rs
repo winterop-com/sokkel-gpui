@@ -7,8 +7,8 @@ use gpui::{AnyElement, App, ClickEvent, ElementId, Role, SharedString, Window, d
 
 use super::{Breakpoint, Crumb, drags_window, key_cap, pressable, shortcut_label};
 use crate::{
-    Outline, PaintExt, TextExt, TextRole, Tokens, Tooltip, Weight, focus_outline, icons, ring, row, tokens,
-    widgets::button::Click, word,
+    Outline, PaintExt, TextExt, TextRole, TextSpec, Tokens, Tooltip, Weight, code_width, focus_outline, icons, probe,
+    ring, row, tokens, widgets::button::Click, widgets::data::fitted, word,
 };
 
 /// The last item of a trail.
@@ -19,6 +19,135 @@ pub enum TrailEnds {
     Current,
     /// The page above the current one. Every item is a link up, and on a phone, the last one is the back link.
     Ancestor,
+}
+
+/// The space between two crumbs, and before a chevron.
+const APART: f32 = 4.0;
+/// A chevron and the space before it.
+const CHEVRON: f32 = 14.0 + APART;
+/// The words of a long place above: a letter or two.
+const LEAST: f32 = 24.0;
+/// The room that the last crumb keeps, or its own width if that is less.
+const LAST: f32 = 96.0;
+
+/// The first crumb that has a place in `room`: `least` is the smallest width of each. The last one always has a place.
+fn first_shown(least: &[f32], room: f32) -> usize {
+    let mut taken = -APART;
+    let fits = least.iter().rev().take_while(|width| {
+        taken += *width + APART;
+        taken <= room
+    });
+    least.len().saturating_sub(fits.count().max(1))
+}
+
+/// The crumbs, drawn for the room that is left. The places above the last one give way first, down to a letter or two,
+/// but a short one stays whole. When there is no room for that, the first ones are not drawn.
+fn trail(crumbs: Vec<Crumb>, ends: TrailEnds, drags: bool, t: &Tokens, window: &Window) -> impl IntoElement {
+    let last = crumbs.len().saturating_sub(1);
+    let is_current = move |i: usize| i == last && ends == TrailEnds::Current;
+    let spec = t.role(TextRole::Body);
+    let phone = t.phone;
+    // the width of each crumb with its chevron: its own, and the least one
+    let widths: Vec<(f32, f32)> = crumbs
+        .iter()
+        .enumerate()
+        .map(|(i, crumb)| {
+            let words = if crumb.code {
+                code_width(&crumb.label, TextRole::Body, t, window)
+            } else if is_current(i) {
+                let weight = t.weight(Weight::Medium);
+                TextSpec { weight, ..spec }.width(&crumb.label, t, window)
+            } else {
+                spec.width(&crumb.label, t, window)
+            };
+            let words = f32::from(words);
+            let more = if is_current(i) { 0.0 } else { CHEVRON };
+            let least = match (i == last, is_short(crumb)) {
+                (true, _) => words.min(LAST),
+                (false, true) => words,
+                (false, false) => words.min(LEAST),
+            };
+            (words + more, least + more)
+        })
+        .collect();
+    let shown = if phone { &widths[last..] } else { &widths[..] };
+    let natural = shown.iter().map(|(own, _)| own + APART).sum::<f32>() - APART;
+    fitted(
+        move |_, _| px(spec.line_height),
+        move |size, window, cx| {
+            let t = tokens(window, cx);
+            let least: Vec<f32> = widths.iter().map(|(_, least)| *least).collect();
+            let first = if phone {
+                last
+            } else {
+                first_shown(&least, f32::from(size.width))
+            };
+            let crumbs: Vec<AnyElement> = crumbs
+                .into_iter()
+                .enumerate()
+                .skip(first)
+                .map(|(i, crumb)| {
+                    let paint = |state: &str, piece: &str| t.paint(&format!("top-bar.base.{state}.{piece}"));
+                    let (current, short) = (is_current(i), is_short(&crumb));
+                    let words = div()
+                        .min_w_0()
+                        .truncate()
+                        .when(crumb.code, |w| w.code_role(&t, TextRole::Body))
+                        .child(crumb.label.clone());
+                    let face = match crumb.go.filter(|_| !current) {
+                        Some(go) => {
+                            let (face, focus) = pressable(("crumb", i), crumb.label, window, cx);
+                            face.role(Role::Link)
+                                .paint(paint("rest", "crumb"))
+                                .hover(|f| f.paint(paint("hover", "crumb")))
+                                .when(focus.visible, |f| {
+                                    f.child(ring(focus_outline(&t), t.length("radius-sm"), px(0.0)))
+                                })
+                                .on_click(move |event, window, cx| go(event, window, cx))
+                        }
+                        None => div()
+                            .id(("crumb", i))
+                            .paint(paint(if current { "current" } else { "rest" }, "crumb"))
+                            .when(current, |f| {
+                                f.role(Role::Link)
+                                    .aria_label(crumb.label.clone())
+                                    .aria_selected(true)
+                                    .weight(&t, Weight::Medium)
+                                    .child(probe(crumb.label))
+                            }),
+                    };
+                    let back = i == last && ends == TrailEnds::Ancestor && phone;
+                    row()
+                        .map(|c| match (i == last, short) {
+                            (true, _) => c.min_w_0(),
+                            (false, true) => c.flex_none(),
+                            (false, false) => c.min_w(px(least[i])).flex_shrink(99_999.0),
+                        })
+                        .gap(px(APART))
+                        .when(back, |c| {
+                            c.gap(px(2.0))
+                                .child(icons::CHEVRON_LEFT.size(px(16.0)).ink(paint("rest", "backChevron").ink))
+                        })
+                        .child(face.min_w_0().when(drags, |f| f.occlude()).child(words))
+                        .when(!current && !phone, |c| {
+                            c.child(icons::CHEVRON_RIGHT.size(px(14.0)).ink(paint("rest", "chevron").ink))
+                        })
+                        .into_any_element()
+                })
+                .collect();
+            row()
+                .size_full()
+                .gap(px(APART))
+                .text_role(&t, TextRole::Body)
+                .children(crumbs)
+        },
+    )
+    .natural(px(natural))
+}
+
+/// Whether the words of a crumb stay whole while the others give way.
+fn is_short(crumb: &Crumb) -> bool {
+    crumb.label.chars().count() < 7
 }
 
 #[derive(IntoElement)]
@@ -190,71 +319,14 @@ impl TopBar {
                 .child(field)
         });
 
-        let last = self.trail.len().saturating_sub(1);
-        let ends = self.ends;
         let trail = (!self.trail.is_empty()).then(|| {
-            let crumbs: Vec<AnyElement> = self
-                .trail
-                .into_iter()
-                .enumerate()
-                .filter(|(i, _)| !t.phone || *i == last)
-                .map(|(i, crumb)| {
-                    let short = crumb.label.chars().count() < 7;
-                    let current = i == last && ends == TrailEnds::Current;
-                    let words = div()
-                        .min_w_0()
-                        .truncate()
-                        .when(crumb.code, |w| w.code_role(&t, TextRole::Body))
-                        .child(crumb.label.clone());
-                    let face = match crumb.go.filter(|_| !current) {
-                        Some(go) => {
-                            let (face, focus) = pressable(("crumb", i), crumb.label, window, cx);
-                            face.role(Role::Link)
-                                .paint(paint("rest", "crumb"))
-                                .hover(|f| f.paint(paint("hover", "crumb")))
-                                .when(focus.visible, |f| {
-                                    f.child(ring(focus_outline(&t), t.length("radius-sm"), px(0.0)))
-                                })
-                                .on_click(move |event, window, cx| go(event, window, cx))
-                        }
-                        None => div()
-                            .id(("crumb", i))
-                            .paint(paint(if current { "current" } else { "rest" }, "crumb"))
-                            .when(current, |f| {
-                                f.role(Role::Link)
-                                    .aria_label(crumb.label)
-                                    .aria_selected(true)
-                                    .weight(&t, Weight::Medium)
-                            }),
-                    };
-                    let back = i == last && ends == TrailEnds::Ancestor && t.phone;
-                    // the places above give way first, down to a letter or two, but a short one stays whole
-                    row()
-                        .map(|c| match (i == last, short) {
-                            (true, _) => c.min_w_0(),
-                            (false, true) => c.flex_none(),
-                            (false, false) => c.min_w(px(42.0)).flex_shrink(99_999.0),
-                        })
-                        .gap(px(4.0))
-                        .when(back, |c| {
-                            c.gap(px(2.0))
-                                .child(icons::CHEVRON_LEFT.size(px(16.0)).ink(paint("rest", "backChevron").ink))
-                        })
-                        .child(face.min_w_0().when(self.drags, |f| f.occlude()).child(words))
-                        .when(!current && !t.phone, |c| {
-                            c.child(icons::CHEVRON_RIGHT.size(px(14.0)).ink(paint("rest", "chevron").ink))
-                        })
-                        .into_any_element()
-                })
-                .collect();
             row()
                 .id("trail")
                 .role(Role::Navigation)
                 .aria_label(word(cx, "topBar.trail"))
                 .min_w_0()
-                .gap(px(4.0))
                 .text_role(&t, TextRole::Body)
-                .children(crumbs)
+                .child(trail(self.trail, self.ends, self.drags, &t, window))
         });
 
         let in_shell = self.shell_palette.is_some();
@@ -379,5 +451,21 @@ impl TopBar {
                 .child(middle)
                 .child(row().flex_1().flex_basis(px(0.0)).min_w_0().justify_end().child(end)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_first_crumbs_go_when_the_room_is_too_small() {
+        let least = [42.0, 40.0, 60.0];
+        assert_eq!(first_shown(&least, 150.0), 0);
+        assert_eq!(first_shown(&least, 149.0), 1);
+        assert_eq!(first_shown(&least, 104.0), 1);
+        assert_eq!(first_shown(&least, 103.0), 2);
+        assert_eq!(first_shown(&least, 10.0), 2);
+        assert_eq!(first_shown(&[80.0], 0.0), 0);
     }
 }

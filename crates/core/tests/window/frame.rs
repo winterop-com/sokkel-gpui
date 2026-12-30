@@ -2,12 +2,12 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 
 use gpui::{App, ClickEvent, Context, Render, SharedString, Task, Window, div, point, prelude::*, px, size};
 use sokkel_gpui::{
-    Appearance, Banner, BannerTone, Button, CommandPalette, DepartureBoard, Dialog, DialogClose, InputState, Kiosk,
-    KioskScale, Motion, Moved, NoAccess, Notice, NotificationInbox, PageState, PaletteCommand, PaletteFilter,
+    Appearance, Banner, BannerTone, Button, CommandPalette, Crumb, DepartureBoard, Dialog, DialogClose, InputState,
+    Kiosk, KioskScale, Motion, Moved, NoAccess, Notice, NotificationInbox, PageState, PaletteCommand, PaletteFilter,
     PaletteGroup, PaletteSearch, PaletteStep, PaneTab, PaneTabs, PanelHandle, Rail, RailBody, RailEntry, RailGroup,
     RefreshControl, SearchField, SearchGroup, SearchHit, SearchResult, Select, Setting, SettingsDialog, SettingsGroup,
-    SettingsSection, Shell, Shortcut, SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col, desktop, icons,
-    listen, reveal, scroll_area, scroll_state, set_appearance, tour_target,
+    SettingsSection, Shell, Shortcut, SidePanel, SubNav, SubNavFrom, Toast, TopBar, Tour, TourStep, col, desktop,
+    icons, listen, reveal, scroll_area, scroll_state, set_appearance, tour_target,
 };
 use sokkel_gpui_testkit::Stage;
 
@@ -17,6 +17,14 @@ use crate::{
 };
 
 pub const TESTS: &[Test] = &[
+    (
+        "the current page keeps its place in a narrow trail",
+        the_current_page_keeps_its_place_in_a_narrow_trail,
+    ),
+    (
+        "a place that is not drawn gets no focus",
+        a_place_that_is_not_drawn_gets_no_focus,
+    ),
     ("the window's key closes the one in front", window_closed_by_key),
     ("a window that asks before it closes stays", window_asks_first),
     (
@@ -1463,4 +1471,48 @@ fn held_panel() {
     narrow.stage.click("Turn");
     narrow.set(|held| held.1 = true);
     assert_eq!(state(&mut narrow), (false, true, true), "another page has it shut");
+}
+
+/// A bar with `room` for its trail: 12 at each end, and 12 before the end's controls.
+fn narrow_trail(room: f32) -> Play<f32> {
+    Play::new((700.0, 160.0), room, |room, _, _| {
+        div()
+            .w(px(*room + 36.0))
+            .child(TopBar::new("bar").trail([
+                Crumb::new("Harbor and its piers").on_click(|_, _, _| {}),
+                Crumb::new("Trips").on_click(|_, _, _| {}),
+                Crumb::new("nightly-export"),
+            ]))
+            .into_any_element()
+    })
+}
+
+fn the_current_page_keeps_its_place_in_a_narrow_trail() {
+    let shown = |room: f32| {
+        let mut play = narrow_trail(room);
+        let mut has = |name: &str| play.stage.has(name);
+        let shown = [has("Harbor and its piers"), has("Trips"), has("nightly-export")];
+        let page = play.stage.find("nightly-export").size.width;
+        (shown, f32::from(page))
+    };
+    let (all, whole) = shown(500.0);
+    assert_eq!(all, [true, true, true]);
+    let (places, page) = shown(210.0);
+    assert_eq!((places, page), ([true, true, true], whole), "the long place gives way");
+    let (places, page) = shown(170.0);
+    assert_eq!((places, page), ([false, true, true], whole), "the first place goes");
+    let (places, page) = shown(110.0);
+    assert_eq!((places, page), ([false, false, true], whole), "both places go");
+    let (places, page) = shown(40.0);
+    assert_eq!(places, [false, false, true]);
+    assert_eq!(page, 40.0, "the page has all the room");
+}
+
+fn a_place_that_is_not_drawn_gets_no_focus() {
+    let mut play = narrow_trail(170.0);
+    play.stage.keys("tab");
+    let focused = play.stage.update(|window, cx| window.focused(cx).is_some());
+    assert!(focused, "Trips is a link");
+    play.stage.keys("enter");
+    assert!(!play.stage.has("Harbor and its piers"));
 }

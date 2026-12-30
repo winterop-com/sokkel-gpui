@@ -2,6 +2,7 @@
 //! kinds of sokkel-ui, with their legends. The `step` kind is the line chart with steps.
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 
 use gpui::{Hsla, transparent_black};
 use sokkel_gpui::Tokens;
@@ -755,6 +756,33 @@ pub(crate) fn fan(s: &Sheet, spec: &ChartSpec) {
     }
 }
 
+/// A label's time in seconds, where it starts with a day, and has perhaps a time of the day after it.
+fn moment_of(label: &str) -> Option<f64> {
+    let day = f64::from(day_of(label)?.0) * 86_400.0;
+    let clock = label.get(11..).unwrap_or_default();
+    let mut parts = clock.split(|c: char| !c.is_ascii_digit()).map(str::parse::<u32>);
+    let mut next = |most: u32| parts.next().and_then(Result::ok).filter(|part| *part <= most);
+    let (hour, minute) = (next(24), next(59));
+    let (Some(hour), Some(minute)) = (hour, minute) else {
+        return Some(day);
+    };
+    let second = if clock.get(5..6) == Some(":") { next(60) } else { None };
+    Some(day + f64::from(hour * 3600 + minute * 60 + second.unwrap_or(0)))
+}
+
+/// The times of a stream's categories, when each one is a time. The categories are then put in the
+/// order of time, as a time axis has them.
+fn in_time(data: &mut crate::data::Pivot) -> Option<Vec<f64>> {
+    let times: Vec<f64> = data.categories.iter().map(|c| moment_of(c)).collect::<Option<_>>()?;
+    let mut order: Vec<usize> = (0..times.len()).collect();
+    order.sort_by(|a, b| times[*a].total_cmp(&times[*b]));
+    data.categories = order.iter().map(|i| data.categories[*i].clone()).collect();
+    for series in &mut data.series {
+        series.values = order.iter().map(|i| series.values.get(*i).copied().flatten()).collect();
+    }
+    Some(order.into_iter().map(|i| times[i]).collect())
+}
+
 /// The rows as a stream's categories and series, as the web's `stream` pivots them.
 fn stream_data(spec: &ChartSpec) -> Option<crate::data::Pivot> {
     let x = spec.x.as_deref()?;
@@ -781,9 +809,10 @@ fn stream_data(spec: &ChartSpec) -> Option<crate::data::Pivot> {
 pub(crate) fn stream(s: &Sheet, spec: &ChartSpec) {
     let t = s.t;
     let rect = s.rect;
-    let Some(data) = stream_data(spec) else {
+    let Some(mut data) = stream_data(spec) else {
         return;
     };
+    let times = in_time(&mut data);
     let count = data.categories.len();
     if count == 0 {
         return;
@@ -795,13 +824,12 @@ pub(crate) fn stream(s: &Sheet, spec: &ChartSpec) {
         pos2(rect.left() + 8.0, rect.top() + 8.0),
         pos2(rect.right() - 12.0, rect.bottom() - 22.0),
     );
-    let days: Option<Vec<i32>> = data.categories.iter().map(|c| Some(day_of(c)?.0)).collect();
-    let xs: Vec<f32> = match &days {
-        Some(days) if count > 1 => {
-            let (first, last) = (days[0].min(days[count - 1]), days[0].max(days[count - 1]));
-            let span = (last - first).max(1) as f32;
-            days.iter()
-                .map(|d| axis.left() + (d - first) as f32 / span * axis.width())
+    let xs: Vec<f32> = match &times {
+        Some(times) if times[count - 1] > times[0] => {
+            let (first, span) = (times[0], times[count - 1] - times[0]);
+            times
+                .iter()
+                .map(|time| axis.left() + ((time - first) / span) as f32 * axis.width())
                 .collect()
         }
         _ => (0..count)
@@ -1003,7 +1031,10 @@ pub(crate) fn dual(s: &Sheet, spec: &ChartSpec) {
         Side::of(spec, spec.right_axis.as_ref(), named(AxisSide::Right)),
     ];
     let side_of = |index: usize| &sides[usize::from(right_of(index))];
-    let stacked = spec.stack.is_some();
+    let groups: Vec<Option<&str>> = (data.series.iter().zip(&layers))
+        .map(|(s, layer)| (layer.0 == LayerMark::Bar).then(|| spec.stack_of(&s.name)).flatten())
+        .collect();
+    let stacked = groups.iter().any(Option::is_some);
     let count = data.categories.len();
     // a series the legend hides is left out, the others keeping their colors, layers and sides,
     // and each axis fitting what is left on it
@@ -1012,20 +1043,17 @@ pub(crate) fn dual(s: &Sheet, spec: &ChartSpec) {
     let reach = |right: bool| -> Vec<f64> {
         let mut out = Vec::new();
         for i in 0..count {
-            let (mut up, mut down) = (0.0, 0.0);
+            let mut tops: HashMap<&str, (f64, f64)> = HashMap::new();
             for (index, s) in data.series.iter().enumerate() {
                 if right_of(index) != right || !shown(index) {
                     continue;
                 }
                 let Some(v) = s.values[i] else { continue };
-                if stacked && layers[index].0 == LayerMark::Bar {
-                    if v >= 0.0 {
-                        up += v;
-                        out.push(up);
-                    } else {
-                        down += v;
-                        out.push(down);
-                    }
+                if let Some(group) = groups[index] {
+                    let (up, down) = tops.entry(group).or_default();
+                    let end = if v >= 0.0 { up } else { down };
+                    *end += v;
+                    out.push(*end);
                 } else {
                     out.push(v);
                 }
@@ -1084,42 +1112,49 @@ pub(crate) fn dual(s: &Sheet, spec: &ChartSpec) {
             plot.value(v)
         }
     };
-    // the bars: side by side 30% of a bar apart, or one stack, in 72% of the band
+    // the bars: side by side 30% of a bar apart, each stack one bar, in 72% of the band
     let bars: Vec<usize> = (0..data.series.len())
         .filter(|index| layers[*index].0 == LayerMark::Bar && shown(*index))
         .collect();
-    let columns = if stacked { 1 } else { bars.len().max(1) };
+    let mut places: Vec<usize> = Vec::with_capacity(bars.len());
+    let mut columns = 0;
+    for (at, index) in bars.iter().enumerate() {
+        let group = groups[*index];
+        let first = group.and_then(|_| bars[..at].iter().position(|earlier| groups[*earlier] == group));
+        places.push(first.map_or(columns, |first| places[first]));
+        columns += usize::from(first.is_none());
+    }
+    let columns = columns.max(1);
     let room = plot.band() * 0.72;
     let width = (room / (columns as f32 + 0.3 * (columns as f32 - 1.0))).min(32.0);
     let corner = mark_corner(t);
     let card = t.color("card");
     let mut drawn: Vec<(Rect, Corner, usize)> = Vec::new();
     for i in 0..count {
-        let (mut up, mut down) = (0.0, 0.0);
-        for (column, index) in bars.iter().copied().enumerate() {
+        let mut tops: HashMap<&str, (f64, f64)> = HashMap::new();
+        for (order, index) in bars.iter().copied().enumerate() {
             let Some(v) = data.series[index].values[i] else {
                 continue;
             };
-            let (from, to) = if stacked {
-                let base = if v >= 0.0 { &mut up } else { &mut down };
+            let group = groups[index];
+            let (from, to) = if let Some(group) = group {
+                let (up, down) = tops.entry(group).or_default();
+                let base = if v >= 0.0 { up } else { down };
                 let from = *base;
                 *base += v;
                 (from, *base)
             } else {
                 (0.0, v)
             };
-            let shift = if stacked {
-                0.0
-            } else {
-                let total = columns as f32 * width + (columns as f32 - 1.0) * 0.3 * width;
-                -total / 2.0 + width / 2.0 + column as f32 * width * 1.3
-            };
+            let total = columns as f32 * width + (columns as f32 - 1.0) * 0.3 * width;
+            let shift = -total / 2.0 + width / 2.0 + places[order] as f32 * width * 1.3;
             let rect = plot.bar(i, shift, width, value_at(index, from), value_at(index, to));
             // a bar ends its stack where no later bar of the stack lies past it on its side
-            let ends = !stacked
-                || !bars[column + 1..]
-                    .iter()
-                    .any(|later| data.series[*later].values[i].is_some_and(|w| w != 0.0 && (w >= 0.0) == (v >= 0.0)));
+            let ends = group.is_none()
+                || !bars[order + 1..].iter().any(|later| {
+                    groups[*later] == group
+                        && data.series[*later].values[i].is_some_and(|w| w != 0.0 && (w >= 0.0) == (v >= 0.0))
+                });
             let round = if ends && v != 0.0 {
                 if v >= 0.0 { corner.top() } else { corner.bottom() }
             } else {
@@ -1272,5 +1307,26 @@ mod tests {
         let p = Some(pos2(0.0, 0.0));
         assert_eq!(runs([p, p, None, None, p]).len(), 2);
         assert!(runs([None]).is_empty());
+    }
+
+    #[test]
+    fn a_stream_puts_its_times_in_order() {
+        let row = |(at, day): (usize, &&str)| Row::of([("day", (*day).into()), ("runs", Cell::Number(at as f64))]);
+        let of = |days: &[&str]| {
+            let rows: Vec<Row> = days.iter().enumerate().map(row).collect();
+            let mut data = stream_data(&ChartSpec::new(rows).x("day").y("runs")).expect("a stream");
+            let times = in_time(&mut data);
+            (times, data)
+        };
+        let (times, data) = of(&["2026-01-10", "2026-01-01", "2026-01-03"]);
+        let times = times.expect("times");
+        assert_eq!(data.categories, ["2026-01-01", "2026-01-03", "2026-01-10"]);
+        assert_eq!(data.series[0].values, [Some(1.0), Some(2.0), Some(0.0)]);
+        assert_eq!((times[1] - times[0], times[2] - times[0]), (172_800.0, 777_600.0));
+        // the times of one day are apart too
+        let (times, _) = of(&["2026-01-01T06:00", "2026-01-01 12:30:15", "2026-01-01T18:00Z"]);
+        let times = times.expect("times");
+        assert_eq!((times[1] - times[0], times[2] - times[0]), (23_415.0, 43_200.0));
+        assert!(of(&["2026-01-01", "later"]).0.is_none());
     }
 }

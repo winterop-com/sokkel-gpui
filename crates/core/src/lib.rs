@@ -52,7 +52,7 @@ mod work;
 
 pub use assets::Assets;
 pub use awake::{Awake, keep_awake};
-pub use clock::{clock, now, now_ms, set_now, set_today, set_zone, today, zone};
+pub use clock::{clock, millis, now, now_ms, set_now, set_today, set_zone, today, zone};
 pub use dates::{TimeFormat, Zone};
 pub use day::Day;
 pub use detections::{Detection, DetectionSample, TrackAffiliation};

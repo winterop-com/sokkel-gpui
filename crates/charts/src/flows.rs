@@ -45,6 +45,48 @@ fn shown_rows<'a>(spec: &'a ChartSpec, field: &str) -> Vec<&'a Row> {
         .collect()
 }
 
+/// What a tree is read by: its path, its measure and the hidden top labels.
+type TreeBy = (Vec<String>, Option<String>, Vec<String>);
+/// What a flow is read by, as a tree, and the order of its first stage.
+type FlowBy = (TreeBy, Option<Vec<String>>);
+type Flows = (Vec<FlowNode>, Vec<FlowLink>);
+
+thread_local! {
+    static TREES: Shelf<TreeBy, Vec<TreeGroup>> = const { RefCell::new(Vec::new()) };
+    static FLOWS: Shelf<FlowBy, Flows> = const { RefCell::new(Vec::new()) };
+}
+
+/// The tree of the rows shown, read one time for the same rows.
+fn kept_tree(spec: &ChartSpec, first: &str) -> Rc<Vec<TreeGroup>> {
+    let y = spec.y.first();
+    let same = |by: &TreeBy| by.0 == spec.path && by.1.as_ref() == y && by.2 == spec.hidden;
+    kept(&TREES, &spec.rows, same, || {
+        let path: Vec<&str> = spec.path.iter().map(String::as_str).collect();
+        let tree = nest(&shown_rows(spec, first), &path, y.map(String::as_str));
+        ((spec.path.clone(), y.cloned(), spec.hidden.clone()), tree)
+    })
+}
+
+/// The flows along `path` of the rows whose first label is not in `hidden`, read one time for the same rows.
+pub(crate) fn kept_flows(spec: &ChartSpec, path: &[String], hidden: &[String]) -> Rc<Flows> {
+    let y = spec.y.first();
+    let same = |by: &FlowBy| by.0.0 == path && by.0.1.as_ref() == y && by.0.2 == hidden && by.1 == spec.order;
+    kept(&FLOWS, &spec.rows, same, || {
+        let read = |rows: &[Row]| flows(rows, path, y.map(String::as_str), spec.order.as_deref());
+        let found = match path.first() {
+            Some(first) if !hidden.is_empty() => {
+                let shows = |row: &&Row| !hidden.contains(&label_of(row.get(first)));
+                read(&spec.rows.iter().filter(shows).cloned().collect::<Vec<_>>())
+            }
+            _ => read(&spec.rows),
+        };
+        (
+            ((path.to_vec(), y.cloned(), hidden.to_vec()), spec.order.clone()),
+            found,
+        )
+    })
+}
+
 /// A node's fill as the web's `painted` gives it: a top branch its own color, a group `colors`
 /// names that color, any other a shade of its branch's color, each sibling a step lighter (92% of
 /// it over the card down to 56%). Gives the fill and the color its children shade from.
@@ -78,9 +120,7 @@ pub(crate) fn treemap_chart(s: &Sheet, spec: &ChartSpec) {
     let Some(first) = spec.path.first() else {
         return;
     };
-    let path: Vec<&str> = spec.path.iter().map(String::as_str).collect();
-    let rows = shown_rows(spec, first);
-    let tree = nest(&rows, &path, spec.y.first().map(String::as_str));
+    let tree = kept_tree(spec, first);
     let top = top_of(spec, first);
     let color = |name: &str| spec.color_of(t, name, top.iter().position(|one| one == name).unwrap_or(0));
     let named = |name: &str| {
@@ -116,9 +156,7 @@ pub(crate) fn sunburst_chart(s: &Sheet, spec: &ChartSpec) {
     let Some(first) = spec.path.first() else {
         return;
     };
-    let path: Vec<&str> = spec.path.iter().map(String::as_str).collect();
-    let rows = shown_rows(spec, first);
-    let tree = nest(&rows, &path, spec.y.first().map(String::as_str));
+    let tree = kept_tree(spec, first);
     let total: f64 = tree.iter().map(|one| one.value).sum();
     let top = top_of(spec, first);
     // the group opened as the middle, by its path
@@ -143,7 +181,7 @@ pub(crate) fn sunburst_chart(s: &Sheet, spec: &ChartSpec) {
         root = Some(found);
         level = &found.children;
     }
-    let deepest = path.len().saturating_sub(opened.len()).max(1);
+    let deepest = spec.path.len().saturating_sub(opened.len()).max(1);
     let half = rect.width().min(rect.height()) / 2.0;
     let (r0, r1) = (half * 0.16, half * 0.94);
     let ring = (r1 - r0) / deepest as f32;
@@ -417,13 +455,14 @@ pub(crate) fn sankey_chart(s: &Sheet, spec: &ChartSpec) {
         return;
     }
     let y = spec.y.first().map(String::as_str);
-    let rows: Vec<Row> = shown_rows(spec, &spec.path[0]).into_iter().cloned().collect();
-    let (nodes, links) = flows(&rows, &spec.path, y, spec.order.as_deref());
-    let (every, _) = flows(&spec.rows, &spec.path, y, spec.order.as_deref());
+    let shown = kept_flows(spec, &spec.path, &spec.hidden);
+    let (nodes, links) = &*shown;
+    let every = kept_flows(spec, &spec.path, &[]);
     // colors follow every row, hidden or not, so hiding a label leaves the rest as they were
     let first = top_of(spec, &spec.path[0]);
     let mut next = first.len();
     let colors: Vec<(usize, String, Hsla)> = every
+        .0
         .iter()
         .map(|node| {
             let place = if node.stage == 0 {
@@ -1177,5 +1216,27 @@ mod tests {
             .filter(|l| nodes[l.target].name == "nightly-export")
             .count();
         assert_eq!(into_export, 2);
+    }
+
+    #[test]
+    fn a_tree_and_a_flow_of_many_rows_are_read_once() {
+        let row = |at: usize| {
+            Row::of([
+                ("source", Cell::from(["web", "mail", "phone"][at % 3])),
+                ("state", Cell::from(["done", "open"][at % 2])),
+            ])
+        };
+        let rows: Vec<Row> = (0..3000).map(row).collect();
+        let every = ChartSpec::new(rows).path(["source", "state"]);
+        let tree = kept_tree(&every, "source");
+        assert!(Rc::ptr_eq(&tree, &kept_tree(&every, "source")));
+        assert_eq!((tree.len(), tree[0].value), (3, 1000.0));
+        let less = every.clone().hidden(["mail"]);
+        assert_eq!(kept_tree(&less, "source").len(), 2, "a hidden label is read anew");
+        let flow = kept_flows(&every, &every.path, &[]);
+        assert!(Rc::ptr_eq(&flow, &kept_flows(&less, &less.path, &[])));
+        assert_eq!((flow.0.len(), flow.1.len()), (5, 6));
+        let shown = kept_flows(&less, &less.path, &less.hidden);
+        assert_eq!((shown.0.len(), shown.1.len()), (4, 4));
     }
 }

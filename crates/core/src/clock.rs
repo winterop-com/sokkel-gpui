@@ -6,6 +6,12 @@ use gpui::{App, ElementId, Global, Task, Window};
 
 use crate::{Day, Zone};
 
+/// A span in milliseconds, for a sum with a time. A span that is too long for the type, such as `Duration::MAX`, gives
+/// the longest one.
+pub fn millis(span: std::time::Duration) -> i64 {
+    i64::try_from(span.as_millis()).unwrap_or(i64::MAX)
+}
+
 /// The current time of the computer, in milliseconds since the epoch. [`set_now`] does not change
 /// it.
 pub fn now_ms() -> i64 {
@@ -118,7 +124,7 @@ pub(crate) fn clock_until(
 }
 
 fn next_wake(now: i64, tick: Duration, end: i64) -> i64 {
-    let tick = (tick.as_millis() as i64).max(1);
+    let tick = millis(tick).max(1);
     let next = (now.div_euclid(tick) + 1) * tick;
     if end > now { next.min(end) } else { next }
 }
@@ -133,5 +139,12 @@ mod tests {
         assert_eq!(next_wake(1_200, second, i64::MAX), 2_000);
         assert_eq!(next_wake(1_200, second, 1_700), 1_700);
         assert_eq!(next_wake(1_800, second, 1_700), 2_000, "the end is past");
+    }
+
+    #[test]
+    fn a_span_that_is_too_long_is_the_longest_one() {
+        let span = std::time::Duration::from_millis;
+        assert_eq!(millis(span(1500)), 1500);
+        assert_eq!(millis(std::time::Duration::MAX), i64::MAX);
     }
 }

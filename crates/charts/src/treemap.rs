@@ -201,11 +201,15 @@ pub(crate) fn paint_treemap(
     }
     if let Some((said, value, color)) = hovered {
         let share = if total > 0.0 { value / total * 100.0 } else { 0.0 };
+        let measure = match spec.y.first() {
+            Some(field) => spec.named(field).to_owned(),
+            None => spec.wording().count.clone(),
+        };
         s.tip(
             &said,
             vec![TipRow::new(
                 Some(color),
-                "",
+                measure,
                 format!("{} ({})", spec.written(Some(value)), spec.share(share)),
             )],
         );

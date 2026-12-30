@@ -8,9 +8,9 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, Background, Bounds, BoxShadow, ColorSpace, ContentMask, Corners, Hsla, LineCap, LineJoin, Path,
-    PathBuilder, PathStyle, Pixels, Point, Role, SharedString, StrokeOptions, Window, canvas, container_query, div,
-    fill, linear_color_stop, linear_gradient, point, prelude::*, px, size,
+    AnyElement, App, Background, Bounds, BoxShadow, ColorSpace, ContentMask, Corners, ElementId, Hsla, LineCap,
+    LineJoin, Path, PathBuilder, PathStyle, Pixels, Point, Role, SharedString, StrokeOptions, Window, canvas,
+    container_query, div, fill, linear_color_stop, linear_gradient, point, prelude::*, px, size,
 };
 use sokkel_gpui::{mix_oklab, probe, row, tokens, word};
 
@@ -98,6 +98,7 @@ type Middle = Rc<dyn Fn(Pixels, &mut Window, &mut App) -> AnyElement>;
 /// base line, a flat line or a circle. Its children are drawn on top of it.
 #[derive(IntoElement)]
 pub struct SoundVisualizer {
+    id: ElementId,
     levels: Rc<[f32]>,
     wave: Rc<[f32]>,
     look: Look,
@@ -123,14 +124,18 @@ struct Look {
 }
 
 impl Default for SoundVisualizer {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl SoundVisualizer {
+    /// Without an [`id`](Self::id), the picture is known by the line of the code that makes it.
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            id: ElementId::CodeLocation(*std::panic::Location::caller()),
             levels: Rc::new([]),
             wave: Rc::new([]),
             look: Look {
@@ -235,6 +240,13 @@ impl SoundVisualizer {
         self
     }
 
+    /// What the picture is known by beside another one from the same line of the code, such as in a list. Each picture
+    /// keeps the trails of its own.
+    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
+        self.id = id.into();
+        self
+    }
+
     /// The accessible name of the picture.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
@@ -282,7 +294,7 @@ impl RenderOnce for SoundVisualizer {
             self.levels
         };
         let ghosts = match effect {
-            SoundEffect::Trails => trail(&heard, window, cx),
+            SoundEffect::Trails => window.with_id(self.id.clone(), |window| trail(&heard, window, cx)),
             _ => Vec::new(),
         };
         let corner = f32::from(t.radius("control")).min(4.0);
@@ -314,7 +326,7 @@ impl RenderOnce for SoundVisualizer {
             })
         });
         div()
-            .id("sound")
+            .id(self.id)
             .role(Role::Image)
             .aria_label(label.clone())
             .relative()

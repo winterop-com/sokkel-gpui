@@ -2,9 +2,13 @@
 //! kinds of sokkel-ui with its `kinds/panels.ts`. Each panel has its own value axis. The categories
 //! show only below the last panel, and one pointer goes through all panels.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use gpui::Hsla;
 
 use crate::data::{Row, distinct, extent, label_of, number_of, places};
+use crate::kept::{Shelf, kept};
 use crate::line_kinds::draw_line;
 use crate::look::{Blur, axis_font, grid_color, mark_corner, mix_oklab, pointer_line, token_color};
 use crate::pen::{Anchor, Corner, Painter, Pos2, Rect, Stroke, pos2, vec2};
@@ -372,6 +376,22 @@ pub(crate) fn linked_chart(s: &Sheet, spec: &ChartSpec) {
     stacked(s, spec, &data.categories, Kind::Linked { panels, shared }, true);
 }
 
+type CandlesBy = (String, Ohlc, Option<Vec<String>>);
+type Candles = (Vec<String>, Vec<Option<Candle>>);
+
+thread_local! {
+    static CANDLES: Shelf<CandlesBy, Candles> = const { RefCell::new(Vec::new()) };
+}
+
+/// The candles of a spec, read one time for the same rows.
+pub(crate) fn kept_candles(spec: &ChartSpec, x: &str, ohlc: &Ohlc) -> Rc<Candles> {
+    let same = |by: &CandlesBy| by.0 == x && by.1 == *ohlc && by.2 == spec.order;
+    kept(&CANDLES, &spec.rows, same, || {
+        let found = candles_of(&spec.rows, x, ohlc, spec.order.as_deref());
+        ((x.to_owned(), ohlc.clone(), spec.order.clone()), found)
+    })
+}
+
 /// A candlestick chart, as the web's `candlestick` kind: a candle per category of `x`, its body
 /// from the open to the close and its wick from the low to the high, or with `ohlc.bars` a line
 /// from the low to the high with ticks at the open and close; a rise in the `good` tone and a fall
@@ -382,10 +402,11 @@ pub(crate) fn candlestick_chart(s: &Sheet, spec: &ChartSpec) {
     let (Some(x), Some(ohlc)) = (spec.x.as_deref(), spec.ohlc.as_ref()) else {
         return;
     };
-    let (categories, candles) = candles_of(&spec.rows, x, ohlc, spec.order.as_deref());
+    let found = kept_candles(spec, x, ohlc);
+    let (categories, candles) = &*found;
     let (rise, fall) = tones(spec);
     let hovered = spec.hovered.as_deref().filter(|name| spec.shown(name));
-    let averages = averages_of(spec, &candles)
+    let averages = averages_of(spec, candles)
         .into_iter()
         .enumerate()
         .filter(|(_, (name, _))| spec.shown(name))
@@ -398,7 +419,7 @@ pub(crate) fn candlestick_chart(s: &Sheet, spec: &ChartSpec) {
         })
         .collect();
     let kind = Kind::Candles {
-        candles: &candles,
+        candles,
         rise: token_color(t, &rise),
         fall: token_color(t, &fall),
         shown: (spec.shown(&spec.wording().rise), spec.shown(&spec.wording().fall)),
@@ -410,7 +431,7 @@ pub(crate) fn candlestick_chart(s: &Sheet, spec: &ChartSpec) {
         volume: ohlc.volume.as_ref().map(|field| spec.named(field).to_owned()),
         bars: ohlc.bars,
     };
-    stacked(s, spec, &categories, kind, spec.zoom.is_some());
+    stacked(s, spec, categories, kind, spec.zoom.is_some());
 }
 
 /// A value axis laid over a panel: its ticks, and where a value stands.

@@ -155,7 +155,12 @@ pub fn rows_height_for(cover: f32) -> f32 {
     }
     let mut height = grows_from(MediaBarLayout::Rows).max(cover.ceil());
     while rows_growth(height, f32::INFINITY).cover < cover {
-        height += 1.0;
+        let next = height + 1.0;
+        // a height this large has no next pixel
+        if next <= height {
+            break;
+        }
+        height = next;
     }
     height
 }
@@ -317,6 +322,11 @@ mod tests {
         assert_eq!(tier_for(Tier::Liner.room() - 1.0, Tier::Poster), Tier::Pair);
         assert_eq!(tier_for(Tier::Liner.room(), Tier::Poster), Tier::Liner);
         assert_eq!(tier_for(Tier::Poster.room(), Tier::Poster), Tier::Poster);
+    }
+
+    #[test]
+    fn rows_height_for_ends_for_a_cover_of_any_size() {
+        assert!(rows_height_for(2.0e7) >= 2.0e7);
     }
 
     #[test]

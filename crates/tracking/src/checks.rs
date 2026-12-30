@@ -13,7 +13,7 @@ use std::time::Duration;
 use gpui::{App, SharedString};
 use regex::Regex;
 use serde_json::Value;
-use sokkel_gpui::word;
+use sokkel_gpui::{millis, word};
 
 /// The necessary value at a path in the JSON body.
 #[derive(Clone, Debug, PartialEq)]
@@ -137,7 +137,7 @@ impl Check {
     /// the end of the base address and the start of the path do not matter.
     pub fn address(&self, base: &str) -> String {
         let path = self.path.as_ref();
-        if path.contains("://") {
+        if has_scheme(path) {
             return path.into();
         }
         let root = base.trim_end_matches('/');
@@ -157,21 +157,19 @@ impl Check {
     /// A slow answer gives a degraded server.
     pub fn evaluate(&self, response: &CheckResponse) -> CheckResult {
         let read = match &response.json {
-            Some(json) => json.clone(),
-            None if self.json.is_empty() && self.capture.is_empty() => Value::Null,
-            None => {
-                let body = response.body.as_deref().unwrap_or("");
-                serde_json::from_str(body).unwrap_or(Value::Null)
-            }
+            Some(json) => Some(json.clone()),
+            None if self.json.is_empty() && self.capture.is_empty() => None,
+            // a body that is not JSON has no value, also not at its root
+            None => serde_json::from_str::<Value>(response.body.as_deref().unwrap_or("")).ok(),
         };
-        let fault = self.fault(response, &read);
+        let fault = self.fault(response, read.as_ref());
         let status = match &fault {
             None => CheckStatus::Up,
             Some((status, _)) => *status,
         };
         let down = status == CheckStatus::Down;
         let values = self.capture.iter().filter_map(|(name, path)| {
-            let value = read_path(&read, path).filter(|value| !value.is_array() && !value.is_object())?;
+            let value = read_path(read.as_ref()?, path).filter(|value| !value.is_array() && !value.is_object())?;
             Some((name.clone(), value.clone()))
         });
         CheckResult {
@@ -187,7 +185,7 @@ impl Check {
         }
     }
 
-    fn fault(&self, response: &CheckResponse, read: &Value) -> Option<(CheckStatus, CheckFailure)> {
+    fn fault(&self, response: &CheckResponse, read: Option<&Value>) -> Option<(CheckStatus, CheckFailure)> {
         let down = |reason, expected: Option<String>, actual: Option<String>| {
             let failure = CheckFailure {
                 reason,
@@ -215,7 +213,7 @@ impl Check {
             return down(CheckReason::Body, Some(text.to_string()), None);
         }
         for (path, rule) in &self.json {
-            let value = read_path(read, path);
+            let value = read.and_then(|read| read_path(read, path));
             let (passes, wanted) = match rule {
                 JsonRule::Present => (value.is_some(), None),
                 JsonRule::Equals(wanted) => (value.is_some_and(|value| same(value, wanted)), Some(written(wanted))),
@@ -239,10 +237,18 @@ impl Check {
             (past(self.slow), CheckStatus::Degraded),
         ];
         let (bound, status) = bounds.into_iter().find_map(|(bound, status)| Some((bound?, status)))?;
-        let millis = |span: Duration| Some(format!("{} ms", (span.as_secs_f64() * 1000.0).round()));
-        let (_, failure) = down(CheckReason::Latency, millis(bound), millis(latency))?;
+        let written = |span: Duration| Some(format!("{} ms", (span.as_secs_f64() * 1000.0).round()));
+        let (_, failure) = down(CheckReason::Latency, written(bound), written(latency))?;
         Some((status, failure))
     }
+}
+
+/// Whether an address starts with a scheme, such as `https://`. An address in the query of a path does not count.
+fn has_scheme(address: &str) -> bool {
+    address.split_once("://").is_some_and(|(scheme, _)| {
+        scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+            && scheme.chars().all(|c| c.is_ascii_alphanumeric() || "+.-".contains(c))
+    })
 }
 
 /// Whether two values are the same, a whole number written either way among them.
@@ -486,7 +492,7 @@ impl StatusMonitor {
     pub fn push(&mut self, observation: Observation) -> Option<StatusChange> {
         self.seen.push(observation);
         // the runs are counted over the latest, which are kept even when the window has passed them
-        let from = observation.at - self.window.as_millis() as i64;
+        let from = observation.at.saturating_sub(millis(self.window));
         let past = self.seen.iter().take_while(|each| each.at <= from).count();
         let spare = self.seen.len().saturating_sub(self.failures.max(self.recoveries));
         self.seen.drain(..past.min(spare));
@@ -532,7 +538,7 @@ impl StatusMonitor {
         let Some(end) = now.into().or(last.map(|last| last.at)) else {
             return summary;
         };
-        let from = end - self.window.as_millis() as i64;
+        let from = end.saturating_sub(millis(self.window));
         let within = self.seen.iter().filter(|each| each.at > from && each.at <= end);
         let within = within.collect::<Vec<_>>();
         summary.count = within.len();
@@ -840,5 +846,42 @@ mod tests {
         );
         slow.clear();
         assert_eq!(slow.summary(None), StatusSummary::default());
+    }
+
+    #[test]
+    fn an_address_in_the_query_keeps_the_base_address() {
+        let of = |path: &'static str| Check::new("page", "Page", path).address("https://tidevann.example.org/");
+        let below = "https://tidevann.example.org/login?next=https://example.org/";
+        assert_eq!(of("/login?next=https://example.org/"), below);
+        assert_eq!(of("login?next=https://example.org/"), below);
+        assert_eq!(of("https://example.org/up"), "https://example.org/up");
+        assert_eq!(of("web+app://up"), "web+app://up");
+    }
+
+    #[test]
+    fn a_body_that_is_not_json_has_no_value_at_its_root() {
+        for path in ["", "$"] {
+            let check = Check::new("page", "Page", "/").json(path, JsonRule::Present);
+            let page = CheckResponse {
+                body: Some("<!doctype html>".into()),
+                ..answer()
+            };
+            fails(check.clone(), page, CheckReason::Json, None, Some("nothing"));
+            assert_eq!(check.evaluate(&answer()).seen.status, CheckStatus::Up);
+        }
+    }
+
+    #[test]
+    fn a_window_without_an_end_keeps_each_observation() {
+        let mut monitor = StatusMonitor::new().window(Duration::MAX);
+        for at in 0..5 {
+            monitor.push(Observation {
+                status: CheckStatus::Up,
+                at: AT + at * MINUTE,
+                latency: None,
+            });
+        }
+        let summary = monitor.summary(None);
+        assert_eq!((summary.count, summary.uptime), (5, Some(1.0)));
     }
 }

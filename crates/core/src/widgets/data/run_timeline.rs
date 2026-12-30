@@ -174,7 +174,7 @@ impl RunTimeline {
 
     /// The step of a shift. The default is a quarter of the step between the ticks.
     pub fn snap(mut self, step: Duration) -> Self {
-        self.snap = Some((step.as_millis() as i64).max(1));
+        self.snap = Some(crate::millis(step).max(1));
         self
     }
 

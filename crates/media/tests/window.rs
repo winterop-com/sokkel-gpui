@@ -9,12 +9,12 @@ use gpui::{
     Point, RenderImage, SharedString, div, point, prelude::*, px,
 };
 use image::{Frame, RgbaImage};
-use sokkel_gpui::{Button, IconButton, MenuItem, Moved, ToolbarItem, col, icons};
+use sokkel_gpui::{Appearance, Button, IconButton, MenuItem, Motion, Moved, ToolbarItem, col, icons, set_appearance};
 use sokkel_gpui_media::{
     Camera as Feed, CameraControl, CameraMove, CameraState, CameraWall, CaptionChoice, CaptionStyle, CaptionTrack,
     ClipChange, ClipTimeline, ClipTrackKind, MediaActions, MediaBar, MediaCard, MediaChange, MediaGrid, MediaRating,
-    MediaSlider, TimelineClip, TimelineTrack, Track, TrackList, Transcript, TranscriptLine, UpNext, VideoChange,
-    VideoPicture, VideoPlayer, VideoQuality, VideoSoundTrack,
+    MediaSlider, SoundEffect, SoundVisualizer, TimelineClip, TimelineTrack, Track, TrackList, Transcript,
+    TranscriptLine, UpNext, VideoChange, VideoPicture, VideoPlayer, VideoQuality, VideoSoundTrack,
 };
 use sokkel_gpui_testkit::{Held, Stage, Test, run, stage};
 
@@ -59,6 +59,7 @@ const TESTS: &[Test] = &[
         "a_decoders_frame_is_drawn_as_an_image_is",
         surface::is_drawn_as_an_image_is,
     ),
+    ("sound_pictures_keep_their_own_trails", sound_pictures_keep_their_trails),
     ("a_long_list_draws_what_is_in_view", a_long_list_draws_what_is_in_view),
     #[cfg(target_os = "macos")]
     ("a_frame_that_cannot_be_drawn_is_refused", surface::is_refused),
@@ -749,4 +750,48 @@ fn a_long_list_draws_what_is_in_view() {
     }
     assert_eq!(order(&mut stage)[30], 1);
     assert!(stage.has("Move Track 1") && !stage.has("Move Track 20"));
+}
+
+/// The picture of a sound at rest stays empty while the one beside it plays.
+fn sound_pictures_keep_their_trails() {
+    let (mut stage, view) = stage(0.0_f32, |level, _, _| {
+        let half = |id: &'static str, level: f32| {
+            let picture = SoundVisualizer::new().id(id).levels(vec![level; 8]).bands(8);
+            div().h(px(200.0)).w_full().child(picture.effect(SoundEffect::Trails))
+        };
+        col().size_full().child(half("plays", *level)).child(half("rests", 0.0))
+    });
+    stage.update(|_, cx| {
+        let look = Appearance {
+            motion: Motion::On,
+            ..Appearance::default()
+        };
+        set_appearance(look, cx);
+    });
+    stage.settle();
+    let parts = |stage: &mut Stage| {
+        let image = stage.image();
+        let (width, height) = image.dimensions();
+        let scale = height / 500;
+        let part = |from: u32, to: u32| -> Vec<_> {
+            (from * scale..(to * scale).min(height))
+                .flat_map(|y| (0..width).map(move |x| (x, y)))
+                .map(|(x, y)| *image.get_pixel(x, y))
+                .collect()
+        };
+        (part(0, 195), part(205, 395))
+    };
+    let before = parts(&mut stage);
+    for level in [1.0, 0.9, 0.8] {
+        stage.update(|_, cx| {
+            view.update(cx, |held, cx| {
+                held.state = level;
+                cx.notify();
+            });
+        });
+        stage.advance(Duration::from_millis(40));
+    }
+    let after = parts(&mut stage);
+    assert!(before.0 != after.0, "the one that plays draws");
+    assert!(before.1 == after.1, "the one at rest does not");
 }

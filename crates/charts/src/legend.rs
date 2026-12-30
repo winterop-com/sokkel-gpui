@@ -132,12 +132,8 @@ pub fn chart_legend(kind: ChartKind, spec: &ChartSpec, t: &Tokens, cx: &App) -> 
             let Some(first) = spec.path.first() else {
                 return Vec::new();
             };
-            let (nodes, _) = flows::flows(
-                &spec.rows,
-                std::slice::from_ref(first),
-                spec.y.first().map(String::as_str),
-                spec.order.as_deref(),
-            );
+            let found = flows::kept_flows(spec, std::slice::from_ref(first), &[]);
+            let nodes = &found.0;
             flows::top_of(spec, first)
                 .into_iter()
                 .enumerate()
@@ -168,7 +164,8 @@ fn candlestick_legend(t: &Tokens, spec: &ChartSpec) -> Vec<LegendItem> {
     let (Some(x), Some(ohlc)) = (spec.x.as_deref(), spec.ohlc.as_ref()) else {
         return Vec::new();
     };
-    let (_, candles) = stacked::candles_of(&spec.rows, x, ohlc, spec.order.as_deref());
+    let found = stacked::kept_candles(spec, x, ohlc);
+    let candles = &found.1;
     let (rise, fall) = stacked::tones(spec);
     let changes = |up: bool| {
         candles
@@ -192,7 +189,7 @@ fn candlestick_legend(t: &Tokens, spec: &ChartSpec) -> Vec<LegendItem> {
             values: changes(false),
         },
     ];
-    for (index, (name, values)) in stacked::averages_of(spec, &candles).into_iter().enumerate() {
+    for (index, (name, values)) in stacked::averages_of(spec, candles).into_iter().enumerate() {
         items.push(LegendItem {
             key: name.clone(),
             color: spec.color_of(t, &name, index),

@@ -3,10 +3,14 @@
 //! fill to their figures. Each kind reads the rows of a [`ChartSpec`] and draws them with the
 //! painter and the chart tokens.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use gpui::{Hsla, transparent_black};
 
 use crate::axis::nice_ceil;
-use crate::data::{Row, Series, aggregate, aggregate_at, label_of, number_of, share_on};
+use crate::data::{Aggregate, Row, Series, aggregate, aggregate_at, label_of, number_of, share_on};
+use crate::kept::{Shelf, kept};
 use crate::look::{ChartStep, SERIES_ORDER, axis_font, grid_color, small_font, token_color};
 use crate::pen::{Anchor, Face, Pos2, Rect, Stroke, len, pos2, vec2};
 use crate::round::{angle_of, draw_band, polar};
@@ -544,6 +548,30 @@ pub struct RingFigure {
 /// - Without `series`, there is one ring for each `y` field, and each is combined in its own way.
 /// - Without a `y` field, the figure is the count of the rows.
 pub fn ring_figures(spec: &ChartSpec) -> Vec<RingFigure> {
+    let count = &spec.wording().count;
+    let same = |by: &RingsBy| {
+        by.0 == spec.series && by.1 == spec.series_order && by.2 == spec.y && by.3 == spec.aggregate && by.4 == *count
+    };
+    let read = || {
+        let by = (
+            spec.series.clone(),
+            spec.series_order.clone(),
+            spec.y.clone(),
+            spec.aggregate.clone(),
+            count.clone(),
+        );
+        (by, read_rings(spec))
+    };
+    kept(&RINGS, &spec.rows, same, read).as_ref().clone()
+}
+
+type RingsBy = (Option<String>, Option<Vec<String>>, Vec<String>, Vec<Aggregate>, String);
+
+thread_local! {
+    static RINGS: Shelf<RingsBy, Vec<RingFigure>> = const { RefCell::new(Vec::new()) };
+}
+
+fn read_rings(spec: &ChartSpec) -> Vec<RingFigure> {
     let combine = |rows: &[&Row], field: Option<&String>, index: usize| match field {
         None => Some(rows.len() as f64),
         Some(field) => {
@@ -552,19 +580,16 @@ pub fn ring_figures(spec: &ChartSpec) -> Vec<RingFigure> {
         }
     };
     if let Some(field) = &spec.series {
+        let mut by_label: HashMap<String, Vec<&Row>> = HashMap::new();
+        for row in spec.rows.iter() {
+            by_label.entry(label_of(row.get(field))).or_default().push(row);
+        }
         return spec
             .distinct(field, spec.series_order.as_deref())
             .into_iter()
-            .map(|name| {
-                let rows: Vec<&Row> = spec
-                    .rows
-                    .iter()
-                    .filter(|row| label_of(row.get(field)) == name)
-                    .collect();
-                RingFigure {
-                    value: combine(&rows, spec.y.first(), 0),
-                    name,
-                }
+            .map(|name| RingFigure {
+                value: combine(by_label.get(&name).map_or(&[], Vec::as_slice), spec.y.first(), 0),
+                name,
             })
             .collect();
     }
@@ -658,10 +683,44 @@ pub(crate) fn rings_chart(s: &Sheet, spec: &ChartSpec) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::data::Cell;
 
     #[test]
     fn splits_land_on_round_figures() {
         assert_eq!(dial_splits(0.0, 100.0), 5);
         assert_eq!(dial_splits(0.0, 60.0), 6);
+    }
+
+    #[test]
+    fn the_rings_of_many_rows_are_read_once_by_label() {
+        let row = |at: usize| {
+            Row::of([
+                ("job", Cell::from(["a", "b"][at % 2])),
+                ("took", Cell::Number(at as f64)),
+            ])
+        };
+        let of = |count: usize| {
+            let rows: Vec<Row> = (0..count).map(row).collect();
+            ChartSpec::new(rows).series("job").y("took").aggregate(Aggregate::Max)
+        };
+        let figures = |spec: &ChartSpec| -> Vec<(String, Option<f64>)> {
+            ring_figures(spec)
+                .into_iter()
+                .map(|one| (one.name, one.value))
+                .collect()
+        };
+        assert_eq!(
+            figures(&of(4)),
+            [("a".to_owned(), Some(2.0)), ("b".to_owned(), Some(3.0))]
+        );
+        let many = of(2000);
+        assert_eq!(
+            figures(&many),
+            [("a".to_owned(), Some(1998.0)), ("b".to_owned(), Some(1999.0))]
+        );
+        figures(&many);
+        assert_eq!(RINGS.with_borrow(Vec::len), 1);
+        assert_eq!(figures(&many.clone().aggregate(Aggregate::Min))[0].1, Some(0.0));
+        assert_eq!(RINGS.with_borrow(Vec::len), 2);
     }
 }

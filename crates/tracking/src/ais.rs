@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use gpui::SharedString;
 use regex::Regex;
-use sokkel_gpui::{TrackAffiliation, TrackKind};
+use sokkel_gpui::{TrackAffiliation, TrackKind, millis};
 
 use crate::{KNOT, Position, Track};
 
@@ -387,7 +387,7 @@ impl AisDecoder {
     /// Forgets the vessels that were not heard for longer than they are kept. It looks at them all,
     /// so it does that once in a minute of the feed at most.
     fn forget(&mut self, at: i64) {
-        let Some(keep) = self.keep.map(|keep| keep.as_millis() as i64) else {
+        let Some(keep) = self.keep.map(millis) else {
             return;
         };
         if self
@@ -461,7 +461,7 @@ impl AisDecoder {
 
     /// The payload of the message a sentence completes, or none while it waits for more fragments.
     fn assemble(&mut self, sentence: AisSentence, at: i64) -> Option<String> {
-        let patience = self.patience.as_millis() as i64;
+        let patience = millis(self.patience);
         self.waiting.retain(|_, waiting| at - waiting.since <= patience);
         if sentence.fragments == 1 {
             return Some(sentence.payload);

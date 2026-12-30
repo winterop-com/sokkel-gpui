@@ -211,7 +211,7 @@ impl TaskCard {
 
     /// The elapsed time, in place of the start of the task.
     pub fn elapsed(mut self, time: Duration) -> Self {
-        self.elapsed = Some(time.as_millis() as i64);
+        self.elapsed = Some(crate::millis(time));
         self
     }
 

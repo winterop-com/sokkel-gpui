@@ -14,7 +14,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::SharedString;
-use sokkel_gpui::TrackKind;
+use sokkel_gpui::{TrackKind, millis};
 
 use crate::{Position, Track};
 
@@ -314,7 +314,7 @@ impl FlowTracker {
 
     /// Drops what fell out of the window that ends at `now`, and adds up the rest.
     fn measure(&mut self, now: Option<i64>) {
-        let from = now.unwrap_or(self.latest) - self.window.as_millis() as i64;
+        let from = now.unwrap_or(self.latest).saturating_sub(millis(self.window));
         self.connections
             .retain(|_, connection| connection.flow.last_seen > from);
         for connection in self.connections.values_mut() {

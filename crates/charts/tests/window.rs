@@ -1,12 +1,13 @@
 //! What charts and panels do in a window, with no picture taken: hard data drawn, and what is
 //! pressed. `cargo test -p sokkel-gpui-charts --test window -- word` runs those named with a word.
 
-use gpui::{SharedString, TextRun, div, font, prelude::*, px};
+use gpui::{SharedString, TextRun, div, font, prelude::*, px, size};
 use sokkel_gpui::{Catalog, col};
 use sokkel_gpui_charts::data::{Cell, Row};
 use sokkel_gpui_charts::{
-    Chart, ChartBand, ChartExport, ChartFormat, ChartGrid, ChartKind, ChartMark, ChartPanel, ChartSpec, ChartStep,
-    ChartTarget, DashboardArrange, DashboardItem, DashboardWidget, Ohlc, PanelSpan, StatPanel,
+    AxisSide, Chart, ChartBand, ChartExport, ChartFormat, ChartGrid, ChartImage, ChartKind, ChartLayer, ChartMark,
+    ChartPanel, ChartSpec, ChartStep, ChartTarget, DashboardArrange, DashboardItem, DashboardWidget, LayerMark, Ohlc,
+    PanelSpan, Stack, StatPanel,
 };
 use sokkel_gpui_testkit::{Test, run, stage};
 
@@ -18,6 +19,7 @@ const TESTS: &[Test] = &[
     ("a panel hands its picture over", a_panel_hands_its_picture_over),
     ("the end labels stay inside the chart", the_end_labels_stay_inside),
     ("small multiples draw hard data", small_multiples_draw_hard_data),
+    ("the bars of two axes stack by name", the_bars_of_two_axes_stack),
     (
         "an arranged board says what it takes",
         an_arranged_board_says_what_it_takes,
@@ -339,4 +341,46 @@ fn an_arranged_board_says_what_it_takes() {
         })
     });
     assert!(stage.image().into_raw() != plain);
+}
+
+fn the_bars_of_two_axes_stack() {
+    let (mut stage, _) = stage((), |_, _, _| div());
+    let row = |day: &str, state: &str, runs: f64| {
+        Row::of([
+            ("day", day.into()),
+            ("state", state.into()),
+            ("runs", Cell::Number(runs)),
+        ])
+    };
+    let rows: Vec<Row> = ["done", "failed", "late"]
+        .iter()
+        .zip([5.0, 3.0, 2.0])
+        .flat_map(|(state, runs)| [row("Mon", state, runs), row("Tue", state, runs + 1.0)])
+        .collect();
+    let bar = ChartLayer {
+        mark: Some(LayerMark::Bar),
+        axis: Some(AxisSide::Left),
+    };
+    let spec = ["done", "failed", "late"].iter().fold(
+        ChartSpec::new(rows).x("day").y("runs").series("state"),
+        |spec, state| spec.layer(*state, bar),
+    );
+    let mut svg = |spec: &ChartSpec| {
+        stage.update(|window, cx| {
+            let room = size(px(500.0), px(200.0));
+            ChartImage::new(ChartKind::Dual, spec, "", None, room, window, cx)
+                .svg()
+                .to_owned()
+        })
+    };
+    let beside = svg(&spec);
+    let all = svg(&spec.clone().stack(Stack::Stacked));
+    let two = spec.clone().stacked_in("done", "ended").stacked_in("failed", "ended");
+    let one = two.clone().stacked_in("late", "ended");
+    assert_eq!(svg(&one), all, "one name for all the bars is one stack");
+    let two = svg(&two);
+    assert!(
+        two != all && two != beside,
+        "a bar without the name stands beside the stack"
+    );
 }

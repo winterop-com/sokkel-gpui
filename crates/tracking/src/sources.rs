@@ -440,7 +440,7 @@ impl<T: 'static> SourceEngine<T> {
         let past = state.latency.len().saturating_sub(history);
         state.latency.drain(..past);
         state.read_at = Some(now);
-        state.next_at = Some(now + source.interval.as_millis() as i64);
+        state.next_at = Some(now.saturating_add(sokkel_gpui::millis(source.interval)));
         state.error = error;
         state.reading = false;
         if let Some(change) = change {
@@ -665,5 +665,15 @@ mod tests {
         );
         let reason = engine.read_with(cx, |engine, _| engine.alerts().next().expect("an alert").reason.clone());
         assert_eq!(reason.as_deref(), Some("unreachable: offline"));
+    }
+
+    #[gpui::test]
+    fn an_interval_without_an_end_reads_one_time(cx: &mut TestAppContext) {
+        let mut source = quakes(&[Some(200), Some(200)]);
+        source.interval = Duration::MAX;
+        let engine = engine(cx, source);
+        poll(&engine, 5, cx);
+        assert_eq!(poll(&engine, 5 + MINUTE, cx).as_deref(), Some("live 5"));
+        assert_eq!(state(&engine, cx).next_at, Some(i64::MAX));
     }
 }

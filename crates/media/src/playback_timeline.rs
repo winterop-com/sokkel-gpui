@@ -93,7 +93,7 @@ impl PlaybackTimeline {
 
     /// The distance of one step. The default is one minute.
     pub fn step(mut self, step: Duration) -> Self {
-        self.step = step.as_millis() as i64;
+        self.step = sokkel_gpui::millis(step);
         self
     }
 

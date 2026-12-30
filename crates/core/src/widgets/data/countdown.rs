@@ -113,7 +113,7 @@ impl RenderOnce for Countdown {
         let (seconds, share) = time_left(self.start, self.end, now);
         let state = match () {
             () if over(now) => "ended",
-            () if self.end - now <= self.critical.as_millis() as i64 => "critical",
+            () if self.end - now <= crate::millis(self.critical) => "critical",
             () => "rest",
         };
         let paint = |piece: &str| {

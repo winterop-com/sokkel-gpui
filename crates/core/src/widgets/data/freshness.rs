@@ -56,7 +56,7 @@ impl Default for FreshnessThresholds {
 
 /// The state of a reading at an age in milliseconds. If there is no reading, the state is lost.
 pub fn freshness_of(age: Option<i64>, thresholds: FreshnessThresholds) -> FreshnessState {
-    let under = |age: i64, limit: Duration| age < limit.as_millis() as i64;
+    let under = |age: i64, limit: Duration| age < crate::millis(limit);
     match age {
         Some(age) if under(age, thresholds.live) => FreshnessState::Live,
         Some(age) if under(age, thresholds.stale) => FreshnessState::Recent,
@@ -72,7 +72,7 @@ pub fn freshness_text(age: Option<i64>, live: Duration, cx: &App) -> SharedStrin
     };
     let past = age.max(0);
     let (id, unit) = match past {
-        _ if past < live.as_millis() as i64 => return word(cx, "freshness.live"),
+        _ if past < crate::millis(live) => return word(cx, "freshness.live"),
         _ if past < MINUTE => ("freshness.seconds", SECOND),
         _ if past < HOUR => ("freshness.minutes", MINUTE),
         _ if past < DAY => ("freshness.hours", HOUR),

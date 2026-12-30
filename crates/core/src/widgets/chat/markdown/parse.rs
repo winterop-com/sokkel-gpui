@@ -1307,6 +1307,7 @@ impl Reader<'_> {
         let mut changed = false;
         while let Some((start, open)) = find_outside(&line, look, &["<!--", "%%"], &mut open_ticks) {
             if open == "<!--"
+                && !unclosed[Comment::Html as usize]
                 && let Some((id, len)) = self.parts.and_then(|word| part_marker(&line[start..], word))
             {
                 kept.push_str(&line[from..start]);

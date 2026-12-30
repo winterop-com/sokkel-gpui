@@ -4,9 +4,9 @@ use gpui::{App, SharedString, Task, Window, div, prelude::*, px};
 use sokkel_gpui::{
     ApiParamHint, ApiPlayground, ApiPlaygroundState, ApiRequest, ApiSent, Button, ComponentSection, DateTimeField, Day,
     DayTime, Fielded, InputState, Issue, NumberField, PeriodPicker, PromptDialog, PropertyRow, QuickAdd, RepeatField,
-    RepeatFrequency, RepeatRule, RepeatedGroup, SelectField, SelectOption, SettingRow, SignIn, SignInIdentifier,
-    SignInServer, SignInState, SignInValues, TimeRange, TimeRangePicker, TreeNode, TreeSelect, Typed, Unfoldable, col,
-    now, periods::PeriodType, probe, set_now, set_today, today,
+    RepeatFrequency, RepeatRule, RepeatedGroup, SavedView, SavedViews, SelectField, SelectOption, SettingRow, SignIn,
+    SignInIdentifier, SignInServer, SignInState, SignInValues, TimeRange, TimeRangePicker, TreeNode, TreeSelect, Typed,
+    Unfoldable, col, now, periods::PeriodType, probe, set_now, set_today, today,
 };
 
 use crate::{
@@ -25,6 +25,11 @@ pub const TESTS: &[Test] = &[
     ("a component is turned off by its tick", component_off),
     ("a server typed is told once typing pauses", server_asked),
     ("an email to sign in with is checked as one", email_checked),
+    (
+        "Enter on a button of the sign-in form presses only that",
+        sign_in_buttons,
+    ),
+    ("a view's name is saved from its field, not from Cancel", view_unsaved),
     ("a bare field's mark says its issue", bare_mark),
     ("a clock held stands still", held_clock),
     ("a name of two lines is a handle too", broken_name),
@@ -260,6 +265,70 @@ fn email_checked() {
     play.stage.type_text("@harbor.example ");
     play.stage.keys("enter");
     assert_eq!(play.held(), ["ada@harbor.example"], "without the space after it");
+}
+
+fn sign_in_buttons() {
+    let mut play = Play::new((1000.0, 700.0), Vec::<&str>::new(), |_, window, cx| {
+        let state = window.use_keyed_state("state", cx, SignInState::new);
+        let sent = put(cx, |held: &mut Vec<&str>, _: &SignInValues| held.push("password"));
+        let page = cx.entity();
+        let other = Button::new("other", "Continue with Harbor").on_click(move |_, _, cx| {
+            page.update(cx, |page, cx| {
+                page.held.push("harbor");
+                cx.notify();
+            })
+        });
+        let door = SignIn::new("door", "Harbor", &state).alternatives([other]);
+        div()
+            .absolute()
+            .inset_0()
+            .child(door.on_submit(sent))
+            .into_any_element()
+    });
+    play.stage.type_text("ada");
+    play.stage.click("Password");
+    play.stage.type_text("tide");
+    play.stage.keys("tab enter");
+    assert!(play.held().is_empty(), "Show password sends nothing");
+    assert!(play.stage.has("Hide the password"));
+    let mut pressed = Vec::new();
+    for _ in 0..3 {
+        play.stage.keys("tab enter");
+        pressed = play.held();
+        if pressed.last() == Some(&"harbor") {
+            break;
+        }
+    }
+    assert_eq!(pressed, ["password", "harbor"], "each button once");
+}
+
+fn view_unsaved() {
+    let mut play = Play::new((600.0, 500.0), Vec::<String>::new(), |_, _, cx| {
+        let save = cx.entity();
+        let views = SavedViews::new("views", [SavedView::new("own", "Own runs", 1)], None, 2);
+        views
+            .on_save_new(move |_, name, _, cx| {
+                save.update(cx, |page, cx| {
+                    page.held.push(name.to_string());
+                    cx.notify();
+                })
+            })
+            .into_any_element()
+    });
+    let open = |play: &mut Play<Vec<String>>, name: &str| {
+        play.stage.click("Views");
+        play.stage.click("Save as new view");
+        play.stage.type_text(name);
+    };
+    open(&mut play, "Harbor");
+    play.stage.keys("tab enter");
+    assert!(play.held().is_empty(), "Cancel saves nothing");
+    open(&mut play, "Juniper");
+    play.stage.keys("tab tab enter");
+    assert_eq!(play.held(), ["Juniper"], "the button saves it once");
+    open(&mut play, "Larkspur");
+    play.stage.keys("enter");
+    assert_eq!(play.held(), ["Juniper", "Larkspur"]);
 }
 
 fn broken_name() {

@@ -55,18 +55,22 @@ impl Press {
 
     /// A symbol goes by the character typed, wherever its key is; a letter by its key. A symbol with Alt also goes by
     /// its key, because Option types another character on a Mac.
-    fn heard(&self, stroke: &Keystroke, mac: bool) -> bool {
+    ///
+    /// On a Mac, Control stands for Command only where `control` permits it: Control with a letter is a key of the
+    /// text system there. The other one of the two never goes with a press.
+    fn heard(&self, stroke: &Keystroke, mac: bool, control: bool) -> bool {
         let held = &stroke.modifiers;
-        let main = if mac {
-            held.platform || held.control
-        } else {
-            held.control
+        let (main, other) = match mac {
+            true if control && self.main && held.control && !held.platform => (true, false),
+            true => (held.platform, held.control),
+            false => (held.control, held.platform),
         };
         let symbol = self.key.chars().count() == 1 && !self.key.chars().all(char::is_alphanumeric);
         if symbol && !self.main && !self.alt {
-            return !main && stroke.key_char.as_deref().unwrap_or(&stroke.key) == self.key;
+            return !main && !other && stroke.key_char.as_deref().unwrap_or(&stroke.key) == self.key;
         }
         main == self.main
+            && !other
             && held.alt == self.alt
             && held.shift == self.shift
             && stroke.key.eq_ignore_ascii_case(&self.key)
@@ -139,6 +143,7 @@ pub struct Shortcut {
     in_fields: bool,
     in_dialogs: bool,
     repeats: bool,
+    control: bool,
     act: Act,
 }
 
@@ -160,6 +165,7 @@ impl Shortcut {
             in_fields: false,
             in_dialogs: false,
             repeats: false,
+            control: false,
             act: Rc::new(act),
         }
     }
@@ -185,6 +191,13 @@ impl Shortcut {
     /// The shortcut also runs below a dialog, a drawer or a sheet.
     pub fn in_dialogs(mut self) -> Self {
         self.in_dialogs = true;
+        self
+    }
+
+    /// On a Mac, `mod-` is then also Control, as for the key of the command palette. Without it, Control stays with the
+    /// text system there, where Control N goes to the next line.
+    pub fn also_control(mut self) -> Self {
+        self.control = true;
         self
     }
 
@@ -358,7 +371,7 @@ impl Listener {
                 && heard
                     .iter()
                     .zip(&shortcut.keys)
-                    .all(|(stroke, press)| press.heard(stroke, mac))
+                    .all(|(stroke, press)| press.heard(stroke, mac, shortcut.control))
         };
         // a press that carries no sequence on may start one
         if !open.iter().any(|s| starts(s, &self.heard)) {
@@ -526,27 +539,33 @@ mod tests {
     #[test]
     fn a_symbol_goes_by_what_is_typed_and_a_letter_by_its_key() {
         // Shift and 7 type a slash on a Norwegian keyboard
-        assert!(Press::parse("/").heard(&stroke("shift-7", Some("/")), true));
-        assert!(!Press::parse("/").heard(&stroke("cmd-/", Some("/")), true));
-        assert!(Press::parse("mod-k").heard(&stroke("cmd-k", None), true));
-        assert!(Press::parse("mod-k").heard(&stroke("ctrl-k", None), false));
-        assert!(!Press::parse("mod-k").heard(&stroke("k", Some("k")), true));
-        assert!(!Press::parse("g").heard(&stroke("shift-g", Some("G")), true));
+        assert!(Press::parse("/").heard(&stroke("shift-7", Some("/")), true, false));
+        assert!(!Press::parse("/").heard(&stroke("cmd-/", Some("/")), true, false));
+        assert!(Press::parse("mod-k").heard(&stroke("cmd-k", None), true, false));
+        assert!(Press::parse("mod-k").heard(&stroke("ctrl-k", None), false, false));
+        assert!(!Press::parse("mod-k").heard(&stroke("k", Some("k")), true, false));
+        // Control is a key of the text system on a Mac, but for a shortcut that takes it too
+        assert!(!Press::parse("mod-n").heard(&stroke("ctrl-n", None), true, false));
+        assert!(Press::parse("mod-k").heard(&stroke("ctrl-k", None), true, true));
+        assert!(!Press::parse("mod-k").heard(&stroke("ctrl-cmd-k", None), true, true));
+        assert!(!Press::parse("k").heard(&stroke("ctrl-k", None), true, true));
+        assert!(!Press::parse("mod-k").heard(&stroke("ctrl-cmd-k", None), false, false));
+        assert!(!Press::parse("g").heard(&stroke("shift-g", Some("G")), true, false));
     }
 
     #[test]
     fn alt_goes_by_the_key_and_not_by_what_it_types() {
         let close = Press::parse("mod-alt-w");
-        assert!(close.heard(&stroke("cmd-alt-w", None), true));
-        assert!(close.heard(&stroke("ctrl-alt-w", None), false));
-        assert!(!close.heard(&stroke("cmd-w", None), true));
-        assert!(!Press::parse("mod-w").heard(&stroke("cmd-alt-w", None), true));
-        assert!(Press::parse("alt-w").heard(&stroke("alt-w", Some("\u{2211}")), true));
-        assert!(Press::parse("alt-/").heard(&stroke("alt-/", Some("\u{f7}")), true));
-        assert!(!Press::parse("/").heard(&stroke("alt-/", Some("\u{f7}")), true));
-        assert!(Press::parse("shift-alt-mod-left").heard(&stroke("cmd-alt-shift-left", None), true));
+        assert!(close.heard(&stroke("cmd-alt-w", None), true, false));
+        assert!(close.heard(&stroke("ctrl-alt-w", None), false, false));
+        assert!(!close.heard(&stroke("cmd-w", None), true, false));
+        assert!(!Press::parse("mod-w").heard(&stroke("cmd-alt-w", None), true, false));
+        assert!(Press::parse("alt-w").heard(&stroke("alt-w", Some("\u{2211}")), true, false));
+        assert!(Press::parse("alt-/").heard(&stroke("alt-/", Some("\u{f7}")), true, false));
+        assert!(!Press::parse("/").heard(&stroke("alt-/", Some("\u{f7}")), true, false));
+        assert!(Press::parse("shift-alt-mod-left").heard(&stroke("cmd-alt-shift-left", None), true, false));
         // a symbol that needs Option on this keyboard is still that symbol
-        assert!(Press::parse("[").heard(&stroke("alt-8", Some("[")), true));
+        assert!(Press::parse("[").heard(&stroke("alt-8", Some("[")), true, false));
     }
 
     #[test]

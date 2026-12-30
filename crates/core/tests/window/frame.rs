@@ -2,12 +2,12 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 
 use gpui::{App, ClickEvent, Context, Render, SharedString, Task, Window, div, point, prelude::*, px, size};
 use sokkel_gpui::{
-    Appearance, Banner, BannerTone, Button, CommandPalette, DepartureBoard, DialogClose, InputState, Kiosk, KioskScale,
-    Motion, Moved, NoAccess, Notice, NotificationInbox, PageState, PaletteCommand, PaletteFilter, PaletteGroup,
-    PaletteSearch, PaletteStep, PaneTab, PaneTabs, PanelHandle, Rail, RailBody, RailEntry, RailGroup, RefreshControl,
-    SearchField, SearchGroup, SearchHit, SearchResult, Select, Setting, SettingsDialog, SettingsGroup, SettingsSection,
-    Shell, Shortcut, SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col, desktop, icons, listen, reveal,
-    scroll_area, scroll_state, set_appearance, tour_target,
+    Appearance, Banner, BannerTone, Button, CommandPalette, DepartureBoard, Dialog, DialogClose, InputState, Kiosk,
+    KioskScale, Motion, Moved, NoAccess, Notice, NotificationInbox, PageState, PaletteCommand, PaletteFilter,
+    PaletteGroup, PaletteSearch, PaletteStep, PaneTab, PaneTabs, PanelHandle, Rail, RailBody, RailEntry, RailGroup,
+    RefreshControl, SearchField, SearchGroup, SearchHit, SearchResult, Select, Setting, SettingsDialog, SettingsGroup,
+    SettingsSection, Shell, Shortcut, SidePanel, SubNav, SubNavFrom, Toast, Tour, TourStep, col, desktop, icons,
+    listen, reveal, scroll_area, scroll_state, set_appearance, tour_target,
 };
 use sokkel_gpui_testkit::Stage;
 
@@ -24,6 +24,7 @@ pub const TESTS: &[Test] = &[
         window_closes_itself,
     ),
     ("a panel is opened, given the keys and closed", panel_toggles),
+    ("a panel closes from inside itself", panel_closes_itself),
     ("a panel opens where it is told, inside the screen", panel_places),
     ("a screen reader is told as it happens", told_as_it_happens),
     ("Enter runs the best match", best_match),
@@ -33,6 +34,8 @@ pub const TESTS: &[Test] = &[
     ("a tour's target takes a press", tour_target_pressed),
     ("a panel in the shell keeps the width dragged", shell_panel),
     ("closing a toast by mouse leaves the focus", toast_focus),
+    ("a dialog that a toast opens keeps the focus", toast_opens_a_dialog),
+    ("Tab past the last toast gives the focus back", tab_past_the_toasts),
     ("a place gone to brings the body back", rail_body),
     ("Alt and an arrow on a child leaves the parent", child_moves),
     ("a column keeps its width through a narrow window", column_width),
@@ -46,6 +49,7 @@ pub const TESTS: &[Test] = &[
     ("a panel folded leaves the focus on its toggle", folded_panel),
     ("a column folded leaves the focus on its edge", folded_column),
     ("a toast swiped far enough closes", swiped_toast),
+    ("a toast at the top is swiped up", toast_at_the_top),
     ("notices all read leave the focus in the inbox", read_inbox),
     ("no access says the app's own words", no_access_words),
     ("the page keys scroll a kiosk", kiosk_keys),
@@ -372,6 +376,53 @@ fn swiped_toast() {
     }
 }
 
+fn toast_at_the_top() {
+    use sokkel_gpui::ToastPlace;
+    let start = (ToastPlace::Top, Log::new());
+    let mut play = Play::new((800.0, 500.0), start, |(place, _), _, _| {
+        sokkel_gpui::Toaster::new().place(*place).into_any_element()
+    });
+    let show = |play: &mut Play<(ToastPlace, Log)>, title: &'static str| {
+        play.stage
+            .update(|window, cx| Toast::new(title).timeout(Duration::ZERO).show(window, cx));
+        play.stage.advance(Duration::from_millis(600));
+        play.stage.find(title)
+    };
+    // a toast is found inside its edge of 1
+    let first = show(&mut play, "Saved");
+    assert!(
+        (first.center().x - px(400.0)).abs() < px(1.0),
+        "in the middle: {first:?}"
+    );
+    assert_eq!(first.top(), px(17.0));
+    let at = first.center();
+    play.stage.drag(at, at + gpui::point(px(4.0), px(80.0)));
+    play.stage.advance(Duration::from_millis(600));
+    assert!(play.stage.has("Saved"), "it does not go down");
+    play.stage.drag(at, at - gpui::point(px(4.0), px(80.0)));
+    play.stage.advance(Duration::from_millis(600));
+    assert!(!play.stage.has("Saved"));
+    // the newest stays at the edge, and the column grows into the window
+    show(&mut play, "Older");
+    show(&mut play, "Newer");
+    play.stage.hover("Newer");
+    play.stage.advance(Duration::from_millis(600));
+    let (older, newer) = (play.stage.find("Older"), play.stage.find("Newer"));
+    assert_eq!(newer.top(), px(17.0));
+    assert_eq!(older.top(), newer.bottom() + px(14.0));
+    for (place, right, top) in [
+        (ToastPlace::TopEnd, 783.0, true),
+        (ToastPlace::Bottom, 591.0, false),
+        (ToastPlace::BottomEnd, 783.0, false),
+    ] {
+        play.set(|state| state.0 = place);
+        let newer = play.stage.find("Newer");
+        assert_eq!(newer.right(), px(right), "{place:?}");
+        assert_eq!(newer.top() == px(17.0), top, "{place:?}");
+        assert_eq!(newer.bottom() == px(483.0), !top, "{place:?}");
+    }
+}
+
 fn read_inbox() {
     let mut play = Play::new((800.0, 500.0), true, |unread, _, cx| {
         let notice = Notice::new("late", "Late", "3 min ago").unread(*unread);
@@ -438,6 +489,63 @@ fn toast_focus() {
         !play.stage.has("First") && !play.stage.has("Second"),
         "their time runs on"
     );
+}
+
+/// A page with a button and the toasts, and a dialog when the toast asks for it.
+fn page_with_a_toast() -> Play<(bool, Log)> {
+    let mut play =
+        Play::new((800.0, 500.0), (false, Log::new()), |(open, _), _, cx| {
+            let press = |name: &'static str| {
+                put(cx, move |held: &mut (bool, Log), _: &ClickEvent| {
+                    held.1.push(name.into())
+                })
+            };
+            col()
+                .child(Button::new("one", "One").on_click(press("one")))
+                .children(open.then(|| {
+                    Dialog::new("log", "Log").child(Button::new("inside", "Inside").on_click(press("inside")))
+                }))
+                .child(sokkel_gpui::Toaster::new())
+                .into_any_element()
+        });
+    play.stage.keys("tab");
+    let page = play.page();
+    play.stage.update(|window, cx| {
+        Toast::new("The run failed")
+            .action("Show log", move |_, _, cx| {
+                page.update(cx, |page, cx| {
+                    page.held.0 = true;
+                    cx.notify();
+                })
+            })
+            .timeout(Duration::ZERO)
+            .show(window, cx);
+    });
+    play
+}
+
+fn toast_opens_a_dialog() {
+    let mut play = page_with_a_toast();
+    play.stage.keys("f6 tab enter");
+    play.stage.settle();
+    assert!(play.stage.has("Inside"), "the action opens the dialog");
+    play.stage.keys("enter tab enter");
+    let pressed = play.held().1;
+    assert!(
+        !pressed.contains(&"one".to_owned()),
+        "the page behind it has the focus: {pressed:?}"
+    );
+    assert!(pressed.contains(&"inside".to_owned()), "{pressed:?}");
+}
+
+fn tab_past_the_toasts() {
+    for back in ["f6 tab tab tab", "f6 shift-tab"] {
+        let mut play = page_with_a_toast();
+        play.stage.keys(back);
+        play.stage.settle();
+        play.stage.keys("enter");
+        assert_eq!(play.held().1, ["one"], "after {back}");
+    }
 }
 
 fn rail_body() {
@@ -701,6 +809,31 @@ fn panel_toggles() {
     assert_eq!(windows(&mut play.stage), 2, "and opens anew");
 }
 
+fn panel_closes_itself() {
+    let mut play = Play::new((500.0, 300.0), (), |_, _, _| {
+        Button::new("first", "First").into_any_element()
+    });
+    let panel = desktop::Panel::new("New note", size(px(300.0), px(200.0)));
+    let windows = |play: &mut Play<()>| play.stage.update(|_, cx| cx.windows().len());
+    for toggles in [false, true] {
+        let own = panel.clone();
+        play.stage.update(|_, cx| own.open(cx, |_, cx| cx.new(|_| Second)));
+        assert_eq!(windows(&mut play), 2);
+        // as a button in the panel does
+        let own = panel.clone();
+        play.stage.update(|_, cx| {
+            let window = panel.window(cx).expect("it is open");
+            window
+                .update(cx, |_, _, cx| match toggles {
+                    true => own.toggle(cx, |_, cx| cx.new(|_| Second)),
+                    false => own.close(cx),
+                })
+                .unwrap()
+        });
+        assert_eq!(windows(&mut play), 1, "toggles: {toggles}");
+    }
+}
+
 fn panel_places() {
     let mut play = Play::new((500.0, 300.0), (), |_, _, _| {
         Button::new("first", "First").into_any_element()
@@ -945,10 +1078,18 @@ fn bound_keys_with_alt() {
         listen("keys", keys.to_vec(), window, cx);
         div().into_any_element()
     });
-    // Ctrl is also the main key on a Mac
-    play.stage.keys("ctrl-alt-left ctrl-alt-right ctrl-alt-w ctrl-w");
+    let mac = cfg!(target_os = "macos");
+    play.stage.keys(match mac {
+        true => "cmd-alt-left cmd-alt-right cmd-alt-w cmd-w",
+        false => "ctrl-alt-left ctrl-alt-right ctrl-alt-w ctrl-w",
+    });
     assert_eq!(play.held(), ["mod-alt-left", "mod-alt-right", "mod-alt-w", "mod-w"]);
-    play.stage.keys("ctrl-left alt-left ctrl-alt-shift-left");
+    play.stage.keys(match mac {
+        true => "cmd-left alt-left cmd-alt-shift-left",
+        false => "ctrl-left alt-left ctrl-alt-shift-left",
+    });
+    // Control is a key of the text system on a Mac, and the Windows key belongs to the system elsewhere
+    play.stage.keys(if mac { "ctrl-w" } else { "cmd-w" });
     assert_eq!(play.held().len(), 4);
 }
 

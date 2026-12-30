@@ -9,11 +9,12 @@ use gpui::{
     Point, RenderImage, SharedString, div, point, prelude::*, px,
 };
 use image::{Frame, RgbaImage};
-use sokkel_gpui::{MenuItem, ToolbarItem};
+use sokkel_gpui::{Button, IconButton, MenuItem, Moved, ToolbarItem, col, icons};
 use sokkel_gpui_media::{
-    Camera as Feed, CameraControl, CameraMove, CameraState, CameraWall, ClipChange, ClipTimeline, ClipTrackKind,
-    MediaActions, MediaBar, MediaCard, MediaChange, MediaGrid, MediaRating, MediaSlider, TimelineClip, TimelineTrack,
-    Transcript, TranscriptLine, UpNext, VideoChange, VideoPicture, VideoPlayer,
+    Camera as Feed, CameraControl, CameraMove, CameraState, CameraWall, CaptionChoice, CaptionStyle, CaptionTrack,
+    ClipChange, ClipTimeline, ClipTrackKind, MediaActions, MediaBar, MediaCard, MediaChange, MediaGrid, MediaRating,
+    MediaSlider, TimelineClip, TimelineTrack, Track, TrackList, Transcript, TranscriptLine, UpNext, VideoChange,
+    VideoPicture, VideoPlayer, VideoQuality, VideoSoundTrack,
 };
 use sokkel_gpui_testkit::{Held, Stage, Test, run, stage};
 
@@ -43,8 +44,12 @@ const TESTS: &[Test] = &[
     ("a_transcript_line_seeks_to_its_start", a_transcript_line_seeks),
     ("a_players_words_lead_to_what_plays", a_players_words_lead_on),
     ("a_video_is_played_by_presses_and_keys", a_video_is_played),
+    ("a_louder_video_is_not_muted", a_louder_video_is_not_muted),
     ("a_videos_controls_rest_while_it_plays", a_videos_controls_rest),
     ("a_video_fills_its_box", a_video_fills),
+    ("a_video_in_full_screen_stays_in_its_place", a_video_stays_in_place),
+    ("a_videos_sound_track_is_chosen", a_sound_track_is_chosen),
+    ("a_videos_controls_stay_inside_it", a_videos_controls_fit),
     (
         "a_video_keeps_its_keys_in_and_out_of_full_screen",
         a_video_keeps_its_keys,
@@ -54,6 +59,7 @@ const TESTS: &[Test] = &[
         "a_decoders_frame_is_drawn_as_an_image_is",
         surface::is_drawn_as_an_image_is,
     ),
+    ("a_long_list_draws_what_is_in_view", a_long_list_draws_what_is_in_view),
     #[cfg(target_os = "macos")]
     ("a_frame_that_cannot_be_drawn_is_refused", surface::is_refused),
 ];
@@ -403,6 +409,122 @@ fn a_video_fills() {
     assert_eq!(stage.find("Fullscreen").bottom(), foot);
 }
 
+fn film() -> VideoPlayer {
+    let picture = Arc::new(RenderImage::new(vec![Frame::new(RgbaImage::new(16, 9))]));
+    VideoPlayer::new("video", VideoPicture::new("frame", picture))
+        .title("Harbor quay")
+        .started(true)
+        .position(10.0, 60.0)
+}
+
+fn a_video_stays_in_place() {
+    let (mut stage, view) =
+        stage((false, 0), |&(open, _): &(bool, usize), _, cx| {
+            let player = film().fill().fullscreen(open).in_place().on_change(cx.listener(
+                |view, change: &VideoChange, _, cx| {
+                    match change {
+                        VideoChange::Fullscreen(open) => view.state.0 = *open,
+                        VideoChange::Playing(_) => view.state.1 += 1,
+                        _ => {}
+                    }
+                    cx.notify();
+                },
+            ));
+            col()
+                .w(px(480.0))
+                .child(div().h(px(300.0)).child(player))
+                .child(Button::new("beside", "Beside").on_click(cx.listener(|view, _, _, cx| {
+                    view.state.1 += 100;
+                    cx.notify();
+                })))
+        });
+    let state = |stage: &mut Stage| {
+        stage.settle();
+        stage.update(|_, cx| view.read(cx).state)
+    };
+    stage.press_at(point(px(240.0), px(100.0)), 1);
+    assert_eq!(state(&mut stage), (false, 1));
+    let foot = stage.find("Fullscreen");
+    let mut played = 1;
+    for (key, open) in [("f", true), ("escape", false), ("f", true), ("f", false), ("f", true)] {
+        stage.keys(key);
+        assert_eq!(state(&mut stage), (open, played), "{key}");
+        let name = if open { "Exit fullscreen" } else { "Fullscreen" };
+        assert_eq!(stage.find(name), foot, "the player does not move after {key}");
+        stage.keys("space");
+        played += 1;
+        assert_eq!(state(&mut stage), (open, played), "space after {key}");
+    }
+    // nothing is over the rest of the app
+    stage.click("Beside");
+    assert_eq!(state(&mut stage), (true, played + 100));
+    stage.click("Exit fullscreen");
+    assert_eq!(state(&mut stage), (false, played + 100));
+}
+
+fn a_sound_track_is_chosen() {
+    let (mut stage, view) = stage((640.0, "en".to_string()), |state: &(f32, String), _, cx| {
+        let tracks = [
+            VideoSoundTrack::new("en", "English").detail(SharedString::from("5.1")),
+            VideoSoundTrack::new("nb", "Norwegian"),
+        ];
+        let player =
+            film()
+                .sound_tracks(tracks, state.1.clone())
+                .on_change(cx.listener(|view, change: &VideoChange, _, cx| {
+                    if let VideoChange::SoundTrack(track) = change {
+                        view.state.1 = track.to_string();
+                        cx.notify();
+                    }
+                }));
+        div().w(px(state.0)).child(player)
+    });
+    stage.click("Sound track: English");
+    stage.click("Norwegian");
+    stage.settle();
+    assert!(stage.has("Sound track: Norwegian"), "{:?}", stage.names());
+    // in a narrow player it is under More
+    stand(&mut stage, &view, |state| state.0 = 360.0);
+    assert!(!stage.has("Sound track: Norwegian"));
+    stage.click("More");
+    stage.click("English");
+    stage.settle();
+    assert_eq!(stage.update(|_, cx| view.read(cx).state.1.clone()), "en");
+}
+
+fn a_videos_controls_fit() {
+    let (mut stage, view) = stage(320.0, |width: &f32, _, _| {
+        let sizes = [VideoQuality::new("auto", "Auto"), VideoQuality::new("720", "720p")];
+        let tracks = [
+            VideoSoundTrack::new("en", "English"),
+            VideoSoundTrack::new("nb", "Norwegian"),
+        ];
+        let theater = IconButton::new("theater", icons::RECTANGLE_HORIZONTAL, "Theater mode").on_picture();
+        let captions = [CaptionTrack::new("English").language("en")];
+        let player = film()
+            .rate(1.25)
+            .qualities(sizes, "auto")
+            .sound_tracks(tracks, "en")
+            .captions(captions, CaptionChoice::default(), CaptionStyle::default())
+            .actions(theater);
+        div().w(px(*width)).child(player)
+    });
+    for width in (320..=600).step_by(20) {
+        let width = width as f32;
+        stand(&mut stage, &view, |state| *state = width);
+        let (back, last) = (stage.find("Back 10 seconds"), stage.find("Fullscreen"));
+        assert!(back.left() >= px(0.0), "{width}: {back:?}");
+        assert!(last.right() <= px(width), "{width}: {last:?}");
+        let mute = stage.find("Mute");
+        let forward = stage.find("Forward 10 seconds");
+        let below = mute.top() >= forward.bottom() - px(8.0);
+        assert!(
+            below || mute.left() >= forward.right(),
+            "{width}: no button lies over another"
+        );
+    }
+}
+
 fn a_video_keeps_its_keys() {
     for fills in [false, true] {
         let (mut stage, view) = stage((false, 0), move |&(open, _): &(bool, usize), _, cx| {
@@ -488,6 +610,34 @@ fn a_video_is_played() {
     assert!(asked(&mut stage).contains(&VideoChange::Fullscreen(true)));
 }
 
+/// The arrows make a muted video sound again, as the slider does.
+fn a_louder_video_is_not_muted() {
+    let asked = |volume: f32, key: &'static str| {
+        let (mut stage, view) = stage(Played::default(), move |_, _, cx| {
+            let picture = Arc::new(RenderImage::new(vec![Frame::new(RgbaImage::new(16, 9))]));
+            let player = VideoPlayer::new("video", VideoPicture::new("frame", picture))
+                .started(true)
+                .volume(volume)
+                .muted(true)
+                .on_change(cx.listener(|view: &mut Held<Played>, change: &VideoChange, _, _| {
+                    view.state.asked.push(change.clone())
+                }));
+            div().w(px(640.0)).child(player)
+        });
+        stage.press_at(point(px(320.0), px(120.0)), 1);
+        stage.settle();
+        stage.update(|_, cx| view.update(cx, |view, _| view.state.asked.clear()));
+        stage.keys(key);
+        stage.update(|_, cx| view.read(cx).state.asked.clone())
+    };
+    assert_eq!(asked(0.5, "up"), [VideoChange::Volume(0.6), VideoChange::Muted(false)]);
+    assert_eq!(
+        asked(0.0, "down"),
+        [VideoChange::Volume(0.0)],
+        "there is nothing to hear"
+    );
+}
+
 /// A tile of a wall says what it shows itself.
 fn a_player_in_a_tile_has_no_controls() {
     let (mut stage, _) = stage(Played::default(), |_, _, _| {
@@ -566,4 +716,37 @@ fn a_cards_menu_stays() {
     stage.click("Share");
     stage.press_at(point(px(40.0), px(40.0)), 1);
     assert_eq!(stage.update(|_, cx| told.read(cx).state.clone()), ["share", "open"]);
+}
+
+fn a_long_list_draws_what_is_in_view() {
+    let order: Vec<usize> = (0..400).collect();
+    let (mut stage, view) = stage(order, |order, _, cx| {
+        let moved = cx.listener(|view: &mut Held<Vec<usize>>, moved: &Moved, _, cx| {
+            let track = view.state.remove(moved.from);
+            view.state.insert(moved.to, track);
+            cx.notify();
+        });
+        let track = |nth: &usize| Track::new(format!("t{nth}"), format!("Track {nth}"), 60.0);
+        let tracks: Vec<Track> = order.iter().map(track).collect();
+        let list = TrackList::new("queue", tracks).on_play(|_, _, _| {}).on_move(moved);
+        div()
+            .id("page")
+            .w(px(400.0))
+            .h(px(300.0))
+            .overflow_y_scroll()
+            .child(list)
+    });
+    let order = |stage: &mut Stage| -> Vec<usize> { stage.update(|_, cx| view.read(cx).state.clone()) };
+    assert!(stage.has("Move Track 0") && !stage.has("Move Track 200"));
+    // past two rows, by the pointer
+    let (from, to) = (stage.find("Move Track 0").center(), stage.find("Move Track 2").center());
+    stage.drag(from, to + point(px(0.0), px(4.0)));
+    assert_eq!(order(&mut stage)[..4], [1, 2, 0, 3]);
+    // and out of view by the keys, which keep the focus
+    stage.click("Move Track 1");
+    for _ in 0..30 {
+        stage.keys("down");
+    }
+    assert_eq!(order(&mut stage)[30], 1);
+    assert!(stage.has("Move Track 1") && !stage.has("Move Track 20"));
 }

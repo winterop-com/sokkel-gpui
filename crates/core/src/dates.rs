@@ -169,33 +169,30 @@ pub fn format_time(value: &str, format: &TimeFormat) -> String {
 /// - The separator of hours, minutes and seconds is `:` or `.`, or there are digits in a row
 ///   (`930`, `0930`). Minutes and seconds must have two digits.
 /// - With a period word at the end (`pm`, or its first letter), the hour is on a 12-hour clock,
-///   with either clock in the format. Without one, the hour is from 0 to 23.
+///   with either clock in the format. Without one, the hour is from 0 to 23. The case, dots and
+///   spaces of the word have no effect. The first letter counts only when the two words start with
+///   different letters.
 /// - Seconds are read only when the format has seconds.
 pub fn read_time_in(text: &str, format: &TimeFormat) -> Option<String> {
-    let plain = |word: &str| word.to_lowercase().replace('.', "");
-    let typed = text.trim().to_lowercase();
-    // a word the clock itself writes, whatever letters it is in, before the short forms
-    let own = format.periods.iter().enumerate().filter_map(|(at, word)| {
-        let word = word.trim().to_lowercase();
-        let time = typed.strip_suffix(&word).filter(|_| !word.is_empty())?;
-        Some((word.len(), at, time.len()))
-    });
-    let own = own.max().map(|(_, at, cut)| (at, cut));
-    let ascii = typed
-        .char_indices()
-        .rev()
-        .take_while(|(_, c)| c.is_ascii_alphabetic() || *c == '.')
-        .last()
-        .map_or(typed.len(), |(at, _)| at);
-    let cut = own.map_or(ascii, |(_, cut)| cut);
-    let time = typed[..cut].trim_end();
-    let mut period = own.map(|(at, _)| at);
-    if own.is_none() && cut < typed.len() {
+    let plain = |word: &str| -> String {
+        let letters = word.chars().filter(|c| *c != '.' && !c.is_whitespace());
+        letters.flat_map(char::to_lowercase).collect()
+    };
+    let typed = text.trim();
+    // the time ends at its last digit, and what follows is a period word in the script of any language
+    let cut = typed.rfind(|c: char| c.is_ascii_digit()).map_or(0, |at| at + 1);
+    let time = &typed[..cut];
+    let mut period = None;
+    if cut < typed.len() {
         let said = plain(&typed[cut..]);
-        period = Some(format.periods.iter().position(|word| {
-            let word = plain(word);
-            word == said || word.chars().next().is_some_and(|c| c.to_string() == said)
-        })?);
+        let words = format.periods.each_ref().map(|word| plain(word));
+        let first = |word: &str| word.chars().next();
+        let whole = words.iter().position(|word| *word == said).filter(|_| !said.is_empty());
+        let letter = || {
+            let short = said.chars().count() == 1 && first(&words[0]) != first(&words[1]);
+            words.iter().position(|word| short && first(word) == first(&said))
+        };
+        period = Some(whole.or_else(letter)?);
     }
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     let parts: Vec<&str> = if digits(time) && time.len() <= 6 {
@@ -579,6 +576,22 @@ mod tests {
                 assert_eq!(read_time_in(&written, &format).as_deref(), Some(time), "{written}");
             }
         }
+    }
+
+    #[test]
+    fn a_period_word_reads_in_its_short_forms() {
+        let format = |words: [&str; 2]| TimeFormat {
+            periods: words.map(Into::into),
+            ..TimeFormat::default()
+        };
+        let read = |text: &str, words| read_time_in(text, &format(words));
+        for text in ["2:30 pm", "2:30 P.M", "2:30p", "2:30 p.\u{a0}m."] {
+            assert_eq!(read(text, ["a. m.", "p. m."]).as_deref(), Some("14:30"), "{text}");
+        }
+        assert_eq!(read("2:30 下", ["上午", "下午"]).as_deref(), Some("14:30"));
+        assert_eq!(read("2:30 오", ["오전", "오후"]), None, "both words start with it");
+        assert_eq!(read("2:30 .", ["AM", "PM"]), None);
+        assert_eq!(read("pm", ["AM", "PM"]), None);
     }
 
     #[test]

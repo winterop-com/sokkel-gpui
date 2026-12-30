@@ -23,7 +23,8 @@ The parts of the frame around an app. Each part is built unless its line says wh
     name.
   - A command that answers later is a `Task`. If the palette closes before the answer, it drops the task.
   - `in_page` draws the palette as the full content of a launcher's window. See [A launcher's window](#a-launchers-window).
-- toast: built. A person swipes it away with the pointer, down or toward the end. gpui reports a finger as a pointer.
+- toast: built. `Toaster::place` puts the toasts at the bottom or the top, at the end or in the middle. A person swipes
+  a toast away with the pointer, past its edge or toward the end. gpui reports a finger as a pointer.
 - settings-dialog: built. Its state is in the app, because there is no route. `SettingsSection::part` adds a part.
 - settings-page: built, as `SettingsPage`, from the groups that `SettingsDialog` takes. It needs a box with a height.
   - In a window of its own, `head()` draws the title, moves the window and makes space for its buttons.

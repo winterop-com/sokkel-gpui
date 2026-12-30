@@ -10,7 +10,7 @@ use gpui::{
 
 use super::filters::said_filter;
 use super::{Filter, FilterChip, FilterField, FilterOperator, FilterType};
-use crate::parts::home_focus;
+use crate::parts::{home_focus, in_text};
 use crate::{
     Align, Button, DateField, Day, Fielded, IconButton, InputEvent, InputState, Issue, Place, Popover, PopoverHandle,
     Room, SearchList, SearchSource, Segment, Segmented, SelectOption, Side, TextExt, TextField, TextRole, Typed, col,
@@ -396,7 +396,7 @@ fn editor<R: 'static>(
             .p(px(8.0))
             .gap(px(8.0))
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                if event.keystroke.key == "enter" {
+                if event.keystroke.key == "enter" && in_text(window) {
                     cx.stop_propagation();
                     handle.hide(window, cx);
                 }

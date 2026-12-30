@@ -55,6 +55,11 @@ impl<T: Clone + 'static> Play<T> {
         }
     }
 
+    /// The page itself, for a handler that is not drawn on it.
+    pub fn page(&self) -> Entity<Page<T>> {
+        self.page.clone()
+    }
+
     pub fn held(&mut self) -> T {
         let page = self.page.clone();
         self.stage.update(|_, cx| page.read(cx).held.clone())

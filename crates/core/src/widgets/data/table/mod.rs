@@ -1659,7 +1659,13 @@ impl<R: 'static> RenderOnce for Table<R> {
             .child(
                 col()
                     .id(table.id.clone())
-                    .role(Role::Grid)
+                    // only a tree grid says that rows open
+                    .role(
+                        match table.parent.is_some() || table.detail.is_some() || table.group.is_some() {
+                            true => Role::TreeGrid,
+                            false => Role::Grid,
+                        },
+                    )
                     .aria_label(table.label.clone())
                     .aria_row_count(view.flat.len() + 1)
                     .child(spoken("said", said).again(moves))

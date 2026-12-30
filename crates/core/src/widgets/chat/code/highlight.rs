@@ -1374,7 +1374,6 @@ fn shell(text: &str, out: &mut Out) {
         }
         while !s.eol() {
             let start = s.pos;
-            let sol = start == 0 || line[..start].trim().is_empty();
             if s.eat_while(char::is_whitespace) > 0 {
                 continue;
             }
@@ -1389,13 +1388,9 @@ fn shell(text: &str, out: &mut Out) {
                     Some(if c == '`' { Kind::Quote } else { Kind::String })
                 }
                 '#' => {
-                    if !(sol && s.peek() == Some('!')) {
-                        s.skip_to_end();
-                        Some(Kind::Comment)
-                    } else {
-                        s.skip_to_end();
-                        None
-                    }
+                    let runs = s.peek() == Some('!') && line[..start].trim().is_empty();
+                    s.skip_to_end();
+                    (!runs).then_some(Kind::Comment)
                 }
                 '$' => {
                     if s.eat('{') {

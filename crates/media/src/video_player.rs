@@ -32,6 +32,8 @@ const HIDE_AFTER: std::time::Duration = std::time::Duration::from_millis(2500);
 const ONE_LINE: Pixels = px(448.0);
 const ROOMY: Pixels = px(512.0);
 const WITH_VOLUME: Pixels = px(768.0);
+/// The least of the title that is worth its room.
+const LEAST_TITLE: Pixels = px(80.0);
 
 /// One quality that the viewer can choose, such as Auto or 720p.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,6 +46,31 @@ pub struct VideoQuality {
 }
 
 impl VideoQuality {
+    pub fn new(value: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
+        Self {
+            value: value.into(),
+            label: label.into(),
+            detail: None,
+        }
+    }
+
+    pub fn detail(mut self, detail: impl Into<Option<SharedString>>) -> Self {
+        self.detail = detail.into();
+        self
+    }
+}
+
+/// One sound track that the viewer can choose, such as the original sound, a dub or a commentary.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VideoSoundTrack {
+    pub value: SharedString,
+    /// The text in the menu, such as English.
+    pub label: SharedString,
+    /// Muted words beside it in the menu, such as its channels.
+    pub detail: Option<SharedString>,
+}
+
+impl VideoSoundTrack {
     pub fn new(value: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
         Self {
             value: value.into(),
@@ -81,6 +108,8 @@ pub enum VideoChange {
     Rate(f64),
     /// The value of a quality.
     Quality(SharedString),
+    /// The value of a sound track.
+    SoundTrack(SharedString),
     Captions(CaptionChoice),
     CaptionStyle(CaptionStyle),
     /// Whether the video fills the window, or goes back to its place.
@@ -114,6 +143,8 @@ pub struct VideoPlayer {
     rates: Vec<f64>,
     qualities: Vec<VideoQuality>,
     quality: SharedString,
+    sound_tracks: Vec<VideoSoundTrack>,
+    sound_track: SharedString,
     tracks: Vec<CaptionTrack>,
     choice: CaptionChoice,
     caption_style: CaptionStyle,
@@ -125,6 +156,7 @@ pub struct VideoPlayer {
     actions: Option<AnyElement>,
     fullscreen: Option<bool>,
     fills: bool,
+    in_place: bool,
     keys: bool,
     bare: bool,
     change: Option<Rc<dyn Fn(&VideoChange, &mut Window, &mut App)>>,
@@ -149,6 +181,8 @@ impl VideoPlayer {
             rates: MEDIA_RATES.to_vec(),
             qualities: Vec::new(),
             quality: SharedString::default(),
+            sound_tracks: Vec::new(),
+            sound_track: SharedString::default(),
             tracks: Vec::new(),
             choice: CaptionChoice::default(),
             caption_style: CaptionStyle::default(),
@@ -160,6 +194,7 @@ impl VideoPlayer {
             actions: None,
             fullscreen: None,
             fills: false,
+            in_place: false,
             keys: true,
             bare: false,
             change: None,
@@ -226,6 +261,18 @@ impl VideoPlayer {
     ) -> Self {
         self.qualities = qualities.into_iter().collect();
         self.quality = chosen.into();
+        self
+    }
+
+    /// The sound tracks to choose from, and the value of the current one. One track or none has no
+    /// menu. The app plays the chosen track.
+    pub fn sound_tracks(
+        mut self,
+        tracks: impl IntoIterator<Item = VideoSoundTrack>,
+        chosen: impl Into<SharedString>,
+    ) -> Self {
+        self.sound_tracks = tracks.into_iter().collect();
+        self.sound_track = chosen.into();
         self
     }
 
@@ -302,6 +349,15 @@ impl VideoPlayer {
         self
     }
 
+    /// Keeps the player in its place while it is in full screen. Without this, it goes over the window.
+    /// This is for an app whose window is only the player, with [`VideoPlayer::fill`], and which makes
+    /// the window itself full screen. Nothing is then over the app, so its own layers and its
+    /// `on_drop` continue to work. The button, Escape and the double press still ask to leave.
+    pub fn in_place(mut self) -> Self {
+        self.in_place = true;
+        self
+    }
+
     /// Whether the player uses the keys while it has the focus: Space or K, the arrows, M and F.
     /// When it is off, use the app's own shortcuts.
     pub fn keys(mut self, keys: bool) -> Self {
@@ -330,6 +386,8 @@ struct Own {
     /// Whether the controls showed when last drawn, and how often that turned.
     shown: Option<bool>,
     turns: usize,
+    /// The height of the line of buttons, as last drawn.
+    line: Pixels,
     rest: Option<Task<()>>,
     /// Its focus over the window, while it is there and will give the keyboard back to its place.
     screen: Option<FocusHandle>,
@@ -391,14 +449,14 @@ impl RenderOnce for VideoPlayer {
         // read in each frame, also over the window: a focus that no frame reads is forgotten
         let here = focus(id.clone(), window, cx).handle;
         let screen = own.read(cx).screen.clone();
-        if !open {
+        if !open || self.in_place {
             if let Some(screen) = screen {
                 own.update(cx, |own, _| own.screen = None);
                 if screen.contains_focused(window, cx) {
                     window.focus(&here, cx);
                 }
             }
-            return place.child(self.player(id, false, own, ask, window, cx));
+            return place.child(self.player(id, open, own, ask, window, cx));
         }
         let back = screen.is_none() && (window.focused(cx).is_none() || here.contains_focused(window, cx));
         // its place keeps its room on the page while the player is over the window
@@ -425,9 +483,11 @@ impl VideoPlayer {
     ) -> AnyElement {
         let t = tokens(window, cx);
         let edge = whole || self.fills;
+        // drawn over the window, and not in its place
+        let over = whole && !self.in_place;
         let square = edge || self.picture.as_ref().is_some_and(VideoPicture::is_square);
         let radius = if square { px(0.0) } else { t.radius("surface") };
-        let focus = match whole {
+        let focus = match over {
             true => Focus::of(held_focus((id.clone(), "screen"), window, cx), window),
             false => focus(id.clone(), window, cx),
         };
@@ -473,9 +533,10 @@ impl VideoPlayer {
             .children(self.picture.take().map(|picture| picture.square(edge).fill()));
         let said = (!self.cue.is_empty() && chosen_caption_track(&self.tracks, &self.choice).is_some()).then(|| {
             let (cue, style) = (self.cue.clone(), self.caption_style);
+            let second = second_line(own.read(cx).line);
             div().absolute().inset_0().child(container_query(move |room, _, _| {
                 let foot = if shown {
-                    px(64.0)
+                    px(64.0) + second
                 } else {
                     (room.width * 0.025).max(px(16.0))
                 };
@@ -549,7 +610,7 @@ impl VideoPlayer {
             .key_context("VideoPlayer")
             .track_focus(&focus.handle.clone().tab_stop(true))
             .relative()
-            .map(|b| match whole {
+            .map(|b| match over {
                 true => b.occlude().w(room.width).h(room.height),
                 false => b.size_full(),
             })
@@ -579,7 +640,7 @@ impl VideoPlayer {
             .children(overlay)
             .children(first)
             .when(focus.visible, |b| b.child(ring(focus_outline(&t), radius, px(0.0))));
-        match whole {
+        match over {
             true => focus_inside((id, "inside"), &focus.handle, player).into_any_element(),
             false => player.into_any_element(),
         }
@@ -615,7 +676,11 @@ impl VideoPlayer {
             };
             cx.stop_propagation();
             own.update(cx, |own, cx| own.reveal(cx));
+            let heard = muted && matches!(change, VideoChange::Volume(level) if level > 0.0);
             ask(change, window, cx);
+            if heard {
+                ask(VideoChange::Muted(false), window, cx);
+            }
         }
     }
 }
@@ -721,15 +786,21 @@ impl Controls {
         let live = self.player.live;
         let at = self.own.read(cx).scrub.unwrap_or(self.player.position);
         let position = (!live).then(|| self.position(at, window, cx));
+        // a title without room for a few letters wraps out of sight
         let start = row()
             .min_w_0()
+            .h(px(24.0))
+            .flex_wrap()
+            .overflow_hidden()
+            .child(div().h_full())
             .when(live, |b| {
                 let mark = live_mark(false, window, cx).flex_none().px(px(6.0));
                 b.child(mark)
             })
             .when_some(self.player.title.clone().filter(|_| one_line), |b, title| {
                 let title = div()
-                    .min_w_0()
+                    .flex_1()
+                    .min_w(LEAST_TITLE)
                     .truncate()
                     .px(px(6.0))
                     .text_role(&t, TextRole::Body)
@@ -739,18 +810,38 @@ impl Controls {
             });
         let steps = (!live).then(|| self.steps(at, cx));
         let end = self.end(room, window, cx);
-        let line = row().gap_x(px(8.0)).gap_y(px(2.0)).map(|line| match one_line {
-            true => line
-                .child(start.flex_1())
-                .children(steps)
-                .child(end.flex_1().justify_end()),
-            false => line
-                .flex_wrap()
-                .justify_between()
-                .when(live, |line| line.child(start))
-                .children(steps)
-                .child(end.ml_auto()),
-        });
+        // the steps are in the middle while both sides have room, then the title gives way, and at last the
+        // rest goes to a second line
+        let line = row()
+            .flex_wrap()
+            .gap_x(px(8.0))
+            .gap_y(px(2.0))
+            .map(|line| match one_line {
+                true => line
+                    .child(start.flex_1())
+                    .children(steps)
+                    .child(end.flex_1().justify_end()),
+                false => line
+                    .justify_between()
+                    .when(live, |line| line.child(start))
+                    .children(steps)
+                    .child(end.ml_auto()),
+            });
+        let own = self.own.clone();
+        // the captions stay above the buttons
+        let ruler = gpui::canvas(
+            move |bounds, window, cx| {
+                let line = bounds.size.height;
+                if own.read(cx).line != line {
+                    let own = own.clone();
+                    window.defer(cx, move |_, cx| {
+                        own.update(cx, |own, cx| own.set(|own| own.line = line, cx))
+                    });
+                }
+            },
+            |_, _, _, _| {},
+        );
+        let line = line.relative().child(ruler.absolute().inset_0());
         let own = self.own.clone();
         div()
             .id(self.id)
@@ -805,7 +896,7 @@ impl Controls {
             .child(skip("forward", icons::ROTATE_CW, SKIP))
     }
 
-    /// The volume, the captions, the speed, the quality, the app's own buttons and the whole window.
+    /// The volume, the captions, the sound track, the speed, the quality, the app's own buttons and the whole window.
     fn end(&mut self, room: Pixels, window: &mut Window, cx: &mut App) -> Div {
         let one_line = room >= ONE_LINE;
         let sound = Volume {
@@ -837,7 +928,7 @@ impl Controls {
             .on_picture()
             .on_click(move |_, window, cx| ask(VideoChange::Fullscreen(!whole), window, cx));
         row()
-            .min_w_0()
+            .flex_none()
             .gap(px(2.0))
             .child(sound)
             .children(captions)
@@ -846,7 +937,7 @@ impl Controls {
             .child(fill)
     }
 
-    /// The speed and the quality, each in a menu of its own or both in one where there is no room.
+    /// The sound track, the speed and the quality, each in a menu of its own or all in one where there is no room.
     fn choices(&self, one_line: bool, window: &mut Window, cx: &mut App) -> Vec<AnyElement> {
         let player = &self.player;
         let rate = player.rate.filter(|_| player.rates.len() > 1 && !player.live);
@@ -861,6 +952,19 @@ impl Controls {
                 let on = Some(one) == chosen;
                 MenuItem::radio(one.label.clone(), on, move |_, window, cx| {
                     ask(VideoChange::Quality(value.clone()), window, cx)
+                })
+                .note(one.detail.clone())
+                .closes()
+            })
+        };
+        let tracks = &player.sound_tracks;
+        let heard = tracks.iter().find(|one| one.value == player.sound_track);
+        let heard = heard.or(tracks.first()).filter(|_| tracks.len() > 1);
+        let sounds = || {
+            tracks.iter().map(|one| {
+                let (value, ask) = (one.value.clone(), self.ask.clone());
+                MenuItem::radio(one.label.clone(), Some(one) == heard, move |_, window, cx| {
+                    ask(VideoChange::SoundTrack(value.clone()), window, cx)
                 })
                 .note(one.detail.clone())
                 .closes()
@@ -889,6 +993,19 @@ impl Controls {
                     })
                     .into_any_element()
             });
+            let sound = heard.map(|heard| {
+                let id = self.part("sound-track-button");
+                let name = format!("{}: {}", said("soundTrack"), heard.label);
+                menu("sound-track", sounds().collect(), px(160.0))
+                    .trigger(move |menu, _, cx| {
+                        IconButton::new(id, icons::AUDIO_LINES, name)
+                            .size(ControlSize::Md)
+                            .on_picture()
+                            .menu(menu.is_open(cx))
+                            .on_click(menu.toggles())
+                    })
+                    .into_any_element()
+            });
             let speed = rate.map(|rate| {
                 rate_menu(
                     self.part("speed"),
@@ -902,7 +1019,7 @@ impl Controls {
                 .on_open_change(self.menu_opens())
                 .into_any_element()
             });
-            return speed.into_iter().chain(quality).collect();
+            return sound.into_iter().chain(speed).chain(quality).collect();
         }
         let mut items = Vec::new();
         if let Some(rate) = rate {
@@ -913,6 +1030,11 @@ impl Controls {
             items.extend((!items.is_empty()).then_some(MenuItem::Separator));
             items.push(MenuItem::label(said("quality")));
             items.extend(qualities());
+        }
+        if heard.is_some() {
+            items.extend((!items.is_empty()).then_some(MenuItem::Separator));
+            items.push(MenuItem::label(said("soundTrack")));
+            items.extend(sounds());
         }
         if items.is_empty() {
             return Vec::new();
@@ -926,6 +1048,15 @@ impl Controls {
                 .on_click(menu.toggles())
         });
         vec![more.into_any_element()]
+    }
+}
+
+/// How much taller a second line of buttons makes the controls. One line is never taller than 60.
+fn second_line(tall: Pixels) -> Pixels {
+    if tall > px(60.0) {
+        (tall + px(2.0)) / 2.0
+    } else {
+        px(0.0)
     }
 }
 

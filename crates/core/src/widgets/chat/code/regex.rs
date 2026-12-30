@@ -179,7 +179,7 @@ impl Reader {
 
     fn atom(&mut self, words: &str) {
         self.out.push_str(words);
-        self.weight += 1;
+        self.weight = self.weight.saturating_add(1);
         self.last = Some(1);
     }
 

@@ -197,6 +197,17 @@ fn top_bars(window: &mut Window, cx: &mut App) -> AnyView {
     })
 }
 
+/// The places above the page give way before its own name does.
+fn long_trail(_: &mut Window, cx: &mut App) -> AnyView {
+    crate::still(cx, |_, _| {
+        TopBar::new("long").on_search(|_, _, _| {}).trail([
+            Crumb::new("Exports of the harbor and its piers").on_click(|_, _, _| {}),
+            Crumb::new("Runs").on_click(|_, _, _| {}),
+            Crumb::new("nightly-export, December 30, 02:00"),
+        ])
+    })
+}
+
 pub fn stories() -> Vec<Story> {
     let phone = |name, build| Story::new("shell", name, (390.0, 720.0), build).phone();
     vec![
@@ -204,6 +215,7 @@ pub fn stories() -> Vec<Story> {
         Story::new("top bar", "phone", (390.0, 260.0), top_bars)
             .phone()
             .light_only(),
+        Story::new("top bar", "long trail", (640.0, 100.0), long_trail).light_only(),
         Story::new("shell", "", (1360.0, 720.0), |_, cx| framed(Frame::default(), cx))
             .act("panel shut", |s| s.click("Hide the panel"))
             .act("collapsed", |s| s.click("Collapse the navigation"))

@@ -113,7 +113,7 @@ fn trail(crumbs: Vec<Crumb>, ends: TrailEnds, drags: bool, t: &Tokens, window: &
                                     .aria_label(crumb.label.clone())
                                     .aria_selected(true)
                                     .weight(&t, Weight::Medium)
-                                    .child(probe(crumb.label))
+                                    .child(probe(format!("{} page", crumb.label)))
                             }),
                     };
                     let back = i == last && ends == TrailEnds::Ancestor && phone;

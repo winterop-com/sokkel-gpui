@@ -1491,8 +1491,8 @@ fn the_current_page_keeps_its_place_in_a_narrow_trail() {
     let shown = |room: f32| {
         let mut play = narrow_trail(room);
         let mut has = |name: &str| play.stage.has(name);
-        let shown = [has("Harbor and its piers"), has("Trips"), has("nightly-export")];
-        let page = play.stage.find("nightly-export").size.width;
+        let shown = [has("Harbor and its piers"), has("Trips"), has("nightly-export page")];
+        let page = play.stage.find("nightly-export page").size.width;
         (shown, f32::from(page))
     };
     let (all, whole) = shown(500.0);

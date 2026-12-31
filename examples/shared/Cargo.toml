@@ -28,4 +28,4 @@ ttf-parser.workspace = true
 anyhow = { workspace = true, optional = true }
 futures-channel = { version = "0.3", optional = true }
 # 3.6 brings a C library of its own for TLS, slow to build; 3.5 stands on ring
-ureq = { version = "~3.5.2", default-features = false, features = ["rustls"], optional = true }
+ureq = { version = "~3.6.1", default-features = false, features = ["rustls"], optional = true }

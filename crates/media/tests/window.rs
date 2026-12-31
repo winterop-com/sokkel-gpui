@@ -49,6 +49,11 @@ const TESTS: &[Test] = &[
     ("a_video_fills_its_box", a_video_fills),
     ("a_video_in_full_screen_stays_in_its_place", a_video_stays_in_place),
     ("a_videos_sound_track_is_chosen", a_sound_track_is_chosen),
+    ("a_video_steps_through_a_list", a_video_steps),
+    (
+        "a_players_steps_leave_the_chapters_at_their_ends",
+        steps_leave_the_chapters,
+    ),
     ("a_videos_controls_stay_inside_it", a_videos_controls_fit),
     (
         "a_video_keeps_its_keys_in_and_out_of_full_screen",
@@ -491,6 +496,77 @@ fn a_sound_track_is_chosen() {
     stage.click("English");
     stage.settle();
     assert_eq!(stage.update(|_, cx| view.read(cx).state.1.clone()), "en");
+}
+
+fn a_video_steps() {
+    let (mut stage, view) = stage((640.0, 1, false), |&(width, at, live): &(f32, usize, bool), _, cx| {
+        let player = film()
+            .steps(at > 0, at < 2)
+            .on_change(cx.listener(|view, change, _, cx| {
+                match change {
+                    VideoChange::Previous => view.state.1 -= 1,
+                    VideoChange::Next => view.state.1 += 1,
+                    _ => {}
+                }
+                cx.notify();
+            }));
+        div()
+            .w(px(width))
+            .child(player.when(live, |player: VideoPlayer| player.live()))
+    });
+    let at = |stage: &mut Stage, view: &Entity<Held<(f32, usize, bool)>>| stage.update(|_, cx| view.read(cx).state.1);
+    stage.click("Next");
+    assert_eq!(at(&mut stage, &view), 2);
+    // there is no video after the last one
+    stage.click("Next");
+    assert_eq!(at(&mut stage, &view), 2);
+    stage.click("Previous");
+    stage.click("Previous");
+    assert_eq!(at(&mut stage, &view), 0);
+    for width in [240.0, 280.0, 300.0, 360.0, 460.0] {
+        stand(&mut stage, &view, |state| state.0 = width);
+        assert_eq!(stage.has("Back 10 seconds"), width >= 288.0, "{width}");
+        let (previous, next) = (stage.find("Previous"), stage.find("Next"));
+        assert!(
+            previous.left() >= px(0.0) && next.right() <= px(width),
+            "{width}: {next:?}"
+        );
+        assert!(stage.find("Play").left() >= previous.right(), "{width}");
+    }
+    stand(&mut stage, &view, |state| state.2 = true);
+    assert!(stage.has("Previous") && stage.has("Next"));
+    assert!(!stage.has("Forward 10 seconds"));
+}
+
+/// The seconds, whether the app has items around this one, and what was asked.
+type Chapters = (f64, bool, Vec<MediaChange>);
+
+fn steps_leave_the_chapters() {
+    let (mut stage, view) = stage((40.0, true, Vec::new()), |state: &Chapters, _, cx| {
+        let hear = cx.listener(|view, change: &MediaChange, _, _| view.state.2.push(*change));
+        let bar = MediaBar::new("player", "Two harbors")
+            .position(state.0, 90.0)
+            .chapters([0.0, 30.0, 60.0])
+            .steps(state.1, state.1)
+            .on_change(hear);
+        div().size_full().child(bar)
+    });
+    let mut press = |at: f64, items: bool, name: &str| {
+        stand(&mut stage, &view, |state| *state = (at, items, Vec::new()));
+        assert!(stage.has(name), "{at}: {:?}", stage.names());
+        stage.click(name);
+        stage.update(|_, cx| view.read(cx).state.2.first().copied())
+    };
+    // between chapters, the items around this one play no part
+    assert_eq!(press(40.0, true, "Next chapter"), Some(MediaChange::Seek(60.0)));
+    assert_eq!(press(40.0, true, "Previous chapter"), Some(MediaChange::Seek(30.0)));
+    assert_eq!(press(10.0, true, "Previous chapter"), Some(MediaChange::Seek(0.0)));
+    // at the ends, the buttons go to them
+    assert_eq!(press(70.0, true, "Next"), Some(MediaChange::Next));
+    assert_eq!(press(1.0, true, "Previous"), Some(MediaChange::Previous));
+    // without them, the chapters are all there is
+    assert_eq!(press(70.0, false, "Next chapter"), None);
+    assert_eq!(press(1.0, false, "Previous chapter"), Some(MediaChange::Seek(0.0)));
 }
 
 fn a_videos_controls_fit() {

@@ -283,7 +283,10 @@ pub(crate) struct Shared {
     /// When the output last asked for sound, and the most frames it asked for at a time.
     pub(crate) asked_at: AtomicU64,
     pub(crate) most: AtomicUsize,
+    /// What was played, at its volume.
     tap: Box<[AtomicU32]>,
+    /// The same before the volume.
+    full: Box<[AtomicU32]>,
     tapped: AtomicUsize,
     tap_clock: Stamp,
     pub(crate) rate: AtomicU32,
@@ -291,6 +294,7 @@ pub(crate) struct Shared {
 
 impl Shared {
     pub(crate) fn new(began: Instant) -> Self {
+        let kept = || std::iter::repeat_with(|| AtomicU32::new(0)).take(TAP).collect();
         Self {
             began,
             voices: std::array::from_fn(|_| Voice::new()),
@@ -305,7 +309,8 @@ impl Shared {
             silent: AtomicBool::new(false),
             asked_at: AtomicU64::new(0),
             most: AtomicUsize::new(0),
-            tap: std::iter::repeat_with(|| AtomicU32::new(0)).take(TAP).collect(),
+            tap: kept(),
+            full: kept(),
             tapped: AtomicUsize::new(0),
             tap_clock: Stamp::new(),
             rate: AtomicU32::new(crate::engine::RATE),
@@ -361,8 +366,11 @@ impl Shared {
             let gain = (gate * loud) as f32;
             let [left, right] = mixed.map(|sample| (sample * gain).clamp(-1.0, 1.0));
             put(nth, left, right);
-            let kept = &self.tap[(tapped + nth) % TAP];
-            kept.store(((left + right) / 2.0).to_bits(), Relaxed);
+            let one = |left: f32, right: f32| ((left + right) / 2.0).to_bits();
+            let place = (tapped + nth) % TAP;
+            self.tap[place].store(one(left, right), Relaxed);
+            let [left, right] = mixed.map(|sample| (sample * gate as f32).clamp(-1.0, 1.0));
+            self.full[place].store(one(left, right), Relaxed);
         }
         let nanos = |frames: usize| (frames as f64 * 1e9 / f64::from(rate)) as u64;
         for voice in voices.into_iter().flatten() {
@@ -376,8 +384,9 @@ impl Shared {
     }
 
     /// The last `count` samples that were heard `ago` before `now`, both channels as one; none
-    /// where nothing was played just then.
-    pub(crate) fn heard(&self, now: u64, ago: Duration, count: usize) -> Vec<f32> {
+    /// where nothing was played just then. With `full`, they are those before the volume.
+    pub(crate) fn heard(&self, now: u64, ago: Duration, count: usize, full: bool) -> Vec<f32> {
+        let tap = if full { &self.full } else { &self.tap };
         let (_, _, at, lasting) = self.tap_clock.read();
         if now > at + lasting + QUIET {
             return Vec::new();
@@ -386,7 +395,7 @@ impl Shared {
         let end = self.tap_clock.at(now).max(0.0) as usize;
         let oldest = self.tapped.load(Relaxed).saturating_sub(TAP / 2);
         let from = end.saturating_sub(count).max(oldest);
-        (from..end).map(|at| number(&self.tap[at % TAP])).collect()
+        (from..end).map(|at| number(&tap[at % TAP])).collect()
     }
 }
 

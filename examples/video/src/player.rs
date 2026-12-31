@@ -270,8 +270,9 @@ impl VideoSite {
                     playing.fullscreen = *open;
                 }
             }
-            // its films have one sound track
-            VideoChange::SoundTrack(_) | VideoChange::Retry => {}
+            VideoChange::Next => self.play_next(),
+            // its films have one sound track, and the player shows no steps
+            VideoChange::SoundTrack(_) | VideoChange::Previous | VideoChange::Retry => {}
         }
     }
 

@@ -21,13 +21,11 @@ pub(super) type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 /// What a press on the words of what plays does.
 pub(super) type Go = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// Previous and next: whether there is somewhere to go, and what a press asks for.
+/// Previous and next: what a press asks for, if there is somewhere to go, and whether that is a chapter.
 #[derive(Clone)]
 pub(super) struct Steps {
-    pub previous: Option<MediaChange>,
-    pub next: Option<MediaChange>,
-    /// They go between chapters.
-    pub chapters: bool,
+    pub previous: (Option<MediaChange>, bool),
+    pub next: (Option<MediaChange>, bool),
 }
 
 #[derive(Clone)]
@@ -193,8 +191,8 @@ impl Deck {
             None => (None, None),
         };
         let ink = tokens(window, cx).color("foreground");
-        let step = |id, icon: sokkel_gpui::Icon, name: [&str; 2], to: &Option<MediaChange>| {
-            let label = word(cx, name[usize::from(self.steps.chapters)]);
+        let step = |id, icon: sokkel_gpui::Icon, name: [&str; 2], (to, chapter): (Option<MediaChange>, bool)| {
+            let label = word(cx, name[usize::from(chapter)]);
             let press = to.map(|to| self.asks(to));
             step_button(self.id(id), icon.filled(), label, scale, press).ink(ink)
         };
@@ -204,7 +202,7 @@ impl Deck {
             .flex_none()
             .gap(px(if scale == Scale::Bar { 4.0 } else { 8.0 }))
             .children(back)
-            .child(step("previous", icons::SKIP_BACK, previous, &self.steps.previous))
+            .child(step("previous", icons::SKIP_BACK, previous, self.steps.previous))
             .child(play_button(
                 self.id("play"),
                 self.playing,
@@ -212,7 +210,7 @@ impl Deck {
                 self.asks(MediaChange::Playing(!self.playing)),
                 cx,
             ))
-            .child(step("next", icons::SKIP_FORWARD, next, &self.steps.next))
+            .child(step("next", icons::SKIP_FORWARD, next, self.steps.next))
             .children(forward)
     }
 

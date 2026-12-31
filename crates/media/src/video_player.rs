@@ -30,6 +30,8 @@ const HIDE_AFTER: std::time::Duration = std::time::Duration::from_millis(2500);
 /// The widths from which picture in picture's neighbors, one line of controls and the volume's
 /// slider have room.
 const ONE_LINE: Pixels = px(448.0);
+/// The width from which the skips have room beside previous and next.
+const WITH_SKIPS: Pixels = px(288.0);
 const ROOMY: Pixels = px(512.0);
 const WITH_VOLUME: Pixels = px(768.0);
 /// The least of the title that is worth its room.
@@ -114,6 +116,10 @@ pub enum VideoChange {
     CaptionStyle(CaptionStyle),
     /// Whether the video fills the window, or goes back to its place.
     Fullscreen(bool),
+    /// Play the video before this one, from the button of [`VideoPlayer::steps`].
+    Previous,
+    /// Play the video after this one.
+    Next,
     /// Play the video again after [`VideoTrouble::Failed`].
     Retry,
 }
@@ -154,6 +160,7 @@ pub struct VideoPlayer {
     overlay: Option<AnyElement>,
     cover: Option<AnyElement>,
     actions: Option<AnyElement>,
+    steps: Option<(bool, bool)>,
     fullscreen: Option<bool>,
     fills: bool,
     in_place: bool,
@@ -192,6 +199,7 @@ impl VideoPlayer {
             overlay: None,
             cover: None,
             actions: None,
+            steps: None,
             fullscreen: None,
             fills: false,
             in_place: false,
@@ -331,6 +339,14 @@ impl VideoPlayer {
     /// [`IconButton`] with [`IconButton::on_picture`].
     pub fn actions(mut self, actions: impl IntoElement) -> Self {
         self.actions = Some(actions.into_any_element());
+        self
+    }
+
+    /// Adds buttons for the previous and the next video beside play, also in a narrow player and on a live feed.
+    /// Each value tells whether there is such a video: without one, the button is disabled. A press asks for
+    /// [`VideoChange::Previous`] or [`VideoChange::Next`]. A player narrower than 288 then has no skips.
+    pub fn steps(mut self, previous: bool, next: bool) -> Self {
+        self.steps = Some((previous, next));
         self
     }
 
@@ -808,7 +824,7 @@ impl Controls {
                     .child(title);
                 b.child(title)
             });
-        let steps = (!live).then(|| self.steps(at, cx));
+        let steps = (!live || self.player.steps.is_some()).then(|| self.steps(at, room, cx));
         let end = self.end(room, window, cx);
         // the steps are in the middle while both sides have room, then the title gives way, and at last the
         // rest goes to a second line
@@ -875,9 +891,29 @@ impl Controls {
         position(self.part("position"), how, window, cx).px(px(4.0))
     }
 
-    /// Play, and the skips beside it.
-    fn steps(&self, at: f64, cx: &App) -> Div {
-        let duration = self.player.duration;
+    /// Play, the app's steps beside it, and the skips on the two sides. A live feed has only the app's steps.
+    fn steps(&self, at: f64, room: Pixels, cx: &App) -> Div {
+        let (duration, live) = (self.player.duration, self.player.live);
+        let skips = !live && (self.player.steps.is_none() || room >= WITH_SKIPS);
+        let step = |name: &'static str, icon: sokkel_gpui::Icon, on: bool, to: VideoChange| {
+            let ask = self.ask.clone();
+            let press: Rc<dyn Fn(&mut Window, &mut App)> = Rc::new(move |window, cx| ask(to.clone(), window, cx));
+            let label = word(cx, &format!("videoPlayer.{name}"));
+            step_button(
+                self.part(name),
+                icon.filled(),
+                label,
+                Scale::Picture,
+                on.then_some(press),
+            )
+        };
+        let (previous, next) = match self.player.steps {
+            Some((previous, next)) => (
+                Some(step("previous", icons::SKIP_BACK, previous, VideoChange::Previous)),
+                Some(step("next", icons::SKIP_FORWARD, next, VideoChange::Next)),
+            ),
+            None => (None, None),
+        };
         let skip = |name: &'static str, icon, by: f64| {
             let ask = self.ask.clone();
             let to = within(at + by, duration);
@@ -891,9 +927,11 @@ impl Controls {
         row()
             .flex_none()
             .gap(px(6.0))
-            .child(skip("back", icons::ROTATE_CCW, -SKIP))
-            .child(play_button(self.part("play"), playing, Scale::Picture, toggle, cx))
-            .child(skip("forward", icons::ROTATE_CW, SKIP))
+            .children(skips.then(|| skip("back", icons::ROTATE_CCW, -SKIP)))
+            .children(previous)
+            .children((!live).then(|| play_button(self.part("play"), playing, Scale::Picture, toggle, cx)))
+            .children(next)
+            .children(skips.then(|| skip("forward", icons::ROTATE_CW, SKIP)))
     }
 
     /// The volume, the captions, the sound track, the speed, the quality, the app's own buttons and the whole window.

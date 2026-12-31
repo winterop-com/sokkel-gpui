@@ -1,5 +1,6 @@
 use crate::Story;
 
+mod access;
 mod avatars;
 mod dates;
 mod groups;
@@ -21,6 +22,7 @@ pub fn stories() -> Vec<Story> {
         sections::stories(),
         schedules::stories(),
         wizards::stories(),
+        access::stories(),
         avatars::stories(),
         dates::stories(),
         groups::stories(),

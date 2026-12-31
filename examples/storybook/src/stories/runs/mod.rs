@@ -10,6 +10,7 @@ mod happenings;
 mod logs;
 mod marks;
 mod pages;
+mod waits;
 
 pub fn stories() -> Vec<Story> {
     [
@@ -21,6 +22,7 @@ pub fn stories() -> Vec<Story> {
         pages::stories(),
         adds::stories(),
         happenings::stories(),
+        waits::stories(),
     ]
     .concat()
 }

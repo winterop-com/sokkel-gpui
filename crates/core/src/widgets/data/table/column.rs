@@ -350,6 +350,13 @@ pub struct Column<R> {
     pub(super) stack_lines: usize,
     pub(super) free_title: bool,
     pub(super) edit: Option<CellEdit<R>>,
+    pub(super) head: Option<DrawnHead>,
+}
+
+/// A head with more than the name of the column: its height, and what it draws.
+pub(super) struct DrawnHead {
+    pub height: Pixels,
+    pub draw: Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>,
 }
 
 impl<R> Column<R> {
@@ -390,7 +397,19 @@ impl<R> Column<R> {
             stack_lines: 2,
             free_title: false,
             edit: None,
+            head: None,
         }
+    }
+
+    /// Draws the head in place of the name, for a part that has more to tell there. The head row is at least `height`.
+    pub(in crate::widgets) fn draw_head(
+        mut self,
+        height: Pixels,
+        draw: impl Fn(&mut Window, &mut App) -> AnyElement + 'static,
+    ) -> Self {
+        let draw = Rc::new(draw);
+        self.head = Some(DrawnHead { height, draw });
+        self
     }
 
     pub fn width(mut self, width: impl Into<Pixels>) -> Self {

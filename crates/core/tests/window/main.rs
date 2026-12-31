@@ -6,6 +6,7 @@
 
 pub use sokkel_gpui_testkit::{Held, Test, stage};
 
+mod access;
 mod accounts;
 mod base;
 mod calendar;
@@ -16,16 +17,19 @@ mod focus;
 mod forms;
 mod frame;
 mod notes;
+mod pages;
 mod play;
 mod replies;
 mod settings;
 mod values;
+mod waits;
 mod wizards;
 
 fn main() {
     sokkel_gpui_testkit::run(
         &[
             accounts::TESTS,
+            access::TESTS,
             base::TESTS,
             calendar::TESTS,
             chat::TESTS,
@@ -35,9 +39,11 @@ fn main() {
             forms::TESTS,
             frame::TESTS,
             notes::TESTS,
+            pages::TESTS,
             replies::TESTS,
             settings::TESTS,
             values::TESTS,
+            waits::TESTS,
             wizards::TESTS,
         ]
         .concat(),

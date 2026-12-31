@@ -108,9 +108,16 @@ in `base/`, `forms/`, `frame/`, `values/` and `data/`.
 | `AddressInput` | `AddressInput` | |
 | `InlineField` | `InlineField` | The app gives the focus handle of the control. A press on the label moves the focus to it. |
 | `FileField` | `FileField` | See [File field](#file-field). |
-| `FileList`, `order_files` | `FileList`, `sortFiles` | A list only, without the grid of icons. If a row contains more than a file, its type is a type of the app that is `Filed`. |
+| `FileList`, `order_files` | `FileList`, `sortFiles` | If a row contains more than a file, its type is a type of the app that is `Filed`. |
+| `FileGrid`, `FileTile` | `FileGrid`, `FileTile` | See [File grid](#file-grid). |
+| `PermissionMatrix`, `Grants`, `count_changes` | `PermissionMatrix`, `Grants`, `countChanges` | It is a `Table` with groups, so the table is one stop for Tab. Tab goes from it to the checkboxes. `GrantChange` has the role, the permission and the new value. |
+| `CapabilityPicker` | `CapabilityPicker` | It draws only the rows in view. If a press turns off the last filter or leaves a chip that a person cannot press again, the search gets the focus. Enter on a chip turns the chip on or off. On the web, it also picks the highlighted item. There are no Ctrl+N and Ctrl+P. |
+| `HoverCard` | the primitive `hover-card` | See [Hover card](#hover-card). |
 | `ImageAnnotations` | `ImageAnnotations` | |
 | `LoadingBar` | `LoadingBar` | |
+| `PageProgress` | `PageProgress` | It is at the top of the box that contains it, such as an `AppBar`. There is no `fixed`, because the page of a window does not scroll as a document does. |
+| `LoadingOverlay` | `LoadingOverlay` | The covered content also gets no Tab stop and no keys, where the web stops only the pointer. See [Loading overlay](#loading-overlay). |
+| `ListSkeleton` | `ListSkeleton` | `cards()` is the web's `variant="cards"`. The number of columns comes from the width of the window. |
 | `Waveform` | the primitive `waveform` | In `sokkel-gpui-media`. It is only a picture, and a person cannot press a bar. `active` has no effect, as on the web. |
 | `DownloadButton` | `DownloadButton` | |
 | `Callout` | `Callout` | |
@@ -132,6 +139,9 @@ in `base/`, `forms/`, `frame/`, `values/` and `data/`.
 | `Bubble`, `BubbleTone` | The primitive `bubble` | It has no tail and no reactions of its own. |
 | `Sheet` | The primitive `sheet` | It comes from the left or the right, and is as wide as the primitive's `sm`. |
 | `ProgressBar` | The primitive `progress` | |
+| `Skeleton` | The primitive `skeleton` | `Skeleton::circle` gives a circle. Its strength changes at most 15 times a second. |
+| `Accordion`, `AccordionItem` | The primitive `accordion` | Enter and Space open a section, and the arrows do nothing, as on the web. A section opens at once, without the web's motion. A disabled section is dim, which the web's is not. |
+| `Pagination` | The primitive `pagination` | It decides itself which numbers show, where an app of the web writes each number. See [Pagination](#pagination). |
 | `LazyColumn` | None | Rows of any height by their keys, inside a scroll box. It draws the rows in view and keeps the heights of the others. Use it for a conversation whose last answer streams. When a row goes out of view, the state inside it is lost, such as an open fold. |
 | `DiffView` | `DiffView` | See [Diff view](#diff-view). |
 | `AppBar` | `AppBar` | It takes a `TopBar` without changes, for a page without a shell. Its children are over the bar, such as a `LoadingBar` along its edge. In a window without a title bar, it moves the window and makes space for the buttons of the system. |
@@ -160,6 +170,22 @@ in `base/`, `forms/`, `frame/`, `values/` and `data/`.
   for a moment, and `probe` takes the answer.
 - `SignInValues::kept_user` is the username to save, and `SignInState::recall` restores it.
 - `on_brand_width` gives the width that a person sets by a drag.
+
+### Loading overlay
+
+- If a covered control has the focus, the overlay takes the focus. After the wait, the control gets it back.
+- If that control is gone after the wait, the next Tab goes to the first control of the content.
+- If the person moves the focus during the wait, it stays where the person put it.
+- Tab goes past the covered content. A dialog that the content opened is above the overlay, and keeps its keys.
+- gpui does not cut round corners. Give the corner of the content with `radius`, and the bar starts and ends beside it.
+
+### Pagination
+
+- The first page, the last page, the current page and `around` pages on each side of it show. The default is 1.
+- A gap is always two or more pages. If only one page is between two numbers, its number shows.
+- A phone has space for five numbers. If there are more, the pages beside the current one do not show.
+- On the last page, Next is disabled. If it had the focus, the number of the current page gets it. With `no_numbers()`,
+  the other step gets it.
 
 ### Sign-up and setup
 
@@ -191,6 +217,27 @@ in `base/`, `forms/`, `frame/`, `values/` and `data/`.
 - The app holds the files. `on_add` gives the app the files that are within the limits.
 - A size has the decimal mark of the app's locale, as in each part that shows one: `3,1 MB` in nb-NO. The web always
   writes a point. An app writes its own sizes with `numbers::file_size`.
+
+### File grid
+
+- The grid is one stop for Tab, as `FileList` is. The arrows, Home, End, Page Up and Page Down move over the tiles. On
+  the web, each tile is a stop.
+- Enter opens the current file. Space selects it, or opens it if the grid has no selection. A press with Shift, or with
+  Cmd (Ctrl on other systems), selects as in `FileList`. On the web, Space opens.
+- Tab goes from the tiles to the grip of the current one, if the grid has a `drag_kind`. A drag has one file.
+- The app gives the pictures with `thumbnail`, not in the `FileEntry`. The grid asks for the picture of a tile only when
+  it draws the tile. gpui loads a picture up to 128 MB from the disk and up to 32 MB from a server. If a picture does not
+  load, the icon of the kind shows.
+- The grid scrolls in a container with a set height. If the page scrolls instead, the keys scroll the page.
+- A `FileTile` alone is a stop for Tab. Enter and Space open it, and its checkbox and its grip are stops too.
+
+### Hover card
+
+- It is a `Popover` that opens by itself: 600 ms after the pointer comes, and immediately on the keyboard focus. The web
+  waits on the focus too.
+- The trigger is one element, and the content is a function that runs only while the card is open.
+- Escape closes only the card, not a dialog around it. The card stays closed until the pointer or the focus comes back.
+- Tab does not go into the card, and a finger does not open it, as on the web.
 
 ### Chat messages
 

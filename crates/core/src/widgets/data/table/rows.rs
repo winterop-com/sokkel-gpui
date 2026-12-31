@@ -507,9 +507,12 @@ impl<R: 'static> View<R> {
         };
         let id = ElementId::from((self.table.id.clone(), "head"));
         let face = Lettering::sans(t.role(TextRole::ColumnHead), t);
-        let name = whole((id, column.id.clone()), &column.header, face, lines, name, window, cx);
+        let name = match &column.head {
+            Some(head) => (head.draw)(window, cx),
+            None => whole((id, column.id.clone()), &column.header, face, lines, name, window, cx).into_any_element(),
+        };
         let content = match &column.sort {
-            None => name.into_any_element(),
+            None => name,
             Some(_) => {
                 let arrow = sorted.map(|sort| {
                     let icon = if sort.ascending {
@@ -884,6 +887,8 @@ impl<R: 'static> View<R> {
             // as tall as its words, so that it stands in the middle of a taller row
             .when(auto, |el| el.h_auto().items_start().py(px(8.0)))
             .when(column.align == ColumnAlign::End, |el| el.tabular())
+            // the color goes over the whole height of a taller row
+            .when(auto && fill.is_some(), |el| el.self_stretch().items_center())
             .when_some(fill, |el, fill| {
                 if fill.solid {
                     el.bg(fill.color).text_color(t.color("on-fill"))

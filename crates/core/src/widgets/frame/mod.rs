@@ -1,5 +1,6 @@
 //! The parts for the frame around a page: the rail, bars, panels, notices and the command palette.
 
+mod accordion;
 mod app_bar;
 mod banner;
 mod callout;
@@ -19,6 +20,7 @@ mod no_access;
 mod notification_inbox;
 mod page_header;
 mod page_state;
+mod pagination;
 mod palette;
 mod pane_header;
 mod pane_tabs;
@@ -54,6 +56,7 @@ mod top_bar;
 mod tour;
 mod windowed_pane;
 
+pub use accordion::*;
 pub use app_bar::*;
 pub use banner::*;
 pub use callout::*;
@@ -73,6 +76,7 @@ pub use no_access::*;
 pub use notification_inbox::*;
 pub use page_header::*;
 pub use page_state::*;
+pub use pagination::*;
 pub use palette::*;
 pub use pane_header::*;
 pub use pane_tabs::*;

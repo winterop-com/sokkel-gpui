@@ -8,6 +8,10 @@ updates:
       # they move together or not at all, and every picture is looked at when they do
       gpui:
         patterns: ["gpui*"]
+    ignore:
+      # from 3.6 its TLS is a C library, which is slow to build; only the examples use it
+      - dependency-name: ureq
+        versions: [">=3.6"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

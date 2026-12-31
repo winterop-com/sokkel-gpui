@@ -1,7 +1,8 @@
-use gpui::{App, Context, Entity, Render, Window, div, point, prelude::*, px};
+use gpui::{AnyElement, App, Context, Entity, Render, Window, div, point, prelude::*, px};
 use sokkel_gpui::{
-    Button, FlowLines, SettingsDialog, SettingsGroup, SettingsSection, SignIn, SignInAnswer, SignInIdentifier,
-    SignInMethod, SignInServer, SignInState, SignInValues, StreetRoute, ThemePicker, desktop, icons, tokens,
+    Button, Contours, FlowLines, LevelBars, SettingsDialog, SettingsGroup, SettingsSection, SignIn, SignInAnswer,
+    SignInIdentifier, SignInMethod, SignInServer, SignInState, SignInValues, StreetRoute, ThemePicker, desktop, icons,
+    tokens,
 };
 
 use crate::stories::frame::window_buttons;
@@ -95,6 +96,40 @@ fn cities(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         .children(boxes.map(|art| div().flex_1().h_full().child(art)))
 }
 
+/// Arts beside each other on the ground of the brand.
+fn side_by_side(arts: [AnyElement; 3], window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let ground = tokens(window, cx).color("brand-ground");
+    let arts = arts.into_iter().map(|art| div().flex_1().h_full().child(art));
+    div()
+        .flex()
+        .size_full()
+        .gap(px(24.0))
+        .bg(ground)
+        .p(px(24.0))
+        .children(arts)
+}
+
+/// Rows of bars by their seeds, one of them with other bars in another color.
+fn bars(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let teal = tokens(window, cx).color("kind-teal-ink");
+    let arts = [
+        LevelBars::new(),
+        LevelBars::new().seed(12),
+        LevelBars::new().seed(21).count(28).lit(3).breathe(false).color(teal),
+    ];
+    side_by_side(arts.map(IntoElement::into_any_element), window, cx)
+}
+
+/// Maps by their seeds, one of them without its bright line and its grid.
+fn maps(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let arts = [
+        Contours::new(),
+        Contours::new().seed(17),
+        Contours::new().seed(33).levels(6).hills(2).lit(false).grid(false),
+    ];
+    side_by_side(arts.map(IntoElement::into_any_element), window, cx)
+}
+
 pub fn stories() -> Vec<Story> {
     vec![
         Story::new("Sign in", "Password", (1100.0, 760.0), |window, cx| {
@@ -179,6 +214,12 @@ pub fn stories() -> Vec<Story> {
         .phone(),
         Story::new("Flow lines", "Seeds", (1000.0, 420.0), |_, cx| still(cx, art)),
         Story::new("Street route", "Seeds", (1100.0, 420.0), |_, cx| still(cx, cities)),
+        Story::new("Level bars", "Seeds", (1100.0, 340.0), |_, cx| still(cx, bars)),
+        Story::new("Contours", "Seeds", (1100.0, 480.0), |_, cx| still(cx, maps)),
+        Story::new("Sign in", "By contours", (1100.0, 760.0), |window, cx| {
+            door("", |door| door.remember().art(Contours::new()), window, cx)
+        })
+        .light_only(),
         Story::new("Theme picker", "Rows", (456.0, 460.0), |_, cx| still(cx, picker)).act("open", |s| s.click("Theme")),
         Story::new("Theme picker", "Settings", (1000.0, 640.0), |_, cx| still(cx, settings)),
     ]

@@ -14,8 +14,8 @@ use gpui_base::FocusTrapElement as _;
 use super::button::Click;
 use crate::parts::keep_focus;
 use crate::{
-    Button, ButtonVariant, ControlSize, IconButton, Layer, PaintExt, TextExt, TextRole, Tokens, col, fade_in, focus,
-    icons, over_window, probe, row, scroll_area, tokens, word,
+    Button, ButtonVariant, IconButton, Layer, PaintExt, TextExt, TextRole, Tokens, col, fade_in, focus, icons,
+    over_window, probe, row, scroll_area, tokens, word,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -94,6 +94,22 @@ impl DialogConfirm {
     pub fn destructive(mut self) -> Self {
         self.destructive = true;
         self
+    }
+
+    /// The button itself, which `focus` moves the focus to.
+    pub(crate) fn button(self, focus: FocusHandle) -> Button {
+        let act = self.act;
+        let label = self.busy_label.filter(|_| self.busy).unwrap_or(self.label);
+        Button::new("confirm", label)
+            .variant(if self.destructive {
+                ButtonVariant::Destructive
+            } else {
+                ButtonVariant::Default
+            })
+            .busy(self.busy)
+            .focus(focus)
+            .reason(self.reason)
+            .on_click(move |event, window, cx| act(event, window, cx))
     }
 }
 
@@ -651,21 +667,7 @@ impl RenderOnce for Verbs {
                 .disabled(busy)
                 .on_click(move |event, window, cx| back(event, window, cx))
         });
-        let confirm = self.confirm.map(|confirm| {
-            let act = confirm.act.clone();
-            let label = confirm.busy_label.filter(|_| busy).unwrap_or(confirm.label);
-            Button::new("confirm", label)
-                .variant(if confirm.destructive {
-                    ButtonVariant::Destructive
-                } else {
-                    ButtonVariant::Default
-                })
-                .size(ControlSize::Md)
-                .busy(busy)
-                .focus(own)
-                .reason(confirm.reason)
-                .on_click(move |event, window, cx| act(event, window, cx))
-        });
+        let confirm = self.confirm.map(|confirm| confirm.button(own));
         row()
             .flex_wrap_reverse()
             .justify_end()

@@ -16,9 +16,9 @@ desktop::open_window("Tidevann", cx, |window, cx| cx.new(|cx| Console::new(windo
 - `open_window_at` opens a window where the user left it. `on_window_place` gives the app the new `WindowPlace` when a
   window was moved and is still again. The app keeps it as text (`to_string`, `parse`). If the screen of the window is
   gone, or if the user cannot reach the head of the window, the window opens in the center of the screen.
-- `Shell`, `SignIn` and `Kiosk` make space for the buttons automatically, and their heads move the window. In full
-  screen, macOS hides the buttons, and these parts use the space again. If an app opens a window with its own options, it
-  calls `hide_title_bar`.
+- `Shell`, `SignIn`, `SignUp`, `Setup` and `Kiosk` make space for the buttons automatically, and their heads move the
+  window. In full screen, macOS hides the buttons, and these parts use the space again. If an app opens a window with its
+  own options, it calls `hide_title_bar`.
 - `sokkel_gpui::root` keeps the keyboard in place. When a press removes or disables the control with the focus, the
   nearest control gets the focus. After a press with the pointer, Tab goes on from the area around it.
 - `before_closing` makes a window ask before it closes, by its button, by Cmd+W or when the app quits. A window with
@@ -45,7 +45,8 @@ desktop::open_window("Tidevann", cx, |window, cx| cx.new(|cx| Console::new(windo
 - `drags_window` makes a bar of the app move the window, and zoom it on a double click.
 - `window_strip` is for a page that fills a window and has no bar, such as a `PageState` while the app starts. Put it
   first in a `relative` page. In a window without a title bar, a strip as high as a top bar then moves the window, and
-  a double click zooms it. `SignIn` has this strip across its full width, and `NoAccess` has a bar that does the same.
+  a double click zooms it. `SignIn`, `SignUp` and `Setup` have this strip across their full width, and `NoAccess` has a
+  bar that does the same.
 - `buttons(false, child)` is for a frame inside the page of another frame. The storybook draws the stories of the shell
   this way.
 

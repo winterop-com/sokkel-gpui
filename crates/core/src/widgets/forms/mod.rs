@@ -28,6 +28,7 @@ mod time_range;
 mod tree_select;
 mod unfoldable;
 mod upload_tray;
+mod wizard_view;
 
 pub use code_field::{CodeField, code_problem, normalize_code};
 pub use component_section::*;
@@ -58,6 +59,7 @@ pub use time_range::*;
 pub use tree_select::*;
 pub use unfoldable::*;
 pub use upload_tray::*;
+pub use wizard_view::*;
 
 use gpui::{App, ElementId, Window};
 

@@ -6,6 +6,7 @@
 
 pub use sokkel_gpui_testkit::{Held, Test, stage};
 
+mod accounts;
 mod base;
 mod calendar;
 mod chat;
@@ -19,10 +20,12 @@ mod play;
 mod replies;
 mod settings;
 mod values;
+mod wizards;
 
 fn main() {
     sokkel_gpui_testkit::run(
         &[
+            accounts::TESTS,
             base::TESTS,
             calendar::TESTS,
             chat::TESTS,
@@ -35,6 +38,7 @@ fn main() {
             replies::TESTS,
             settings::TESTS,
             values::TESTS,
+            wizards::TESTS,
         ]
         .concat(),
     );

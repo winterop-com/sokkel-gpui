@@ -248,13 +248,7 @@ fn along(line: &[Point<f32>], share: f32) -> Point<f32> {
 
 impl Drawing {
     fn paint(&self, bounds: Bounds<Pixels>, share: f32, window: &mut Window) {
-        let scale = (f32::from(bounds.size.width) / WIDE).max(f32::from(bounds.size.height) / HIGH);
-        let corner = bounds.center() - point(px(WIDE * scale / 2.0), px(HIGH * scale / 2.0));
-        let pen = Pen { corner, scale };
-        let mask = ContentMask {
-            bounds: bounds.intersect(&window.content_mask().bounds),
-        };
-        window.with_content_mask(Some(mask), |window| self.draw(&pen, share, window));
+        Pen::fill(bounds, window, |pen, window| self.draw(pen, share, window));
     }
 
     fn draw(&self, pen: &Pen, share: f32, window: &mut Window) {
@@ -302,17 +296,27 @@ impl Drawing {
 }
 
 /// Draws in the art's own box, which `scale` and `corner` lay on the screen.
-struct Pen {
+pub(super) struct Pen {
     corner: Point<Pixels>,
     scale: f32,
 }
 
 impl Pen {
+    /// Draws an art that fills `bounds` to the edges. The part that does not fit is cut.
+    pub(super) fn fill(bounds: Bounds<Pixels>, window: &mut Window, draw: impl FnOnce(&Self, &mut Window)) {
+        let scale = (f32::from(bounds.size.width) / WIDE).max(f32::from(bounds.size.height) / HIGH);
+        let corner = bounds.center() - point(px(WIDE * scale / 2.0), px(HIGH * scale / 2.0));
+        let mask = ContentMask {
+            bounds: bounds.intersect(&window.content_mask().bounds),
+        };
+        window.with_content_mask(Some(mask), |window| draw(&Self { corner, scale }, window));
+    }
+
     fn at(&self, spot: Point<f32>) -> Point<Pixels> {
         self.corner + point(px(spot.x * self.scale), px(spot.y * self.scale))
     }
 
-    fn line(&self, points: &[Point<f32>], width: f32, ink: Hsla, window: &mut Window) {
+    pub(super) fn line(&self, points: &[Point<f32>], width: f32, ink: Hsla, window: &mut Window) {
         let options = StrokeOptions {
             line_width: width * self.scale,
             line_cap: LineCap::Round,
@@ -322,6 +326,10 @@ impl Pen {
         let mut path = PathBuilder::fill().with_style(PathStyle::Stroke(options));
         path.move_to(self.at(points[0]));
         points[1..].iter().for_each(|to| path.line_to(self.at(*to)));
+        // a loop has no two ends, one over the other
+        if points.len() > 2 && points[0] == points[points.len() - 1] {
+            path.close();
+        }
         if let Ok(path) = path.build() {
             window.paint_path(path, ink);
         }
@@ -332,7 +340,7 @@ impl Pen {
         Bounds::new(self.at(middle - point(radius, radius)), size(side, side))
     }
 
-    fn disc(&self, middle: Point<f32>, radius: f32, ink: Hsla, window: &mut Window) {
+    pub(super) fn disc(&self, middle: Point<f32>, radius: f32, ink: Hsla, window: &mut Window) {
         window.paint_quad(fill(self.around(middle, radius), ink).corner_radii(px(radius * self.scale)));
     }
 

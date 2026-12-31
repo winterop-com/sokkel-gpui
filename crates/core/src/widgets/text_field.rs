@@ -53,6 +53,8 @@ pub struct TextField {
     mono: bool,
     numeric: bool,
     read_only: bool,
+    /// Its control is faded while a try is in progress.
+    faded: bool,
     size: ControlSize,
     placeholder: Option<SharedString>,
     tall: bool,
@@ -89,6 +91,7 @@ impl TextField {
             mono: false,
             numeric: false,
             read_only: false,
+            faded: false,
             size: ControlSize::Md,
             placeholder: None,
             tall: false,
@@ -111,6 +114,7 @@ impl TextField {
             mono: false,
             numeric: false,
             read_only: false,
+            faded: false,
             size: ControlSize::Md,
             placeholder: None,
             tall: false,
@@ -164,6 +168,12 @@ impl TextField {
     pub fn read_only(mut self, read_only: bool) -> Self {
         self.read_only = read_only;
         self
+    }
+
+    /// Keeps the focus but takes no text while a try is in progress, as on a sign-up screen.
+    pub(crate) fn held(mut self, held: bool) -> Self {
+        self.faded = held;
+        self.read_only(held)
     }
 
     /// Use `Md` in a form, and `Sm` in a dense row such as that of an inspector.
@@ -242,6 +252,7 @@ impl RenderOnce for TextField {
             c.font_family(t.mono(400.0)).text_size(px(size * t.mono_scale(size)))
         })
         .when(self.numeric, |c| c.tabular())
+        .when(self.faded, |c| c.opacity(t.number("disabled-opacity")))
         .gap(px(8.0));
         let words = self.placeholder;
         let said = field.said(cx);

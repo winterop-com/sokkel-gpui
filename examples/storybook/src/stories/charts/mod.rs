@@ -10,6 +10,7 @@ mod dashboard;
 mod flows;
 mod panels;
 mod round;
+mod scores;
 mod spreads;
 mod stacked;
 mod states;
@@ -23,6 +24,7 @@ pub fn stories() -> Vec<Story> {
         stacked::stories(),
         states::stories(),
         panels::stories(),
+        scores::stories(),
         dashboard::stories(),
     ]
     .concat()

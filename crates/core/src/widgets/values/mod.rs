@@ -16,7 +16,7 @@ mod money_field;
 mod number_field;
 mod one_time_code_field;
 mod phone_number;
-mod radio;
+pub(crate) mod radio;
 mod rating;
 mod secret_field;
 mod secret_reveal;

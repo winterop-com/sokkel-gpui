@@ -19,7 +19,9 @@ mod frame;
 mod notes;
 mod pages;
 mod play;
+mod questions;
 mod replies;
+mod schemas;
 mod settings;
 mod values;
 mod waits;
@@ -40,7 +42,9 @@ fn main() {
             frame::TESTS,
             notes::TESTS,
             pages::TESTS,
+            questions::TESTS,
             replies::TESTS,
+            schemas::TESTS,
             settings::TESTS,
             values::TESTS,
             waits::TESTS,

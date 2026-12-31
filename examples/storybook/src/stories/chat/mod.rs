@@ -6,6 +6,7 @@ mod composers;
 mod diff_view;
 mod emoji;
 mod markdown;
+mod questions;
 mod replies;
 mod team;
 
@@ -22,6 +23,7 @@ pub fn stories() -> Vec<Story> {
         team::stories(),
         answers::stories(),
         replies::stories(),
+        questions::stories(),
         comments::stories(),
     ]
     .into_iter()

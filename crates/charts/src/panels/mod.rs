@@ -7,6 +7,7 @@ mod figure;
 mod frame;
 mod loading;
 mod readings;
+mod score_table;
 mod stat_panel;
 mod thresholds;
 
@@ -16,5 +17,6 @@ pub use figure::PanelFigure;
 pub(crate) use frame::Arranged;
 pub use frame::{PanelState, PanelTools};
 pub use readings::{BarGauge, BarPanel, GaugePanel, HeatmapPanel, PanelSeries, TimeSeriesPanel};
+pub use score_table::{ScoreColumn, ScoreFill, ScoreRow, ScoreTable};
 pub use stat_panel::{StatColor, StatPanel};
 pub use thresholds::{ThresholdLegend, threshold_color};

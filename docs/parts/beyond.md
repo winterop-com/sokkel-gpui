@@ -167,10 +167,12 @@ in `base/`, `forms/`, `frame/`, `values/` and `data/`.
   web's `defaultValues` does.
 - `issues` are the reasons of a server, by field. The first one gets the focus. The app removes them, for example in
   `on_change`.
+- If a press leaves a wrong field, its issue shows after the press ends. The new line then does not move the button or
+  the link away from the pointer.
 - The link to the sign-in screen is `on_sign_in`. There is no address for a link, as the web's `signInHref` has.
 - The frame is the one of `SignIn`. It has the same differences from the web: it does not rise when it opens, the mark
   always has its tile, and the brand pane is always dark.
-- No browser fills in the fields, so there is no name for a password manager.
+- The web's `autoComplete` and `type` of a field have no meaning here, because no browser fills in the fields.
 
 ### Wizard view
 

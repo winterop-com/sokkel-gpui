@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help check fmt lint test snap coverage storybook app runs apps tokens tokens-check clean
+.PHONY: help check fmt lint test snap press coverage storybook app runs apps tokens tokens-check clean
 
 export CARGO_BUILD_JOBS ?= 4
 
@@ -53,6 +53,9 @@ PICTURED := $(patsubst examples/%/tests/snapshots.rs,%,$(wildcard examples/*/tes
 
 snap: ## Compare the pictures; ONLY=button some, NAME=tasks one example, UPDATE=1 saves
 	ONLY="$(ONLY)" $(if $(UPDATE),UPDATE_SNAPSHOTS=1) cargo test --no-fail-fast $(addprefix -p ,$(or $(NAME),$(PICTURED))) --test snapshots
+
+press: ## Press every control of every story and look for a panic or a lost focus; ONLY=rail some, SHARD=1/4 a part
+	cargo test -p storybook --test press
 
 coverage: ## Count which of sokkel-design's parts are built
 	@python3 scripts/coverage.py

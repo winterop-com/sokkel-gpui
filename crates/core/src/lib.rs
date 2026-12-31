@@ -20,6 +20,7 @@ pub mod emoji;
 pub mod files;
 mod icon;
 pub mod icons;
+mod keeper;
 mod links;
 pub mod memory;
 pub mod mentions;
@@ -105,7 +106,8 @@ pub fn init(cx: &mut App) {
 }
 
 /// The root of a window around the app's own view. It gives the background, the text color and the
-/// font of the page, Tab between the controls, and the layers that open above the page.
+/// font of the page, Tab between the controls, and the layers that open above the page. When the
+/// element with the focus goes away, a control near it gets the focus.
 pub fn root(view: impl Into<AnyView>, window: &mut Window, cx: &mut App) -> Entity<gpui_base::Root> {
     // a change of the system's scheme reaches what gpui-base paints too
     window
@@ -114,6 +116,7 @@ pub fn root(view: impl Into<AnyView>, window: &mut Window, cx: &mut App) -> Enti
     let page = cx.new(|cx| Page {
         view: view.into(),
         rest: cx.focus_handle(),
+        keeper: keeper::Keeper::new(window, cx),
     });
     cx.new(|cx| gpui_base::Root::new(page, window, cx))
 }
@@ -122,12 +125,21 @@ struct Page {
     view: AnyView,
     /// Has the focus once a key was pressed and nothing else has it.
     rest: gpui::FocusHandle,
+    keeper: Entity<keeper::Keeper>,
 }
 
 impl Render for Page {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = tokens(window, cx);
+        let focused = window.focused(cx);
+        self.keeper.update(cx, |keeper, _| keeper.hold(focused));
+        let keeper = self.keeper.clone();
         widgets::note_held(gpui::div(), &self.rest, window, cx)
+            .capture_key_down(move |event, _, cx| {
+                if keeper.update(cx, |keeper, _| keeper.repeats(event)) {
+                    cx.stop_propagation();
+                }
+            })
             .size_full()
             .bg(t.color("background"))
             .text_color(t.color("foreground"))

@@ -1,4 +1,8 @@
-use std::{cell::Cell, rc::Rc, time::Duration};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    time::Duration,
+};
 
 use gpui::{App, ClickEvent, Context, Render, SharedString, Task, Window, div, point, prelude::*, px, size};
 use sokkel_gpui::{
@@ -26,6 +30,7 @@ pub const TESTS: &[Test] = &[
         a_place_that_is_not_drawn_gets_no_focus,
     ),
     ("the window's key closes the one in front", window_closed_by_key),
+    ("a window opens where the user left it", window_opens_at_its_place),
     ("a window that asks before it closes stays", window_asks_first),
     (
         "the stage goes back from a window that closes itself",
@@ -727,6 +732,35 @@ fn window_closed_by_key() {
     play.stage
         .keys(if cfg!(target_os = "macos") { "cmd-w" } else { "ctrl-w" });
     assert!(play.stage.has("First"), "{:?}", play.stage.names());
+}
+
+fn window_opens_at_its_place() {
+    let mut play = Play::new((400.0, 300.0), (), |_, _, _| {
+        Button::new("first", "First").into_any_element()
+    });
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let hears = heard.clone();
+    play.stage.update(|_, cx| {
+        let place = "windowed 40 60 700 500".parse().ok();
+        desktop::open_window_at("Tidevann", place, cx, |window, cx| {
+            desktop::on_window_place(window, cx, move |place, _| hears.borrow_mut().push(place));
+            cx.new(|_| Second)
+        });
+    });
+    play.stage.other_window();
+    let now = |stage: &mut Stage| stage.update(|window, _| window.window_bounds().get_bounds().size);
+    assert_eq!(now(&mut play.stage), size(px(700.0), px(500.0)));
+    play.stage.update(|window, cx| {
+        window.resize(size(px(800.0), px(500.0)));
+        // a system reports this itself, the window of a test does not
+        window.bounds_changed(cx);
+    });
+    play.stage.settle();
+    assert!(heard.borrow().is_empty(), "the window is not still yet");
+    play.stage.advance(Duration::from_millis(500));
+    assert_eq!(heard.borrow().len(), 1);
+    let kept = heard.borrow()[0].to_string();
+    assert!(kept.contains(" 800 500"), "{kept}");
 }
 
 fn window_asks_first() {

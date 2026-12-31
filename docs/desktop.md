@@ -13,6 +13,9 @@ desktop::open_window("Tidevann", cx, |window, cx| cx.new(|cx| Console::new(windo
   do Cmd+Q.
 - `open_window` opens a window with no title bar on macOS. The page goes up to the top edge, and the window buttons are
   on top of it, as in the desktop apps of sokkel-ui. On other systems, the title bar of the system stays.
+- `open_window_at` opens a window where the user left it. `on_window_place` gives the app the new `WindowPlace` when a
+  window was moved and is still again. The app keeps it as text (`to_string`, `parse`). If the screen of the window is
+  gone, or if the user cannot reach the head of the window, the window opens in the center of the screen.
 - `Shell`, `SignIn` and `Kiosk` make space for the buttons automatically, and their heads move the window. In full
   screen, macOS hides the buttons, and these parts use the space again. If an app opens a window with its own options, it
   calls `hide_title_bar`.

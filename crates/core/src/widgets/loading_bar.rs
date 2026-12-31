@@ -4,7 +4,8 @@
 use std::time::Duration;
 
 use gpui::{
-    Animation, AnimationExt as _, App, ElementId, Hsla, Role, SharedString, Window, div, prelude::*, px, relative,
+    Animation, AnimationExt as _, App, ElementId, Hsla, Pixels, Role, SharedString, Window, div, prelude::*, px,
+    relative,
 };
 
 use crate::{eased, tokens, word};
@@ -25,6 +26,8 @@ pub struct LoadingBar {
     share: Option<f32>,
     label: Option<SharedString>,
     tone: LoadingBarTone,
+    /// Without its track, and this high.
+    bare: Option<Pixels>,
 }
 
 impl LoadingBar {
@@ -34,6 +37,7 @@ impl LoadingBar {
             share: None,
             label: None,
             tone: LoadingBarTone::Primary,
+            bare: None,
         }
     }
 
@@ -46,6 +50,12 @@ impl LoadingBar {
     /// What the user waits for, for a screen reader.
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
+        self
+    }
+
+    /// The line without its track, on the edge of a page or of content.
+    pub(super) fn bare(mut self, height: Pixels) -> Self {
+        self.bare = Some(height);
         self
     }
 
@@ -80,9 +90,9 @@ impl RenderOnce for LoadingBar {
             .relative()
             .flex_none()
             .w_full()
-            .h(px(2.0))
+            .h(self.bare.unwrap_or(px(2.0)))
             .overflow_hidden()
-            .bg(track);
+            .when(self.bare.is_none(), |bar| bar.bg(track));
         match self.share {
             Some(share) => {
                 let shown = eased((self.id, "share"), share, window, cx);

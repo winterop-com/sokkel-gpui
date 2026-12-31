@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use gpui::{App, ElementId, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{App, Div, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
 use super::{Cell, Column, RowAction, Sort, SortValue, StackPlace, Table};
 use crate::numbers::file_size_in;
@@ -77,6 +77,16 @@ impl FileMark {
             });
         Tooltip::new(self.label.clone()).on(("mark", at), false, mark, window, cx)
     }
+}
+
+/// The marks of a file in a row, or `None` for a file without marks.
+pub(super) fn marks(marks: &[FileMark], window: &mut Window, cx: &mut App) -> Option<Div> {
+    let drawn: Vec<_> = marks
+        .iter()
+        .enumerate()
+        .map(|(at, mark)| mark.draw(at, window, cx).into_any_element())
+        .collect();
+    (!drawn.is_empty()).then(|| row().flex_none().gap(px(4.0)).children(drawn))
 }
 
 /// A file or a folder in a list.
@@ -328,9 +338,7 @@ impl<T: Filed> FileList<T> {
         let name = Column::drawn("name", word(cx, "fileList.name"), |entry: &T, window, cx| {
             let t = tokens(window, cx);
             let file = entry.file();
-            let marks: Vec<_> = file.marks.iter().enumerate().collect();
-            let marks = marks.into_iter().map(|(at, mark)| mark.draw(at, window, cx));
-            let marks = row().flex_none().gap(px(4.0)).children(marks);
+            let marks = marks(&file.marks, window, cx);
             Cell::element(
                 row()
                     .id(file.id.clone())
@@ -338,7 +346,7 @@ impl<T: Filed> FileList<T> {
                     .gap(px(8.0))
                     .child(file.kind.icon().size(px(16.0)).ink(file.kind.ink(&t)))
                     .child(div().min_w_0().truncate().child(file.name.clone()))
-                    .when(!file.marks.is_empty(), |el| el.child(marks)),
+                    .children(marks),
             )
         });
         let tag = locale(cx).to_owned();

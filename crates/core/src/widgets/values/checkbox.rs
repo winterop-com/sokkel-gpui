@@ -26,6 +26,7 @@ pub struct Checkbox {
     /// the box.
     row: Option<Focus>,
     skip: bool,
+    read_only: bool,
     change: Option<Change<bool>>,
 }
 
@@ -41,6 +42,7 @@ impl Checkbox {
             reason: None,
             row: None,
             skip: false,
+            read_only: false,
             change: None,
         }
     }
@@ -69,6 +71,12 @@ impl Checkbox {
     /// Why the user cannot change the checkbox now, in a tooltip. Tab still reaches the checkbox.
     pub fn reason(mut self, reason: impl Into<Option<SharedString>>) -> Self {
         self.reason = reason.into();
+        self
+    }
+
+    /// Whether the checkbox only shows its value. Tab still reaches it, and a screen reader says that it is read-only.
+    pub fn read_only(mut self, read_only: bool) -> Self {
+        self.read_only = read_only;
         self
     }
 
@@ -103,6 +111,7 @@ impl RenderOnce for Checkbox {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);
         let shut = self.disabled || self.reason.is_some();
+        let read_only = self.read_only;
         let in_row = self.row.is_some();
         let own = self.row.unwrap_or_else(|| focus(self.id.clone(), window, cx));
         let on = self.checked || self.mixed;
@@ -117,7 +126,7 @@ impl RenderOnce for Checkbox {
         }
         let outline = paint("focus").outline;
         let radius = t.radius("sm");
-        let press = self.change.filter(|_| !shut).map(|change| {
+        let press = self.change.filter(|_| !shut && !read_only).map(|change| {
             let next = !self.checked;
             move |window: &mut Window, cx: &mut App| change(&next, window, cx)
         });
@@ -164,6 +173,9 @@ impl RenderOnce for Checkbox {
         let square = noted(square, move |node| {
             if shut {
                 node.set_disabled();
+            }
+            if read_only {
+                node.set_read_only();
             }
         });
         match self.reason.filter(|_| !in_row) {

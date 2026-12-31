@@ -283,7 +283,7 @@ struct Held {
 }
 
 /// The tile a key moves to from the one at `at` of `count`, `columns` to a row.
-fn stepped(key: &str, at: usize, count: usize, columns: usize) -> Option<usize> {
+pub(super) fn stepped(key: &str, at: usize, count: usize, columns: usize) -> Option<usize> {
     let last = count.checked_sub(1)?;
     Some(match key {
         "left" => at.saturating_sub(1),
@@ -297,8 +297,9 @@ fn stepped(key: &str, at: usize, count: usize, columns: usize) -> Option<usize> 
     })
 }
 
-fn columns_in(width: Pixels, tile: Pixels) -> usize {
-    (((width + px(GAP)) / (tile + px(GAP))).floor() as usize).max(1)
+/// The tiles that a row has room for, at least `tile` wide and `gap` apart.
+pub(super) fn columns_in(width: Pixels, tile: Pixels, gap: Pixels) -> usize {
+    (((width + gap) / (tile + gap)).floor() as usize).max(1)
 }
 
 /// What a press or a key does to the choice, the same from both.
@@ -477,7 +478,7 @@ impl AssetGrid {
     fn grid(&self, choose: &Choose, t: &Rc<Tokens>, window: &mut Window, cx: &mut App) -> Div {
         let (width, ruler) = own_width((self.id.clone(), "grid"), window, cx);
         let width = width.unwrap_or(self.tile);
-        let columns = columns_in(width, self.tile);
+        let columns = columns_in(width, self.tile, px(GAP));
         let across = (width - px(GAP) * (columns - 1) as f32) / columns as f32;
         let own = focus((self.id.clone(), "tiles"), window, cx);
         let scroll = scroll_state((self.id.clone(), "tiles"), window, cx);
@@ -713,8 +714,8 @@ mod tests {
 
     #[test]
     fn tiles_share_the_row() {
-        assert_eq!(columns_in(px(370.0), px(88.0)), 4);
-        assert_eq!(columns_in(px(369.0), px(88.0)), 3);
-        assert_eq!(columns_in(px(40.0), px(88.0)), 1);
+        assert_eq!(columns_in(px(370.0), px(88.0), px(GAP)), 4);
+        assert_eq!(columns_in(px(369.0), px(88.0), px(GAP)), 3);
+        assert_eq!(columns_in(px(40.0), px(88.0), px(GAP)), 1);
     }
 }

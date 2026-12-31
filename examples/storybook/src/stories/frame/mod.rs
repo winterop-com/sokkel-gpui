@@ -13,6 +13,7 @@ mod screens;
 mod servers;
 mod settings_pages;
 mod shells;
+mod steps;
 mod toasts;
 
 pub fn stories() -> Vec<Story> {
@@ -28,6 +29,7 @@ pub fn stories() -> Vec<Story> {
         servers::stories(),
         settings_pages::stories(),
         shells::stories(),
+        steps::stories(),
         toasts::stories(),
     ]
     .concat()

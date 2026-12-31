@@ -4,7 +4,10 @@
 
 use std::rc::Rc;
 
-use gpui::{App, ClickEvent, ElementId, FocusHandle, Pixels, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    App, ClickEvent, ElementId, FocusHandle, Pixels, Role, SharedString, Window, accesskit::AriaCurrent, div,
+    prelude::*, px,
+};
 
 use crate::within::is_round;
 use crate::{
@@ -121,6 +124,8 @@ pub struct Button {
     name: Option<SharedString>,
     ink: Option<gpui::Hsla>,
     joined: Vec<Side>,
+    /// The number of a page, and whether it is the current one.
+    page: Option<bool>,
     turning: bool,
     dot: Option<(gpui::Hsla, bool)>,
     on_picture: bool,
@@ -161,6 +166,7 @@ impl Button {
             name: None,
             ink: None,
             joined: Vec::new(),
+            page: None,
             turning: false,
             dot: None,
             on_picture: false,
@@ -352,6 +358,16 @@ impl Button {
         self
     }
 
+    /// The number of a page: as wide as it is high, or wider for more digits. The current one has an edge.
+    pub(crate) fn page(mut self, current: bool) -> Self {
+        self.page = Some(current);
+        self.variant(if current {
+            ButtonVariant::Outline
+        } else {
+            ButtonVariant::Ghost
+        })
+    }
+
     /// The handle it is focused by, for a part that sends the focus to it.
     pub(crate) fn focus(mut self, focus: FocusHandle) -> Self {
         self.focus = Some(focus);
@@ -473,7 +489,11 @@ impl RenderOnce for Button {
         };
         let click = click.filter(|_| takes);
         let reach = click.clone().filter(|_| t.phone && !grows);
-        let outline = self.paint(&t, "focus").outline.unwrap_or_else(|| focus_outline(&t));
+        let mut outline = self.paint(&t, "focus").outline.unwrap_or_else(|| focus_outline(&t));
+        if self.page.is_some() {
+            // the number beside it is so near that its ground would cover the ring
+            outline.offset = px(0.0);
+        }
 
         let button = div()
             .id(self.id.clone())
@@ -497,6 +517,7 @@ impl RenderOnce for Button {
                 })
                 .pr(if self.icon_end.is_some() { pad_icon } else { pad })
             })
+            .when(self.page.is_some(), |b| b.min_w(height).px(t.px(6.0)))
             .when(self.full, |b| b.w_full())
             .gap(t.px(if small { 4.0 } else { 6.0 }))
             .rounded(radius)
@@ -587,6 +608,9 @@ impl RenderOnce for Button {
         let button = noted(button, move |node| {
             if shut {
                 node.set_disabled();
+            }
+            if self.page == Some(true) {
+                node.set_aria_current(AriaCurrent::Page);
             }
         });
         let tooltip = match self.reason {

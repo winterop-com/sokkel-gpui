@@ -1311,12 +1311,14 @@ impl<R: 'static> View<R> {
             } else {
                 px(0.0)
             };
-            self.heads[place] - hidden > widths[place] && column.header.contains(' ')
+            column.head.is_none() && self.heads[place] - hidden > widths[place] && column.header.contains(' ')
         });
         let bands = self.shown.iter().any(|at| table.columns[*at].band.is_some());
         let mut head = px(0.0);
         if table.heads && mode == Mode::Columns && !self.shown.is_empty() {
-            head += self.head + if wraps { px(24.0) } else { px(0.0) };
+            let drawn = self.shown.iter().filter_map(|at| table.columns[*at].head.as_ref());
+            let drawn = drawn.map(|head| head.height).max().unwrap_or_default();
+            head += drawn.max(self.head + if wraps { px(24.0) } else { px(0.0) });
             head += if bands { self.head } else { px(0.0) };
         }
         Layout {

@@ -1,5 +1,6 @@
 //! The pickers for dates and records, and the parts of a form.
 
+mod capability_picker;
 mod code_field;
 mod component_section;
 mod cron_field;
@@ -14,6 +15,7 @@ mod letter;
 mod line_items;
 mod mini_month;
 mod period_picker;
+mod permission_matrix;
 mod property_row;
 mod reference_field;
 mod repeat;
@@ -30,6 +32,7 @@ mod unfoldable;
 mod upload_tray;
 mod wizard_view;
 
+pub use capability_picker::*;
 pub use code_field::{CodeField, code_problem, normalize_code};
 pub use component_section::*;
 pub use cron_field::*;
@@ -44,6 +47,7 @@ pub use letter::*;
 pub use line_items::*;
 pub use mini_month::*;
 pub use period_picker::*;
+pub use permission_matrix::*;
 pub use property_row::*;
 pub use reference_field::*;
 pub use repeat::*;

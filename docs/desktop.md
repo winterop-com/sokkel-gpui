@@ -19,6 +19,8 @@ desktop::open_window("Tidevann", cx, |window, cx| cx.new(|cx| Console::new(windo
 - `Shell`, `SignIn` and `Kiosk` make space for the buttons automatically, and their heads move the window. In full
   screen, macOS hides the buttons, and these parts use the space again. If an app opens a window with its own options, it
   calls `hide_title_bar`.
+- `sokkel_gpui::root` keeps the keyboard in place. When a press removes or disables the control with the focus, the
+  nearest control gets the focus. After a press with the pointer, Tab goes on from the area around it.
 - `before_closing` makes a window ask before it closes, by its button, by Cmd+W or when the app quits. A window with
   unsaved changes answers no, asks the person, and closes itself after the person chooses to leave.
 - A small window, such as a launcher or its settings, is narrow but is not a phone. Call

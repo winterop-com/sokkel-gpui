@@ -520,7 +520,11 @@ impl Home {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let lost = cx.on_focus_lost(window, |_, window, cx| {
             // first of those that take it, so that a nearer one has its way
-            cx.defer_in(window, |home, window, cx| window.focus(&home.at, cx));
+            cx.defer_in(window, |home, window, cx| {
+                if !window.focused(cx).is_some_and(|now| now.is_rendered(window)) {
+                    window.focus(&home.at, cx);
+                }
+            });
         });
         Self {
             at: cx.focus_handle(),

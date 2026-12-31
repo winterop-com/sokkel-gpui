@@ -15,6 +15,9 @@ use gpui_base::input;
 
 pub use crate::widgets::{drags_window, window_strip};
 use crate::{innermost, within};
+pub use place::{NotAPlace, WindowPlace, on_window_place};
+
+mod place;
 
 actions!(
     app,
@@ -64,6 +67,7 @@ fn listed<T: Global + Default>(cx: &mut App) -> &mut T {
             cx.default_global::<Asks>().0.remove(&closed);
             cx.default_global::<Bare>().0.remove(&closed);
             cx.default_global::<Panels>().0.remove(&closed);
+            cx.default_global::<place::Followed>().0.remove(&closed);
         })
         .detach();
     }
@@ -187,8 +191,25 @@ pub fn open_window<V: Into<AnyView>>(
     cx: &mut App,
     build: impl FnOnce(&mut Window, &mut App) -> V + 'static,
 ) {
+    open_window_at(title, None, cx, build);
+}
+
+/// The same as [`open_window`], at the place that the window had before.
+///
+/// Get the place from [`on_window_place`] and keep it as text. A window that would be out of reach
+/// goes to the center of the screen, for example after a screen is disconnected. Without a place,
+/// the system chooses one.
+pub fn open_window_at<V: Into<AnyView>>(
+    title: impl Into<SharedString>,
+    place: Option<WindowPlace>,
+    cx: &mut App,
+    build: impl FnOnce(&mut Window, &mut App) -> V + 'static,
+) {
     let bare = cfg!(target_os = "macos");
+    let (bounds, screen) = place.map(|place| place.on_screen(cx)).unzip();
     let options = WindowOptions {
+        window_bounds: bounds,
+        display_id: screen.flatten(),
         titlebar: Some(TitlebarOptions {
             title: Some(title.into()),
             appears_transparent: bare,

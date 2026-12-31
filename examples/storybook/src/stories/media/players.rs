@@ -140,7 +140,7 @@ fn kinds(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         .on_subtitle(|_, _| {})
         .artwork(Artwork::new("podcast"))
         .playing(true)
-        .position(1475.0, 3120.0)
+        .position(1475.0, 6161.0)
         .chapters(chapters)
         .skip(15, 30)
         .rate(1.25)

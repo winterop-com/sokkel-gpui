@@ -177,11 +177,13 @@ pub(crate) fn position(id: impl Into<ElementId>, p: Position, window: &mut Windo
             .on_scrub(scrub)
             .into_any_element(),
     };
+    // by the length, so that the slider stays where it is while the time goes past an hour
+    let hours = duration >= 3600.0;
     let (width, role, gap) = match p.large {
-        true => (px(56.0), TextRole::Sm, px(16.0)),
-        false => (px(44.0), TextRole::Xs, px(8.0)),
+        true => (px(if hours { 80.0 } else { 56.0 }), TextRole::Sm, px(16.0)),
+        false => (px(if hours { 68.0 } else { 44.0 }), TextRole::Xs, px(8.0)),
     };
-    let time = |words: String| div().flex_none().w(width).child(words);
+    let time = |words: String| div().flex_none().w(width).whitespace_nowrap().child(words);
     let (ink, quiet) = match on_picture {
         true => ("terminal-foreground", "terminal-muted"),
         false => ("muted-foreground", "muted-foreground"),

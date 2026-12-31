@@ -107,6 +107,9 @@ The rules for a part:
   `.diff.png` beside the saved picture. Look at them, then run `make snap ONLY=button UPDATE=1`.
 - `uv run scripts/sheet.py out.png table --egui data_table` puts our pictures and those of sokkel-egui side by side.
 - Look at a picture before you save it: open it, and compare it with the picture from sokkel-egui or the web.
+- `make press` presses each control of each story, with the keyboard and with the pointer. It reports a panic, and a
+  focus that stays on an element that is not drawn. It takes more than ten minutes, so it is not part of `make test`.
+  Run it before a release, with `SHARD=1/4` to `SHARD=4/4` at the same time.
 - `make coverage` counts the built parts from `docs/parts/<family>.md`. A line there is `- <id>: built ...`,
   `- <id>: not built ...` or the same in a table.
 - `make storybook` opens the app.

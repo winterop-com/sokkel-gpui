@@ -6,7 +6,8 @@
 use std::time::Duration;
 
 use gpui::{
-    AppContext as _, Context, Entity, FocusHandle, KeystrokeEvent, Subscription, Task, WeakFocusHandle, Window,
+    AppContext as _, Context, Entity, FocusHandle, KeyDownEvent, KeystrokeEvent, Subscription, Task, WeakFocusHandle,
+    Window,
 };
 
 /// The number of controls on each side that can get the focus.
@@ -19,10 +20,15 @@ const LOOKS: Duration = Duration::from_millis(100);
 
 /// Gives the focus to a near control when the focused element goes away.
 pub(crate) struct Keeper {
+    /// The focus of the last frame. An element that owns its handle takes it along when it goes away, and gpui then
+    /// says the same as after a `blur`.
+    now: Option<FocusHandle>,
     /// The controls near the one that had the focus at a press, for the last presses. The newest is last.
     pressed: Vec<Vec<WeakFocusHandle>>,
     /// The last key went to a text field. The person can still be typing, so no button gets the focus after it.
     typed: bool,
+    /// The focus moved while a key was down. The repeats of that key are not for the control that has it now.
+    moved: bool,
     back: Option<Task<()>>,
     _heard: [Subscription; 2],
 }
@@ -50,8 +56,10 @@ impl Keeper {
                 }
             });
             Self {
+                now: None,
                 pressed: Vec::new(),
                 typed: false,
+                moved: false,
                 back: None,
                 _heard: [pressed, lost],
             }
@@ -76,6 +84,17 @@ impl Keeper {
         }
     }
 
+    /// Holds the focus of the frame that is drawn now.
+    pub(crate) fn hold(&mut self, now: Option<FocusHandle>) {
+        self.now = now;
+    }
+
+    /// Whether a key press is a repeat of the one that moved the focus. A held Delete removes one row.
+    pub(crate) fn repeats(&mut self, event: &KeyDownEvent) -> bool {
+        self.moved &= event.is_held;
+        self.moved
+    }
+
     fn move_on(&mut self, lost: FocusHandle, around: Option<FocusHandle>, window: &mut Window, cx: &mut Context<Self>) {
         if window.focused(cx).is_some_and(|now| now.is_rendered(window)) {
             return;
@@ -96,6 +115,7 @@ impl Keeper {
             return;
         };
         window.focus(&to, cx);
+        self.moved = true;
         self.back = Some(Self::come_back(lost, to, window, cx));
     }
 

@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gpui::{ClickEvent, prelude::*};
+use gpui::{ClickEvent, KeyDownEvent, div, prelude::*};
 use sokkel_gpui::{Button, Dialog, DialogClose, DialogConfirm, col};
 
 use crate::{
@@ -19,6 +19,7 @@ pub const TESTS: &[Test] = &[
         "a dialog that removes its opener gives the focus to the next row",
         dialog_removes,
     ),
+    ("a held key removes one row", held_key),
 ];
 
 #[derive(Clone)]
@@ -123,4 +124,36 @@ fn dialog_removes() {
     assert_eq!(play.held().names, ["orders.csv", "plan.pdf"]);
     play.stage.keys("enter");
     assert_eq!(play.held().asked, Some("plan.pdf"));
+}
+
+fn held_key() {
+    let mut play = files(false);
+    play.stage.keys("tab");
+    play.stage.hold_key("enter", 3);
+    assert_eq!(play.held().names, ["stock.csv", "plan.pdf"]);
+
+    // rows that a key removes when it goes down
+    let names = vec!["orders.csv", "stock.csv", "plan.pdf"];
+    let mut play = Play::new((500.0, 300.0), names, |held, _, cx| {
+        let rows = held.iter().map(|&name| {
+            let remove = put(cx, move |held: &mut Vec<&'static str>, _: &KeyDownEvent| {
+                held.retain(|one| *one != name);
+            });
+            div()
+                .id(name)
+                .tab_index(0)
+                .on_key_down(move |event, window, cx| {
+                    if event.keystroke.key == "delete" {
+                        remove(event, window, cx);
+                    }
+                })
+                .child(name)
+        });
+        col().children(rows).into_any_element()
+    });
+    play.stage.keys("tab");
+    play.stage.hold_key("delete", 3);
+    assert_eq!(play.held(), ["stock.csv", "plan.pdf"]);
+    play.stage.keys("delete");
+    assert_eq!(play.held(), ["plan.pdf"], "the next press is a new one");
 }

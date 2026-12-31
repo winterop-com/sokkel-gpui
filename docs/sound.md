@@ -28,7 +28,8 @@ let at = player.position();
 - `fade_to(&next, seconds)` starts a sound under the sound that plays now.
 - `seek`, `set_volume`, `set_muted`, `set_speed` (0.25 to 4, with the same pitch) and `set_playing` take a few
   milliseconds each, so none of them makes a click.
-- `heard(ago)` gives the last samples that the person heard, for a `SoundMeter`.
+- `heard(ago)` gives the last samples that the person heard, for a `SoundMeter`. `heard_at_full_volume(ago)` gives them
+  before the volume and the mute, for a picture that also moves while the sound is off.
 - A player holds the output during playback and for 20 seconds after it. It releases the output when it is dropped.
 
 ## Sound that comes in pieces

@@ -433,7 +433,7 @@ fn without_an_output_it_goes_by_the_clock_until_there_is_one() {
     assert!(desk.shared.silent.load(Relaxed));
     near(desk.position() - from, 2.0, 0.02, "by the clock");
     assert!(
-        !desk.shared.heard(desk.now, Duration::ZERO, 2048).is_empty(),
+        !desk.shared.heard(desk.now, Duration::ZERO, 2048, false).is_empty(),
         "a picture still moves"
     );
     // headphones again
@@ -472,12 +472,29 @@ fn an_idle_output_is_closed_and_a_slow_feeder_dies_away() {
 }
 
 #[test]
+fn a_picture_at_full_volume_moves_while_the_sound_is_off() {
+    let mut desk = Desk::playing(48_000, &sine(440.0, 8.0, 32_000));
+    let loudest = |desk: &Desk, full: bool| {
+        let heard = desk.shared.heard(desk.now, Duration::ZERO, 2048, full);
+        heard.iter().fold(0.0f32, |most, one| most.max(*one))
+    };
+    for volume in [1.0, 0.2, 0.0] {
+        desk.shared.volume.set(volume);
+        desk.run(1.0);
+        near(loudest(&desk, false).into(), volume * 0.5, 0.01, "at its volume");
+        near(loudest(&desk, true).into(), 0.5, 0.01, "before the volume");
+    }
+    desk.now += 1_000_000_000;
+    assert!(desk.shared.heard(desk.now, Duration::ZERO, 2048, true).is_empty());
+}
+
+#[test]
 fn what_is_drawn_is_what_is_heard() {
     let mut desk = Desk::playing(48_000, &sine(440.0, 5.0, 32_000));
     desk.latency = 150_000_000;
     desk.shared.volume.set(0.5);
     desk.run(2.0);
-    let heard = desk.shared.heard(desk.now, Duration::ZERO, 2048);
+    let heard = desk.shared.heard(desk.now, Duration::ZERO, 2048, false);
     assert_eq!(heard.len(), 2048);
     // 0.15 s of what was made is still to be heard
     let end = desk.out.len() - 7200;
@@ -487,7 +504,7 @@ fn what_is_drawn_is_what_is_heard() {
     assert!(off < SMOOTH / 2.0, "{off}");
     let loudest = heard.iter().fold(0.0f32, |most, one| most.max(*one));
     near(loudest.into(), 0.25, 0.01, "as loud as it is");
-    let before = desk.shared.heard(desk.now, Duration::from_millis(100), 2048);
+    let before = desk.shared.heard(desk.now, Duration::from_millis(100), 2048, false);
     let end = end - 4800;
     near(
         before[2047].into(),
@@ -496,7 +513,7 @@ fn what_is_drawn_is_what_is_heard() {
         "a while ago",
     );
     desk.now += 1_000_000_000;
-    assert!(desk.shared.heard(desk.now, Duration::ZERO, 2048).is_empty());
+    assert!(desk.shared.heard(desk.now, Duration::ZERO, 2048, false).is_empty());
 }
 
 #[test]

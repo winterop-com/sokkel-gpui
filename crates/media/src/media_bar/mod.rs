@@ -18,7 +18,7 @@ use self::layouts::{Bar, drawn_height};
 use self::screen::Screen;
 use crate::artwork::Artwork;
 use crate::chapters::{
-    chapter_index, chapter_span, next_chapter_start, previous_chapter_start, seek_point, waveform_span,
+    RESTART_AFTER, chapter_index, chapter_span, next_chapter_start, previous_chapter_start, seek_point, waveform_span,
 };
 use crate::controls::{MEDIA_RATES, Told};
 use crate::queue::RepeatMode;
@@ -222,7 +222,9 @@ impl MediaBar {
         self
     }
 
-    /// The start of each chapter in seconds. Previous and next then step through the chapters.
+    /// The start of each chapter in seconds. Previous and next then step through the chapters. With
+    /// [`MediaBar::steps`], next in the last chapter goes to the next item, and previous at the start of the
+    /// first chapter goes to the item before.
     pub fn chapters(mut self, starts: impl IntoIterator<Item = f64>) -> Self {
         self.chapters = starts.into_iter().collect();
         self
@@ -555,16 +557,24 @@ impl MediaBar {
         };
         let by_chapter = !starts.is_empty() && !self.live;
         let seek_to = |to: f64| seek_point(to, duration).map(MediaChange::Seek);
+        // the steps of the app, to the items around this one
+        let before = self.steps.0.then_some(MediaChange::Previous);
+        let next = self.steps.1.then_some(MediaChange::Next);
         let steps = match by_chapter {
-            true => Steps {
-                previous: seek_to(previous_chapter_start(starts, position)),
-                next: next_chapter_start(starts, position).and_then(seek_to),
-                chapters: true,
-            },
+            true => {
+                let first = chapter.unwrap_or(0) == 0 && position < starts[0] + RESTART_AFTER;
+                let start = seek_to(previous_chapter_start(starts, position));
+                let after = next_chapter_start(starts, position).and_then(seek_to);
+                Steps {
+                    previous: before
+                        .filter(|_| first)
+                        .map_or((start, true), |item| (Some(item), false)),
+                    next: after.map_or((next, next.is_none()), |chapter| (Some(chapter), true)),
+                }
+            }
             false => Steps {
-                previous: self.steps.0.then_some(MediaChange::Previous),
-                next: self.steps.1.then_some(MediaChange::Next),
-                chapters: false,
+                previous: (before, false),
+                next: (next, false),
             },
         };
         let number = match by_chapter {

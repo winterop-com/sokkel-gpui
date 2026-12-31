@@ -400,6 +400,7 @@ impl RenderOnce for PaneTabs {
                     .aria_selected(on)
                     .aria_position_in_set(i + 1)
                     .aria_size_of_set(count)
+                    .when(closes.is_some(), |b| b.aria_keyshortcuts("Delete"))
                     // one stop for the strip: the arrows move between its tabs
                     .track_focus(&focus.handle.clone().tab_stop(on))
                     .on_key_down(keys)

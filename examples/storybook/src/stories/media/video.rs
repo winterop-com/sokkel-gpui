@@ -185,6 +185,23 @@ fn states(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         ))
 }
 
+/// A video of a list, in a wide and in two narrow players, and a live feed of a list.
+fn steps(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let t = tokens(window, cx);
+    let sized = |width: f32, player: VideoPlayer| div().w(px(width)).child(player.started(true));
+    let both = |player: VideoPlayer| player.on_previous(|_, _| {}).on_next(|_, _| {});
+    page()
+        .child(sized(560.0, both(plain("middle", &t))))
+        .child(
+            row()
+                .items_start()
+                .gap(px(16.0))
+                .child(sized(320.0, plain("last", &t).on_previous(|_, _| {})))
+                .child(sized(224.0, both(plain("small", &t)))),
+        )
+        .child(sized(560.0, plain("feeds", &t).live().playing(true).on_next(|_, _| {})))
+}
+
 /// A pane that is only the player.
 fn fills(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     let t = tokens(window, cx);
@@ -228,6 +245,7 @@ pub fn stories() -> Vec<Story> {
             .light_only()
             .act("more", |s: &mut Stage| s.click("More")),
         Story::new("Video player", "states", (900.0, 800.0), |_, cx| still(cx, states)).light_only(),
+        Story::new("Video player", "steps", (656.0, 936.0), |_, cx| still(cx, steps)).light_only(),
         Story::new("Video player", "fills", (480.0, 420.0), |_, cx| still(cx, fills)).light_only(),
         Story::new("Speak button", "kinds", (560.0, 200.0), |_, cx| still(cx, speak)),
     ]

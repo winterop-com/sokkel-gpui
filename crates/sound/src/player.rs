@@ -304,10 +304,18 @@ impl SoundPlayer {
     /// The last 2048 samples that the user heard, `ago` before now, at their volume. Use them to
     /// draw a picture of the sound. The result is empty while nothing plays.
     pub fn heard(&self, ago: Duration) -> Vec<f32> {
-        self.shared.heard(self.now(), ago, 2048)
+        self.shared.heard(self.now(), ago, 2048, false)
     }
 
-    /// The number of samples per second in [`heard`](Self::heard).
+    /// As [`heard`](Self::heard), but before the volume and the mute. Use them for a picture that has the
+    /// same height at each volume, and that also moves while the sound is off. The fades at a start, at a
+    /// stop and between two sounds stay in them.
+    pub fn heard_at_full_volume(&self, ago: Duration) -> Vec<f32> {
+        self.shared.heard(self.now(), ago, 2048, true)
+    }
+
+    /// The number of samples per second in [`heard`](Self::heard) and
+    /// [`heard_at_full_volume`](Self::heard_at_full_volume).
     pub fn heard_rate(&self) -> f32 {
         self.shared.rate.load(Relaxed) as f32
     }

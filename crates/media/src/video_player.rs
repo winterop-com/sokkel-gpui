@@ -98,6 +98,9 @@ pub enum VideoTrouble {
     Unsupported,
 }
 
+/// What a button of the app's own does.
+type Press = Rc<dyn Fn(&mut Window, &mut App)>;
+
 /// A request of the viewer to a [`VideoPlayer`].
 #[derive(Clone, Debug, PartialEq)]
 pub enum VideoChange {
@@ -116,10 +119,6 @@ pub enum VideoChange {
     CaptionStyle(CaptionStyle),
     /// Whether the video fills the window, or goes back to its place.
     Fullscreen(bool),
-    /// Play the video before this one, from the button of [`VideoPlayer::steps`].
-    Previous,
-    /// Play the video after this one.
-    Next,
     /// Play the video again after [`VideoTrouble::Failed`].
     Retry,
 }
@@ -160,7 +159,8 @@ pub struct VideoPlayer {
     overlay: Option<AnyElement>,
     cover: Option<AnyElement>,
     actions: Option<AnyElement>,
-    steps: Option<(bool, bool)>,
+    previous: Option<Press>,
+    next: Option<Press>,
     fullscreen: Option<bool>,
     fills: bool,
     in_place: bool,
@@ -199,7 +199,8 @@ impl VideoPlayer {
             overlay: None,
             cover: None,
             actions: None,
-            steps: None,
+            previous: None,
+            next: None,
             fullscreen: None,
             fills: false,
             in_place: false,
@@ -342,12 +343,23 @@ impl VideoPlayer {
         self
     }
 
-    /// Adds buttons for the previous and the next video beside play, also in a narrow player and on a live feed.
-    /// Each value tells whether there is such a video: without one, the button is disabled. A press asks for
-    /// [`VideoChange::Previous`] or [`VideoChange::Next`]. A player narrower than 288 then has no skips.
-    pub fn steps(mut self, previous: bool, next: bool) -> Self {
-        self.steps = Some((previous, next));
+    /// Plays the video before this one. This or [`VideoPlayer::on_next`] adds the buttons for the previous
+    /// and the next video beside play, also in a narrow player and on a live feed. The button without a
+    /// handler is disabled. A player narrower than 288 then has no skips.
+    pub fn on_previous(mut self, press: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.previous = Some(Rc::new(press));
         self
+    }
+
+    /// Plays the video after this one. See [`VideoPlayer::on_previous`].
+    pub fn on_next(mut self, press: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.next = Some(Rc::new(press));
+        self
+    }
+
+    /// Whether the player has the buttons for the previous and the next video.
+    fn has_steps(&self) -> bool {
+        self.previous.is_some() || self.next.is_some()
     }
 
     /// Whether the video fills the window, when the app controls it. Without it, the player
@@ -824,7 +836,7 @@ impl Controls {
                     .child(title);
                 b.child(title)
             });
-        let steps = (!live || self.player.steps.is_some()).then(|| self.steps(at, room, cx));
+        let steps = (!live || self.player.has_steps()).then(|| self.steps(at, room, cx));
         let end = self.end(room, window, cx);
         // the steps are in the middle while both sides have room, then the title gives way, and at last the
         // rest goes to a second line
@@ -894,31 +906,18 @@ impl Controls {
     /// Play, the app's steps beside it, and the skips on the two sides. A live feed has only the app's steps.
     fn steps(&self, at: f64, room: Pixels, cx: &App) -> Div {
         let (duration, live) = (self.player.duration, self.player.live);
-        let skips = !live && (self.player.steps.is_none() || room >= WITH_SKIPS);
-        let step = |name: &'static str, icon: sokkel_gpui::Icon, on: bool, to: VideoChange| {
-            let ask = self.ask.clone();
-            let press: Rc<dyn Fn(&mut Window, &mut App)> = Rc::new(move |window, cx| ask(to.clone(), window, cx));
+        let has_steps = self.player.has_steps();
+        let skips = !live && (!has_steps || room >= WITH_SKIPS);
+        let step = |name: &'static str, icon: sokkel_gpui::Icon, press: &Option<Press>| {
             let label = word(cx, &format!("videoPlayer.{name}"));
-            step_button(
-                self.part(name),
-                icon.filled(),
-                label,
-                Scale::Picture,
-                on.then_some(press),
-            )
+            has_steps.then(|| step_button(self.part(name), icon.filled(), label, Scale::Picture, press.clone()))
         };
-        let (previous, next) = match self.player.steps {
-            Some((previous, next)) => (
-                Some(step("previous", icons::SKIP_BACK, previous, VideoChange::Previous)),
-                Some(step("next", icons::SKIP_FORWARD, next, VideoChange::Next)),
-            ),
-            None => (None, None),
-        };
+        let previous = step("previous", icons::SKIP_BACK, &self.player.previous);
+        let next = step("next", icons::SKIP_FORWARD, &self.player.next);
         let skip = |name: &'static str, icon, by: f64| {
             let ask = self.ask.clone();
             let to = within(at + by, duration);
-            let press: Rc<dyn Fn(&mut Window, &mut App)> =
-                Rc::new(move |window, cx| ask(VideoChange::Seek(to), window, cx));
+            let press: Press = Rc::new(move |window, cx| ask(VideoChange::Seek(to), window, cx));
             let label = word(cx, &format!("videoPlayer.{name}"));
             step_button(self.part(name), icon, label, Scale::Picture, Some(press))
         };

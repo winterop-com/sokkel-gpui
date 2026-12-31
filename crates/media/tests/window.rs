@@ -500,16 +500,16 @@ fn a_sound_track_is_chosen() {
 
 fn a_video_steps() {
     let (mut stage, view) = stage((640.0, 1, false), |&(width, at, live): &(f32, usize, bool), _, cx| {
-        let player = film()
-            .steps(at > 0, at < 2)
-            .on_change(cx.listener(|view, change, _, cx| {
-                match change {
-                    VideoChange::Previous => view.state.1 -= 1,
-                    VideoChange::Next => view.state.1 += 1,
-                    _ => {}
-                }
+        let to = |at: usize| {
+            let goes = cx.listener(move |view, _: &(), _, cx| {
+                view.state.1 = at;
                 cx.notify();
-            }));
+            });
+            move |window: &mut gpui::Window, cx: &mut gpui::App| goes(&(), window, cx)
+        };
+        let player = film()
+            .when(at > 0, |player| player.on_previous(to(at - 1)))
+            .when(at < 2, |player| player.on_next(to(at + 1)));
         div()
             .w(px(width))
             .child(player.when(live, |player: VideoPlayer| player.live()))

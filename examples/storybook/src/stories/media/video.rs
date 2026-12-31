@@ -100,7 +100,7 @@ impl Video {
             VideoChange::SoundTrack(sound) => self.sound = sound,
             VideoChange::Captions(choice) => self.choice = choice,
             VideoChange::CaptionStyle(style) => self.style = style,
-            VideoChange::Fullscreen(_) | VideoChange::Previous | VideoChange::Next | VideoChange::Retry => {}
+            VideoChange::Fullscreen(_) | VideoChange::Retry => {}
         }
         cx.notify();
     }
@@ -189,16 +189,17 @@ fn states(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
 fn steps(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
     let t = tokens(window, cx);
     let sized = |width: f32, player: VideoPlayer| div().w(px(width)).child(player.started(true));
+    let both = |player: VideoPlayer| player.on_previous(|_, _| {}).on_next(|_, _| {});
     page()
-        .child(sized(560.0, plain("middle", &t).steps(true, true)))
+        .child(sized(560.0, both(plain("middle", &t))))
         .child(
             row()
                 .items_start()
                 .gap(px(16.0))
-                .child(sized(320.0, plain("last", &t).steps(true, false)))
-                .child(sized(224.0, plain("small", &t).steps(true, true))),
+                .child(sized(320.0, plain("last", &t).on_previous(|_, _| {})))
+                .child(sized(224.0, both(plain("small", &t)))),
         )
-        .child(sized(560.0, plain("feeds", &t).live().playing(true).steps(false, true)))
+        .child(sized(560.0, plain("feeds", &t).live().playing(true).on_next(|_, _| {})))
 }
 
 /// A pane that is only the player.

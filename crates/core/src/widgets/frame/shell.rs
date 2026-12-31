@@ -188,6 +188,7 @@ fn page_inset(id: &'static str, t: &Tokens, window: &mut Window, cx: &mut App) -
 #[derive(IntoElement, Default)]
 pub struct ShellPage {
     fill: bool,
+    stretch: bool,
     children: Vec<AnyElement>,
 }
 
@@ -199,6 +200,12 @@ impl ShellPage {
     /// Gives the page exactly the available height, for a page whose table scrolls by itself.
     pub fn fill(mut self) -> Self {
         self.fill = true;
+        self
+    }
+
+    /// Gives the page the available height or more, for a page whose last child fills the rest.
+    pub(crate) fn stretch(mut self) -> Self {
+        self.stretch = true;
         self
     }
 }
@@ -218,6 +225,7 @@ impl RenderOnce for ShellPage {
             .flex_none()
             .w_full()
             .when(self.fill, |page| page.h_full())
+            .when(self.stretch, |page| page.min_h_full())
             .min_w_0()
             .gap(t.density("page-gap"))
             .px(inset)

@@ -1,4 +1,5 @@
 use crate::Story;
+pub(super) use rails::{account, places};
 pub(super) use shells::window_buttons;
 
 mod app_bars;

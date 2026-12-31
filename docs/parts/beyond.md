@@ -44,7 +44,11 @@ in `base/`, `forms/`, `frame/`, `values/` and `data/`.
 | `InlineEdit`, `InlineValue` | `InlineEdit` | A number is written and read with the decimal mark of the app's locale, without groups. |
 | `SavedViews` | `SavedViews` | |
 | `SignIn`, `FlowLines` | `SignIn` | sokkel-design has no spec for it. See [Sign-in](#sign-in). |
-| `StreetRoute` | `StreetRoute` | An app gives it to `SignIn::art`, as with `FlowLines`. The same seed gives the same city as on the web. The web's other two, `LevelBars` and `Contours`, are not built. |
+| `StreetRoute` | `StreetRoute` | An app gives it to `SignIn::art`, as with `FlowLines`. The same seed gives the same city as on the web. |
+| `LevelBars` | `LevelBars` | An app gives it to `SignIn::art`. The same seed gives the same row as on the web. |
+| `Contours` | `Contours` | An app gives it to `SignIn::art`. The same seed gives the same map as on the web. |
+| `SignUp`, `SignUpField` | `SignUp` | sokkel-design has no spec for it. See [Sign-up and setup](#sign-up-and-setup). |
+| `Setup` | `Setup` | sokkel-design has no spec for it. See [Sign-up and setup](#sign-up-and-setup). |
 | `AccountMenu` | `AccountMenu` | |
 | `RelativeTime` | `RelativeTime` | It writes the words of the locale of the app, as `Intl.RelativeTimeFormat` does, for English, Norwegian Bokmål, Norwegian Nynorsk and Filipino. Another language gets English. `relative_time_in` gives the same words to an app. It counts from `now(cx)`, which `set_now` holds constant in a test. |
 | `ThemePicker` | `ThemePicker` | `.settings(cx)` gives the rows of a settings section. |
@@ -141,6 +145,7 @@ in `base/`, `forms/`, `frame/`, `values/` and `data/`.
 | `CronField`, `Cron` | `CronField`, `parseCron`, `nextRuns`, `describeCron` | The zone is a `Zone`, or `zone(cx)` if there is none. The field shows the name of the zone, or `zone_label`. `runs(None)` calculates the runs here, and `runs_pending` is the web's `runs="pending"`. |
 | `StepIndicator`, `Step` | `StepIndicator` | `vertical()` is the web's `orientation`. |
 | `WizardDialog` | `WizardDialog` | Its children are the current step, which the app draws from `on_current_change`. `after` is a step that shows after the wizard has finished, with actions of its own. |
+| `WizardView` | `WizardView` | See [Wizard view](#wizard-view). |
 | `PeopleFilter`, `FilterPerson` | `PeopleFilter` | A person who is not selected gets a layer of the page's background color. The web fades the person. gpui fades each layer by itself, so the letters would show under a picture. |
 | `DropZone`, `DroppedFiles` | `DropZone` | The limits are the `FileLimits` of the file field. The refused files, with their reasons, come together with the accepted files. The content under the zone is not blurred. |
 | `UploadTray`, `Upload`, `UploadState` | `UploadTray` | The app sets its place, in a corner of its page. |
@@ -155,6 +160,26 @@ in `base/`, `forms/`, `frame/`, `values/` and `data/`.
   for a moment, and `probe` takes the answer.
 - `SignInValues::kept_user` is the username to save, and `SignInState::recall` restores it.
 - `on_brand_width` gives the width that a person sets by a drag.
+
+### Sign-up and setup
+
+- `SignUpState` holds what the user types. The app makes it one time and keeps it. `set_values` sets the values, as the
+  web's `defaultValues` does.
+- `issues` are the reasons of a server, by field. The first one gets the focus. The app removes them, for example in
+  `on_change`.
+- The link to the sign-in screen is `on_sign_in`. There is no address for a link, as the web's `signInHref` has.
+- The frame is the one of `SignIn`. It has the same differences from the web: it does not rise when it opens, the mark
+  always has its tile, and the brand pane is always dark.
+- No browser fills in the fields, so there is no name for a password manager.
+
+### Wizard view
+
+- `finish` is a `DialogConfirm`, as in `WizardDialog`. It has the label, the action, the busy state and the busy label of
+  the web's `WizardFinish`.
+- `steps_on_top()` is the web's `layout="top"`. In a window narrower than 1024, the steps are always on top.
+- `note` is the web's `footer`, and `count` is the issue count.
+- If a press removes its own control, the focus goes to the completed step before it, or to Next. The web gives the
+  focus to the nearest control on the screen.
 
 ### File field
 

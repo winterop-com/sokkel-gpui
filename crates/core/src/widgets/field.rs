@@ -341,7 +341,13 @@ impl Field {
                         col()
                             .min_w_0()
                             .gap(px(2.0))
-                            .child(div().text_color(ink).child(issue.text.clone()))
+                            .child(
+                                div()
+                                    .relative()
+                                    .text_color(ink)
+                                    .child(issue.text.clone())
+                                    .child(probe(issue.text.clone())),
+                            )
                             .children(issue.detail.clone().map(|words| line("help", words)))
                             .when(!issue.actions.is_empty(), |c| {
                                 c.child(row().flex_wrap().gap_x(px(12.0)).gap_y(px(4.0)).children(

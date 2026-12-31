@@ -3,11 +3,13 @@
 
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, ElementId, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, ClickEvent, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
 use crate::{
-    Dialog, DialogClose, DialogConfirm, DialogWidth, TextExt, TextRole, Tokens, Weight, col, focus_outline, icons,
-    noted, phrase, pressable, ring, row, tokens,
+    Dialog, DialogClose, DialogConfirm, DialogWidth, TextExt, TextRole, Tokens, Weight, col, focus, focus_outline,
+    icons, noted,
+    parts::keep_focus,
+    phrase, pressable, ring, row, tokens,
     widgets::{dialog::Close, values::Change},
     word,
 };
@@ -125,6 +127,12 @@ impl StepIndicator {
             true => t.color_at("primary", 0.4),
             false => t.color("border"),
         };
+        // a press on a completed step makes it the current one, which takes no focus: the step before it gets it
+        let within = focus("steps", window, cx).handle;
+        if self.step.is_some() && self.current > 0 {
+            let before = focus(("step", self.current.min(count) - 1), window, cx).handle;
+            keep_focus("steps", &within, &before, window, cx);
+        }
         let mut drawn: Vec<AnyElement> = Vec::new();
         for (at, step) in self.steps.into_iter().enumerate() {
             let stands = match at.cmp(&self.current) {
@@ -214,6 +222,7 @@ impl StepIndicator {
         }
         div()
             .id("steps")
+            .track_focus(&within)
             .role(Role::Navigation)
             .aria_label(label)
             .w_full()
@@ -227,10 +236,96 @@ impl StepIndicator {
     }
 }
 
-/// The step past the finish of a [`WizardDialog`], such as the progress of what it started.
-struct After {
-    step: Step,
-    actions: Vec<AnyElement>,
+/// The step past the finish of a wizard, such as the progress of what it started.
+pub(super) struct After {
+    pub step: Step,
+    pub actions: Vec<AnyElement>,
+}
+
+/// The steps of a wizard and its moves at the current one.
+pub(super) struct Moves {
+    pub steps: Vec<Step>,
+    /// The current step, or the one past the finish.
+    pub at: usize,
+    pub finished: bool,
+    /// The finish is in progress, and the user cannot move between the steps.
+    pub busy: bool,
+    pub actions: Vec<AnyElement>,
+    /// Next, or the finish on the last step. There is none past the finish.
+    pub confirm: Option<DialogConfirm>,
+    /// Goes to a step. There is no such move past the finish.
+    pub change: Option<Change<usize>>,
+}
+
+impl Moves {
+    pub fn new(
+        mut steps: Vec<Step>,
+        current: usize,
+        (finish, after): (DialogConfirm, Option<After>),
+        why: Option<SharedString>,
+        change: Change<usize>,
+        cx: &App,
+    ) -> Self {
+        let count = steps.len();
+        let finished = after.is_some() && current >= count;
+        let at = if finished {
+            count
+        } else {
+            current.min(count.saturating_sub(1))
+        };
+        let busy = finish.busy;
+        let actions = match after {
+            Some(after) => {
+                steps.push(after.step);
+                after.actions
+            }
+            None => Vec::new(),
+        };
+        let confirm = (!finished).then(|| {
+            let confirm = match at + 1 >= count {
+                true => finish,
+                false => {
+                    let change = change.clone();
+                    DialogConfirm::new(word(cx, "wizard.next"), move |_, window, cx| {
+                        change(&(at + 1), window, cx)
+                    })
+                }
+            };
+            match why {
+                Some(why) => confirm.reason(why),
+                None => confirm,
+            }
+        });
+        Self {
+            steps,
+            at,
+            finished,
+            busy,
+            actions: if finished { actions } else { Vec::new() },
+            confirm,
+            change: (!finished).then_some(change),
+        }
+    }
+
+    /// The indicator, whose completed steps go back while nothing is in progress.
+    pub fn indicator(&self, id: impl Into<ElementId>) -> StepIndicator {
+        let steps = StepIndicator::new(id, self.steps.iter().cloned(), self.at);
+        match self.change.clone().filter(|_| !self.busy) {
+            Some(change) => steps.on_step(move |step, window, cx| change(step, window, cx)),
+            None => steps,
+        }
+    }
+
+    /// One step back. The first step has none.
+    pub fn back(&self) -> Option<impl Fn(&ClickEvent, &mut Window, &mut App) + use<>> {
+        let (busy, before) = (self.busy, self.at.checked_sub(1)?);
+        let change = self.change.clone()?;
+        Some(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+            if !busy {
+                change(&before, window, cx)
+            }
+        })
+    }
 }
 
 /// A dialog that the user completes one step at a time. The steps are below its title, and its children are the body of
@@ -346,23 +441,9 @@ impl ParentElement for WizardDialog {
 impl RenderOnce for WizardDialog {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = tokens(window, cx);
-        let count = self.steps.len();
-        let finished = self.after.is_some() && self.current >= count;
-        let current = if finished {
-            count
-        } else {
-            self.current.min(count.saturating_sub(1))
-        };
-        let busy = self.finish.busy;
-        let (extra, actions) = match self.after {
-            Some(after) => (Some(after.step), after.actions),
-            None => (None, Vec::new()),
-        };
-        let mut steps = StepIndicator::new("steps", self.steps.into_iter().chain(extra), current);
-        if !finished && !busy {
-            let change = self.change.clone();
-            steps = steps.on_step(move |step, window, cx| change(step, window, cx));
-        }
+        let finish = (self.finish, self.after);
+        let moves = Moves::new(self.steps, self.current, finish, self.why, self.change, cx);
+        let (steps, back) = (moves.indicator("steps"), moves.back());
         let edge = t.color("border");
         let header = div()
             .mx(px(-16.0))
@@ -375,31 +456,14 @@ impl RenderOnce for WizardDialog {
             .width(self.width)
             .cancel_label(word(cx, "wizard.cancel"))
             .header(header);
-        if finished {
-            for action in actions {
-                dialog = dialog.action(action);
-            }
-        } else {
-            let last = current + 1 >= count;
-            let change = self.change.clone();
-            let confirm = match last {
-                true => self.finish,
-                false => DialogConfirm::new(word(cx, "wizard.next"), move |_, window, cx| {
-                    change(&(current + 1), window, cx)
-                }),
-            };
-            dialog = dialog.confirm(match self.why {
-                Some(why) => confirm.reason(why),
-                None => confirm,
-            });
-            if current > 0 {
-                let change = self.change;
-                dialog = dialog.back(move |_, window, cx| {
-                    if !busy {
-                        change(&(current - 1), window, cx)
-                    }
-                });
-            }
+        for action in moves.actions {
+            dialog = dialog.action(action);
+        }
+        if let Some(confirm) = moves.confirm {
+            dialog = dialog.confirm(confirm);
+        }
+        if let Some(back) = back {
+            dialog = dialog.back(back);
         }
         if let Some(words) = self.description {
             dialog = dialog.description(words);

@@ -49,6 +49,7 @@ pub struct SubNav {
     default_size: Pixels,
     limits: (Pixels, Pixels),
     resizable: bool,
+    resize: Option<SharedString>,
     open: Option<bool>,
     default_open: bool,
     opens: Option<Change<bool>>,
@@ -69,6 +70,7 @@ impl SubNav {
             default_size: px(240.0),
             limits: (px(192.0), px(400.0)),
             resizable: true,
+            resize: None,
             open: None,
             default_open: true,
             opens: None,
@@ -128,6 +130,12 @@ impl SubNav {
 
     pub fn resizable(mut self, resizable: bool) -> Self {
         self.resizable = resizable;
+        self
+    }
+
+    /// The name of the edge, for a part that has its own word for it.
+    pub(crate) fn resize_label(mut self, words: SharedString) -> Self {
+        self.resize = Some(words);
         self
     }
 
@@ -205,9 +213,10 @@ impl RenderOnce for SubNav {
         // named here, as the edge itself draws under a name of its own
         let edge_focus = focus((self.id.clone(), "edge"), window, cx).handle;
         let edge = (changes && (open || folds)).then(|| {
+            let resize = self.resize.unwrap_or_else(|| word(cx, "subNav.resize"));
             let edge = ResizeEdge::new(
                 (self.id.clone(), "edge"),
-                word(cx, if open { "subNav.resize" } else { "subNav.show" }),
+                if open { resize } else { word(cx, "subNav.show") },
                 width,
             )
             .side(Side::Right)

@@ -202,16 +202,21 @@ const PATTERNS: &[&str] = &[
     "\n",
 ];
 
-const LANGUAGES: [CodeLanguage; 9] = [
-    CodeLanguage::Json,
-    CodeLanguage::Yaml,
-    CodeLanguage::Jq,
-    CodeLanguage::Markdown,
-    CodeLanguage::Sql,
-    CodeLanguage::Shell,
-    CodeLanguage::Jinja,
-    CodeLanguage::Python,
-    CodeLanguage::Html,
+const LANGUAGES: [&str; 14] = [
+    "json",
+    "yaml",
+    "jq",
+    "markdown",
+    "sql",
+    "sh",
+    "jinja",
+    "python",
+    "html",
+    "diff",
+    "rust",
+    "typescript",
+    "php",
+    "toml",
 ];
 
 /// Runs `each` with new seeds until about `budget` of the thread's own time has passed. The seed is
@@ -233,7 +238,7 @@ const BUDGET: Duration = Duration::from_secs(3);
 fn tokens_stand_in_order_on_whole_letters() {
     rounds(BUDGET, 20_000, |seed| {
         let text = Dice::new(seed).text(MARKS, 60);
-        for language in LANGUAGES {
+        for language in LANGUAGES.map(|name| CodeLanguage::named(name).expect("a known language")) {
             let mut last = 0;
             for token in highlight::tokens(language, &text) {
                 assert!(

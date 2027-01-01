@@ -45,7 +45,7 @@ pub use channel_list::{ChannelEntry, ChannelList, ChannelPlace, ChannelSection};
 pub use chat_message::{ChatDay, ChatEdit, ChatFile, ChatMessage, ChatNewDivider, ChatThread, ChatTyping};
 pub use code::{
     CodeLanguage, CodeTag, CodeToken, CustomLanguage, MarkTone, SchemaFormat, SchemaIssue, SchemaIssueKind,
-    YamlVersion, regex, set_schema_formats,
+    SourceLanguage, YamlVersion, regex, set_schema_formats,
 };
 pub use code_block::{CodeBlock, CodeText, CopyButton};
 pub use code_editor::{

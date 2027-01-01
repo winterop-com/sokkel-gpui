@@ -2,6 +2,7 @@
 //! Each language reads the document one time and gives its tokens as byte ranges in order.
 
 use super::CodeLanguage;
+use super::diff::diff;
 use super::edit::floor_char;
 use super::html::html;
 use super::python::python;
@@ -93,6 +94,7 @@ pub(crate) fn tokens(language: CodeLanguage, text: &str) -> Vec<Token> {
     let mut out = Out::default();
     match language {
         CodeLanguage::Custom(own) => return Token::apart((own.tokens)(text), text),
+        CodeLanguage::Source(source) => return Token::apart(source.tokens(text), text),
         CodeLanguage::Json => json(text, &mut out),
         CodeLanguage::Yaml => yaml(text, &mut out),
         CodeLanguage::Jq => jq(text, &mut out),
@@ -102,6 +104,7 @@ pub(crate) fn tokens(language: CodeLanguage, text: &str) -> Vec<Token> {
         CodeLanguage::Jinja => jinja(text, &mut out),
         CodeLanguage::Python => python(text, &mut out),
         CodeLanguage::Html => html(text, &mut out),
+        CodeLanguage::Diff => diff(text, &mut out),
         // a plugin's is read where the app is at hand
         CodeLanguage::Text | CodeLanguage::Plugin(_) => {}
     }

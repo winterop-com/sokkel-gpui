@@ -13,6 +13,7 @@ The parts of the frame around an app. Each part is built unless its line says wh
 - side-panel: built. `PanelSection` takes no id, because it keeps no state and handles no events.
 - rail: built. Give `on_collapsed_change` to each rail that is not a strip. The sidebar button is then first in its head.
   - `mark` is only for a strip. A wide rail has the button and the name.
+  - It is 240 wide at the start, or 264 in a window whose buttons stand over it. `default_size` sets another width.
   - A count over an icon is gray. `count_tone(CountTone::Critical)` gives it the critical color, for something wrong
     that a person must look at.
 - top-bar: built. `sidebar` adds the same button for a frame without a rail, such as an editor.

@@ -438,11 +438,21 @@ pub fn buttons(over: bool, child: impl IntoElement) -> impl IntoElement {
 /// Whether the window's buttons stand over the page: its title bar is hidden and it is not in full
 /// screen, where macOS hides them.
 pub(crate) fn buttons_over(window: &Window, cx: &App) -> bool {
-    if let Some(Over(over)) = innermost(cx) {
-        return over;
+    match innermost(cx) {
+        Some(Over(over)) => over,
+        None => has_buttons(window, cx) && !window.is_fullscreen(),
     }
-    let bare = cx.try_global::<Bare>();
-    bare.is_some_and(|bare| bare.0.contains(&window.window_handle().window_id())) && !window.is_fullscreen()
+}
+
+/// Whether the window's buttons stand over the page when it is not in full screen. A size that depends on them
+/// uses this, so that it stays the same in full screen.
+pub(crate) fn has_buttons(window: &Window, cx: &App) -> bool {
+    match innermost(cx) {
+        Some(Over(over)) => over,
+        None => cx
+            .try_global::<Bare>()
+            .is_some_and(|bare| bare.0.contains(&window.window_handle().window_id())),
+    }
 }
 
 #[cfg(test)]

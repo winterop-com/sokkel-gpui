@@ -25,6 +25,7 @@ mod formula;
 mod markdown;
 mod message_composer;
 mod page_text;
+mod questionnaire;
 mod reaction_bar;
 mod reasoning;
 pub(crate) mod rich_text;
@@ -69,6 +70,7 @@ pub use message_composer::{
     FenceLanguage, MessageComposer, MessageComposerAction, MessageComposerMode, MessageDraft, MessageSchedule,
     fence_languages,
 };
+pub use questionnaire::{Question, QuestionAnswer, QuestionChoice, QuestionKeys, Questionnaire, QuestionnaireState};
 pub use reaction_bar::{QUICK_REACTIONS, ReactionBar, ReactionChips, ReactionPopover};
 pub use tool_calls::{ToolCall, ToolCalls, ToolStatus};
 pub use usage_line::UsageLine;

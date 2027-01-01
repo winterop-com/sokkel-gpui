@@ -206,9 +206,9 @@ impl Deck {
             .child(play_button(
                 self.id("play"),
                 self.playing,
+                [word(cx, "mediaBar.play"), word(cx, "mediaBar.pause")],
                 scale,
                 self.asks(MediaChange::Playing(!self.playing)),
-                cx,
             ))
             .child(step("next", icons::SKIP_FORWARD, next, self.steps.next))
             .children(forward)
@@ -279,6 +279,7 @@ impl Deck {
         let how = Position {
             at: self.at,
             duration: self.duration,
+            label: word(cx, "mediaBar.seek"),
             track,
             large,
             on_picture: false,

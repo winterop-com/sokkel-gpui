@@ -35,7 +35,7 @@ data, because add-ons do not know each other.
 We built these parts from sokkel-ui's own code because an app needed them. `make coverage` does not count them. When a
 part gets a spec, move it to the page of its family. Their stories are under `examples/storybook/src/stories/`, in
 `runs/`, `notes/`, `records/`, `status/`, `mail/`, `casework/`, `calendar/` and `chat/`. The stories of the last parts are
-in `base/`, `forms/`, `frame/`, `values/` and `data/`.
+in `base/`, `forms/`, `frame/`, `values/`, `data/` and `charts/`.
 
 | Part | sokkel-ui | What differs |
 |:--|:--|:--|
@@ -143,6 +143,10 @@ in `base/`, `forms/`, `frame/`, `values/` and `data/`.
 | `Accordion`, `AccordionItem` | The primitive `accordion` | Enter and Space open a section, and the arrows do nothing, as on the web. A section opens at once, without the web's motion. A disabled section is dim, which the web's is not. |
 | `Pagination` | The primitive `pagination` | It decides itself which numbers show, where an app of the web writes each number. See [Pagination](#pagination). |
 | `LazyColumn` | None | Rows of any height by their keys, inside a scroll box. It draws the rows in view and keeps the heights of the others. Use it for a conversation whose last answer streams. When a row goes out of view, the state inside it is lost, such as an open fold. |
+| `SchemaView` | `SchemaView` | See [Schema view](#schema-view). |
+| `IOCard`, `IOSide` | `IOCard`, `IOSide` | Its title and its description are plain words. The switch of a side has only the name of the side, because the words of the web have no id. On a phone, a side is as high as its switch needs. |
+| `ScoreTable`, `ScoreColumn`, `ScoreRow` | `ScoreTable` | In `sokkel-gpui-charts`. It is a `Table`. A row has its values in the order of the columns, not by a key. A missing value is an en dash, as in each native table. A screen reader also hears the name of the step of a value, and its trend. |
+| `Questionnaire`, `QuestionnaireState`, `Question` | The primitive `questionnaire` | See [Questionnaire](#questionnaire). |
 | `DiffView` | `DiffView` | See [Diff view](#diff-view). |
 | `AppBar` | `AppBar` | It takes a `TopBar` without changes, for a page without a shell. Its children are over the bar, such as a `LoadingBar` along its edge. In a window without a title bar, it moves the window and makes space for the buttons of the system. |
 | `SplitButton` | `SplitButton` | The options are the `MenuItem`s of a `Menu`. The web's choices (`value`) are `MenuItem::radio`s, which have no line of detail. A disabled button gives its reason on both halves. The split item of a toolbar is a `SplitButton`. |
@@ -253,7 +257,29 @@ in `base/`, `forms/`, `frame/`, `values/` and `data/`.
 - The app controls the stage. `thinking` says what the stage waits for.
 - The text is a `MarkdownView`. The reasoning folds when the answer starts.
 - The library has no voice. `speak` takes the app's own button, such as `SpeakButton` of `sokkel-gpui-media`. If a
-  reading already exists, it is a player among the children. The web fetches and plays the reading itself.
+  reading already exists, it is an `AudioPlayer` among the children. The web fetches and plays the reading itself.
+
+### Schema view
+
+- A type that contains itself is closed at the start, and a person opens it one level at a time. A schema opens to a
+  maximum of 32 levels. After 500 lines, no more fields open without a press. The web has no such limits.
+- Of an object with more than 200 fields, the first 200 show, and a button shows 200 more. A list of values stops after
+  100, and a value or a pattern after 300 characters, with an ellipsis.
+- The words of a type, such as `array of Order`, are the same as in the code editor. They are always English, as on the
+  web.
+- A screen reader hears each field as one item with its level. On a phone, a finger can press beside the chevron.
+
+### Questionnaire
+
+- The app makes a `QuestionnaireState` from its `Question`s and keeps it. The part draws the full questionnaire, where an
+  app of the web puts it together from its pieces.
+- Skip shows only for a question that is not `required`. The progress shows if there is more than one question.
+- `on_submit` gives an answer for each question. The part stays as it is, so the app removes it or shows the result.
+- `refuse` shows why the app does not accept an answer. The person cannot continue before the answer changes.
+- Skip also empties the text field. On the web, the text stays there, but it is not an answer.
+- A `disabled` question shows its answer and never stops the person. On the web, the questionnaire goes past it.
+- The progress is `Step 2 of 3`, and a missing answer is `Choose a value` or `Enter a value`. sokkel-design has no words
+  for these in a questionnaire. `missing` sets other words for a question.
 
 ### Diff view
 

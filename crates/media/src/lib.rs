@@ -3,6 +3,7 @@
 //! the frames as images, and the position as a number.
 
 mod artwork;
+mod audio_player;
 mod camera_control;
 mod camera_wall;
 mod channel_row;
@@ -39,6 +40,7 @@ mod watch_layout;
 mod waveform;
 
 pub use artwork::{Artwork, ArtworkCover, ArtworkHue, ArtworkMotif, cover_for, seed_hash};
+pub use audio_player::{AudioChange, AudioPlayer};
 pub use camera_control::{CameraControl, CameraMove, CameraPreset};
 pub use camera_wall::{Camera, CameraFact, CameraState, CameraWall};
 pub use channel_row::ChannelRow;

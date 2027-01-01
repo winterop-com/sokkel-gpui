@@ -10,6 +10,7 @@ mod facts;
 mod filters;
 mod outputs;
 mod readings;
+mod schemas;
 mod tables;
 mod timelines;
 mod trees;
@@ -25,6 +26,7 @@ pub fn stories() -> Vec<Story> {
         filters::stories(),
         outputs::stories(),
         readings::stories(),
+        schemas::stories(),
         tables::stories(),
         timelines::stories(),
         trees::stories(),

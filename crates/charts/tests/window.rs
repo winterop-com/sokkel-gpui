@@ -7,7 +7,7 @@ use sokkel_gpui_charts::data::{Cell, Row};
 use sokkel_gpui_charts::{
     AxisSide, Chart, ChartBand, ChartExport, ChartFormat, ChartGrid, ChartImage, ChartKind, ChartLayer, ChartMark,
     ChartPanel, ChartSpec, ChartStep, ChartTarget, DashboardArrange, DashboardItem, DashboardWidget, LayerMark, Ohlc,
-    PanelSpan, Stack, StatPanel,
+    PanelSpan, ScoreColumn, ScoreFill, ScoreRow, ScoreTable, Stack, StatPanel,
 };
 use sokkel_gpui_testkit::{Test, run, stage};
 
@@ -24,6 +24,9 @@ const TESTS: &[Test] = &[
         "an arranged board says what it takes",
         an_arranged_board_says_what_it_takes,
     ),
+    ("a scorecard says its values", a_scorecard_says_its_values),
+    ("a group of a scorecard folds", a_group_of_a_scorecard_folds),
+    ("a scorecard draws hard data", a_scorecard_draws_hard_data),
 ];
 
 fn main() {
@@ -383,4 +386,71 @@ fn the_bars_of_two_axes_stack() {
         two != all && two != beside,
         "a bar without the name stands beside the stack"
     );
+}
+
+fn scorecard() -> ScoreTable {
+    let steps = [
+        ChartStep::new(None).color("critical").label("Behind"),
+        ChartStep::new(Some(97.0)).color("good").label("On target"),
+    ];
+    let rows = vec![
+        ScoreRow::new("Oslo", [Some(98.4), Some(98.9), Some(96.2)]).group("Europe"),
+        ScoreRow::new("Lima", [None, Some(88.2), Some(88.2)]).group("Americas"),
+    ];
+    let columns = [
+        ScoreColumn::new("Jan"),
+        ScoreColumn::new("Feb"),
+        ScoreColumn::new("Mar")
+            .unit(" points")
+            .decimals(2)
+            .lower_is_better(true),
+    ];
+    ScoreTable::new("sites", "Success rate by site", columns, rows)
+        .steps(steps)
+        .unit("%")
+        .decimals(1)
+        .trend()
+}
+
+fn a_scorecard_says_its_values() {
+    let (mut stage, _) = stage((), |(), _, _| scorecard());
+    for name in [
+        "98.4%, On target",
+        "98.9%, On target, Up",
+        "96.20 points, Behind, Down",
+        "No data",
+        "88.2%, Behind",
+        "88.20 points, Behind, No change",
+    ] {
+        assert!(stage.has(name), "no {name:?} among {:?}", stage.names());
+    }
+}
+
+fn a_group_of_a_scorecard_folds() {
+    let (mut stage, _) = stage((), |(), _, _| scorecard());
+    stage.click("Europe");
+    assert!(!stage.has("98.4%, On target") && stage.has("No data"));
+    stage.click("Europe");
+    assert!(stage.has("98.4%, On target"));
+}
+
+fn a_scorecard_draws_hard_data() {
+    let hard = [f64::NAN, f64::INFINITY, -1.0e300, 0.0];
+    for fill in [ScoreFill::Tint, ScoreFill::Solid, ScoreFill::Dot] {
+        let (mut stage, _) = stage(fill, move |fill, _, _| {
+            let rows = vec![
+                ScoreRow::new("Oslo", hard),
+                // two rows of one name, and more and fewer values than columns
+                ScoreRow::new("Lima", [1.0; 9]).key("lima-1"),
+                ScoreRow::new("Lima", [None; 0]).key("lima-2"),
+            ];
+            let columns = ["a", "b", "c", "d"].map(ScoreColumn::new);
+            col()
+                .w(px(300.0))
+                .child(ScoreTable::new("hard", "Hard", columns, rows).trend().fill(*fill))
+                .child(ScoreTable::new("none", "None", [], Vec::new()).unframed())
+        });
+        stage.settle();
+        assert!(stage.has("No data"));
+    }
 }

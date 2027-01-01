@@ -42,7 +42,8 @@ pub use look::{
 };
 pub use panels::{
     BarGauge, BarPanel, ChartPanel, DashboardPanel, GaugePanel, HeatmapPanel, PanelFigure, PanelLegend, PanelSeries,
-    PanelState, PanelTools, StatColor, StatPanel, ThresholdLegend, TimeSeriesPanel, threshold_color,
+    PanelState, PanelTools, ScoreColumn, ScoreFill, ScoreRow, ScoreTable, StatColor, StatPanel, ThresholdLegend,
+    TimeSeriesPanel, threshold_color,
 };
 pub use radial::{RingFigure, dial_splits, gauge_figure, ring_figures};
 pub use sparkline::Sparkline;

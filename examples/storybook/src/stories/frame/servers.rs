@@ -1,9 +1,9 @@
 use std::time::Duration;
 
-use gpui::{Context, Render, SharedString, Window, div, prelude::*, px};
+use gpui::{App, Context, Render, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{
     Button, ControlSize, DetailPane, DetailSection, Fact, IconButton, MenuItem, Notice, NotificationInbox,
-    RefreshControl, ServerCheck, ServerMenu, ServerState, StatusColor, StatusLook, col, icons, now_ms, row, tokens,
+    RefreshControl, ServerCheck, ServerMenu, ServerState, StatusColor, StatusLook, col, icons, now, row, tokens,
 };
 
 use crate::{Story, page, shelf, still};
@@ -12,12 +12,12 @@ fn degraded() -> ServerState {
     ServerState::Own(StatusLook::new("Degraded", StatusColor::Warning))
 }
 
-fn checked(menu: ServerMenu) -> ServerMenu {
+fn checked(menu: ServerMenu, cx: &App) -> ServerMenu {
     menu.environment("production")
         .check(ServerCheck::new("api", ServerState::Up).detail("48 ms"))
         .check(ServerCheck::new("worker", degraded()).detail("214 jobs queued"))
         .check(ServerCheck::new("scheduler", ServerState::Checking))
-        .checked_at(now_ms() - 12_000)
+        .checked_at(now(cx) - 12_000)
 }
 
 fn servers(window: &mut Window, cx: &mut gpui::App) -> impl IntoElement + use<> {
@@ -41,7 +41,7 @@ fn servers(window: &mut Window, cx: &mut gpui::App) -> impl IntoElement + use<> 
         )
         .child(
             shelf("Checks", window, cx).child(
-                checked(ServerMenu::new("checks", "Tidevann records", degraded()))
+                checked(ServerMenu::new("checks", "Tidevann records", degraded()), cx)
                     .version("3.1.0")
                     .fact("records.example.org")
                     .fact("Keeps what it receives on disk")

@@ -13,7 +13,7 @@ use sokkel_gpui::{
 
 use sokkel_gpui_media::{VideoPicture, VideoPlayer};
 
-use super::composers::{pier, player};
+use super::composers::{pier, recording};
 use crate::{Story, page, still};
 
 const BRIDGE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
@@ -221,7 +221,7 @@ fn thread(_: &mut Window, cx: &mut App) -> gpui::AnyView {
 fn played(_: &mut Window, cx: &mut App) -> gpui::AnyView {
     still(cx, |_, _| {
         let files = [
-            ChatFile::new("note", "standup-note.m4a").audio(|_, _| player("note")),
+            ChatFile::new("note", "standup-note.m4a").audio(|_, _| recording("note", "standup-note.m4a").card()),
             ChatFile::new("walk", "pier-walk.mp4").video(|_, _| {
                 VideoPlayer::new("video", VideoPicture::new("frame", pier()))
                     .title("pier-walk.mp4")

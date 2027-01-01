@@ -892,6 +892,7 @@ impl Controls {
         let how = Position {
             at,
             duration: self.player.duration,
+            label: word(cx, "mediaBar.seek"),
             track: Track::Line {
                 loaded: self.player.loaded.clone(),
             },
@@ -928,7 +929,10 @@ impl Controls {
             .gap(px(6.0))
             .children(skips.then(|| skip("back", icons::ROTATE_CCW, -SKIP)))
             .children(previous)
-            .children((!live).then(|| play_button(self.part("play"), playing, Scale::Picture, toggle, cx)))
+            .children((!live).then(|| {
+                let names = [word(cx, "mediaBar.play"), word(cx, "mediaBar.pause")];
+                play_button(self.part("play"), playing, names, Scale::Picture, toggle)
+            }))
             .children(next)
             .children(skips.then(|| skip("forward", icons::ROTATE_CW, SKIP)))
     }

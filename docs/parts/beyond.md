@@ -257,7 +257,7 @@ in `base/`, `forms/`, `frame/`, `values/`, `data/` and `charts/`.
 - The app controls the stage. `thinking` says what the stage waits for.
 - The text is a `MarkdownView`. The reasoning folds when the answer starts.
 - The library has no voice. `speak` takes the app's own button, such as `SpeakButton` of `sokkel-gpui-media`. If a
-  reading already exists, it is a player among the children. The web fetches and plays the reading itself.
+  reading already exists, it is an `AudioPlayer` among the children. The web fetches and plays the reading itself.
 
 ### Schema view
 

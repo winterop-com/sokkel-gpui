@@ -61,14 +61,20 @@ pub(crate) fn step_button(
     }
 }
 
-/// The one filled control.
-pub(crate) fn play_button(id: impl Into<ElementId>, playing: bool, scale: Scale, press: Press, cx: &App) -> IconButton {
-    let (icon, name) = if playing {
-        (icons::PAUSE, "mediaBar.pause")
-    } else {
-        (icons::PLAY, "mediaBar.play")
+/// The one filled control. `names` are those of play and pause.
+pub(crate) fn play_button(
+    id: impl Into<ElementId>,
+    playing: bool,
+    names: [SharedString; 2],
+    scale: Scale,
+    press: Press,
+) -> IconButton {
+    let [play, pause] = names;
+    let (icon, name) = match playing {
+        true => (icons::PAUSE, pause),
+        false => (icons::PLAY, play),
     };
-    IconButton::new(id, icon.filled(), word(cx, name))
+    IconButton::new(id, icon.filled(), name)
         .variant(sokkel_gpui::ButtonVariant::Default)
         .size(scale.play())
         .when(scale == Scale::Picture, IconButton::on_picture)
@@ -136,6 +142,8 @@ pub(crate) enum Track {
 pub(crate) struct Position {
     pub at: f64,
     pub duration: f64,
+    /// The name of the slider.
+    pub label: SharedString,
     pub track: Track,
     pub large: bool,
     pub on_picture: bool,
@@ -149,12 +157,12 @@ pub(crate) fn position(id: impl Into<ElementId>, p: Position, window: &mut Windo
     let Position {
         at,
         duration,
+        label,
         on_picture,
         seek,
         scrub,
         ..
     } = p;
-    let label = word(cx, "mediaBar.seek");
     let seek = move |to: &f64, window: &mut Window, cx: &mut App| seek(*to, window, cx);
     let scrub = move |to: &Option<f64>, window: &mut Window, cx: &mut App| scrub(*to, window, cx);
     let slider = match p.track {

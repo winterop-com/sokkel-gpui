@@ -7,9 +7,13 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::time::Instant;
 
-use sokkel_gpui::{Appearance, Scheme};
+use sokkel_gpui::{Appearance, Scheme, set_now};
 use sokkel_gpui_testkit::{Stage, compare};
 use storybook::{Act, Story, stories};
+
+/// The time in every picture, 2026-12-31 12:00 UTC. With the clock of the computer, a date such as "Dec 3" gets its year
+/// when a new year starts.
+const NOW: i64 = 1_798_718_400_000;
 
 fn main() {
     // cargo's own flags are not names to look for
@@ -59,7 +63,10 @@ fn main() {
                     scheme,
                     ..Default::default()
                 },
-                story.build,
+                |window, cx| {
+                    set_now(Some(NOW), cx);
+                    (story.build)(window, cx)
+                },
             );
             if let Some(act) = act {
                 act(&mut stage);

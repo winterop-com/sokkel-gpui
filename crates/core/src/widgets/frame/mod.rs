@@ -85,7 +85,7 @@ pub use panel_handle::*;
 pub use problem::*;
 pub use prose::*;
 use rail::place_tabs;
-pub use rail::{Rail, RailBody, RailEntry, RailFoot, RailGroup};
+pub use rail::{CountTone, Rail, RailBody, RailEntry, RailFoot, RailGroup};
 pub use refresh_control::*;
 pub use resize_edge::*;
 pub use save_bar::*;

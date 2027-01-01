@@ -2,9 +2,9 @@
 
 use gpui::{Context, IntoElement, Render, SharedString, Window, div, prelude::*};
 use sokkel_gpui::{
-    Crumb, DialogClose, NotFound, Notice, NotificationInbox, PaletteCommand, PaletteFilter, PaletteGroup, Rail,
-    RailEntry, RailGroup, Shell, ShellPage, Side, StatusItem, StatusLine, StatusTone, TopBar, Tour, TourStep, icons,
-    place_commands, tour_target,
+    CountTone, Crumb, DialogClose, NotFound, Notice, NotificationInbox, PaletteCommand, PaletteFilter, PaletteGroup,
+    Rail, RailEntry, RailGroup, Shell, ShellPage, Side, StatusItem, StatusLine, StatusTone, TopBar, Tour, TourStep,
+    icons, place_commands, tour_target,
 };
 use tidevann_shared::{Demo as _, account_menu, demo_commands, reset_question};
 
@@ -93,7 +93,8 @@ impl Cameras {
                         sightings,
                     ),
                     place("alerts", "Alerts", "What the zones raised", icons::BELL_RING, alerts)
-                        .count(self.watch.open_alerts()),
+                        .count(self.watch.open_alerts())
+                        .count_tone(CountTone::Critical),
                     place("zones", "Zones", "Where the finder watches", icons::SPLINE, zones),
                 ],
             ),

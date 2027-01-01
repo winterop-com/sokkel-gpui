@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use gpui::{App, Context, IntoElement, Render, SharedString, Window, div, prelude::*};
 use sokkel_gpui::{
-    Button, ControlSize, Crumb, Empty, Icon, IconButton, PaletteCommand, PaletteGroup, Rail, RailEntry, RailGroup,
-    Shell, ShellPage, StatusItem, StatusLine, TopBar, icons, place_commands, zone,
+    Button, ControlSize, CountTone, Crumb, Empty, Icon, IconButton, PaletteCommand, PaletteGroup, Rail, RailEntry,
+    RailGroup, Shell, ShellPage, StatusItem, StatusLine, TopBar, icons, place_commands, zone,
 };
 use sokkel_gpui_media::PlaybackTimeline;
 use tidevann_shared::{Demo as _, account_menu, demo_commands, reset_question};
@@ -87,7 +87,7 @@ impl Network {
                 .active(here == Some(page))
                 .keywords(page.keywords().iter().copied());
             match page {
-                Page::Alerts => entry.count(self.open_alerts()),
+                Page::Alerts => entry.count(self.open_alerts()).count_tone(CountTone::Critical),
                 _ => entry,
             }
         });

@@ -3,9 +3,9 @@
 
 use gpui::{AnyElement, App, Context, IntoElement, Render, SharedString, Window, div, prelude::*, px};
 use sokkel_gpui::{
-    Banner, BannerTone, Button, ControlSize, Crumb, Icon, IconButton, NotFound, PaletteCommand, PaletteFilter,
-    PaletteGroup, Rail, RailEntry, RailGroup, Shell, ShellPage, StatusItem, StatusLine, StatusTone, TextLink,
-    TextLinkVariant, TopBar, icons, now, place_commands, row, tokens,
+    Banner, BannerTone, Button, ControlSize, CountTone, Crumb, Icon, IconButton, NotFound, PaletteCommand,
+    PaletteFilter, PaletteGroup, Rail, RailEntry, RailGroup, Shell, ShellPage, StatusItem, StatusLine, StatusTone,
+    TextLink, TextLinkVariant, TopBar, icons, now, place_commands, row, tokens,
 };
 use sokkel_gpui_tracking::SourceMode;
 use tidevann_shared::{Demo as _, account_menu, demo_commands, reset_question};
@@ -85,7 +85,7 @@ impl Control {
         let site = Page::ALL.map(|page| {
             let entry = entry(page.id(), page.label(), page.icon(), page.holds()).active(here == Some(page));
             match page {
-                Page::Sources => entry.count(open),
+                Page::Sources => entry.count(open).count_tone(CountTone::Critical),
                 _ => entry,
             }
         });

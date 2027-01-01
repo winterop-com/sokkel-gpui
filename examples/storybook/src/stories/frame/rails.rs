@@ -1,7 +1,8 @@
 use gpui::{AnyView, App, Context, Entity, Render, SharedString, Window, div, point, prelude::*, px};
 use sokkel_gpui::{
-    Badge, DragData, DragPreview, IconButton, InputState, MenuItem, Rail, RailBody, RailEntry, RailFoot, RailGroup,
-    SearchField, StatusItem, StatusLine, StatusTone, SubNav, SubNavFrom, TextExt, TextRole, col, icons, row, tokens,
+    Badge, CountTone, DragData, DragPreview, IconButton, InputState, MenuItem, Rail, RailBody, RailEntry, RailFoot,
+    RailGroup, SearchField, StatusItem, StatusLine, StatusTone, SubNav, SubNavFrom, TextExt, TextRole, col, icons, row,
+    tokens,
 };
 
 use crate::Story;
@@ -39,7 +40,14 @@ pub fn places(shown: &str, go: impl Fn(SharedString, &mut App) + Clone + 'static
             ],
         )
         .title("Projects"),
-        RailGroup::new("admin", [place("settings", "Settings").icon(icons::SETTINGS)]).title("Admin"),
+        RailGroup::new(
+            "admin",
+            [place("settings", "Settings")
+                .icon(icons::SETTINGS)
+                .count(2)
+                .count_tone(CountTone::Critical)],
+        )
+        .title("Admin"),
     ]
 }
 

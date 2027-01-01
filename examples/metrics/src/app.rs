@@ -9,8 +9,8 @@ use std::time::Duration;
 use gpui::{App, Context, IntoElement, Render, Task, Window, prelude::*};
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::{
-    Crumb, Moved, PageState, PaletteCommand, PaletteGroup, Rail, RailEntry, RailGroup, RefreshBy, Shell, ShellPage,
-    StatusColor, StatusItem, StatusLine, StatusLook, Toast, ToastKind, TopBar, Zone, desktop, icons, now,
+    CountTone, Crumb, Moved, PageState, PaletteCommand, PaletteGroup, Rail, RailEntry, RailGroup, RefreshBy, Shell,
+    ShellPage, StatusColor, StatusItem, StatusLine, StatusLook, Toast, ToastKind, TopBar, Zone, desktop, icons, now,
     place_commands, zone,
 };
 use sokkel_gpui_charts::DashboardEdit;
@@ -407,7 +407,11 @@ impl Metrics {
             .icon(icons::BELL)
             .active(page == "alerts")
             .keywords(["rules", "fired", "firing"]);
-        let alerts = if firing > 0 { alerts.count(firing) } else { alerts };
+        let alerts = if firing > 0 {
+            alerts.count(firing).count_tone(CountTone::Critical)
+        } else {
+            alerts
+        };
         let boards = self.boards.iter().map(|board| {
             let entry = RailEntry::new(board.id.clone(), board.title.clone())
                 .icon(icons::LAYOUT_DASHBOARD)

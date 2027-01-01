@@ -7,7 +7,7 @@ use gpui::{
     SharedString, Stateful, Window, div, prelude::*, px,
 };
 
-use super::{Act, Go, Moves, Rail, RailEntry, RailGroup, RailState, Seek, Takes};
+use super::{Act, CountTone, Go, Moves, Rail, RailEntry, RailGroup, RailState, Seek, Takes};
 use crate::{
     Align, ControlSize, DragData, DragPreview, GroupLabel, Icon, IconButton, Menu, MenuItem, Moved, PaintExt, Place,
     Popover, Side, TextExt, TextRole, Tokens, Tooltip, Weight, col, context_menu, dot, drop_place, focus_outline,
@@ -353,7 +353,11 @@ impl Rows {
 
     /// What stands at an icon's corner: its count, or else its dot, each cut out of the ground.
     pub(super) fn corner(&self, entry: &RailEntry, inset: (f32, f32), cx: &App) -> Option<AnyElement> {
-        let paint = self.paint("rest", "cornerCount");
+        let piece = match entry.count_tone {
+            CountTone::Quiet => "cornerCount",
+            CountTone::Critical => "alertCount",
+        };
+        let paint = self.paint("rest", piece);
         let ground = paint.ring.map(|(color, _)| color);
         if entry.count > 0 {
             return Some(

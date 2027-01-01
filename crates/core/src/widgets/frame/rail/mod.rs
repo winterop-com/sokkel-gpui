@@ -33,6 +33,16 @@ enum Go {
     Press(Click),
 }
 
+/// How a count looks over an icon, in a collapsed rail and a strip.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CountTone {
+    /// Gray, for a total and for things that wait.
+    #[default]
+    Quiet,
+    /// In the critical color, for something wrong that a person must look at, such as open alerts.
+    Critical,
+}
+
 /// One line of the rail: a place, a button, or a parent that folds its own entries.
 #[derive(Clone)]
 pub struct RailEntry {
@@ -43,6 +53,7 @@ pub struct RailEntry {
     open_icon: Option<Icon>,
     dot: Option<Hsla>,
     count: usize,
+    count_tone: CountTone,
     unread: bool,
     active: bool,
     go: Option<Go>,
@@ -69,6 +80,7 @@ impl RailEntry {
             open_icon: None,
             dot: None,
             count: 0,
+            count_tone: CountTone::default(),
             unread: false,
             active: false,
             go: None,
@@ -116,6 +128,12 @@ impl RailEntry {
 
     pub fn count(mut self, count: usize) -> Self {
         self.count = count;
+        self
+    }
+
+    /// How the count looks over the icon. The default is gray.
+    pub fn count_tone(mut self, tone: CountTone) -> Self {
+        self.count_tone = tone;
         self
     }
 

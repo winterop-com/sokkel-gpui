@@ -5,8 +5,8 @@ use gpui::{Context, Entity, Render, SharedString, Window, prelude::*};
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::dates::clock_time;
 use sokkel_gpui::{
-    Crumb, InputState, NotFound, PaletteCommand, PaletteFilter, PaletteGroup, Rail, RailEntry, RailGroup, Shell,
-    ShellPage, StatusItem, StatusLine, StatusTone, TopBar, col, icons, now, place_commands, tokens, zone,
+    CountTone, Crumb, InputState, NotFound, PaletteCommand, PaletteFilter, PaletteGroup, Rail, RailEntry, RailGroup,
+    Shell, ShellPage, StatusItem, StatusLine, StatusTone, TopBar, col, icons, now, place_commands, tokens, zone,
 };
 use tidevann_shared::{Demo, Frame, account_menu, demo_commands, reset_question};
 
@@ -137,7 +137,7 @@ fn places(shown: Option<Place>, affecting: usize, hand: &Hand) -> [RailGroup; 3]
         Some(Place::Traffic),
     );
     let traffic = if affecting > 0 {
-        traffic.count(affecting)
+        traffic.count(affecting).count_tone(CountTone::Critical)
     } else {
         traffic
     };

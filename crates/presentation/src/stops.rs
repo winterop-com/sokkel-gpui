@@ -183,7 +183,7 @@ pub(crate) enum DeckAct {
 
 pub(crate) fn keyed(key: &Keystroke) -> Option<DeckAct> {
     let held = key.modifiers;
-    if held.control || held.alt || held.platform {
+    if held.control || held.alt || held.platform || held.function {
         return None;
     }
     Some(match key.key.as_str() {

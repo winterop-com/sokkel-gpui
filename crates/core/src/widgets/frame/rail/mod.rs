@@ -361,7 +361,7 @@ pub struct Rail {
     foot: Option<Foot>,
     size: Option<Pixels>,
     sized: Option<Change<Pixels>>,
-    default_size: Pixels,
+    default_size: Option<Pixels>,
     limits: (Pixels, Pixels),
     resizable: bool,
     unfolded: Option<Vec<SharedString>>,
@@ -382,6 +382,8 @@ pub struct Rail {
     pub(super) docked: bool,
     /// The window's own buttons stand over the head.
     pub(super) lights: bool,
+    /// The window has its buttons over the rail when it is not in full screen.
+    pub(super) windowed: bool,
     /// The bar that is beside the head, where there is one: its ground and its rule.
     pub(super) beside: Option<(Hsla, Hsla)>,
 }
@@ -405,7 +407,7 @@ impl Rail {
             foot: None,
             size: None,
             sized: None,
-            default_size: px(240.0),
+            default_size: None,
             limits: (px(200.0), px(360.0)),
             resizable: true,
             unfolded: None,
@@ -422,6 +424,7 @@ impl Rail {
             drawer: None,
             docked: false,
             lights: false,
+            windowed: false,
             beside: None,
         }
     }
@@ -488,8 +491,9 @@ impl Rail {
         self
     }
 
+    /// Its width at the start. Without it, that is 240, or 264 in a window whose buttons stand over the rail.
     pub fn default_size(mut self, size: impl Into<Pixels>) -> Self {
-        self.default_size = size.into();
+        self.default_size = Some(size.into());
         self
     }
 
@@ -701,18 +705,16 @@ impl Rail {
         }
     }
 
+    /// Its size before a person changes it. The window's buttons and the sidebar button come before the name.
+    fn rest(&self) -> Pixels {
+        self.default_size
+            .unwrap_or(px(if self.windowed { 264.0 } else { 240.0 }))
+    }
+
     /// Its size unfolded, and what sets it.
     fn held(&self, window: &mut Window, cx: &mut App) -> (Pixels, Change<Pixels>) {
         let id = self.id.clone();
-        held_size(
-            id,
-            self.size,
-            self.default_size,
-            self.limits,
-            self.sized.clone(),
-            window,
-            cx,
-        )
+        held_size(id, self.size, self.rest(), self.limits, self.sized.clone(), window, cx)
     }
 
     /// Keeps what it holds while the shell does not draw it.
@@ -830,7 +832,7 @@ impl Rail {
             let edge = ResizeEdge::new((self.id.clone(), "edge"), name, size)
                 .side(Side::Right)
                 .limits(self.limits.0, self.limits.1)
-                .reset(self.default_size)
+                .reset(self.rest())
                 .on_change(move |size, window, cx| set(size, window, cx));
             if narrow {
                 let widen = self.collapse_to(&state, false);

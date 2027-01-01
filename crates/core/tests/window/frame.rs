@@ -1292,7 +1292,7 @@ fn rail_folds() {
         assert_eq!(control.origin, point(px(24.0 + at.0), px(24.0 + at.1)));
         if top {
             let trail = play.stage.find("Overview page").left();
-            assert_eq!(trail, px(24.0 + 252.0));
+            assert_eq!(trail, px(24.0 + if bare { 276.0 } else { 252.0 }));
         }
         play.stage.press_at(control.center(), 1);
         for _ in 0..12 {

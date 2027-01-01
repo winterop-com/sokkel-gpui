@@ -669,6 +669,9 @@ impl Shell {
         };
 
         let mut rail = self.rail.take().filter(|_| mode != RailMode::None);
+        if let Some(rail) = &mut rail {
+            rail.windowed = crate::desktop::has_buttons(window, cx);
+        }
         let mut channels = self.channels.take().filter(|_| rail.is_some());
         let across = channels.as_mut().map_or(px(0.0), |list| list.hold(window, cx));
         let hidden = mode == RailMode::Hidden || t.phone;

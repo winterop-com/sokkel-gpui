@@ -11,10 +11,11 @@ use gpui::{
 use image::{Frame, RgbaImage};
 use sokkel_gpui::{Appearance, Button, IconButton, MenuItem, Motion, Moved, ToolbarItem, col, icons, set_appearance};
 use sokkel_gpui_media::{
-    Camera as Feed, CameraControl, CameraMove, CameraState, CameraWall, CaptionChoice, CaptionStyle, CaptionTrack,
-    ClipChange, ClipTimeline, ClipTrackKind, MediaActions, MediaBar, MediaCard, MediaChange, MediaGrid, MediaRating,
-    MediaSlider, SoundEffect, SoundVisualizer, TimelineClip, TimelineTrack, Track, TrackList, Transcript,
-    TranscriptLine, UpNext, VideoChange, VideoPicture, VideoPlayer, VideoQuality, VideoSoundTrack,
+    AudioChange, AudioPlayer, Camera as Feed, CameraControl, CameraMove, CameraState, CameraWall, CaptionChoice,
+    CaptionStyle, CaptionTrack, ClipChange, ClipTimeline, ClipTrackKind, MediaActions, MediaBar, MediaCard,
+    MediaChange, MediaGrid, MediaRating, MediaSlider, SoundEffect, SoundVisualizer, TimelineClip, TimelineTrack, Track,
+    TrackList, Transcript, TranscriptLine, UpNext, VideoChange, VideoPicture, VideoPlayer, VideoQuality,
+    VideoSoundTrack,
 };
 use sokkel_gpui_testkit::{Held, Stage, Test, run, stage};
 
@@ -66,6 +67,18 @@ const TESTS: &[Test] = &[
     ),
     ("sound_pictures_keep_their_own_trails", sound_pictures_keep_their_trails),
     ("a_long_list_draws_what_is_in_view", a_long_list_draws_what_is_in_view),
+    ("a_recording_is_played_by_presses_and_keys", a_recording_is_played),
+    ("a_recording_is_sought_by_a_drag", a_recording_is_sought_by_a_drag),
+    (
+        "a_recording_of_no_length_has_no_seek",
+        a_recording_of_no_length_has_no_seek,
+    ),
+    (
+        "a_recording_keeps_its_slider_past_an_hour",
+        a_recording_keeps_its_slider,
+    ),
+    ("a_recording_fits_a_phone", a_recording_fits_a_phone),
+    ("two_recordings_are_apart", two_recordings_are_apart),
     #[cfg(target_os = "macos")]
     ("a_frame_that_cannot_be_drawn_is_refused", surface::is_refused),
 ];
@@ -870,4 +883,172 @@ fn sound_pictures_keep_their_trails() {
     let after = parts(&mut stage);
     assert!(before.0 != after.0, "the one that plays draws");
     assert!(before.1 == after.1, "the one at rest does not");
+}
+
+struct Recording {
+    playing: bool,
+    at: f64,
+    length: f64,
+    wave: bool,
+    told: Vec<AudioChange>,
+}
+
+/// A recording as an app holds it, 300 wide, in its card when it has a waveform.
+fn recording(length: f64, wave: bool) -> (Stage, Entity<Held<Recording>>) {
+    let state = Recording {
+        playing: false,
+        at: 10.0,
+        length,
+        wave,
+        told: Vec::new(),
+    };
+    stage(state, |recording, _, cx| {
+        let hear = cx.listener(|view, change: &AudioChange, _, cx| {
+            match *change {
+                AudioChange::Playing(playing) => view.state.playing = playing,
+                AudioChange::Seek(to) => view.state.at = to,
+            }
+            view.state.told.push(*change);
+            cx.notify();
+        });
+        let player = AudioPlayer::new("note", "standup-note.m4a")
+            .playing(recording.playing)
+            .position(recording.at, recording.length)
+            .on_change(hear);
+        let player = match recording.wave {
+            true => player.waveform([0.2, 0.9, 0.4]).card(),
+            false => player,
+        };
+        div().w(px(300.0)).child(player)
+    })
+}
+
+fn told(stage: &mut Stage, view: &Entity<Held<Recording>>) -> Vec<AudioChange> {
+    stage.update(|_, cx| view.update(cx, |view, _| std::mem::take(&mut view.state.told)))
+}
+
+fn a_recording_is_played() {
+    for wave in [false, true] {
+        let (mut stage, view) = recording(100.0, wave);
+        assert!(stage.has("standup-note.m4a"));
+        stage.click("Play");
+        assert!(stage.has("Pause") && !stage.has("Play"));
+        stage.click("Pause");
+        assert!(stage.has("Play"));
+        let pressed = [AudioChange::Playing(true), AudioChange::Playing(false)];
+        assert_eq!(told(&mut stage, &view), pressed);
+
+        // the focus is on the button that was pressed, and it stays there as its name changes
+        stage.keys("space enter");
+        assert_eq!(told(&mut stage, &view), pressed);
+        stage.keys("tab right pageup left home end");
+        let to = [15.0, 45.0, 40.0, 0.0, 100.0].map(AudioChange::Seek);
+        assert_eq!(told(&mut stage, &view), to);
+        stage.keys("shift-tab space");
+        assert_eq!(told(&mut stage, &view), [AudioChange::Playing(true)]);
+    }
+}
+
+fn a_recording_is_sought_by_a_drag() {
+    for wave in [false, true] {
+        let (mut stage, view) = recording(100.0, wave);
+        let track = stage.find("Seek");
+        let from = track.center();
+        stage.drag_and_hold(from, from + point(track.size.width / 4.0, px(0.0)));
+        assert_eq!(
+            told(&mut stage, &view),
+            [],
+            "the sound moves when the pointer is let go"
+        );
+        stage.let_go();
+        let sought = told(&mut stage, &view);
+        let [AudioChange::Seek(to)] = sought[..] else {
+            panic!("one seek, not {sought:?}");
+        };
+        assert!((74.0..78.0).contains(&to), "{to}");
+    }
+}
+
+fn a_recording_of_no_length_has_no_seek() {
+    for wave in [false, true] {
+        for length in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            let (mut stage, view) = recording(length, wave);
+            stage.click("Seek");
+            stage.keys("tab tab right");
+            assert_eq!(told(&mut stage, &view), []);
+            stage.click("Play");
+            assert_eq!(told(&mut stage, &view), [AudioChange::Playing(true)]);
+            // the length comes with the sound
+            stand(&mut stage, &view, |recording| recording.length = 50.0);
+            stage.keys("tab end");
+            assert_eq!(told(&mut stage, &view), [AudioChange::Seek(50.0)]);
+        }
+    }
+}
+
+fn a_recording_keeps_its_slider() {
+    for wave in [false, true] {
+        let (mut stage, view) = recording(5025.0, wave);
+        let track = stage.find("Seek");
+        assert!(track.size.width > px(60.0), "{track:?}");
+        stand(&mut stage, &view, |recording| recording.at = 4000.0);
+        assert_eq!(stage.find("Seek"), track);
+        let inside = stage.find("standup-note.m4a");
+        assert!(track.right() + px(68.0) < inside.right() + px(1.0));
+    }
+}
+
+fn a_recording_fits_a_phone() {
+    let view = |_: &mut gpui::Window, cx: &mut gpui::App| -> gpui::AnyView { cx.new(|_| Phone).into() };
+    let mut stage = Stage::new((320.0, 200.0), true, Appearance::default(), view);
+    let (play, track) = (stage.find("Play"), stage.find("Seek"));
+    // the button is 44, and its name is found inside its edge
+    assert!(play.size.width >= px(42.0) && play.size.height >= px(42.0), "{play:?}");
+    assert!(track.left() > play.right() && track.size.width > px(40.0), "{track:?}");
+    assert!(track.right() < px(320.0));
+    stage.tap("Play");
+    assert!(stage.has("Pause"));
+}
+
+struct Phone;
+
+impl gpui::Render for Phone {
+    fn render(&mut self, window: &mut gpui::Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+        let playing = window.use_state(cx, |_, _| false);
+        let on = *playing.read(cx);
+        AudioPlayer::new("meeting", "harbor-meeting.m4a")
+            .position(4000.0, 5025.0)
+            .playing(on)
+            .card()
+            .on_change(move |change, _, cx| {
+                if let AudioChange::Playing(on) = *change {
+                    playing.update(cx, |playing, cx| {
+                        *playing = on;
+                        cx.notify();
+                    });
+                }
+            })
+    }
+}
+
+fn two_recordings_are_apart() {
+    let (mut stage, view) = stage(Vec::new(), |_: &Vec<(usize, AudioChange)>, _, cx| {
+        let one = |nth: usize, name: &'static str| {
+            let hear = cx.listener(move |view, change: &AudioChange, _, _| view.state.push((nth, *change)));
+            AudioPlayer::new(("note", nth), name)
+                .position(0.0, 100.0)
+                .on_change(hear)
+        };
+        col().child(one(0, "first.m4a")).child(one(1, "second.m4a"))
+    });
+    stage.keys("tab enter tab end tab enter tab right");
+    let told = stage.update(|_, cx| view.read(cx).state.clone());
+    let play = AudioChange::Playing(true);
+    let expected = [
+        (0, play),
+        (0, AudioChange::Seek(100.0)),
+        (1, play),
+        (1, AudioChange::Seek(5.0)),
+    ];
+    assert_eq!(told, expected);
 }

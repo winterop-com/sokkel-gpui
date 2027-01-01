@@ -54,6 +54,12 @@ Beyond the contract:
     captions stay above it.
   - The controls do not avoid items that the app draws at the bottom of the picture. `controls(false)` removes the
     controls while a layer needs all of the picture.
+- audio player: built, a recording on one line: plain or as a card, with its waveform or a thin slider.
+  - It draws the position that the app gives, and reports a press as an `AudioChange`. The web's part plays the file
+    itself.
+  - Only one sound plays at a time if the app plays all its sounds with one `SoundPlayer`. The part cannot pause another
+    player, as the web's `exclusive` does.
+  - The app reads the loudness for `waveform` from the file, as on the web. It can give the length before the sound loads.
 - speak button: built. The app fetches and plays the sound and gives the state. The podcast example does this with a
   `SoundPlayer`.
 - channel row: built. The actions of its viewer are a `MediaActions`.

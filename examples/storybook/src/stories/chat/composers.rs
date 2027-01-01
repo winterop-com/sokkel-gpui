@@ -3,11 +3,14 @@ use std::sync::Arc;
 use gpui::{App, Entity, Image, ImageFormat, IntoElement, Pixels, Window, div, point, prelude::*, px};
 use sokkel_gpui::mentions::MentionPerson;
 use sokkel_gpui::{
-    ButtonVariant, Composer, ComposerAttachment, ComposerContext, ComposerLayout, ComposerMentions, ComposerState,
-    ControlSize, Dictation, DictationProblem, EmojiPicker, IconButton, MessageComposer, MessageComposerAction,
-    MessageComposerMode, MessageSchedule, Select, SelectOption, Slider, TextExt, TextRole, col, icons, row, tokens,
+    Composer, ComposerAttachment, ComposerContext, ComposerLayout, ComposerMentions, ComposerState, ControlSize,
+    Dictation, DictationProblem, EmojiPicker, IconButton, MessageComposer, MessageComposerAction, MessageComposerMode,
+    MessageSchedule, Select, SelectOption, TextExt, TextRole, col, icons, tokens,
 };
 
+use sokkel_gpui_media::AudioPlayer;
+
+use crate::stories::media::recordings::loudness;
 use crate::{Story, still};
 
 const PIER: &str = include_str!("fixtures/pier-at-dusk.svg");
@@ -51,21 +54,12 @@ fn model(id: &'static str) -> impl IntoElement {
         .size(ControlSize::Sm)
 }
 
-/// A stand-in for the app's own player.
-pub(super) fn player(id: &'static str) -> impl IntoElement {
-    row()
-        .gap(px(8.0))
-        .child(
-            IconButton::new((id, 0usize), icons::PLAY.filled(), "Play")
-                .variant(ButtonVariant::Default)
-                .size(ControlSize::Sm),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .child(Slider::new(id, "Seek").value(12.0).max(42.0)),
-        )
+/// A recording that the user hears in part.
+pub(super) fn recording(id: &'static str, name: &'static str) -> AudioPlayer {
+    AudioPlayer::new(id, name)
+        .position(12.0, 42.0)
+        .waveform(loudness(3.0, 64))
+        .on_change(|_, _, _| {})
 }
 
 fn shown(
@@ -190,7 +184,7 @@ pub fn stories() -> Vec<Story> {
                             div().w_full().h(px(360.0)).child(gpui::img(pier()).size_full())
                         }),
                         ComposerAttachment::new("rows", "failed-rows.csv").detail("CSV, 37 lines"),
-                        ComposerAttachment::new("note", "standup-note.m4a").audio(player("note")),
+                        ComposerAttachment::new("note", "standup-note.m4a").audio(recording("note", "standup-note.m4a")),
                     ])
                     .on_attach(|_, _, _| {})
                     .on_remove(|_, _, _| {})

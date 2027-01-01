@@ -5,6 +5,7 @@ mod clips;
 mod detections;
 mod library;
 mod players;
+pub(super) mod recordings;
 mod sound;
 mod street;
 mod timelines;
@@ -19,6 +20,7 @@ pub fn stories() -> Vec<Story> {
         detections::stories(),
         library::stories(),
         players::stories(),
+        recordings::stories(),
         sound::stories(),
         watch::stories(),
         video::stories(),

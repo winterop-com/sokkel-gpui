@@ -9,7 +9,7 @@ use sokkel_gpui::{
 };
 use sokkel_gpui_media::{SpeakButton, SpeakState};
 
-use super::composers::player;
+use super::composers::recording;
 use crate::{Story, shelf, still};
 
 const WHY: &str = "**nightly-export** failed at `validate`: 37 rows of orders-2026-10.csv write their amount with a \
@@ -133,7 +133,11 @@ fn aloud(_: &mut Window, _: &mut App) -> impl IntoElement + use<> {
     col().w_full().gap(px(24.0)).children([
         pressed("idle", SpeakState::Idle),
         pressed("playing", SpeakState::Playing),
-        reply("read", WEEK).child(gpui::div().max_w(px(384.0)).child(player("reading"))),
+        reply("read", WEEK).child(
+            gpui::div()
+                .max_w(px(384.0))
+                .child(recording("reading", "Read aloud").card()),
+        ),
     ])
 }
 

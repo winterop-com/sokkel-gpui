@@ -214,7 +214,7 @@ pub(crate) fn scroll_fade(area: &ScrollHandle, left: Pixels, angle: f32, ground:
 pub(crate) fn count_badge(count: usize, paint: crate::Paint, t: &Tokens) -> Div {
     let mut spec = t.role(TextRole::TwoXs);
     spec.line_height = 16.0;
-    spec.weight = t.weight(Weight::Medium);
+    spec.weight = t.weight(Weight::Semibold);
     row()
         .flex_none()
         .justify_center()

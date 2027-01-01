@@ -8,11 +8,11 @@ use gpui::{App, ClickEvent, Context, Render, SharedString, Task, Window, div, po
 use sokkel_gpui::{
     Appearance, Banner, BannerTone, Button, CodeEditor, CodeEditorState, CommandPalette, Crumb, DepartureBoard, Dialog,
     DialogClose, InputState, Kiosk, KioskScale, Motion, Moved, NoAccess, Notice, NotificationInbox, PageState,
-    PaletteCommand, PaletteFilter, PaletteGroup, PaletteSearch, PaletteStep, PaneTab, PaneTabs, PanelHandle, Rail,
-    RailBody, RailEntry, RailGroup, RefreshControl, SearchField, SearchGroup, SearchHit, SearchResult, Select, Setting,
-    SettingsDialog, SettingsGroup, SettingsSection, Shell, Shortcut, SidePanel, SubNav, SubNavFrom, Toast, TopBar,
-    Tour, TourStep, col, desktop, icons, listen, reveal, scroll_area, scroll_state, set_appearance, set_window_phone,
-    tour_target,
+    PaletteCommand, PaletteFilter, PaletteGroup, PaletteSearch, PaletteStep, PaneTab, PaneTabs, PanelHandle, QuickAdd,
+    Rail, RailBody, RailEntry, RailGroup, RefreshControl, SearchField, SearchGroup, SearchHit, SearchResult, Select,
+    Setting, SettingsDialog, SettingsGroup, SettingsSection, Shell, Shortcut, SidePanel, SubNav, SubNavFrom, Toast,
+    TopBar, Tour, TourStep, col, desktop, icons, listen, reveal, scroll_area, scroll_state, set_appearance,
+    set_window_phone, tour_target,
 };
 use sokkel_gpui_testkit::Stage;
 
@@ -31,6 +31,7 @@ pub const TESTS: &[Test] = &[
         a_place_that_is_not_drawn_gets_no_focus,
     ),
     ("the window's key closes the one in front", window_closed_by_key),
+    ("full screen by its keys, also from a field", window_full_by_key),
     ("a window opens where the user left it", window_opens_at_its_place),
     ("a window that asks before it closes stays", window_asks_first),
     (
@@ -734,6 +735,43 @@ fn window_closed_by_key() {
     play.stage
         .keys(if cfg!(target_os = "macos") { "cmd-w" } else { "ctrl-w" });
     assert!(play.stage.has("First"), "{:?}", play.stage.names());
+}
+
+fn window_full_by_key() {
+    let mut play = Play::new((400.0, 300.0), 0, |_, window, cx| {
+        let typed = window.use_keyed_state("typed", cx, InputState::new);
+        let forward = put(cx, |held: &mut usize, _: &()| *held += 1);
+        let forward = Shortcut::new("f", move |window, cx| forward(&(), window, cx));
+        listen("keys", vec![forward], window, cx);
+        col()
+            .child(Button::new("first", "First"))
+            .child(QuickAdd::new(&typed).placeholder("Add a task"))
+            .into_any_element()
+    });
+    play.stage.update(|_, cx| desktop::start("Tidevann", cx));
+    play.stage.activate();
+    let keys: &[&str] = if cfg!(target_os = "macos") {
+        &["fn-f", "ctrl-cmd-f"]
+    } else {
+        &["f11"]
+    };
+    for field in [false, true] {
+        if field {
+            play.stage.click("Add a task");
+        }
+        for key in keys {
+            for full in [true, false] {
+                play.stage.keys(key);
+                assert_eq!(play.stage.update(|window, _| window.is_fullscreen()), full, "{key}");
+            }
+        }
+        assert_eq!(play.held(), 0, "the app's own F stays still");
+    }
+    play.stage.keys("tab");
+    play.stage.update(|window, cx| window.blur(cx));
+    play.stage.keys("f");
+    assert_eq!(play.held(), 1);
+    assert!(!play.stage.update(|window, _| window.is_fullscreen()));
 }
 
 fn window_opens_at_its_place() {

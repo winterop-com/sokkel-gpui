@@ -11,6 +11,7 @@ desktop::open_window("Tidevann", cx, |window, cx| cx.new(|cx| Console::new(windo
 - `start` gives the app its menus and keys: Quit, Hide, Close Window, Minimize, Zoom, Full Screen, and those of Edit,
   which go to the field in focus. It also makes the app quit when its last window closes. Without a menu, macOS does not
   do Cmd+Q.
+  - Full Screen has the keys Ctrl+Cmd+F and fn+F on macOS, and F11 on other systems. The menu shows only Ctrl+Cmd+F.
 - `open_window` opens a window with no title bar on macOS. The page goes up to the top edge, and the window buttons are
   on top of it, as in the desktop apps of sokkel-ui. On other systems, the title bar of the system stays.
 - `open_window_at` opens a window where the user left it. `on_window_place` gives the app the new `WindowPlace` when a

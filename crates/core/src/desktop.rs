@@ -101,6 +101,8 @@ pub fn start(name: impl Into<SharedString>, cx: &mut App) {
             KeyBinding::new("cmd-alt-h", HideOthers, None),
             KeyBinding::new("cmd-m", Minimize, None),
             KeyBinding::new("ctrl-cmd-f", FullScreen, None),
+            // After the other key: the menu shows the first one, and gpui leaves fn out of a menu, so that it would take F.
+            KeyBinding::new("fn-f", FullScreen, None),
         ]);
     } else {
         cx.bind_keys([

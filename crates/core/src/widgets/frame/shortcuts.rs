@@ -57,9 +57,13 @@ impl Press {
     /// its key, because Option types another character on a Mac.
     ///
     /// On a Mac, Control stands for Command only where `control` permits it: Control with a letter is a key of the
-    /// text system there. The other one of the two never goes with a press.
+    /// text system there. The other one of the two never goes with a press. The fn key does not either: fn with a letter
+    /// is a key of the system, such as fn+F for full screen.
     fn heard(&self, stroke: &Keystroke, mac: bool, control: bool) -> bool {
         let held = &stroke.modifiers;
+        if held.function {
+            return false;
+        }
         let (main, other) = match mac {
             true if control && self.main && held.control && !held.platform => (true, false),
             true => (held.platform, held.control),
@@ -607,6 +611,8 @@ mod tests {
         assert!(!Press::parse("k").heard(&stroke("ctrl-k", None), true, true));
         assert!(!Press::parse("mod-k").heard(&stroke("ctrl-cmd-k", None), false, false));
         assert!(!Press::parse("g").heard(&stroke("shift-g", Some("G")), true, false));
+        assert!(!Press::parse("f").heard(&stroke("fn-f", None), true, false));
+        assert!(!Press::parse("/").heard(&stroke("fn-/", None), true, false));
     }
 
     #[test]

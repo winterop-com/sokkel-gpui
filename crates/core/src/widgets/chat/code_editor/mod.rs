@@ -406,6 +406,8 @@ impl CodeEditorState {
                 .soft_wrap(false)
                 .folding(false)
                 .indent_guides(false)
+                // the frame around a pair is ours, in the color of its token
+                .match_brackets(false)
                 .scroll_beyond_last_line(Some(0))
                 .gutter_order([GutterColumn::Icons, GutterColumn::FoldIcons, GutterColumn::LineNumbers]);
             editor.set_value(text, window, cx);

@@ -248,6 +248,45 @@ const SCRIPT: &str = "from decimal import Decimal\n\nLIMIT = 1_000\n\n@dataclass
 const MARKUP: &str = "<!DOCTYPE html>\n<!-- the day's runs -->\n<main class=\"wide\" hidden data-count=3>\n  <h1>Runs \
     &amp; jobs</h1>\n  <tide-chart href='/runs?state=failed'></tide-chart>\n  <script>const runs = 3</script>\n</main>";
 
+const TIDES: &str = "//! The tides of the harbor.\nuse std::time::Duration;\n\n/// How long a lock waits.\n#[derive(Debug, Clone)]\n\
+    pub struct Lock<'a> {\n    name: &'a str,\n    wait: Duration,\n}\n\nimpl Lock<'_> {\n    pub fn open(&self, level: f64) -> bool \
+    {\n        let high = level > 2.5;\n        println!(\"{} is {high}\", self.name);\n        high && MAX_LEVEL > 3\n    }\n}";
+
+const RUNS: &str = "export async function runs(state: RunState = 'failed') {\n    // the newest come first\n    const \
+    answer = await fetch(`/runs?state=${state}`)\n    return answer.ok ? ((await answer.json()) as Run[]) : null\n}";
+
+const SETTINGS: &str =
+    "# the night's jobs\n[nightly-export]\nhour = 2\nretry = true\nstations = [\"harbor\", \"juniper\"]";
+
+const CHANGE: &str = "diff --git a/jobs.toml b/jobs.toml\n--- a/jobs.toml\n+++ b/jobs.toml\n@@ -2,3 +2,3 @@ [nightly-export]\n\x20hour = 2\n\
+    -retry = false\n+retry = true";
+
+/// Languages that are only colored: by their name, and one by the name of its file.
+fn source_languages(_: &mut Window, cx: &mut App) -> AnyView {
+    let named = |name| CodeLanguage::named(name).unwrap_or_default();
+    still(cx, move |_, _| {
+        col()
+            .w(px(528.0))
+            .gap(px(16.0))
+            .child(CodeBlock::new("rust", TIDES).language(named("rust")).title("lock.rs"))
+            .child(
+                CodeBlock::new("typescript", RUNS)
+                    .language(named("ts"))
+                    .title("runs.ts"),
+            )
+            .child(
+                CodeBlock::new("toml", SETTINGS)
+                    .language(CodeLanguage::for_file("jobs.toml", SETTINGS).unwrap_or_default())
+                    .title("jobs.toml"),
+            )
+            .child(
+                CodeBlock::new("diff", CHANGE)
+                    .language(named("diff"))
+                    .title("The change"),
+            )
+    })
+}
+
 fn languages(_: &mut Window, cx: &mut App) -> AnyView {
     still(cx, |_, _| {
         col()
@@ -344,6 +383,7 @@ pub fn stories() -> Vec<Story> {
         Story::new("Markdown", "Rest", (496.0, 660.0), rest),
         Story::new("Code", "Blocks", (496.0, 470.0), code).act("copy", |s| s.hover("Copy")),
         Story::new("Code", "Languages", (576.0, 620.0), languages),
+        Story::new("Code", "Source languages", (576.0, 1008.0), source_languages),
         Story::new("Markdown", "Contents", (640.0, 310.0), |_, cx| {
             cx.new(|_| Watch {
                 scroll: ScrollHandle::new(),

@@ -280,6 +280,7 @@ impl FilePreview {
                 .child(word(cx, id))
                 .into_any_element()
         };
+        let source = text.clone();
         let code = CodeBlock::new("code", text).small().max_height(TALLEST);
         match &read.read(cx).content {
             Content::Sheet(sheet) => sheet.table(cx).into_any_element(),
@@ -298,8 +299,7 @@ impl FilePreview {
                     FileKind::Json if cut => code.language(CodeLanguage::Json),
                     FileKind::Json => code,
                     _ => {
-                        let ending = self.name.rsplit_once('.').map_or("", |(_, end)| end);
-                        let language = self.language.or_else(|| CodeLanguage::named(ending));
+                        let language = self.language.or_else(|| CodeLanguage::for_file(&self.name, &source));
                         code.language(language.unwrap_or_default())
                             .title(self.name)
                             .line_numbers(1)

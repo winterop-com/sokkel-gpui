@@ -56,6 +56,9 @@
 - Headings and strong words in Markdown have the semibold weight, and emphasized words are italic. They use a font family
   that contains every cut of the code font (`assets::EDITOR`), because gpui-base's editor sets a text in one family.
 - With the line numbers off, a line with a problem has no dot, because gpui-base's gutter is also off.
+- `CodeLanguage::named` gives the language of a Markdown code block, and `CodeLanguage::for_file` that of a file. For
+  Rust, TypeScript, Go, CSS, TOML and others, `sokkel-highlight` of sokkel-rs finds the tokens (`CodeLanguage::Source`).
+  These languages are only colored: the editor does not check them and offers no words.
 - `plugins::register_plugins` installs the languages of a domain crate, and `CodeLanguage::Plugin(name)` draws them.
   `CodeLanguage::for_media_type` finds them, or a language of this crate, by media type.
 - The web's `onFollowLink` is an event. With `links`, also an empty list, a click on a `[[link]]` with Mod held emits

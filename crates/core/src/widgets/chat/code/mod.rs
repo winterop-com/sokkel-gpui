@@ -3,6 +3,7 @@
 
 pub(crate) mod check;
 pub(crate) mod complete;
+mod diff;
 pub(crate) mod document;
 pub(crate) mod edit;
 pub(crate) mod highlight;
@@ -32,6 +33,11 @@ pub enum CodeLanguage {
     Jinja,
     Python,
     Html,
+    /// The changes between two texts, as `git diff` writes them.
+    Diff,
+    /// A programming language or a format that is only colored, such as Rust, TypeScript, Go or TOML.
+    /// [`CodeLanguage::named`] and [`CodeLanguage::for_file`] give it.
+    Source(SourceLanguage),
     #[default]
     Text,
     /// A language of the app's own.
@@ -41,8 +47,8 @@ pub enum CodeLanguage {
 }
 
 impl CodeLanguage {
-    /// The language that the info string of a fenced code block names (`jq`, `sh`, `json`), or `None` if it is not
-    /// known here.
+    /// The language that the info string of a fenced code block names (`jq`, `sh`, `json`, `rust`), or `None` if it is
+    /// not known here.
     pub fn named(info: &str) -> Option<Self> {
         let name = info.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
         Some(match name.as_str() {
@@ -54,9 +60,18 @@ impl CodeLanguage {
             "sh" | "bash" | "shell" | "zsh" | "console" => Self::Shell,
             "jinja" | "j2" => Self::Jinja,
             "py" | "python" => Self::Python,
-            "html" => Self::Html,
-            _ => return None,
+            // the reader of HTML also colors the tags, attributes and comments of XML
+            "html" | "htm" | "xhtml" | "xml" | "svg" => Self::Html,
+            "diff" | "patch" => Self::Diff,
+            name => Self::Source(SourceLanguage(sokkel_highlight::Language::named(name)?)),
         })
+    }
+
+    /// The language of a file by its name, without the folder, or `None` if it is not known here. `text` is the text of
+    /// the file or its first line, which tells the language of a script without an ending.
+    pub fn for_file(name: &str, text: &str) -> Option<Self> {
+        let ending = name.rsplit_once('.').map_or("", |(_, ending)| ending);
+        Self::named(ending).or_else(|| Self::named(sokkel_highlight::Language::find(name, text)?.name))
     }
 
     /// The language of a media type, such as a JSON Schema's `contentMediaType`. An installed plugin that names the
@@ -101,6 +116,60 @@ impl CodeLanguage {
             Self::Plugin(name) => plugins::plugin_language(name, cx),
             _ => None,
         }
+    }
+}
+
+/// A language that `sokkel-highlight` colors.
+#[derive(Clone, Copy)]
+pub struct SourceLanguage(&'static sokkel_highlight::Language);
+
+impl SourceLanguage {
+    /// The name for a person, such as `TypeScript`.
+    pub fn name(self) -> &'static str {
+        self.0.name
+    }
+
+    fn tokens(self, text: &str) -> Vec<CodeToken> {
+        use sokkel_highlight::Kind;
+        let found = sokkel_highlight::tokens(text, self.0).into_iter();
+        found
+            .map(|token| CodeToken {
+                from: token.range.start,
+                to: token.range.end,
+                kind: match token.kind {
+                    Kind::Comment => CodeTag::Comment,
+                    Kind::String => CodeTag::String,
+                    Kind::Number => CodeTag::Number,
+                    Kind::Keyword => CodeTag::Keyword,
+                    Kind::Constant => CodeTag::Constant,
+                    Kind::Type => CodeTag::Type,
+                    Kind::Function => CodeTag::Function,
+                    Kind::Key => CodeTag::Property,
+                    Kind::Attribute => CodeTag::Attribute,
+                    Kind::Variable => CodeTag::Variable,
+                },
+            })
+            .collect()
+    }
+}
+
+impl std::fmt::Debug for SourceLanguage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+impl PartialEq for SourceLanguage {
+    fn eq(&self, other: &Self) -> bool {
+        self.name() == other.name()
+    }
+}
+
+impl Eq for SourceLanguage {}
+
+impl std::hash::Hash for SourceLanguage {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.name().hash(state);
     }
 }
 
@@ -194,6 +263,57 @@ mod tests {
         for (written, language) in read {
             assert_eq!(CodeLanguage::written_as(written), language, "{written}");
         }
+    }
+
+    #[test]
+    fn a_name_or_a_file_gives_a_source_language() {
+        let name = |language: Option<CodeLanguage>| match language {
+            Some(CodeLanguage::Source(language)) => language.name(),
+            _ => "",
+        };
+        for (written, language) in [
+            ("rust", "Rust"),
+            ("rs title=\"main.rs\"", "Rust"),
+            ("TS", "TypeScript"),
+            ("toml", "TOML"),
+            ("c++", "C"),
+            ("tsx", "TypeScript"),
+            ("jsx", "JavaScript"),
+            ("css", "CSS"),
+            ("mermaid", ""),
+            ("", ""),
+        ] {
+            assert_eq!(name(CodeLanguage::named(written)), language, "{written}");
+        }
+        assert_eq!(CodeLanguage::named("xml"), Some(CodeLanguage::Html));
+        assert_eq!(CodeLanguage::named("diff"), Some(CodeLanguage::Diff));
+        assert_eq!(name(CodeLanguage::for_file("main.go", "")), "Go");
+        assert_eq!(name(CodeLanguage::for_file("Dockerfile", "")), "Dockerfile");
+        assert_eq!(
+            CodeLanguage::for_file("nightly", "#!/bin/sh\n"),
+            Some(CodeLanguage::Shell)
+        );
+        assert_eq!(CodeLanguage::for_file("jobs.yml", ""), Some(CodeLanguage::Yaml));
+        assert_eq!(CodeLanguage::for_file("LICENSE", ""), None);
+    }
+
+    #[test]
+    fn rust_has_its_colors() {
+        let text = "// å\nlet tide: Tide = read(1, \"high\");";
+        let rust = CodeLanguage::named("rust").expect("rust is known");
+        let found = highlight::tokens(rust, text);
+        let read: Vec<_> = found.iter().map(|one| (one.kind, &text[one.from..one.to])).collect();
+        assert_eq!(
+            read,
+            [
+                (CodeTag::Comment, "// å"),
+                (CodeTag::Keyword, "let"),
+                (CodeTag::Type, "Tide"),
+                (CodeTag::Function, "read"),
+                (CodeTag::Number, "1"),
+                (CodeTag::String, "\"high\""),
+            ]
+        );
     }
 
     #[test]

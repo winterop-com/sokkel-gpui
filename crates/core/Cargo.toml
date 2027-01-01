@@ -30,6 +30,8 @@ fixed_decimal = "0.7"
 writeable = "0.6"
 # the names HTML gives characters, as Markdown reads them
 entities = "1"
+# the words, strings and comments of source code in many languages; it has no dependencies
+sokkel-highlight = { git = "https://github.com/winterop-com/sokkel-rs", tag = "v0.12.0" }
 # QR codes, made on the device
 qrcodegen = "1.8"
 # KaTeX's layout and its faces, for formulas; without the tables of chemistry's

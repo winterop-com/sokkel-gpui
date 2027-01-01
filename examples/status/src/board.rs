@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, Context, Render, SharedString, Window, prelude::*, px};
+use gpui::{AnyElement, App, Context, Render, SharedString, Window, prelude::*};
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::dates::at_clock;
 use sokkel_gpui::{
@@ -14,7 +14,7 @@ use sokkel_gpui::{
 };
 use sokkel_gpui_charts::DashboardEdit;
 use tidevann_shared::backend::Collection;
-use tidevann_shared::{Demo, Frame, MARK, account_menu, demo_commands, reset_question};
+use tidevann_shared::{Demo, Frame, account_menu, demo_commands, reset_question};
 
 use crate::data::{
     Deploy, HOUR, Handover, Incident, Maintenance, OnCall, SERVICE_IDS, SERVICES, SITES, Service, Shift, State,
@@ -560,7 +560,6 @@ impl Render for Board {
 
         let account = hand.clone();
         let rail = Rail::new("rail", "Status", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(hand.press(|board, _, _| board.go("")))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|board, to: &bool, _, _| board.frame.rail_collapsed = *to))

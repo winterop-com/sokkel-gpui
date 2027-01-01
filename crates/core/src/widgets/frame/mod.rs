@@ -43,6 +43,7 @@ mod sheet;
 mod shell;
 mod shortcuts;
 mod side_panel;
+mod sidebar_button;
 mod split_button;
 mod split_pane;
 mod status_line;

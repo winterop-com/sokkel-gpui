@@ -11,10 +11,12 @@ use std::time::{Duration, Instant};
 
 use gpui::{AnyElement, App, Context, SharedString, Task, Window, div, prelude::*, px};
 use sokkel_gpui::{
-    ControlSize, DragData, Icon, IconButton, PageHeader, Shortcut, Toast, ToastKind, ToolbarItem, col, icons, listen,
-    now, word,
+    ControlSize, Crumb, DragData, Icon, IconButton, PageHeader, Shortcut, Toast, ToastKind, ToolbarItem, TopBar, col,
+    icons, listen, now, word,
 };
-use sokkel_gpui_dock::{DockBottomSpan, DockLayout, DockLayoutInput, DockPaneInput, DockPanel};
+use sokkel_gpui_dock::{
+    DockBottomSpan, DockLayout, DockLayoutInput, DockLayoutValue, DockPaneInput, DockPanel, DockSide, dock_layout,
+};
 use sokkel_gpui_media::{
     CLIP_ZOOM_MAX, CLIP_ZOOM_MIN, ClipChange, ClipDelete, ClipDrop, ClipSplit, ClipTimeline, ClipTrackChange,
     TimelineClip, TimelineTrack, clip_zoom_step,
@@ -527,9 +529,26 @@ fn header(app: &Cut, editor: &Editor, hand: &Hand) -> Option<PageHeader> {
     )
 }
 
+/// The bar over the editor, which has no rail beside it. Its first button folds the media.
+pub fn top(app: &Cut, trail: Vec<Crumb>, hand: &Hand) -> TopBar {
+    let layout = dock_layout(Some(&app.layout), &["media", "inspector", "timeline"]);
+    let settings = hand.go("settings");
+    TopBar::new("top")
+        .sidebar(
+            layout.is_open(DockSide::Left),
+            hand.hear(move |app, open: &bool, _, _| app.layout = layout.with_open(DockSide::Left, *open).into()),
+        )
+        .trail(trail)
+        .action(
+            IconButton::new("settings", icons::SETTINGS_2, "Settings")
+                .size(ControlSize::Sm)
+                .on_click(move |_, window, cx| settings(window, cx)),
+        )
+}
+
 /// The panes as the editor first has them: the media on the left, the inspector on the right and
 /// the timeline across the foot, under both.
-fn layout() -> DockLayoutInput {
+pub fn layout() -> DockLayoutInput {
     DockLayoutInput {
         left: Some(DockPaneInput::with(["media"]).size(320.0)),
         right: Some(DockPaneInput::with(["inspector"]).size(320.0)),
@@ -573,8 +592,9 @@ pub fn draw(app: &mut Cut, hand: &Hand, window: &mut Window, cx: &mut Context<Cu
         timeline,
     ];
     let dock = DockLayout::new("cut-editor", panels)
-        .remember("cut-editor")
-        .default_value(layout())
+        .value(app.layout.clone())
+        .on_change(hand.hear(|app, layout: &DockLayoutValue, _, _| app.layout = layout.into()))
+        .toggle_outside([DockSide::Left])
         .bottom_span(DockBottomSpan::Full)
         .children(preview);
     let header = header.map(IntoElement::into_any_element);

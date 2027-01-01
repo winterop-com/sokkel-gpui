@@ -12,7 +12,7 @@ use sokkel_gpui::{
     place_commands,
 };
 use sokkel_gpui_charts::DashboardEdit;
-use tidevann_shared::{Demo, Frame, MARK, account_menu, demo_commands};
+use tidevann_shared::{Demo, Frame, account_menu, demo_commands};
 
 use crate::backend::Backend;
 use crate::model::{Person, Prefs, Run, Status, clock, day_of};
@@ -375,7 +375,6 @@ impl Render for Console {
         let me = self.me().word();
         let (home, account) = (hand.go(""), hand.clone());
         let rail = Rail::new("rail", "Tidevann", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|console, to: &bool, _, _| console.frame.rail_collapsed = *to))

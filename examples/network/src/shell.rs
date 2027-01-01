@@ -3,13 +3,13 @@
 
 use std::time::Duration;
 
-use gpui::{App, Context, IntoElement, Render, SharedString, Window, div, prelude::*, px};
+use gpui::{App, Context, IntoElement, Render, SharedString, Window, div, prelude::*};
 use sokkel_gpui::{
     Button, ControlSize, Crumb, Empty, Icon, IconButton, PaletteCommand, PaletteGroup, Rail, RailEntry, RailGroup,
     Shell, ShellPage, StatusItem, StatusLine, TopBar, icons, place_commands, zone,
 };
 use sokkel_gpui_media::PlaybackTimeline;
-use tidevann_shared::{Demo as _, MARK, account_menu, demo_commands, reset_question};
+use tidevann_shared::{Demo as _, account_menu, demo_commands, reset_question};
 
 use crate::app::{Hand, Network};
 use crate::format::{clock, rate};
@@ -205,7 +205,6 @@ impl Render for Network {
         let commands = self.commands(&places, &hand, cx);
         let (home, account) = (hand.go(""), hand.clone());
         let rail = Rail::new("rail", "Tidevann", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

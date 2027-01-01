@@ -21,7 +21,6 @@ make snap NAME=departures    # its pictures
 | Everywhere | There is no address bar. A page has an address, `stations/juniper/wall`, but a person can go to it only from inside the app. | A window has no address bar. |
 | Everywhere | Times are in the time zone of the machine, as on the web, and in UTC in the pictures. | The pictures are then the same everywhere. |
 | Clock | It moves once a second, with the window's tick from the shared code. | The shared code has one clock for every app. |
-| Rail | It folds, with the button in its head. | The rail of every example does this here. |
 | Wall | The head makes space for the window buttons and moves the window, until the window is in full screen. | The buttons of a native window are on top of its page. The wall of the web is a page in a browser. |
 | Wall | PageUp, PageDown, Home and End scroll the wall immediately after it opens. | On the web, these keys operate after the focus goes into the frame. |
 | Reset | Reset demo data puts back the settings and the search of the notices, and the same page stays. The app loads nothing again. | A window has no page to load. |

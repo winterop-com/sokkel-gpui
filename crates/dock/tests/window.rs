@@ -2,11 +2,12 @@
 
 use gpui::prelude::*;
 use sokkel_gpui::{col, probe};
-use sokkel_gpui_dock::{DockLayout, DockLayoutInput, DockPaneInput, DockPanel};
+use sokkel_gpui_dock::{DockLayout, DockLayoutInput, DockPaneInput, DockPanel, DockSide};
 use sokkel_gpui_testkit::{Test, run, stage};
 
 const TESTS: &[Test] = &[
     ("a pane folded leaves the focus in the workspace", folded_pane),
+    ("a side toggled outside has no button of its own", outside),
     ("a named layout is remembered", a_named_layout_is_remembered),
     ("a panel that fills its pane is no taller", a_panel_fills_its_pane),
 ];
@@ -27,6 +28,22 @@ fn folded_pane() {
     assert!(!stage.has("Fold"));
     stage.keys("tab enter");
     assert!(stage.has("Fold"), "the strip's button is next: {:?}", stage.names());
+}
+
+fn outside() {
+    for folded in [false, true] {
+        let (mut stage, _) = stage(folded, |folded, _, _| {
+            let layout = DockLayoutInput {
+                left: Some(DockPaneInput::with(["files"]).folded(*folded)),
+                ..Default::default()
+            };
+            DockLayout::new("workspace", [DockPanel::new("files", "Files").content("harbor.toml")])
+                .value(layout)
+                .toggle_outside([DockSide::Left])
+        });
+        assert!(stage.has("Files"));
+        assert!(!stage.has("Fold") && !stage.has("Open the left pane"));
+    }
 }
 
 fn a_panel_fills_its_pane() {

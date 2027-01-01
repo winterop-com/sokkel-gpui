@@ -211,7 +211,6 @@ impl Render for Gallery {
                 )
         });
         let rail = Rail::new("rail", "sokkel-gpui", places)
-            .mark("S")
             .default_unfolded([family.clone()])
             .collapsed(self.collapsed)
             .on_collapsed_change(cx.listener(|this, to: &bool, _, cx| {

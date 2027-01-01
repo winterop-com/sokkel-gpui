@@ -1,12 +1,12 @@
 //! The app around its pages: the rail, the bell, the palette, the status line, and the tour.
 
-use gpui::{Context, IntoElement, Render, SharedString, Window, div, prelude::*, px};
+use gpui::{Context, IntoElement, Render, SharedString, Window, div, prelude::*};
 use sokkel_gpui::{
     Crumb, DialogClose, NotFound, Notice, NotificationInbox, PaletteCommand, PaletteFilter, PaletteGroup, Rail,
     RailEntry, RailGroup, Shell, ShellPage, Side, StatusItem, StatusLine, StatusTone, TopBar, Tour, TourStep, icons,
     place_commands, tour_target,
 };
-use tidevann_shared::{Demo as _, MARK, account_menu, demo_commands, reset_question};
+use tidevann_shared::{Demo as _, account_menu, demo_commands, reset_question};
 
 use crate::app::{Cameras, Hand, Page};
 use crate::data::{ME, State};
@@ -225,7 +225,6 @@ impl Render for Cameras {
 
         let (home, account) = (hand.go("wall"), hand.clone());
         let rail = Rail::new("rail", "Camera watch", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

@@ -170,7 +170,7 @@ impl Render for Carried {
         row()
             .size_full()
             .items_stretch()
-            .child(Rail::new("rail", "Tidevann", [group]).mark("T"))
+            .child(Rail::new("rail", "Tidevann", [group]))
             .child(
                 col()
                     .p(px(24.0))

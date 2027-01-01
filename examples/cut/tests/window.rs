@@ -539,6 +539,28 @@ fn a_clip_is_moved_on_the_timeline() {
     assert_eq!(room.clip("harbor-t2").expect("the title").2, 20.0);
 }
 
+/// The editor has no rail beside it: the sidebar button folds the media. On a phone, the rail is the drawer behind the
+/// menu button, and the way back to the projects.
+fn the_editor_has_the_media_as_its_sidebar() {
+    let mut room = Room::at("p/harbor");
+    assert!(room.stage.has("Harbor morning page"), "the trail ends with the project");
+    assert!(!room.stage.has("Open the navigation"));
+    let folded = |room: &mut Room| room.read(|app| app.layout.left.as_ref().is_some_and(|pane| pane.folded));
+    room.stage.click("Hide the sidebar");
+    assert!(folded(&mut room));
+    room.stage.click("Show the sidebar");
+    assert!(!folded(&mut room));
+
+    let (mut stage, app) = stage::<Cut>((390.0, 844.0), true, false, NOW, "p/harbor");
+    stage.activate();
+    let mut room = Room { stage, app };
+    assert!(room.stage.has("Harbor morning page"));
+    assert!(!room.stage.has("Hide the sidebar"));
+    room.stage.click("Open the navigation");
+    room.stage.click("Projects");
+    assert_eq!(room.page(), "projects");
+}
+
 fn main() {
     run(&[
         (
@@ -578,5 +600,9 @@ fn main() {
         ),
         ("the settings and a reset", the_settings_and_a_reset),
         ("a clip is moved on the timeline", a_clip_is_moved_on_the_timeline),
+        (
+            "the editor has the media as its sidebar",
+            the_editor_has_the_media_as_its_sidebar,
+        ),
     ]);
 }

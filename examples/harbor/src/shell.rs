@@ -1,14 +1,14 @@
 //! What stands around the pages: the rail, the palette, the trail, the timeline that looks back and
 //! the strip at the foot.
 
-use gpui::{App, Context, IntoElement, Render, SharedString, Window, div, prelude::*, px};
+use gpui::{App, Context, IntoElement, Render, SharedString, Window, div, prelude::*};
 use sokkel_gpui::{
     Button, ControlSize, Crumb, Icon, NotFound, PaletteCommand, PaletteFilter, PaletteGroup, Rail, RailEntry,
     RailGroup, Shell, ShellPage, StatusItem, StatusLine, StatusTone, TopBar, TrackAffiliation, TrackKind, Zone,
     affiliation_name, icons, place_commands,
 };
 use sokkel_gpui_media::PlaybackTimeline;
-use tidevann_shared::{MARK, account_menu, demo_commands, reset_question};
+use tidevann_shared::{account_menu, demo_commands, reset_question};
 
 use crate::app::{BACK, Hand, Harbor, name_of};
 use crate::data::ME;
@@ -155,7 +155,6 @@ impl Render for Harbor {
         let commands = self.commands(&places, &hand, window, cx);
         let (home, account) = (hand.go("watch"), hand.clone());
         let rail = Rail::new("rail", "Harbor watch", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

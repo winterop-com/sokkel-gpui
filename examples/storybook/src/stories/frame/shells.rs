@@ -4,6 +4,7 @@ use sokkel_gpui::{
     Shell, ShellHead, ShellPage, ShellPanel, SidePanel, StatusItem, StatusLine, StatusTone, TextExt, TextRole,
     ToolbarItem, TopBar, TrailEnds, col, desktop, icons, place_commands, row, tokens,
 };
+use sokkel_gpui_dock::{DockLayout, DockLayoutInput, DockLayoutValue, DockPaneInput, DockPanel, DockSide, dock_layout};
 
 use super::rails::{account, places};
 use crate::Story;
@@ -17,6 +18,7 @@ struct Frame {
     hidden: bool,
     bare: bool,
     window: bool,
+    topless: bool,
 }
 
 /// Where macOS draws a window's own buttons when its title bar is hidden: a picture has none.
@@ -68,7 +70,6 @@ impl Render for Framed {
         };
         let frame = self.frame;
         let rail = Rail::new("rail", "Tidevann", places(&self.shown, go))
-            .mark("T")
             .on_home(|_, _, _| {})
             .collapsed(self.collapsed)
             .on_collapsed_change(cx.listener(|this, to: &bool, _, cx| {
@@ -101,7 +102,7 @@ impl Render for Framed {
         let shell = Shell::new("shell")
             .commands(commands)
             .rail(rail)
-            .top(top)
+            .when(!frame.topless, |s| s.top(top))
             .route(self.shown.clone())
             .phone_tabs(4)
             .when(frame.hidden, |s| s.rail_mode(RailMode::Hidden))
@@ -153,6 +154,63 @@ fn framed(frame: Frame, cx: &mut App) -> AnyView {
         collapsed: false,
     })
     .into()
+}
+
+/// An editor: no rail, and the button of its top bar folds the left pane.
+struct Editor {
+    layout: DockLayoutInput,
+    window: bool,
+}
+
+impl Render for Editor {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let layout = dock_layout(Some(&self.layout), &["files", "console"]);
+        let open = layout.is_open(DockSide::Left);
+        let top = TopBar::new("top")
+            .sidebar(
+                open,
+                cx.listener(move |this: &mut Self, open: &bool, _, cx| {
+                    this.layout = layout.with_open(DockSide::Left, *open).into();
+                    cx.notify();
+                }),
+            )
+            .trail([
+                Crumb::new("harbor").on_click(|_, _, _| {}),
+                Crumb::new("nightly-export"),
+            ])
+            .action(IconButton::new("help", icons::CIRCLE_QUESTION_MARK, "Help"));
+        let panels = [
+            DockPanel::new("files", "Files")
+                .icon(icons::FOLDER)
+                .content(col().p(px(12.0)).children(["nightly-export", "sync-inventory"])),
+            DockPanel::new("console", "Console")
+                .icon(icons::TERMINAL)
+                .content(div().p(px(12.0)).child("Export finished")),
+        ];
+        let dock = DockLayout::new("workspace", panels)
+            .value(self.layout.clone())
+            .on_change(cx.listener(|this, layout: &DockLayoutValue, _, cx| {
+                this.layout = layout.into();
+                cx.notify();
+            }))
+            .toggle_outside([DockSide::Left])
+            .child(div().p(px(16.0)).child("Every night at 02:00"));
+        let shell = Shell::new("editor").rail_mode(RailMode::None).top(top).child(dock);
+        div()
+            .relative()
+            .size_full()
+            .child(desktop::buttons(self.window, shell))
+            .when(self.window, |page| page.child(window_buttons()))
+    }
+}
+
+fn editor(window: bool, cx: &mut App) -> AnyView {
+    let layout = DockLayoutInput {
+        left: Some(DockPaneInput::with(["files"])),
+        bottom: Some(DockPaneInput::with(["console"])),
+        ..Default::default()
+    };
+    cx.new(|_| Editor { layout, window }).into()
 }
 
 fn top_bars(window: &mut Window, cx: &mut App) -> AnyView {
@@ -253,7 +311,30 @@ pub fn stories() -> Vec<Story> {
             };
             framed(frame, cx)
         })
+        .act("collapsed", |s| s.click("Collapse the navigation"))
+        .act("button", |s| {
+            s.click("Collapse the navigation");
+            s.hover("Expand the navigation");
+            s.advance(std::time::Duration::from_secs(1));
+        })
+        .act("focus", |s| s.keys("tab")),
+        Story::new("shell", "in a window without a top bar", (900.0, 400.0), |_, cx| {
+            let frame = Frame {
+                window: true,
+                topless: true,
+                bare: true,
+                ..Default::default()
+            };
+            framed(frame, cx)
+        })
+        .light_only()
         .act("collapsed", |s| s.click("Collapse the navigation")),
+        Story::new("shell", "editor", (900.0, 400.0), |_, cx| editor(false, cx))
+            .light_only()
+            .act("folded", |s| s.click("Hide the sidebar")),
+        Story::new("shell", "editor in a window", (900.0, 400.0), |_, cx| editor(true, cx))
+            .light_only()
+            .act("folded", |s| s.click("Hide the sidebar")),
         phone("phone", |_, cx| framed(Frame::default(), cx))
             .act("drawer", |s| s.click("Open the navigation"))
             .act("sheet", |s| s.click("Show the panel"))

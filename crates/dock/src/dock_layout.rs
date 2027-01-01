@@ -100,6 +100,7 @@ pub struct DockLayout {
     change: Option<Change>,
     span: DockBottomSpan,
     remember: Option<String>,
+    outside: Vec<DockSide>,
     documents: Vec<AnyElement>,
 }
 
@@ -113,6 +114,7 @@ impl DockLayout {
             change: None,
             span: DockBottomSpan::default(),
             remember: None,
+            outside: Vec::new(),
             documents: Vec::new(),
         }
     }
@@ -142,6 +144,16 @@ impl DockLayout {
     /// the app can store it.
     pub fn on_change(mut self, change: impl Fn(&DockLayoutValue, &mut Window, &mut App) + 'static) -> Self {
         self.change = Some(Rc::new(change));
+        self
+    }
+
+    /// The sides whose fold button and open button the app draws in another place. For these sides, the part does not
+    /// draw them. An editor gives its left side here, and folds it with the sidebar button of its top bar:
+    /// [`TopBar::sidebar`](sokkel_gpui::TopBar::sidebar) with [`DockLayoutValue::is_open`] and
+    /// [`DockLayoutValue::with_open`]. The strip of the side keeps a button for each panel, and the menu of its pane
+    /// keeps fold. Below 768, this has no effect on the left and the right side.
+    pub fn toggle_outside(mut self, sides: impl IntoIterator<Item = DockSide>) -> Self {
+        self.outside = sides.into_iter().collect();
         self
     }
 
@@ -318,7 +330,7 @@ impl RenderOnce for DockLayout {
         let handle = state.read(cx).focus.clone();
         // a pane folded or emptied by its own button is drawn no more
         keep_focus((self.id.clone(), "kept"), &handle, &handle, window, cx);
-        let (span, panels, documents) = (self.span, self.panels, self.documents);
+        let (span, panels, documents, outside) = (self.span, self.panels, self.documents, self.outside);
         let weak = state.downgrade();
         div()
             .id(self.id)
@@ -341,6 +353,7 @@ impl RenderOnce for DockLayout {
                     overlay: state.read(cx).overlay,
                     refocus: state.read(cx).refocus.clone(),
                     layout,
+                    outside,
                     t,
                 };
                 dock.draw(span, panels, documents, window, cx)
@@ -422,6 +435,8 @@ struct Dock {
     state: WeakEntity<DockState>,
     dispatch: Dispatch,
     layout: DockLayoutValue,
+    /// The sides folded and opened by a button of the app.
+    outside: Vec<DockSide>,
     carried: Option<SharedString>,
     over: Option<Target>,
     overlay: Option<DockSide>,
@@ -441,6 +456,12 @@ enum Look {
 impl Dock {
     fn paint(&self, state: &str, piece: &str) -> Paint {
         self.t.paint(&format!("dock-layout.base.{state}.{piece}"))
+    }
+
+    /// Whether a button of the app folds this side and opens it. A phone shows the side panes in
+    /// another way, with their own buttons.
+    fn is_outside(&self, side: DockSide) -> bool {
+        self.outside.contains(&side) && (!self.t.phone || side == DockSide::Bottom)
     }
 
     fn look(&self, side: DockSide) -> Look {
@@ -758,15 +779,18 @@ impl Dock {
                 })
                 .collect()
         };
-        let end = if fill {
-            let restore = act(DockAction::Maximize { side: None });
-            IconButton::new("fold", icons::MINIMIZE_2, say(cx, "restore"))
-                .pressed(true)
-                .on_click(move |_, window, cx| restore(window, cx))
-        } else {
-            let fold = self.fold(side);
-            IconButton::new("fold", fold_icon(side), say(cx, "fold")).on_click(move |_, window, cx| fold(window, cx))
-        };
+        let end = (fill || !self.is_outside(side)).then(|| {
+            if fill {
+                let restore = act(DockAction::Maximize { side: None });
+                IconButton::new("fold", icons::MINIMIZE_2, say(cx, "restore"))
+                    .pressed(true)
+                    .on_click(move |_, window, cx| restore(window, cx))
+            } else {
+                let fold = self.fold(side);
+                IconButton::new("fold", fold_icon(side), say(cx, "fold"))
+                    .on_click(move |_, window, cx| fold(window, cx))
+            }
+        });
 
         let shown = pane.active.clone();
         let titles: Vec<(SharedString, SharedString)> = pane
@@ -803,7 +827,10 @@ impl Dock {
             .add_menu(closed)
             .add_words(say(cx, "reopen"))
             .menu(menu)
-            .end(end.size(ControlSize::Xs))
+            .map(|tabs| match end {
+                Some(end) => tabs.end(end.size(ControlSize::Xs)),
+                None => tabs,
+            })
             .side(side_of(side))
             .size(PaneTabsSize::Sm)
             .label(name.clone())
@@ -1010,13 +1037,13 @@ impl Dock {
             .overflow_hidden()
             .when(!across, |s| s.flex_col().w(self.strip_width()))
             .child(mark(&self.state, Target::End(side)))
-            .child(
+            .children((!self.is_outside(side)).then(|| {
                 IconButton::new("open", open_icon(side), word(cx, &by_side("open", side)))
                     .size(ControlSize::Xs)
                     .ink(ink)
                     .side(toward)
-                    .on_click(move |_, window, cx| first(window, cx)),
-            )
+                    .on_click(move |_, window, cx| first(window, cx))
+            }))
             .children(buttons)
             .children(lit)
             .child(probe(name))

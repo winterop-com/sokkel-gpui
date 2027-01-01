@@ -7,8 +7,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    App, ElementId, FocusHandle, Global, KeyDownEvent, Keystroke, SharedString, Subscription, Task, WeakFocusHandle,
-    Window, WindowId, div, prelude::*, px,
+    App, ElementId, EntityId, FocusHandle, Global, KeyDownEvent, Keystroke, SharedString, Subscription, Task,
+    WeakFocusHandle, Window, WindowId, div, prelude::*, px,
 };
 
 use crate::widgets::dialog::{Act, Close};
@@ -144,6 +144,7 @@ pub struct Shortcut {
     in_dialogs: bool,
     repeats: bool,
     control: bool,
+    fallback: bool,
     act: Act,
 }
 
@@ -166,6 +167,7 @@ impl Shortcut {
             in_dialogs: false,
             repeats: false,
             control: false,
+            fallback: false,
             act: Rc::new(act),
         }
     }
@@ -198,6 +200,14 @@ impl Shortcut {
     /// text system there, where Control N goes to the next line.
     pub fn also_control(mut self) -> Self {
         self.control = true;
+        self
+    }
+
+    /// The keys of a part itself. They also run in a field, but not in an editor, where the same keys can format the
+    /// text. They do nothing while another shortcut of the window has the same keys.
+    fn fallback(mut self) -> Self {
+        self.in_fields = true;
+        self.fallback = true;
         self
     }
 
@@ -269,7 +279,7 @@ fn rest_focus(window: &mut Window, cx: &mut App) {
 
 /// Every labelled binding a window listens for, for the shortcuts dialog.
 #[derive(Default)]
-struct Bound(Vec<(WindowId, gpui::EntityId, Vec<Shortcut>)>);
+struct Bound(Vec<(WindowId, EntityId, Vec<Shortcut>)>);
 
 impl Global for Bound {}
 
@@ -281,9 +291,45 @@ fn bound(window: &Window, cx: &App) -> Vec<Shortcut> {
             .0
             .iter()
             .filter(|(window, ..)| *window == own)
-            .flat_map(|(.., shortcuts)| shortcuts.iter().filter(|s| s.label.is_some()).cloned())
+            .flat_map(|(_, id, shortcuts)| {
+                let heard =
+                    move |s: &&Shortcut| s.label.is_some() && (!s.fallback || has_keys(*id, &s.keys, window, cx));
+                shortcuts.iter().filter(heard).cloned()
+            })
             .collect()
     })
+}
+
+/// Whether the listener `own` hears `keys` in this window. Shortcuts of the app come before those of a part, and then
+/// the first part comes before the others.
+fn has_keys(own: EntityId, keys: &[Press], window: &Window, cx: &App) -> bool {
+    let here = window.window_handle().window_id();
+    let Some(Bound(all)) = cx.try_global::<Bound>() else {
+        return true;
+    };
+    let same = all
+        .iter()
+        .filter(|(window, ..)| *window == here)
+        .flat_map(|(_, id, held)| {
+            held.iter()
+                .filter(|held| held.keys == keys)
+                .map(move |held| (*id, held.fallback))
+        });
+    let mut first = None;
+    for (id, fallback) in same {
+        if !fallback {
+            return false;
+        }
+        first.get_or_insert(id);
+    }
+    first.is_none_or(|first| first == own)
+}
+
+/// Runs `act` for the keys of a part, and tells whether they are free for it. A shortcut of the app comes first.
+pub(super) fn listen_fallback(id: impl Into<ElementId>, shortcut: Shortcut, window: &mut Window, cx: &mut App) -> bool {
+    let keys = shortcut.keys.clone();
+    let own = listener(id.into(), vec![shortcut.fallback()], window, cx);
+    has_keys(own, &keys, window, cx)
 }
 
 struct Listener {
@@ -296,7 +342,11 @@ struct Listener {
 
 /// Runs `shortcuts` for their keys while the caller is drawn.
 pub fn listen(id: impl Into<ElementId>, shortcuts: Vec<Shortcut>, window: &mut Window, cx: &mut App) {
-    let listener = window.use_keyed_state((id.into(), "keys"), cx, |window, cx| {
+    listener(id.into(), shortcuts, window, cx);
+}
+
+fn listener(id: ElementId, shortcuts: Vec<Shortcut>, window: &mut Window, cx: &mut App) -> EntityId {
+    let listener = window.use_keyed_state((id, "keys"), cx, |window, cx| {
         let own = window.window_handle();
         let this = cx.entity();
         let weak = this.downgrade();
@@ -319,10 +369,13 @@ pub fn listen(id: impl Into<ElementId>, shortcuts: Vec<Shortcut>, window: &mut W
                 // a slider has no press of its own
                 let pressed = presses && !within("Slider") && window.focused(cx).is_some_and(|own| own.tab_stop);
                 let typing = within("Input") || pressed;
+                let editing = event.context_stack.iter().any(|context| context.get("mode").is_some());
                 let held = cx.global::<HeldKey>().held.get();
                 let weak = weak.clone();
                 window.defer(cx, move |window, cx| {
-                    let act = weak.update(cx, |listener, cx| listener.hear(stroke, held, typing, window, cx));
+                    let act = weak.update(cx, |listener, cx| {
+                        listener.hear(stroke, held, (typing, editing), window, cx)
+                    });
                     if let Some(act) = act.ok().flatten() {
                         act(window, cx);
                     }
@@ -338,6 +391,7 @@ pub fn listen(id: impl Into<ElementId>, shortcuts: Vec<Shortcut>, window: &mut W
         None => all.push((own.0, own.1, shortcuts.clone())),
     }
     listener.update(cx, |listener, _| listener.shortcuts = shortcuts);
+    own.1
 }
 
 impl Listener {
@@ -345,7 +399,7 @@ impl Listener {
         &mut self,
         stroke: Keystroke,
         held: bool,
-        typing: bool,
+        (typing, editing): (bool, bool),
         window: &Window,
         cx: &mut gpui::Context<Self>,
     ) -> Option<Act> {
@@ -361,10 +415,12 @@ impl Listener {
         }
         self.heard.push(stroke);
         let under = dialogs_open(window, cx) > 0;
+        let own = cx.entity_id();
+        let free = |s: &Shortcut| !s.fallback || (!editing && has_keys(own, &s.keys, window, cx));
         let open: Vec<&Shortcut> = self
             .shortcuts
             .iter()
-            .filter(|s| (s.in_fields || !typing) && (s.in_dialogs || !under) && (s.repeats || !held))
+            .filter(|s| (s.in_fields || !typing) && (s.in_dialogs || !under) && (s.repeats || !held) && free(s))
             .collect();
         let starts = |shortcut: &Shortcut, heard: &[Keystroke]| {
             heard.len() <= shortcut.keys.len()

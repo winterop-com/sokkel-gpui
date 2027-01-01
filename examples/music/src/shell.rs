@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use gpui::{Context, DragMoveEvent, IntoElement, Render, SharedString, Task, Window, div, prelude::*, px};
+use gpui::{Context, DragMoveEvent, IntoElement, Render, SharedString, Task, Window, div, prelude::*};
 use sokkel_gpui::{
     Crumb, DragData, NotFound, PaletteCommand, PaletteFilter, PaletteGroup, PaletteSearch, Rail, RailBody, RailEntry,
     RailGroup, Search, SearchField, SearchHit, Shell, ShellPage, Shortcut, TopBar, Tree, TreeNode, icons, listen,
@@ -11,7 +11,7 @@ use sokkel_gpui::{
 };
 use sokkel_gpui_media::RepeatMode;
 use tidevann_shared::order::locale_compare;
-use tidevann_shared::{Demo as _, MARK, account_menu, demo_commands, reset_question};
+use tidevann_shared::{Demo as _, account_menu, demo_commands, reset_question};
 
 use crate::app::{Hand, Music};
 use crate::catalog::{StationKind, album_by_id, albums, albums_of_artist, artist_by_id, artists, library_song, songs};
@@ -442,7 +442,6 @@ impl Render for Music {
         self.carrying &= cx.has_active_drag();
         let (home, account) = (hand.go("albums"), hand.clone());
         let mut rail = Rail::new("rail", "Music", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

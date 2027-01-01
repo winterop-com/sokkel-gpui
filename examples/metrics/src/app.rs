@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui::{App, Context, IntoElement, Render, Task, Window, prelude::*, px};
+use gpui::{App, Context, IntoElement, Render, Task, Window, prelude::*};
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::{
     Crumb, Moved, PageState, PaletteCommand, PaletteGroup, Rail, RailEntry, RailGroup, RefreshBy, Shell, ShellPage,
@@ -14,7 +14,7 @@ use sokkel_gpui::{
     place_commands, zone,
 };
 use sokkel_gpui_charts::DashboardEdit;
-use tidevann_shared::{Demo, Frame, MARK, account_menu, demo_commands, reset_question};
+use tidevann_shared::{Demo, Frame, account_menu, demo_commands, reset_question};
 
 use crate::alerting::{AlertEvent, AlertRule, Alerting, seed_rules};
 use crate::alerts::{self, Listing};
@@ -537,7 +537,6 @@ impl Render for Metrics {
         let commands = self.commands(&places, &hand, cx);
         let (home, account) = (hand.go("dashboards"), hand.clone());
         let rail = Rail::new("rail", "Metrics", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

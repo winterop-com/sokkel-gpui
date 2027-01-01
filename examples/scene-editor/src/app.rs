@@ -108,6 +108,9 @@ pub struct SceneEditor {
     saving: Option<Task<()>>,
 }
 
+/// The panels around the documents.
+pub const PANELS: [&str; 5] = ["hierarchy", "chat", "inspector", "project", "console"];
+
 fn starting_layout() -> DockLayoutInput {
     DockLayoutInput {
         left: Some(DockPaneInput::with(["hierarchy", "chat"]).active("hierarchy")),

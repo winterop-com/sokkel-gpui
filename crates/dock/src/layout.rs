@@ -94,6 +94,28 @@ impl DockLayoutValue {
     pub fn reduce(&self, action: &DockAction) -> DockLayoutValue {
         dock_layout_reduce(self, action)
     }
+
+    /// Whether the pane at a side shows its panels, for a button that the app draws in another
+    /// place. While another pane is maximized, the side counts as closed. The result is `None` for a
+    /// side without panels, which has no button.
+    pub fn is_open(&self, side: DockSide) -> Option<bool> {
+        let pane = self.pane(side);
+        let shown = self.maximized.is_none_or(|maximized| maximized == side);
+        (!pane.panels.is_empty()).then_some(!pane.folded && shown)
+    }
+
+    /// The layout with the pane at a side open or folded. To open it, a maximized pane on another
+    /// side is restored.
+    #[must_use]
+    pub fn with_open(&self, side: DockSide, open: bool) -> DockLayoutValue {
+        let covered = open && self.maximized.is_some_and(|maximized| maximized != side);
+        let room = if covered {
+            self.reduce(&DockAction::Maximize { side: None })
+        } else {
+            self.clone()
+        };
+        room.reduce(&DockAction::Fold { side, folded: !open })
+    }
 }
 
 /// One pane from an app. A field that is left out has its default.
@@ -498,5 +520,22 @@ mod tests {
             size: 12.4,
         });
         assert_eq!(sized.left.size, 160.0);
+    }
+
+    #[test]
+    fn a_button_of_the_app_folds_a_side() {
+        let value = simple();
+        assert_eq!(value.is_open(DockSide::Left), Some(true));
+        let folded = value.with_open(DockSide::Left, false);
+        assert_eq!(folded.is_open(DockSide::Left), Some(false));
+        assert_eq!(folded.with_open(DockSide::Left, true), value);
+        // another pane with all the room covers it, and gives the room back
+        let covered = value.reduce(&DockAction::Maximize {
+            side: Some(DockSide::Bottom),
+        });
+        assert_eq!(covered.is_open(DockSide::Left), Some(false));
+        assert_eq!(covered.is_open(DockSide::Bottom), Some(true));
+        assert_eq!(covered.with_open(DockSide::Left, true), value);
+        assert_eq!(dock_layout(None, &[]).is_open(DockSide::Left), None);
     }
 }

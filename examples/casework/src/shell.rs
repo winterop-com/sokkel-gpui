@@ -1,13 +1,13 @@
 //! What stands around the pages: the rail with the cases and their sections, the palette, the
 //! trail, the strip at the foot and the dialogs.
 
-use gpui::{App, Context, IntoElement, Render, SharedString, Task, Window, div, prelude::*, px};
+use gpui::{App, Context, IntoElement, Render, SharedString, Task, Window, div, prelude::*};
 use sokkel_gpui::{
     Crumb, Icon, NotFound, PaletteCommand, PaletteFilter, PaletteGroup, PaletteSearch, Rail, RailEntry, RailGroup,
     Shell, ShellPage, StatusItem, StatusLine, StatusTone, TopBar, icons, place_commands,
 };
 use tidevann_shared::backend::Saving;
-use tidevann_shared::{Demo as _, MARK, account_menu, demo_commands, reset_question};
+use tidevann_shared::{Demo as _, account_menu, demo_commands, reset_question};
 
 use crate::app::{Casework, Hand, Place};
 use crate::dialogs::{self, Asked};
@@ -231,7 +231,6 @@ impl Render for Casework {
         };
         let (home, account) = (hand.go("cases"), hand.clone());
         let rail = Rail::new("rail", "Casework", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

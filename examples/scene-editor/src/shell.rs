@@ -7,10 +7,10 @@ use sokkel_gpui::{
     Crumb, IconButton, RailMode, Shell, Side, StatusItem, StatusLine, TopBar, icons, listen, row, shortcut_label,
     tokens,
 };
-use sokkel_gpui_dock::{DockBottomSpan, DockLayout, DockLayoutValue};
-use tidevann_shared::{MARK, reset_question, saving_line};
+use sokkel_gpui_dock::{DockBottomSpan, DockLayout, DockLayoutValue, DockSide, dock_layout};
+use tidevann_shared::{reset_question, saving_line};
 
-use crate::app::{Hand, SceneEditor};
+use crate::app::{Hand, PANELS, SceneEditor};
 use crate::play::PlayState;
 use crate::{documents, palette, panels, settings};
 
@@ -72,8 +72,12 @@ fn top(app: &SceneEditor, hand: &Hand, cx: &App) -> TopBar {
                 .side(Side::Bottom)
                 .on_click(move |_, window, cx| settings(window, cx)),
         );
+    let layout = dock_layout(Some(&app.layout), &PANELS);
     TopBar::new("top")
-        .mark(MARK.size(px(16.0)))
+        .sidebar(
+            layout.is_open(DockSide::Left),
+            hand.hear(move |app, open: &bool, _, _| app.layout = layout.with_open(DockSide::Left, *open).into()),
+        )
         .trail([
             Crumb::new("harbor").on_click(move |_, window, cx| home(window, cx)),
             Crumb::new(app.scene.name.clone()),
@@ -110,6 +114,7 @@ impl Render for SceneEditor {
         let workspace = DockLayout::new("scene-editor", panels::panels(self, &hand, &tokens(window, cx)))
             .value(self.layout.clone())
             .on_change(hand.hear(|app, layout: &DockLayoutValue, _, _| app.layout = layout.into()))
+            .toggle_outside([DockSide::Left])
             .bottom_span(DockBottomSpan::Full)
             .child(documents::documents(self, &hand));
         let shell = Shell::new("scene-editor")

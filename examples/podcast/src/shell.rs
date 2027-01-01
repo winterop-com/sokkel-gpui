@@ -1,14 +1,14 @@
 //! The app around its pages: the rail of places, the search, the palette, the player's keys, the
 //! player along the foot and the questions over the page.
 
-use gpui::{Context, IntoElement, Render, SharedString, Task, Window, div, prelude::*, px};
+use gpui::{Context, IntoElement, Render, SharedString, Task, Window, div, prelude::*};
 use sokkel_gpui::{
     ConfirmDialog, Crumb, DialogClose, DialogConfirm, DragData, Empty, Icon, PaletteCommand, PaletteFilter,
     PaletteGroup, Rail, RailEntry, RailGroup, Search, SearchGroup, SearchHit, SearchResult, Shell, ShellPage, Shortcut,
     TopBar, icons, listen, place_commands,
 };
 use sokkel_gpui_media::{Artwork, SleepTimer, chapter_starts, next_chapter_start, previous_chapter_start};
-use tidevann_shared::{Demo as _, MARK, account_menu, demo_commands, reset_question};
+use tidevann_shared::{Demo as _, account_menu, demo_commands, reset_question};
 
 use crate::app::{Asked, Hand, Podcast};
 use crate::backend::{Download, EpisodeState};
@@ -399,7 +399,6 @@ impl Render for Podcast {
         };
         let account = hand.clone();
         let rail = Rail::new("rail", "Podcasts", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(goes(&hand, "home"))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

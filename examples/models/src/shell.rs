@@ -3,7 +3,7 @@
 
 use std::cmp::Reverse;
 
-use gpui::{Context, IntoElement, Render, SharedString, Window, div, prelude::*, px};
+use gpui::{Context, IntoElement, Render, SharedString, Window, div, prelude::*};
 use sokkel_gpui::{
     Crumb, MenuItem, NotFound, PaletteCommand, PaletteFoot, PaletteGroup, Rail, RailEntry, RailGroup, ServerMenu,
     ServerState, Shell, ShellPage, Shortcut, ShortcutGroup, StatusItem, StatusLine, StatusTone, TopBar, icons, listen,
@@ -305,7 +305,6 @@ impl Render for Models {
 
         let (home, account) = (hand.go("library"), hand.clone());
         let rail = Rail::new("rail", "Models", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

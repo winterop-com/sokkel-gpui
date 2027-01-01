@@ -11,8 +11,11 @@ The parts of the frame around an app. Each part is built unless its line says wh
   `InlineEdit`. `back_label` says where the way back leads.
 - pane-tabs: built. If a tab closes while it has the focus, the focus goes to the tab that shows.
 - side-panel: built. `PanelSection` takes no id, because it keeps no state and handles no events.
-- rail: built.
-- top-bar: built.
+- rail: built. Give `on_collapsed_change` to each rail that is not a strip. The sidebar button is then first in its head.
+  - `mark` is only for a strip. A wide rail has the button and the name.
+  - A count over an icon is gray. `count_tone(CountTone::Critical)` gives it the critical color, for something wrong
+    that a person must look at.
+- top-bar: built. `sidebar` adds the same button for a frame without a rail, such as an editor.
 - status-line: built.
 - sub-nav: built.
 - shell-panel: built.
@@ -90,8 +93,21 @@ focus goes to the start of the page. If the items of a part can go away (tabs, t
 `parts::keep_focus`.
 
 In a window without a title bar ([desktop.md](../desktop.md)), the head of the rail and the top bar make space for the
-window buttons. They also move the window, and zoom it on a double click. If a rail folds, its mark folds it there, in both
-states. The content of the rail is centered under those buttons.
+window buttons. They also move the window, and zoom it on a double click.
+
+The start of the window is the same in each app:
+
+1. The window buttons, where the system draws them.
+2. The sidebar button. It is at the same place in both states, and it keeps the focus after a press.
+3. The name of the app while the sidebar is open. In an editor, this is the trail.
+
+If a rail folds, its icons are centered under the window buttons. A folded rail is narrower than the window buttons and the
+sidebar button. Thus the rail draws the button over the start of the bar beside it, and that bar leaves the room free. In a
+shell without a top bar, the button and the name are in a row below the window buttons.
+
+Mod+B presses the sidebar button, also while a person types in a field. In an editor of text, these keys do nothing. If the
+app gives a `Shortcut` for Mod+B, only that one runs, and the tooltip of the button does not show the keys. The tooltip does
+not know a key that the app binds with gpui's own `bind_keys`, but that key also comes first.
 
 The panel beside a page is a column on a wide window and a sheet on a narrow window. Only the column is useful to save. An
 app that saves it holds a `PanelHandle` (`Shell::panel_held_by`). `toggle` opens or closes the one that shows, and

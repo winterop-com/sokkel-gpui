@@ -43,6 +43,7 @@ mod sheet;
 mod shell;
 mod shortcuts;
 mod side_panel;
+mod sidebar_button;
 mod split_button;
 mod split_pane;
 mod status_line;
@@ -84,7 +85,7 @@ pub use panel_handle::*;
 pub use problem::*;
 pub use prose::*;
 use rail::place_tabs;
-pub use rail::{Rail, RailBody, RailEntry, RailFoot, RailGroup};
+pub use rail::{CountTone, Rail, RailBody, RailEntry, RailFoot, RailGroup};
 pub use refresh_control::*;
 pub use resize_edge::*;
 pub use save_bar::*;
@@ -213,7 +214,7 @@ pub(crate) fn scroll_fade(area: &ScrollHandle, left: Pixels, angle: f32, ground:
 pub(crate) fn count_badge(count: usize, paint: crate::Paint, t: &Tokens) -> Div {
     let mut spec = t.role(TextRole::TwoXs);
     spec.line_height = 16.0;
-    spec.weight = t.weight(Weight::Medium);
+    spec.weight = t.weight(Weight::Semibold);
     row()
         .flex_none()
         .justify_center()

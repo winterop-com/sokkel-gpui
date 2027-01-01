@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui::{App, Context, IntoElement, Render, SharedString, Window, prelude::*, px};
+use gpui::{App, Context, IntoElement, Render, SharedString, Window, prelude::*};
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::numbers::locale_number;
 use sokkel_gpui::{
@@ -13,7 +13,7 @@ use sokkel_gpui::{
     TopBar, desktop, icons, place_commands,
 };
 use tidevann_shared::backend::Collection;
-use tidevann_shared::{Demo, Frame, MARK, account_menu, demo_commands, reset_question, saving_line};
+use tidevann_shared::{Demo, Frame, account_menu, demo_commands, reset_question, saving_line};
 
 use crate::chart_view::Drawings;
 use crate::dialogs::{self, Over};
@@ -453,7 +453,6 @@ impl Render for Visualizer {
         let commands = self.commands(&places, &hand, cx);
         let (home, account) = (hand.go("datasets"), hand.clone());
         let rail = Rail::new("rail", "Visualizer", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

@@ -5,11 +5,12 @@ use std::sync::Arc;
 use gpui::{App, Context, Entity, SharedString, Window};
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::{InputEvent, InputState, Toast, ToastKind, now};
+use sokkel_gpui_dock::DockLayoutInput;
 use sokkel_gpui_sound::play_aloud;
 use tidevann_shared::backend::Collection;
 use tidevann_shared::{Demo, Frame};
 
-use crate::editor::Editor;
+use crate::editor::{self, Editor};
 use crate::model::{ClipIds, Edit, Prefs, Project, default_tracks};
 use crate::seed;
 use crate::stills::Stills;
@@ -25,6 +26,7 @@ pub const ME: &str = "ada";
 pub struct Kept {
     prefs: Prefs,
     projects: Option<Vec<Project>>,
+    layout: Option<DockLayoutInput>,
 }
 
 /// What a dialog over the page asks.
@@ -45,6 +47,8 @@ pub struct Cut {
     pub name: Entity<InputState>,
     /// The project that is open; none on another page.
     pub editor: Option<Editor>,
+    /// The panes around the preview.
+    pub layout: DockLayoutInput,
     pub stills: Stills,
     pub ids: ClipIds,
 }
@@ -73,6 +77,7 @@ impl Demo for Cut {
             asking: None,
             name,
             editor: None,
+            layout: editor::layout(),
             stills: Stills::default(),
             ids: ClipIds::default(),
         }
@@ -90,12 +95,14 @@ impl Demo for Cut {
         Kept {
             prefs: self.prefs.clone(),
             projects: self.projects.kept(),
+            layout: (self.layout != editor::layout()).then(|| self.layout.clone()),
         }
     }
 
     fn restore(&mut self, kept: Kept, _: &mut Window, _: &mut Context<Self>) {
         self.prefs = kept.prefs;
         self.projects.restore(kept.projects);
+        self.layout = kept.layout.unwrap_or_else(editor::layout);
         self.editor = None;
     }
 

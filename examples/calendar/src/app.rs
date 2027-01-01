@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use gpui::{App, Context, Entity, Render, SharedString, Task, Window, prelude::*, px};
+use gpui::{App, Context, Entity, Render, SharedString, Task, Window, prelude::*};
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::dates::day_words;
 use sokkel_gpui::{
@@ -12,7 +12,7 @@ use sokkel_gpui::{
     ShellPage, Toast, ToastKind, TopBar, Zone, icons, locale, now, place_commands,
 };
 use tidevann_shared::backend::{Answer, Collection};
-use tidevann_shared::{Demo, Frame, MARK, account_menu, demo_commands, reset_question};
+use tidevann_shared::{Demo, Frame, account_menu, demo_commands, reset_question};
 
 use crate::book::{Book, Deleted, answer, change_times, delete, new_at, put_back, reply};
 use crate::data::{CalendarId, EventRow, HOME_ZONE, Reply, seed, zone_of};
@@ -428,7 +428,6 @@ impl Render for Calendar {
         let (home, account) = (hand.go(""), hand.clone());
         let first = home.clone();
         let rail = Rail::new("rail", "Calendar", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

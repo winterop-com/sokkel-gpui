@@ -7,7 +7,7 @@ use sokkel_gpui::{
     SearchField, Shell, ShellPage, StartRename, StatusItem, StatusLine, StatusTone, Tokens, TopBar, Tree, TreeMove,
     TreeNode, TreeRename, icons, listen, numbers::locale_number, row, tokens, zone,
 };
-use tidevann_shared::{Demo as _, MARK, account_menu, backend::Saving};
+use tidevann_shared::{Demo as _, account_menu, backend::Saving};
 
 use crate::app::{Asking, Hand, Studio};
 use crate::model::{FileKind, KINDS, PROJECTS, Project, RunState, WorkFile, clock, counted, file_order, kind_of};
@@ -168,7 +168,6 @@ impl Studio {
             )
             .child(new_file("rail-new", ControlSize::Md, hand));
         Rail::new("rail", "Studio", self.places(hand))
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

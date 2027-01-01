@@ -8,14 +8,17 @@ mod tabs;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, Div, ElementId, Entity, Hsla, Pixels, Role, SharedString, Window, div, prelude::*, px,
-    transparent_black,
+    AnyElement, App, ClickEvent, Div, ElementId, Entity, Hsla, Pixels, Point, Role, SharedString, Window, div, point,
+    prelude::*, px, transparent_black,
 };
 
-use super::{GroupLabel, ResizeEdge, drags_window, held_size, pressable};
+use super::{
+    GroupLabel, ResizeEdge, drags_window, held_size, pressable,
+    sidebar_button::{SIDEBAR, sidebar_button},
+};
 use crate::{
-    DragData, Icon, MenuItem, Moved, PaintExt, Side, TextExt, TextRole, Tokens, Tooltip, col, eased, focus_outline,
-    icons, ring, row, scroll_area, tokens, tracked,
+    DragData, Icon, MenuItem, Moved, PaintExt, Side, TextExt, TextRole, Tokens, col, eased, focus_outline, icons, ring,
+    row, scroll_area, tokens, tracked,
     widgets::{button::Click, dialog::Act, values::Change},
     word,
 };
@@ -30,6 +33,16 @@ enum Go {
     Press(Click),
 }
 
+/// How a count looks over an icon, in a collapsed rail and a strip.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CountTone {
+    /// Gray, for a total and for things that wait.
+    #[default]
+    Quiet,
+    /// In the critical color, for something wrong that a person must look at, such as open alerts.
+    Critical,
+}
+
 /// One line of the rail: a place, a button, or a parent that folds its own entries.
 #[derive(Clone)]
 pub struct RailEntry {
@@ -40,6 +53,7 @@ pub struct RailEntry {
     open_icon: Option<Icon>,
     dot: Option<Hsla>,
     count: usize,
+    count_tone: CountTone,
     unread: bool,
     active: bool,
     go: Option<Go>,
@@ -66,6 +80,7 @@ impl RailEntry {
             open_icon: None,
             dot: None,
             count: 0,
+            count_tone: CountTone::default(),
             unread: false,
             active: false,
             go: None,
@@ -113,6 +128,12 @@ impl RailEntry {
 
     pub fn count(mut self, count: usize) -> Self {
         self.count = count;
+        self
+    }
+
+    /// How the count looks over the icon. The default is gray.
+    pub fn count_tone(mut self, tone: CountTone) -> Self {
+        self.count_tone = tone;
         self
     }
 
@@ -337,7 +358,6 @@ pub struct Rail {
     collapsed: Option<bool>,
     default_collapsed: bool,
     collapse: Option<Change<bool>>,
-    by_mark: bool,
     foot: Option<Foot>,
     size: Option<Pixels>,
     sized: Option<Change<Pixels>>,
@@ -362,6 +382,8 @@ pub struct Rail {
     pub(super) docked: bool,
     /// The window's own buttons stand over the head.
     pub(super) lights: bool,
+    /// The bar that is beside the head, where there is one: its ground and its rule.
+    pub(super) beside: Option<(Hsla, Hsla)>,
 }
 
 impl Rail {
@@ -380,7 +402,6 @@ impl Rail {
             collapsed: None,
             default_collapsed: false,
             collapse: None,
-            by_mark: false,
             foot: None,
             size: None,
             sized: None,
@@ -401,16 +422,18 @@ impl Rail {
             drawer: None,
             docked: false,
             lights: false,
+            beside: None,
         }
     }
 
-    /// The mark of the app, on a tile in the accent color.
+    /// The mark of the app or the workspace, on the tile of a strip. A wide rail does not show it: its head has the
+    /// sidebar button and the name.
     pub fn mark(mut self, mark: impl IntoElement) -> Self {
         self.mark = Some(mark.into_any_element());
         self
     }
 
-    /// The action of a press on the mark and the name.
+    /// The action of a press on the name, or on the tile of a strip.
     pub fn on_home(mut self, home: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.home = Some(Rc::new(home));
         self
@@ -440,15 +463,11 @@ impl Rail {
         self
     }
 
-    /// Adds a control that collapses and expands the rail.
+    /// Adds the sidebar button, which collapses and expands the rail. It is first in the head, at the same place in both
+    /// states, and Mod+B presses it. A shortcut of the app for these keys replaces that. Give this to every rail that
+    /// is not a strip, so that a person finds the button at the same place in each app.
     pub fn on_collapsed_change(mut self, collapse: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.collapse = Some(Rc::new(collapse));
-        self
-    }
-
-    /// The tile of the mark also collapses the rail, in place of the control at the end of the head.
-    pub fn collapse_with_mark(mut self) -> Self {
-        self.by_mark = true;
         self
     }
 
@@ -641,11 +660,36 @@ impl Rail {
         folded + (self.held(window, cx).0 - folded) * share
     }
 
-    /// It folds under the window's buttons: its mark is what folds it there, and what it holds stands
-    /// centered under them in both states.
+    /// It has the sidebar button.
+    fn folds(&self) -> bool {
+        (self.collapse.is_some() || self.narrowed) && self.strip.is_none() && self.drawer.is_none()
+    }
+
+    /// It folds under the window's buttons, and its icons are centered under them in both states.
     fn under_buttons(&self) -> bool {
-        let folds = self.collapse.is_some() || self.narrowed;
-        self.lights && folds && self.strip.is_none() && self.drawer.is_none()
+        self.lights && self.folds()
+    }
+
+    /// Where the sidebar button is from the corner of the rail, folded or not.
+    fn button_at(&self, t: &Tokens) -> Point<Pixels> {
+        let head = t.length("spacing-shell-top");
+        if !self.lights {
+            point(px(12.0), (head - SIDEBAR) / 2.0)
+        } else if self.beside.is_some() {
+            point(t.length("spacing-traffic-lights"), (head - SIDEBAR) / 2.0)
+        } else {
+            point(px(12.0) + UNDER, head + (UNDER_HEAD - SIDEBAR) / 2.0)
+        }
+    }
+
+    /// How much of the bar beside it the sidebar button takes, with the space after it, when the rail is `width` wide.
+    /// The bar leaves that part out, and the rail draws it below its button. Thus the button is one element in both
+    /// states and the first stop of Tab.
+    pub(super) fn reach(&self, width: Pixels, t: &Tokens) -> Pixels {
+        if !self.under_buttons() || self.beside.is_none() {
+            return px(0.0);
+        }
+        (self.button_at(t).x + SIDEBAR + AFTER - width).max(px(0.0))
     }
 
     /// How wide it is folded: its icons, or the window's buttons over them.
@@ -715,6 +759,12 @@ pub(super) const ICONS: Pixels = px(57.0);
 /// How far in it holds things under the window's buttons, so its icons stand centered under them.
 const UNDER: Pixels = px(12.0);
 
+/// The row of the sidebar button and the name below the window's buttons, where no bar is beside the head.
+const UNDER_HEAD: Pixels = px(40.0);
+
+/// The space between the sidebar button and what follows it.
+const AFTER: Pixels = px(8.0);
+
 impl RenderOnce for Rail {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let width = self.width(window, cx);
@@ -773,7 +823,7 @@ impl Rail {
                         .child(foot),
                 )
         });
-        let collapsible = self.collapse.is_some() || self.narrowed;
+        let collapsible = self.folds();
         let changes = self.resizable && (self.size.is_none() || self.sized.is_some());
         let edge = (changes && self.drawer.is_none() && (!narrow || collapsible)).then(|| {
             let name = word(cx, if narrow { "rail.expand" } else { "rail.resize" });
@@ -790,7 +840,30 @@ impl Rail {
                 edge
             }
         });
-        let head = self.head(&state, narrow, &t, window, cx);
+        let tall = t.length("spacing-shell-top");
+        let reach = self.reach(width, &t);
+        let bar = self.lights.then(|| {
+            let bar = div().absolute().top_0().left_0().h(tall).w(width + reach);
+            let ground = self.beside.filter(|_| reach > px(0.0)).map(|(ground, rule)| {
+                let piece = div().absolute().top_0().bottom_0().left(width).w(reach);
+                piece.bg(ground).border_b_1().border_color(rule)
+            });
+            drags_window(bar, window, cx).children(ground)
+        });
+        let button = self.folds().then(|| {
+            // while it still folds, a press turns it back
+            let folds = self.narrow(&state, cx);
+            let name = word(cx, if folds { "rail.expand" } else { "rail.collapse" });
+            let at = self.button_at(&t);
+            let button = sidebar_button(!folds, name, self.collapse_to(&state, !folds), window, cx);
+            div().absolute().left(at.x).top(at.y).child(button)
+        });
+        // beside a narrow rail the button is over the edge, which then starts below it
+        let edge = edge.map(|edge| {
+            let from = if reach > px(0.0) { tall } else { px(0.0) };
+            div().absolute().top(from).left_0().right_0().bottom_0().child(edge)
+        });
+        let head = self.head(narrow, &t, window, cx);
         let body = body.map(|body| self.body_view(body, &rows, window, cx));
         let places = has_places.then(|| {
             let list: Vec<AnyElement> = std::mem::take(&mut self.groups)
@@ -831,6 +904,8 @@ impl Rail {
                 |r| r.border_color(transparent_black()).child(edge_under_buttons(&t)),
             )
             .text_role(&t, TextRole::Body)
+            .children(bar)
+            .children(button)
             .child(
                 div().size_full().when(folding, |c| c.overflow_hidden()).child(
                     col()
@@ -869,144 +944,61 @@ impl Rail {
         })
     }
 
-    fn head(
-        &mut self,
-        state: &Entity<RailState>,
-        narrow: bool,
-        t: &Rc<Tokens>,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> AnyElement {
+    /// The name after the place of the sidebar button, or the name and the control that closes the drawer. The button
+    /// itself is beside this, outside the box that clips.
+    fn head(&mut self, narrow: bool, t: &Rc<Tokens>, window: &mut Window, cx: &mut App) -> AnyElement {
         let paint = |state: &str, piece: &str| t.paint(&format!("rail.base.{state}.{piece}"));
-        let collapsible = self.collapse.is_some() || self.narrowed;
-        let under = self.under_buttons();
-        let by_mark = under || (self.by_mark && self.drawer.is_none() && collapsible && self.mark.is_some());
-        let tile = |mark: Option<AnyElement>| {
-            row()
-                .flex_none()
-                .justify_center()
-                .size(px(32.0))
-                .rounded(t.length("radius-md"))
-                .text_role(t, TextRole::Action)
-                .paint(paint("rest", "mark"))
-                .children(mark)
-        };
         let radius = t.length("radius-md");
-        let toggle = |mark: Option<AnyElement>, open: bool, act: Act, window: &mut Window, cx: &mut App| {
-            let name = word(cx, if open { "rail.expand" } else { "rail.collapse" });
-            let (face, focus) = pressable("mark", name.clone(), window, cx);
-            let icon = if open {
-                icons::PANEL_LEFT_OPEN
-            } else {
-                icons::PANEL_LEFT_CLOSE
-            };
-            let bare = mark.is_none();
-            let visible = focus.visible;
-            let face = face
-                .group("mark")
-                .flex_none()
-                .rounded(radius)
-                .child(
-                    tile(None).child(
-                        div()
-                            .when(!bare, |m| m.group_hover("mark", |m| m.opacity(0.0)))
-                            .children(mark),
-                    ),
-                )
-                .child(
-                    row()
-                        .absolute()
-                        .inset_0()
-                        .justify_center()
-                        .text_color(t.color("primary-foreground"))
-                        .when(!bare, |i| i.opacity(0.0).group_hover("mark", |i| i.opacity(1.0)))
-                        .child(icon.size(px(16.0))),
-                )
-                .when(focus.visible, |f| f.child(ring(focus_outline(t), radius, px(0.0))))
-                .on_click(move |_, window, cx| act(window, cx));
-            Tooltip::new(name).beside().on("mark", visible, face, window, cx)
-        };
-        let head = row()
-            .flex_none()
-            .h(t.length("spacing-shell-top"))
-            .px(px(12.0))
-            .gap(px(8.0));
         let lit = self.lights;
-        let start = if under { UNDER } else { px(0.0) };
-        let head = if lit { drags_window(head, window, cx) } else { head };
-        if narrow {
-            let expand = toggle(self.mark.take(), true, self.collapse_to(state, false), window, cx);
-            return if lit {
-                col()
-                    .child(head)
-                    .child(row().flex_none().h(px(40.0)).px(px(12.0) + start).child(expand))
-                    .into_any_element()
-            } else {
-                head.child(expand).into_any_element()
-            };
-        }
-        // while it still folds, a press turns it back
-        let going = self.narrow(state, cx);
-        let title = self.title(t);
-        let mark = self.mark.take();
-        let (toggles, mark) = if by_mark { (mark, None) } else { (None, mark) };
-        let toggles = by_mark.then(|| toggle(toggles, going, self.collapse_to(state, !going), window, cx));
-        let face = row()
-            .min_w_0()
-            .gap(px(8.0))
-            .children(mark.map(|mark| tile(Some(mark))))
-            .child(title);
-        let brand = match self.home.clone() {
-            Some(home) => {
-                let (link, focus) = pressable("home", self.name.clone(), window, cx);
-                link.role(Role::Link)
-                    .min_w_0()
-                    .pr(px(6.0))
-                    .rounded(radius)
-                    .child(face)
-                    .on_click(move |event, window, cx| home(event, window, cx))
-                    .when(focus.visible, |l| l.child(ring(focus_outline(t), radius, px(0.0))))
-                    .into_any_element()
+        let brand = (!narrow).then(|| {
+            let title = self.title(t);
+            match self.home.clone() {
+                Some(home) => {
+                    let (link, focus) = pressable("home", self.name.clone(), window, cx);
+                    link.role(Role::Link)
+                        .min_w_0()
+                        .pr(px(6.0))
+                        .rounded(radius)
+                        .when(lit, |l| l.occlude())
+                        .child(title)
+                        .on_click(move |event, window, cx| home(event, window, cx))
+                        .when(focus.visible, |l| l.child(ring(focus_outline(t), radius, px(0.0))))
+                        .into_any_element()
+                }
+                None => title.into_any_element(),
             }
-            None => face.into_any_element(),
-        };
-        let end = match self.drawer.clone() {
-            Some(close) => Some((icons::X, "shell.close", close)),
-            None => (collapsible && !by_mark)
-                .then(|| (icons::PANEL_LEFT_CLOSE, "rail.collapse", self.collapse_to(state, true))),
-        };
-        let end = end.map(|(icon, name, act)| {
-            let (face, focus) = pressable("end", word(cx, name), window, cx);
+        });
+        let end = self.drawer.clone().map(|close| {
+            let (face, focus) = pressable("end", word(cx, "shell.close"), window, cx);
             face.flex()
                 .items_center()
                 .justify_center()
                 .flex_none()
                 .ml_auto()
                 .when(lit, |b| b.occlude())
-                .size(px(32.0))
+                .size(SIDEBAR)
                 .rounded(radius)
                 .paint(paint("rest", "collapse"))
                 .hover(|b| b.paint(paint("hover", "collapse")))
-                .child(icon.size(px(16.0)))
+                .child(icons::X.size(px(16.0)))
                 .when(focus.visible, |b| b.child(ring(focus_outline(t), radius, px(0.0))))
-                .on_click(move |_, window, cx| act(window, cx))
+                .on_click(move |_, window, cx| close(window, cx))
         });
-        let brand = row().min_w_0().gap(px(8.0)).children(toggles).child(brand);
-        if lit {
-            col()
-                .child(head.children(end))
-                .child(
-                    row()
-                        .flex_none()
-                        .h(px(40.0))
-                        .pl(px(12.0) + start)
-                        .pr(px(12.0))
-                        .child(brand),
-                )
-                .into_any_element()
+        let start = if self.folds() {
+            self.button_at(t).x + SIDEBAR + AFTER
+        } else if lit {
+            t.length("spacing-traffic-lights")
         } else {
-            head.child(brand).children(end).into_any_element()
+            // level with the icons of the entries
+            px(20.0)
+        };
+        let tall = t.length("spacing-shell-top");
+        let line = |tall: Pixels| row().flex_none().h(tall).pl(start).pr(px(12.0)).gap(AFTER);
+        if self.under_buttons() && self.beside.is_none() {
+            let named = line(UNDER_HEAD).children(brand);
+            return col().flex_none().pt(tall).child(named).into_any_element();
         }
+        line(tall).children(brand).children(end).into_any_element()
     }
 
     fn title(&self, t: &Tokens) -> impl IntoElement + use<> {

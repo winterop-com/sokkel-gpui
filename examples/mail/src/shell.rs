@@ -1,13 +1,13 @@
 //! What stands around the pages: the rail with the mailboxes and the labels, which take dropped
 //! conversations, the trail, the palette and the window's keys.
 
-use gpui::{Context, IntoElement, Render, Window, div, prelude::*, px};
+use gpui::{Context, IntoElement, Render, Window, div, prelude::*};
 use sokkel_gpui::{
     Button, ButtonVariant, ControlSize, Crumb, DragData, Icon, IconButton, NotFound, PaletteCommand, PaletteFilter,
     PaletteGroup, Rail, RailEntry, RailGroup, Shell, ShellPage, Shortcut, Tokens, TopBar, icons, listen,
     place_commands, tokens,
 };
-use tidevann_shared::{Demo as _, MARK, account_menu, demo_commands, reset_question};
+use tidevann_shared::{Demo as _, account_menu, demo_commands, reset_question};
 
 use crate::app::{Hand, Mail};
 use crate::model::{DraftMode, Folder, LABELS, ME, Mailbox, Thread, View};
@@ -250,7 +250,6 @@ impl Render for Mail {
         };
         let (home, account) = (hand.go("inbox"), hand.clone());
         let rail = Rail::new("rail", "Mail", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

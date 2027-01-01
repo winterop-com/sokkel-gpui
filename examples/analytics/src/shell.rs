@@ -3,13 +3,13 @@
 
 use std::cmp::Reverse;
 
-use gpui::{App, Context, IntoElement, Render, Task, Window, div, prelude::*, px};
+use gpui::{App, Context, IntoElement, Render, Task, Window, div, prelude::*};
 use sokkel_gpui::{
     ConfirmDialog, ControlSize, Crumb, DialogClose, Icon, IconButton, NotFound, PageState, PaletteCommand,
     PaletteFilter, PaletteGroup, PaletteSearch, Rail, RailEntry, RailGroup, Shell, ShellPage, StatusItem, StatusLine,
     StatusTone, TopBar, icons, place_commands,
 };
-use tidevann_shared::{Demo as _, MARK, account_menu, demo_commands, reset_question};
+use tidevann_shared::{Demo as _, account_menu, demo_commands, reset_question};
 
 use crate::app::{Analytics, Hand};
 use crate::days::counted;
@@ -280,7 +280,6 @@ impl Render for Analytics {
         let top = TopBar::new("top").trail(self.trail(&hand)).action(turn);
         let (home, account) = (hand.go(""), hand.clone());
         let rail = Rail::new("rail", self.prefs.workspace.clone(), places)
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

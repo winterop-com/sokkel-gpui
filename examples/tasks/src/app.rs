@@ -1,14 +1,14 @@
 //! The app's state and its frame: the rail of its lists, the trail, the list the address names and
 //! the status line.
 
-use gpui::{App, Context, Entity, Focusable as _, Render, Window, prelude::*, px};
+use gpui::{App, Context, Entity, Focusable as _, Render, Window, prelude::*};
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::{
     Crumb, Day, InputState, NotFound, PaletteCommand, PaletteGroup, Rail, RailEntry, RailGroup, Shell, ShellPage,
     TopBar, icons, place_commands, today,
 };
 use tidevann_shared::backend::Collection;
-use tidevann_shared::{Demo, Frame, MARK, account_menu, demo_commands, reset_question, saving_line};
+use tidevann_shared::{Demo, Frame, account_menu, demo_commands, reset_question, saving_line};
 
 use crate::data::{Prefs, Task, TaskState, seed};
 use crate::lists::{LISTS, List, by_due, by_rank, rank_between};
@@ -215,7 +215,6 @@ impl Render for Tasks {
 
         let (home, account) = (hand.go(""), hand.clone());
         let rail = Rail::new("rail", "Tasks", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

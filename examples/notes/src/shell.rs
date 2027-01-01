@@ -8,7 +8,7 @@ use sokkel_gpui::{
     StatusLine, StatusTone, TopBar, Tree, TreeMove, TreeNode, TreeOrder, TreeRename, dates::clock_time, icons, listen,
     row, tokens, zone,
 };
-use tidevann_shared::{Demo as _, MARK, account_menu};
+use tidevann_shared::{Demo as _, account_menu};
 
 use crate::app::{Hand, Notes};
 use crate::backend::{Asking, Placing, SaveState};
@@ -84,7 +84,6 @@ impl Notes {
                     .on_click(hand.press(|app, window, cx| app.ask(Asking::NewFolder { parent: None }, window, cx))),
             );
         Rail::new("rail", "Notes", self.places(hand))
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

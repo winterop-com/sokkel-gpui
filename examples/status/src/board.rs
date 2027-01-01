@@ -4,17 +4,17 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, Context, Render, SharedString, Window, prelude::*, px};
+use gpui::{AnyElement, App, Context, Render, SharedString, Window, prelude::*};
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::dates::at_clock;
 use sokkel_gpui::{
-    Banner, BannerTone, Button, ControlSize, Crumb, NotFound, PaletteCommand, PaletteGroup, Rail, RailEntry, RailGroup,
-    Shell, ShellPage, StatusColor, StatusItem, StatusLine, StatusLook, StatusTone, TopBar, UptimeDay, icons, now,
-    place_commands, today, tokens, zone,
+    Banner, BannerTone, Button, ControlSize, CountTone, Crumb, NotFound, PaletteCommand, PaletteGroup, Rail, RailEntry,
+    RailGroup, Shell, ShellPage, StatusColor, StatusItem, StatusLine, StatusLook, StatusTone, TopBar, UptimeDay, icons,
+    now, place_commands, today, tokens, zone,
 };
 use sokkel_gpui_charts::DashboardEdit;
 use tidevann_shared::backend::Collection;
-use tidevann_shared::{Demo, Frame, MARK, account_menu, demo_commands, reset_question};
+use tidevann_shared::{Demo, Frame, account_menu, demo_commands, reset_question};
 
 use crate::data::{
     Deploy, HOUR, Handover, Incident, Maintenance, OnCall, SERVICE_IDS, SERVICES, SITES, Service, Shift, State,
@@ -336,7 +336,11 @@ impl Board {
                         icons::LAYOUT_DASHBOARD,
                         "Everything at a glance".into(),
                     ),
-                    if open > 0 { incidents.count(open) } else { incidents },
+                    if open > 0 {
+                        incidents.count(open).count_tone(CountTone::Critical)
+                    } else {
+                        incidents
+                    },
                     dotted(services, worst_of(self.live.health.iter().copied())),
                     dotted(regions, worst_of(self.live.site_health.iter().copied())),
                     entry("on-call", "On call", icons::PHONE_CALL, on_call.into()),
@@ -560,7 +564,6 @@ impl Render for Board {
 
         let account = hand.clone();
         let rail = Rail::new("rail", "Status", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(hand.press(|board, _, _| board.go("")))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|board, to: &bool, _, _| board.frame.rail_collapsed = *to))

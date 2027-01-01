@@ -206,6 +206,8 @@ pub struct ChannelList {
     held: Option<(Pixels, Change<Pixels>)>,
     /// The room the window's own buttons take at the head's start.
     pub(crate) lights: Option<Pixels>,
+    /// How much of its head is under the sidebar button of the rail, which draws that part.
+    pub(crate) reach: Pixels,
     /// In the shell's drawer: what closes it.
     pub(crate) drawer: Option<crate::widgets::dialog::Act>,
 }
@@ -238,6 +240,7 @@ impl ChannelList {
             resizable: true,
             held: None,
             lights: None,
+            reach: px(0.0),
             drawer: None,
         }
     }
@@ -257,6 +260,10 @@ impl ChannelList {
     pub fn on_select(mut self, select: impl Fn(&SharedString, &mut Window, &mut App) + 'static) -> Self {
         self.select = Some(Rc::new(select));
         self
+    }
+
+    pub(crate) fn has_head(&self) -> bool {
+        self.title.is_some() || !self.actions.is_empty()
     }
 
     /// The name of the workspace, in a head as high as the shell's top bar.
@@ -535,11 +542,12 @@ impl ChannelList {
         };
 
         let head = (self.title.is_some() || !self.actions.is_empty()).then(|| {
-            let start = self.lights.unwrap_or_default().max(px(12.0));
+            let start = self.lights.unwrap_or_default().max(px(12.0)) - self.reach;
             let head = row()
                 .flex_none()
                 .h(t.length("spacing-shell-top"))
                 .gap(px(8.0))
+                .ml(self.reach)
                 .pl(start)
                 .pr(px(8.0))
                 .border_b_1()
@@ -644,6 +652,7 @@ impl ChannelList {
         let list = scroll_area("list", window, cx, |area| {
             area.p(px(8.0)).children(content).child(spoken("said", said))
         });
+        let (tall, ground) = (t.length("spacing-shell-top"), t.color("sidebar"));
         let (width, set) = self.held.expect("the list has held its width");
         let edge = (self.resizable && self.drawer.is_none()).then(|| {
             let label = word(cx, "channelList.resize");
@@ -663,8 +672,14 @@ impl ChannelList {
             .w(width)
             .border_r_1()
             .border_color(t.color("border-strong"))
-            .bg(t.color("sidebar"))
             .text_color(t.color("sidebar-foreground"))
+            .map(|list| {
+                if self.reach == px(0.0) {
+                    return list.bg(ground);
+                }
+                list.child(div().absolute().top_0().left(self.reach).right_0().h(tall).bg(ground))
+                    .child(div().absolute().top(tall).bottom_0().left_0().right_0().bg(ground))
+            })
             .children(head)
             .children(find)
             .child(list.flex_1())

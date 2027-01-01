@@ -1,6 +1,6 @@
 //! What stands around the pages: the rail, the trail, the server's menu, the palette and the foot.
 
-use gpui::{App, Context, IntoElement, Render, SharedString, Task, Window, div, prelude::*, px};
+use gpui::{App, Context, IntoElement, Render, SharedString, Task, Window, div, prelude::*};
 use sokkel_gpui::{
     CommandPalette, Crumb, Icon, MenuItem, NotFound, PaletteCommand, PaletteFoot, PaletteGroup, PaletteSearch, Rail,
     RailEntry, RailGroup, SearchGroup, SearchHit, SearchResult, ServerMenu, ServerState, Shell, ShellPage, StatusLine,
@@ -104,7 +104,6 @@ impl Workbench {
     fn rail(&self, hand: &Hand) -> Rail {
         let (home, account) = (hand.go(""), hand.clone());
         Rail::new("rail", NAME, self.places(hand))
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

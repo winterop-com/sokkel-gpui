@@ -6,12 +6,13 @@ use std::{
 
 use gpui::{App, ClickEvent, Context, Render, SharedString, Task, Window, div, point, prelude::*, px, size};
 use sokkel_gpui::{
-    Appearance, Banner, BannerTone, Button, CommandPalette, Crumb, DepartureBoard, Dialog, DialogClose, InputState,
-    Kiosk, KioskScale, Motion, Moved, NoAccess, Notice, NotificationInbox, PageState, PaletteCommand, PaletteFilter,
-    PaletteGroup, PaletteSearch, PaletteStep, PaneTab, PaneTabs, PanelHandle, Rail, RailBody, RailEntry, RailGroup,
-    RefreshControl, SearchField, SearchGroup, SearchHit, SearchResult, Select, Setting, SettingsDialog, SettingsGroup,
-    SettingsSection, Shell, Shortcut, SidePanel, SubNav, SubNavFrom, Toast, TopBar, Tour, TourStep, col, desktop,
-    icons, listen, reveal, scroll_area, scroll_state, set_appearance, tour_target,
+    Appearance, Banner, BannerTone, Button, CodeEditor, CodeEditorState, CommandPalette, Crumb, DepartureBoard, Dialog,
+    DialogClose, InputState, Kiosk, KioskScale, Motion, Moved, NoAccess, Notice, NotificationInbox, PageState,
+    PaletteCommand, PaletteFilter, PaletteGroup, PaletteSearch, PaletteStep, PaneTab, PaneTabs, PanelHandle, Rail,
+    RailBody, RailEntry, RailGroup, RefreshControl, SearchField, SearchGroup, SearchHit, SearchResult, Select, Setting,
+    SettingsDialog, SettingsGroup, SettingsSection, Shell, Shortcut, SidePanel, SubNav, SubNavFrom, Toast, TopBar,
+    Tour, TourStep, col, desktop, icons, listen, reveal, scroll_area, scroll_state, set_appearance, set_window_phone,
+    tour_target,
 };
 use sokkel_gpui_testkit::Stage;
 
@@ -77,6 +78,7 @@ pub const TESTS: &[Test] = &[
     ("keys with Alt", bound_keys_with_alt),
     ("a key held down", a_held_key),
     ("the rail folds with what it holds in place", rail_folds),
+    ("Mod+B presses the sidebar button", sidebar_keys),
     ("a rail shows every place over its body", rail_places_over_a_body),
     ("a rail follows the place shown", rail_follows_the_place),
     ("a launcher's keys", launcher_keys),
@@ -1245,56 +1247,146 @@ fn rail_follows_the_place() {
     }
 }
 
-/// Folding and unfolding, in a browser's frame and under a window's buttons, each entry's icon and
-/// the mark stay where they are in every frame. Under the buttons the mark is what folds it.
+/// The button that folds and unfolds the sidebar, 32 square.
+fn sidebar_button<H: Clone + 'static>(play: &mut Play<H>, name: &str) -> gpui::Bounds<gpui::Pixels> {
+    let names = play.stage.names();
+    let found = names.iter().find(|(n, at)| n == name && at.size.width == px(32.0));
+    found.unwrap_or_else(|| panic!("no control named {name}")).1
+}
+
+/// Folding and unfolding, in a browser's frame and under a window's buttons, with a top bar and without one: each
+/// icon and the sidebar button stay where they are in every frame, and a press keeps the focus of the button.
 fn rail_folds() {
-    for bare in [false, true] {
-        let mut play = Play::new((900.0, 400.0), (false, bare), |held: &(bool, bool), _, cx| {
-            let fold = put(cx, |held: &mut (bool, bool), to: &bool| held.0 = *to);
-            let places = RailGroup::new("watch", [RailEntry::new("map", "Map").icon(icons::MAP_PIN)]).title("Watch");
-            let rail = Rail::new("rail", "Tidevann", [places])
-                .mark("T")
-                .on_home(|_, _, _| {})
-                .collapsed(held.0)
-                .on_collapsed_change(fold);
-            desktop::buttons(held.1, Shell::new("shell").rail(rail)).into_any_element()
-        });
+    for (bare, top, at) in [
+        (false, true, (12.0, 7.0)),
+        (false, false, (12.0, 7.0)),
+        (true, true, (80.0, 7.0)),
+        (true, false, (24.0, 50.0)),
+    ] {
+        let mut play = Play::new(
+            (900.0, 400.0),
+            (false, bare, top),
+            |held: &(bool, bool, bool), _, cx| {
+                let fold = put(cx, |held: &mut (bool, bool, bool), to: &bool| held.0 = *to);
+                let places =
+                    RailGroup::new("watch", [RailEntry::new("map", "Map").icon(icons::MAP_PIN)]).title("Watch");
+                let rail = Rail::new("rail", "Tidevann", [places])
+                    .on_home(|_, _, _| {})
+                    .collapsed(held.0)
+                    .on_collapsed_change(fold);
+                let mut shell = Shell::new("shell").rail(rail);
+                if held.2 {
+                    shell = shell.top(TopBar::new("top").trail([Crumb::new("Overview")]));
+                }
+                desktop::buttons(held.1, shell).into_any_element()
+            },
+        );
         let motion = Appearance {
             motion: Motion::On,
             ..Appearance::default()
         };
         play.stage.update(|_, cx| set_appearance(motion, cx));
         let entry = play.stage.find("Map").origin;
-        let square = |play: &mut Play<(bool, bool)>, name: &str| {
-            let names = play.stage.names();
-            let found = names.iter().find(|(n, at)| n == name && at.size.width == px(32.0));
-            found.unwrap_or_else(|| panic!("no control named {name}")).1
-        };
-        let control = square(&mut play, "Collapse the navigation");
+        let control = sidebar_button(&mut play, "Collapse the navigation");
+        // the page is 24 in
+        assert_eq!(control.origin, point(px(24.0 + at.0), px(24.0 + at.1)));
+        if top {
+            let trail = play.stage.find("Overview page").left();
+            assert_eq!(trail, px(24.0 + 252.0));
+        }
         play.stage.press_at(control.center(), 1);
         for _ in 0..12 {
             assert_eq!(play.stage.find("Map").origin, entry);
+            assert_eq!(sidebar_button(&mut play, "Expand the navigation"), control);
             play.stage.advance(Duration::from_millis(20));
         }
         assert_eq!(play.stage.find("Map").size.width, px(36.0));
-        let back = square(&mut play, "Expand the navigation");
-        if bare {
-            assert_eq!(back, control);
-            assert_eq!(control.center().x, play.stage.find("Map").center().x);
+        if top {
+            let trail = play.stage.find("Overview page").left();
+            assert_eq!(trail, px(24.0 + if bare { 120.0 } else { 69.0 }));
         }
-        play.stage.press_at(back.center(), 1);
+        // the right part of the button too, over the bar beside the rail
+        let end = point(control.right() - px(2.0), control.center().y);
+        play.stage.press_at(end, 1);
+        assert!(!play.held().0);
         for _ in 0..12 {
             assert_eq!(play.stage.find("Map").origin, entry);
+            assert_eq!(sidebar_button(&mut play, "Collapse the navigation"), control);
             play.stage.advance(Duration::from_millis(20));
         }
-        if bare {
-            // the first stop, and the same one after each press
+        // the first stop in both states, and the same one after each press
+        for folded in [true, false] {
             play.stage.update(|window, cx| window.blur(cx));
             play.stage.keys("tab enter");
-            assert!(play.held().0);
-            play.stage.keys("enter");
-            assert!(!play.held().0);
+            assert_eq!(play.held().0, folded);
+            play.stage.keys("enter enter");
+            assert_eq!(play.held().0, folded);
         }
+    }
+}
+
+#[derive(Clone, Default)]
+struct Corner {
+    folded: bool,
+    own: usize,
+    binds: bool,
+    editor: bool,
+}
+
+/// Mod+B presses the button, also from a field. A shortcut of the app for these keys replaces that, and a phone has
+/// neither the button nor its keys.
+fn sidebar_keys() {
+    let build = |held: &Corner, window: &mut Window, cx: &mut Context<crate::play::Page<Corner>>| {
+        let fold = put(cx, |held: &mut Corner, to: &bool| held.folded = *to);
+        if held.binds {
+            let own = put(cx, |held: &mut Corner, _: &()| held.own += 1);
+            let keys = Shortcut::new("mod-b", move |window, cx| own(&(), window, cx));
+            listen("own", vec![keys], window, cx);
+        }
+        let typed = window.use_keyed_state("typed", cx, InputState::new);
+        let places = RailGroup::new("watch", [RailEntry::new("map", "Map").icon(icons::MAP_PIN)]);
+        let text = window.use_keyed_state("text", cx, |window, cx| CodeEditorState::new("harbor", window, cx));
+        let shell = Shell::new("shell")
+            .child(SearchField::new(&typed).placeholder("Search runs"))
+            .child(CodeEditor::new(&text, "Notes"));
+        let shell = if held.editor {
+            let turn = move |open: &bool, window: &mut Window, cx: &mut App| fold(&!open, window, cx);
+            shell.top(TopBar::new("top").sidebar(!held.folded, turn))
+        } else {
+            let rail = Rail::new("rail", "Tidevann", [places]);
+            shell.rail(rail.collapsed(held.folded).on_collapsed_change(fold))
+        };
+        shell.into_any_element()
+    };
+    for editor in [false, true] {
+        let first = Corner {
+            editor,
+            ..Corner::default()
+        };
+        let mut play = Play::new((900.0, 400.0), first.clone(), build);
+        play.stage.keys("cmd-b");
+        assert!(play.held().folded);
+        play.stage.click("Search runs");
+        play.stage.keys("cmd-b");
+        assert!(!play.held().folded, "a field lets the keys through");
+        play.stage.click("Notes");
+        play.stage.keys("cmd-b");
+        assert!(!play.held().folded, "an editor keeps them");
+        play.set(|held| held.binds = true);
+        play.stage.update(|window, cx| window.blur(cx));
+        play.stage.keys("cmd-b");
+        assert_eq!((play.held().folded, play.held().own), (false, 1));
+        play.set(|held| held.binds = false);
+        play.stage.keys("cmd-b");
+        assert_eq!((play.held().folded, play.held().own), (true, 1));
+
+        let mut phone = Play::new((390.0, 400.0), first, build);
+        phone
+            .stage
+            .update(|window, cx| set_window_phone(Some(true), window, cx));
+        phone.stage.keys("cmd-b");
+        assert!(!phone.held().folded);
+        assert!(!phone.stage.has("Hide the sidebar"));
     }
 }
 

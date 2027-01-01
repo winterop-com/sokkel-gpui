@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use gpui::{App, Context, IntoElement, Render, Window, prelude::*, px};
+use gpui::{App, Context, IntoElement, Render, Window, prelude::*};
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::{
     Button, ControlSize, Crumb, Empty, IconButton, Moved, PaletteCommand, PaletteGroup, Rail, RailEntry, RailGroup,
@@ -11,7 +11,7 @@ use sokkel_gpui::{
 };
 use sokkel_gpui_charts::DashboardEdit;
 use tidevann_shared::backend::Collection;
-use tidevann_shared::{Demo, Frame, MARK, account_menu, demo_commands, reset_question};
+use tidevann_shared::{Demo, Frame, account_menu, demo_commands, reset_question};
 
 use crate::configure::{self, ConfigureForm};
 use crate::live::{Live, clock_of};
@@ -284,7 +284,6 @@ impl Render for Dashboards {
         let commands = self.commands(&places, &hand, cx);
         let (home, account) = (hand.go(""), hand.clone());
         let rail = Rail::new("rail", "Tidevann", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

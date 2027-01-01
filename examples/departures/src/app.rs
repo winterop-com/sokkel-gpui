@@ -1,14 +1,14 @@
 //! The app: the rail of its stations, the status line that ticks with the clock, the page the
 //! address names, and a station's wall in place of it all.
 
-use gpui::{Context, Entity, Render, SharedString, Window, prelude::*, px};
+use gpui::{Context, Entity, Render, SharedString, Window, prelude::*};
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::dates::clock_time;
 use sokkel_gpui::{
-    Crumb, InputState, NotFound, PaletteCommand, PaletteFilter, PaletteGroup, Rail, RailEntry, RailGroup, Shell,
-    ShellPage, StatusItem, StatusLine, StatusTone, TopBar, col, icons, now, place_commands, tokens, zone,
+    CountTone, Crumb, InputState, NotFound, PaletteCommand, PaletteFilter, PaletteGroup, Rail, RailEntry, RailGroup,
+    Shell, ShellPage, StatusItem, StatusLine, StatusTone, TopBar, col, icons, now, place_commands, tokens, zone,
 };
-use tidevann_shared::{Demo, Frame, MARK, account_menu, demo_commands, reset_question};
+use tidevann_shared::{Demo, Frame, account_menu, demo_commands, reset_question};
 
 use crate::network::{Notice, STATIONS, minute_of, notices, station_id, station_of};
 use crate::{pages, settings};
@@ -137,7 +137,7 @@ fn places(shown: Option<Place>, affecting: usize, hand: &Hand) -> [RailGroup; 3]
         Some(Place::Traffic),
     );
     let traffic = if affecting > 0 {
-        traffic.count(affecting)
+        traffic.count(affecting).count_tone(CountTone::Critical)
     } else {
         traffic
     };
@@ -199,7 +199,6 @@ impl Departures {
         let home = || hand.press(|app, _, _| app.go("stations/harbor"));
         let account = hand.clone();
         let rail = Rail::new("rail", "Departures", rows)
-            .mark(MARK.size(px(16.0)))
             .on_home(home())
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

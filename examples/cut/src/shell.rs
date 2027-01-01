@@ -1,11 +1,11 @@
 //! The app around its pages: the rail, the palette, the status line, and what is asked over a page.
 
-use gpui::{App, Context, IntoElement, Render, Window, div, prelude::*, px};
+use gpui::{App, Context, IntoElement, Render, Window, div, prelude::*};
 use sokkel_gpui::{
     ControlSize, Crumb, IconButton, NotFound, PaletteCommand, PaletteGroup, Rail, RailEntry, RailGroup, RailMode,
-    Shell, ShellPage, StatusItem, TopBar, icons, place_commands,
+    Shell, ShellPage, StatusItem, TopBar, icons, place_commands, tokens,
 };
-use tidevann_shared::{Demo as _, MARK, account_menu, demo_commands, reset_question, saving_line};
+use tidevann_shared::{Demo as _, account_menu, demo_commands, reset_question, saving_line};
 
 use crate::app::{Asking, Cut, Hand, ME};
 use crate::model::length_text;
@@ -83,9 +83,10 @@ impl Render for Cut {
         let commands = self.commands(&places, &hand, cx);
         let route = self.frame.path.join("/");
 
-        // the editor needs the width; the reader can widen the rail all the same
-        let mode = if self.editor.is_some() {
-            RailMode::Collapsed
+        // the editor needs the width, and its sidebar is the media; on a phone the rail is the drawer behind the menu
+        // button, the way back to the projects
+        let mode = if self.editor.is_some() && !tokens(window, cx).phone {
+            RailMode::None
         } else {
             RailMode::App
         };
@@ -103,7 +104,6 @@ impl Render for Cut {
 
         let (home, account) = (hand.go("projects"), hand.clone());
         let rail = Rail::new("rail", "Tidevann", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))
@@ -111,9 +111,14 @@ impl Render for Cut {
         let new = IconButton::new("new-project", icons::PLUS, "New project")
             .size(ControlSize::Sm)
             .on_click(hand.press(|app, window, cx| app.ask(Asking::New, window, cx)));
+        let trail = self.trail(&hand);
+        let top = match self.editor {
+            Some(_) => editor::top(self, trail, &hand),
+            None => TopBar::new("top").trail(trail).action(new),
+        };
         let mut shell = Shell::new("cut")
             .rail(rail)
-            .top(TopBar::new("top").trail(self.trail(&hand)).action(new))
+            .top(top)
             .rail_mode(mode)
             .route(route)
             .commands(commands);

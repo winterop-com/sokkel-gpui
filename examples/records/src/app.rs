@@ -3,14 +3,14 @@
 
 use std::time::Duration;
 
-use gpui::{AnyElement, App, Context, Render, Task, Window, prelude::*, px};
+use gpui::{AnyElement, App, Context, Render, Task, Window, prelude::*};
 use serde::{Deserialize, Serialize};
 use sokkel_gpui::{
     ApiSent, Banner, BannerTone, Button, ControlSize, Crumb, MenuItem, NotFound, Rail, RailEntry, RailGroup,
     ServerMenu, ServerState, Shell, ShellPage, ShortcutGroup, StatusLine, Toast, TopBar, icons, now, zone,
 };
 use tidevann_shared::backend::LATENCY;
-use tidevann_shared::{Demo, Frame, MARK, account_menu, reset_question};
+use tidevann_shared::{Demo, Frame, account_menu, reset_question};
 
 use crate::data::backend::{self, Backend, Failure, ME, ReceiptState, SERVER};
 use crate::pages::{self, palette, settings};
@@ -323,7 +323,6 @@ impl Render for Records {
         };
         let (home, account) = (hand.go(""), hand.clone());
         let rail = Rail::new("rail", "Records", places.clone())
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

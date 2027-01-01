@@ -10,6 +10,22 @@
     on the visible tab picks it up, and the arrow keys carry it. Space or Enter releases it, and Escape puts it back.
   - A pane folds. A person changes its size by its edge, and a double click there restores the size. A double click on a
     tab maximizes it. On a phone the side panes open over the documents.
+  - `toggle_outside` takes away the fold button and the open button of a side. The app then folds that side with the sidebar
+    button of its top bar:
+
+    ```rust
+    let layout = dock_layout(Some(&self.layout), &PANELS);
+    TopBar::new("top").sidebar(
+        layout.is_open(DockSide::Left),
+        cx.listener(move |this, open: &bool, _, cx| {
+            this.layout = layout.with_open(DockSide::Left, *open).into();
+            cx.notify();
+        }),
+    )
+    ```
+
+    The app holds the layout (`value` and `on_change`). `is_open` gives `None` for a side without panels, and there is then
+    no button.
   - `DockPanel::fill` is for content that scrolls by itself, such as a log or a chat. The content is as tall as the pane,
     and not taller.
   - `DockLayoutValue` serializes in the web's shape, for an app that keeps the layout itself.

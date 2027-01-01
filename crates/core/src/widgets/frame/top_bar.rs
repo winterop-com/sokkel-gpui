@@ -5,10 +5,10 @@ use std::rc::Rc;
 
 use gpui::{AnyElement, App, ClickEvent, ElementId, Role, SharedString, Window, div, prelude::*, px};
 
-use super::{Breakpoint, Crumb, drags_window, key_cap, pressable, shortcut_label};
+use super::{Breakpoint, Crumb, drags_window, key_cap, pressable, shortcut_label, sidebar_button::sidebar_button};
 use crate::{
     Outline, PaintExt, TextExt, TextRole, TextSpec, Tokens, Tooltip, Weight, code_width, focus_outline, icons, probe,
-    ring, row, tokens, widgets::button::Click, widgets::data::fitted, word,
+    ring, row, tokens, widgets::button::Click, widgets::data::fitted, widgets::values::Change, word,
 };
 
 /// The last item of a trail.
@@ -162,6 +162,8 @@ pub struct TopBar {
     palette: bool,
     open: Option<Click>,
     keys: Option<SharedString>,
+    /// Whether the sidebar is open, and what shows and hides it.
+    sidebar: Option<(bool, Change<bool>)>,
     /// The shell's: opens its rail as a drawer.
     pub(super) menu: Option<Click>,
     /// The shell's palette, where the app gives no opener of its own.
@@ -186,6 +188,7 @@ impl TopBar {
             palette: true,
             open: None,
             keys: None,
+            sidebar: None,
             menu: None,
             shell_palette: None,
             toggled: false,
@@ -205,7 +208,20 @@ impl TopBar {
         self
     }
 
-    /// The mark of the app, where no rail shows it.
+    /// The sidebar button, for a frame without a rail, such as an editor whose sidebar is its left pane. It is at the
+    /// start of the bar, at the same place as the button of a rail, and Mod+B presses it. A shortcut of the app for
+    /// these keys replaces that. The function gets whether the sidebar is to be open. With no value for `open`, as for a
+    /// pane without panels, there is no button. It is also not there below 768.
+    pub fn sidebar(
+        mut self,
+        open: impl Into<Option<bool>>,
+        change: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.sidebar = open.into().map(|open| (open, Rc::new(change) as Change<bool>));
+        self
+    }
+
+    /// The mark of the app, for a page without a shell. An app with a shell and an editor do not show it.
     pub fn mark(mut self, mark: impl IntoElement) -> Self {
         self.mark = Some(mark.into_any_element());
         self
@@ -294,6 +310,23 @@ impl TopBar {
                 .child(icons::MENU.size(px(16.0)))
                 .when(focus.visible, |b| b.child(ring(frame_ring(&t), radius, px(0.0))))
                 .on_click(move |event, window, cx| menu(event, window, cx))
+        });
+        let sidebar = self.sidebar.filter(|_| !t.phone).map(|(open, change)| {
+            let name = word(
+                cx,
+                if open {
+                    "topBar.hideSidebar"
+                } else {
+                    "topBar.showSidebar"
+                },
+            );
+            sidebar_button(
+                open,
+                name,
+                Rc::new(move |window, cx| change(&!open, window, cx)),
+                window,
+                cx,
+            )
         });
         let mark = self.mark.map(|mark| {
             row()
@@ -427,6 +460,7 @@ impl TopBar {
                 .items_center()
                 .gap(px(8.0))
                 .children(menu)
+                .children(sidebar)
                 .child(row().flex_1().min_w_0().gap(px(12.0)).child(start).child(end)),
             Some(middle) if t.phone => frame
                 .min_h(tall)
@@ -446,6 +480,7 @@ impl TopBar {
                         .min_w_0()
                         .gap(px(8.0))
                         .children(menu)
+                        .children(sidebar)
                         .child(start),
                 )
                 .child(middle)

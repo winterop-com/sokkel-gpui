@@ -733,6 +733,9 @@ impl Shell {
         let mut foot_cell = None;
         // the room the window's buttons take past a rail narrower than they are
         let mut beside = t.length("spacing-traffic-lights");
+        // how much of the bar beside the rail is under the sidebar button
+        let mut reach = px(0.0);
+        let topped = stated.top.is_some() || self.top.is_some();
         let mut list_cell = None;
         let rail_cell = if hidden {
             // what it keeps is there when it stands again
@@ -746,9 +749,16 @@ impl Shell {
                 rail.docked = self.foot.is_some();
                 rail.lights = self.lights;
                 let width = rail.width(window, cx);
-                beside -= width;
+                let bar = t.paint("top-bar.base.rest.bar");
+                rail.beside = match &channels {
+                    Some(list) => list.has_head().then(|| (t.color("sidebar"), t.color("border-strong"))),
+                    None => topped.then(|| (bar.ground.unwrap_or_default(), bar.rule.unwrap_or_default())),
+                };
+                reach = rail.reach(width, t);
+                beside = beside.max(width + reach) - width;
                 list_cell = channels.take().map(|mut list| {
                     list.lights = self.lights.then_some(beside);
+                    list.reach = std::mem::take(&mut reach);
                     beside -= across;
                     list
                 });
@@ -833,9 +843,15 @@ impl Shell {
             top.toggled = toggled && !(open && wide);
             top.drags = self.lights;
             if self.lights {
-                top.start = top.start.max(beside);
+                top.start = top.start.max(beside) - reach;
             }
-            top
+            // the rail draws the part of the bar below its button
+            div()
+                .flex()
+                .flex_none()
+                .w_full()
+                .pl(reach)
+                .child(div().flex_1().min_w_0().child(top))
         });
 
         let drawer = rail.filter(|_| drawer).map(|mut rail| {

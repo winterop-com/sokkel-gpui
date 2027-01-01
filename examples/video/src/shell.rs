@@ -3,13 +3,13 @@
 
 use std::time::Duration;
 
-use gpui::{Context, IntoElement, Render, SharedString, Task, Window, div, prelude::*, px};
+use gpui::{Context, IntoElement, Render, SharedString, Task, Window, div, prelude::*};
 use sokkel_gpui::{
     Crumb, Icon, PaletteCommand, PaletteFilter, PaletteGroup, PaletteSearch, Rail, RailEntry, RailGroup, RailMode,
     SearchField, SearchGroup, SearchHit, SearchResult, Shell, ShellPage, Tokens, TopBar, icons, now, place_commands,
     tokens,
 };
-use tidevann_shared::{Demo as _, MARK, account_menu, demo_commands, reset_question};
+use tidevann_shared::{Demo as _, account_menu, demo_commands, reset_question};
 
 use crate::app::{Hand, VideoSite};
 use crate::catalog::{VIEWER, channel_by_id, video_by_id};
@@ -283,7 +283,6 @@ impl Render for VideoSite {
         };
         let (home, account) = (hand.go(""), hand.clone());
         let rail = Rail::new("rail", "Video", places)
-            .mark(MARK.size(px(16.0)))
             .on_home(move |_, window, cx| home(window, cx))
             .collapsed(self.frame.rail_collapsed)
             .on_collapsed_change(hand.hear(|app, to: &bool, _, _| app.frame.rail_collapsed = *to))

@@ -44,7 +44,7 @@ bin and of the projects once, and keeps the last 48 of them. It measures the lev
 
 | Where | What | Why |
 |:--|:--|:--|
-| Everywhere | The app keeps the preferences in `sokkel-gpui-cut/settings.json` in the config folder of the person. It also keeps the projects there, after one of them changes. The pictures and the tests never read or write this file. | The web keeps them in the storage of the browser. |
+| Everywhere | The app keeps the preferences and the panes in `sokkel-gpui-cut/settings.json` in the config folder of the person. It also keeps the projects there, after one of them changes. The pictures and the tests never read or write this file. | The web keeps them in the storage of the browser. |
 | Everywhere | There is no address bar. A place has an address, `p/harbor`, but a person can go to it only from inside the app. | A window has no address bar. |
 | Everywhere | If a person makes, renames or deletes a project, the change shows immediately. The line at the foot says when it is saved. The dialog of the web waits for the answer. | Every example here shows a change immediately. |
 | Projects, the bin | If a picture is not painted yet, it is a plain gray field for a moment. | The app paints it off the main thread, so the page never waits for it. |

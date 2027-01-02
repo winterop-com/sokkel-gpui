@@ -53,17 +53,21 @@ fn main() {
             cx.set_activation_policy(ActivationPolicy::Accessory);
 
             let panel = Panel::new("Queues", size(px(360.0), px(200.0))).close_on_blur();
+            let opens = panel.clone();
             let item = MenuBarItem::new("Queues", cx).on_press(move |press, cx| {
-                let panel = panel.clone().place(PanelPlace::Below(press.place));
+                let panel = opens.clone().place(PanelPlace::Below(press.place));
                 panel.toggle(cx, |_, cx| cx.new(|_| Queues));
             });
+            item.mark_while_open(&panel);
             item.set_menu([MenuItem::action("Quit Queues", desktop::Quit)]);
             cx.spawn(async move |cx| {
                 let mut second = 0;
                 loop {
                     let waiting = waiting(second);
                     item.set_image(&bars(waiting));
-                    item.set_text(Some(&waiting.iter().sum::<usize>().to_string()));
+                    let all = waiting.iter().sum::<usize>();
+                    item.set_text(Some(&all.to_string()));
+                    item.set_label(&format!("Queues: {all} wait"));
                     cx.background_executor().timer(Duration::from_secs(1)).await;
                     second += 1;
                 }

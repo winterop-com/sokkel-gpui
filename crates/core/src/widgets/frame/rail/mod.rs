@@ -54,6 +54,7 @@ pub struct RailEntry {
     dot: Option<Hsla>,
     count: usize,
     count_tone: CountTone,
+    value: Option<SharedString>,
     unread: bool,
     active: bool,
     go: Option<Go>,
@@ -81,6 +82,7 @@ impl RailEntry {
             dot: None,
             count: 0,
             count_tone: CountTone::default(),
+            value: None,
             unread: false,
             active: false,
             go: None,
@@ -134,6 +136,13 @@ impl RailEntry {
     /// How the count looks over the icon. The default is gray.
     pub fn count_tone(mut self, tone: CountTone) -> Self {
         self.count_tone = tone;
+        self
+    }
+
+    /// A short reading of the place at the end of its row, such as 75%. The app writes it as text. An entry that has a
+    /// count shows the count. A collapsed rail and a strip leave the value out.
+    pub fn value(mut self, text: impl Into<SharedString>) -> Self {
+        self.value = Some(text.into());
         self
     }
 

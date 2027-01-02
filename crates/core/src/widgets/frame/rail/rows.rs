@@ -320,22 +320,25 @@ impl Rows {
         )
     }
 
-    /// The count or the dot at a row's end.
+    /// The count, the value or the dot at a row's end.
     fn end(&self, entry: &RailEntry, cx: &App) -> Option<Stateful<Div>> {
         let t = &self.t;
         let down = |end: Stateful<Div>, by: f32| end.when(entry.description.is_some(), |e| e.mt(px(by)));
+        let figure = |piece: &'static str, weight: Weight, text: SharedString| {
+            let figure = div()
+                .id(piece)
+                .flex_none()
+                .text_role(t, TextRole::Xs)
+                .weight(t, weight)
+                .tabular()
+                .paint(self.paint("rest", piece));
+            down(figure.child(text), 1.0)
+        };
         if entry.count > 0 {
-            return Some(down(
-                div()
-                    .id("count")
-                    .flex_none()
-                    .text_role(t, TextRole::Xs)
-                    .weight(t, Weight::Semibold)
-                    .tabular()
-                    .paint(self.paint("rest", "count"))
-                    .child(entry.count.to_string()),
-                1.0,
-            ));
+            return Some(figure("count", Weight::Semibold, entry.count.to_string().into()));
+        }
+        if let Some(value) = entry.value.clone().filter(|value| !value.is_empty()) {
+            return Some(figure("value", Weight::Regular, value));
         }
         entry.unread.then(|| down(self.unread(cx), 7.0))
     }

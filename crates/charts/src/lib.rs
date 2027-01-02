@@ -28,7 +28,7 @@ mod stacked;
 mod ticks;
 mod treemap;
 
-pub use chart::Chart;
+pub use chart::{Chart, ChartPress};
 pub use dashboard::{
     DashboardArrange, DashboardEdit, DashboardEditActions, DashboardGrid, DashboardItem, DashboardRow, DashboardWidget,
     KpiRow, PanelSpan, Variable, VariablesBar,

@@ -12,8 +12,9 @@ use sokkel_gpui::{
     row, tokens,
 };
 
+use crate::panels::Hears;
 use crate::pen::{Painter, Pos2, Rect, pos2};
-use crate::sheet::{Axes, Grip, Sheet, Tip, View};
+use crate::sheet::{Axes, Grip, Places, Sheet, Tip, View};
 use crate::spec::{ChartKind, ChartSpec};
 use crate::{flows, line_kinds, radial, series, slices, spread_kinds, stacked};
 
@@ -33,8 +34,38 @@ struct Kept {
     held: Option<(Grip, f32)>,
     grips: Vec<(Rect, Grip)>,
     press: Option<Vec<String>>,
+    /// Where the categories are, when the app hears of a press on one.
+    places: Option<(Places, Rc<[String]>)>,
+    /// Where the arrow keys put the pointer.
+    stopped: Option<Pos2>,
+    /// The category that the button went down on, and where. A drag forgets it.
+    down: Option<(Pos2, ChartPress)>,
     tip: Option<(Pos2, Tip)>,
     said: String,
+}
+
+/// How far the pointer moves with its button down before that is a drag, and not a press.
+const DRAG: f32 = 4.0;
+
+/// The category that the user pressed in a chart ([`Chart::on_press`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChartPress {
+    /// Its place among all categories of the chart, also those that a zoom leaves out of view.
+    pub index: usize,
+    /// Its name, as `x` of the rows gives it. A [`ChartMark`](crate::ChartMark) takes the same name.
+    pub category: SharedString,
+}
+
+impl Kept {
+    /// The category at a place in the window.
+    fn category(&self, at: Pos2) -> Option<ChartPress> {
+        let (places, names) = self.places.as_ref()?;
+        let index = places.at(at)?;
+        Some(ChartPress {
+            index,
+            category: names.get(index)?.clone().into(),
+        })
+    }
 }
 
 /// One kind of chart from the rows of its spec. It has the width of its container, and the default
@@ -47,6 +78,7 @@ pub struct Chart {
     named: SharedString,
     height: Option<Pixels>,
     pub(crate) shared: Option<Axes>,
+    on_press: Option<Hears<ChartPress>>,
 }
 
 impl Chart {
@@ -58,6 +90,7 @@ impl Chart {
             named: SharedString::default(),
             height: Some(px(240.0)),
             shared: None,
+            on_press: None,
         }
     }
 
@@ -75,6 +108,21 @@ impl Chart {
     /// The accessible name when the spec has no `label`, such as the title of its panel.
     pub fn named(mut self, name: impl Into<SharedString>) -> Self {
         self.named = name.into();
+        self
+    }
+
+    /// Called with the category that the user presses, in a kind that draws along categories: bars,
+    /// lines, areas, linked panels and candlesticks. The arrow keys go to a category, and Enter or
+    /// Space presses it. A drag that moves the part in view is not a press.
+    ///
+    /// To show the category that the app holds, give it back as a [`ChartMark`](crate::ChartMark).
+    pub fn on_press(mut self, press: impl Fn(&ChartPress, &mut Window, &mut App) + 'static) -> Self {
+        self.on_press = Some(Rc::new(press));
+        self
+    }
+
+    pub(crate) fn hears_press(mut self, press: Option<Hears<ChartPress>>) -> Self {
+        self.on_press = press;
         self
     }
 }
@@ -183,6 +231,7 @@ impl RenderOnce for Chart {
             })
         };
         let keys = kept.clone();
+        let (pressed, press) = (self.on_press.clone(), self.on_press);
         div()
             .id(self.id)
             .relative()
@@ -198,18 +247,41 @@ impl RenderOnce for Chart {
             .aria_label(label.clone())
             .when(!said.is_empty(), |el| el.aria_value(said))
             .on_key_down(move |event, window, cx| {
-                if key(event, &keys, cx) {
+                if press_key(event, &keys, pressed.as_ref(), window, cx) || key(event, &keys, cx) {
                     cx.stop_propagation();
                     window.prevent_default();
                 }
             })
-            .child(plot(kind, spec, self.shared, t.clone(), kept))
+            .child(plot(kind, spec, self.shared, t.clone(), kept, press))
             .children(popup)
             .child(probe(label))
             .when(focus.visible, |el| {
                 el.child(ring(focus_outline(&t), t.radius("md"), px(0.0)))
             })
     }
+}
+
+/// Enter and Space press the category that the arrow keys went to.
+fn press_key(
+    event: &KeyDownEvent,
+    kept: &gpui::Entity<Kept>,
+    press: Option<&Hears<ChartPress>>,
+    window: &mut Window,
+    cx: &mut App,
+) -> bool {
+    let stroke = &event.keystroke;
+    if stroke.modifiers.modified() || !matches!(stroke.key.as_str(), "enter" | "space") {
+        return false;
+    }
+    let state = kept.read(cx);
+    let at = state.stopped.filter(|_| state.stop.is_some());
+    let Some((press, one)) = press.zip(at.and_then(|at| state.category(at))) else {
+        return false;
+    };
+    if !event.is_held {
+        press(&one, window, cx);
+    }
+    true
 }
 
 /// The arrows, Home and End step from figure to figure, Escape leaves them; in a chart that zooms
@@ -256,11 +328,13 @@ fn plot(
     shared: Option<Axes>,
     t: Rc<Tokens>,
     kept: gpui::Entity<Kept>,
+    press: Option<Hears<ChartPress>>,
 ) -> impl IntoElement {
     let painting = kept.clone();
+    let hears = press.is_some();
     canvas(
         move |bounds, window, cx| {
-            let painter = lay(kind, &spec, shared, &t, bounds, &kept, window, cx);
+            let painter = lay(kind, &spec, shared, hears, &t, bounds, &kept, window, cx);
             (painter, window.insert_hitbox(bounds, HitboxBehavior::Normal))
         },
         move |bounds, (painter, hitbox), window, cx| {
@@ -272,17 +346,22 @@ fn plot(
                 match kept.held.map(|(grip, _)| grip).or(grip) {
                     Some(Grip::End { .. }) => Some(CursorStyle::ResizeLeftRight),
                     Some(Grip::Pan(per)) if per > 0.0 => Some(CursorStyle::OpenHand),
+                    _ if kept.pointer.is_some_and(|at| kept.category(at).is_some()) => Some(CursorStyle::PointingHand),
                     _ => kept.press.as_ref().map(|_| CursorStyle::PointingHand),
                 }
             };
             if let Some(style) = over {
                 window.set_cursor_style(style, &hitbox);
             }
-            listen(bounds, &hitbox, &kept, window);
+            listen(bounds, &hitbox, &kept, press, window);
         },
     )
     .absolute()
     .inset_0()
+}
+
+fn dragged(from: Pos2, to: Pos2) -> bool {
+    (to.x - from.x).hypot(to.y - from.y) > DRAG
 }
 
 fn grip_at(grips: &[(Rect, Grip)], at: Pos2) -> Option<Grip> {
@@ -298,6 +377,7 @@ fn lay(
     kind: ChartKind,
     spec: &ChartSpec,
     shared: Option<Axes>,
+    hears: bool,
     t: &Tokens,
     bounds: Bounds<Pixels>,
     kept: &gpui::Entity<Kept>,
@@ -312,6 +392,7 @@ fn lay(
         sheet.held = state.held.map(|(grip, _)| grip);
         sheet.view.set(state.view);
         sheet.shared = shared;
+        sheet.hears = hears;
         draw(&sheet, kind, spec);
         sheet
     };
@@ -330,11 +411,12 @@ fn lay(
     let tip = at
         .zip(tip)
         .map(|(at, tip)| (pos2(at.x - rect.left(), at.y - rect.top()), tip));
-    let (stops, view, grips, press) = (
+    let (stops, view, grips, press, places) = (
         drawn.stops.take().len(),
         drawn.view.get(),
         drawn.grips.take(),
         drawn.press.take(),
+        drawn.places.take(),
     );
     let painter = drawn.painter;
     let entity = kept.clone();
@@ -345,6 +427,8 @@ fn lay(
         kept.view = view;
         kept.grips = grips;
         kept.press = press;
+        kept.places = places;
+        kept.stopped = at.filter(|_| stop.is_some());
         kept.tip = tip;
         kept.said = said;
         changed
@@ -356,7 +440,13 @@ fn lay(
     painter
 }
 
-fn listen(bounds: Bounds<Pixels>, hitbox: &gpui::Hitbox, kept: &gpui::Entity<Kept>, window: &mut Window) {
+fn listen(
+    bounds: Bounds<Pixels>,
+    hitbox: &gpui::Hitbox,
+    kept: &gpui::Entity<Kept>,
+    press: Option<Hears<ChartPress>>,
+    window: &mut Window,
+) {
     let (moving, over) = (kept.clone(), hitbox.clone());
     window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
         if !phase.bubble() {
@@ -364,6 +454,8 @@ fn listen(bounds: Bounds<Pixels>, hitbox: &gpui::Hitbox, kept: &gpui::Entity<Kep
         }
         let at = over.is_hovered(window).then(|| Pos2::from(event.position));
         moving.update(cx, |kept, cx| {
+            let to = Pos2::from(event.position);
+            kept.down = kept.down.take().filter(|(from, _)| !dragged(*from, to));
             if let Some((grip, last)) = kept.held {
                 let x = f32::from(event.position.x);
                 kept.view = kept.view.map(|view| match grip {
@@ -389,6 +481,7 @@ fn listen(bounds: Bounds<Pixels>, hitbox: &gpui::Hitbox, kept: &gpui::Entity<Kep
         }
         let at = Pos2::from(event.position);
         down.update(cx, |kept, cx| {
+            kept.down = kept.category(at).map(|one| (at, one));
             if let Some(grip) = grip_at(&kept.grips, at) {
                 kept.held = Some((grip, at.x));
                 window.capture_pointer(over.id);
@@ -400,12 +493,23 @@ fn listen(bounds: Bounds<Pixels>, hitbox: &gpui::Hitbox, kept: &gpui::Entity<Kep
         });
     });
     let up = kept.clone();
-    window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
-        if phase.capture() && up.read(cx).held.is_some() {
+    window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+        if !phase.capture() || event.button != MouseButton::Left {
+            return;
+        }
+        if up.read(cx).held.is_some() {
             up.update(cx, |kept, cx| {
                 kept.held = None;
                 cx.notify();
             });
+        }
+        if up.read(cx).down.is_none() {
+            return;
+        }
+        let down = up.update(cx, |kept, _| kept.down.take());
+        let here = down.filter(|(from, _)| !dragged(*from, Pos2::from(event.position)));
+        if let Some((press, (_, one))) = press.as_ref().zip(here) {
+            press(&one, window, cx);
         }
     });
     let (wheel, over) = (kept.clone(), hitbox.clone());

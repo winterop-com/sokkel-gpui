@@ -9,7 +9,7 @@ use gpui::{
 };
 use sokkel_gpui::{PaintExt, TextExt, TextRole, Tokens, Weight, col, locale, tokens};
 
-use super::chart_panel::{ChartOptions, ChartPanel, PanelLegend, chart_frame, chart_options};
+use super::chart_panel::{ChartOptions, ChartPanel, PanelLegend, chart_frame, chart_options, press_option};
 use super::frame::{Frame, Hears, frame_options};
 use super::threshold_color;
 use crate::data::{Cell, Row, format_value_in, share_on};
@@ -166,6 +166,7 @@ impl TimeSeriesPanel {
 
     frame_options!();
     chart_options!();
+    press_option!();
     writing_options!();
 
     /// The fill below each line. The default fades.
@@ -329,6 +330,7 @@ impl BarPanel {
 
     frame_options!();
     chart_options!();
+    press_option!();
     writing_options!();
 
     /// Stacks the series, or shows them as shares.

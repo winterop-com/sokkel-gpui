@@ -10,9 +10,12 @@ use gpui::Hsla;
 use crate::data::{Row, distinct, extent, label_of, number_of, places};
 use crate::kept::{Shelf, kept};
 use crate::line_kinds::draw_line;
-use crate::look::{Blur, axis_font, grid_color, mark_corner, mix_oklab, pointer_line, token_color};
+use crate::look::{
+    Blur, Down, axis_font, draw_down, grid_color, mark_corner, mark_room, mix_oklab, pointer_line, small_font,
+    token_color,
+};
 use crate::pen::{Anchor, Corner, Painter, Pos2, Rect, Stroke, pos2, vec2};
-use crate::sheet::{End, Grip, Sheet, TipRow, View};
+use crate::sheet::{End, Grip, Places, Sheet, TipRow, View};
 use crate::spec::ChartSpec;
 use crate::ticks::value_ticks_in;
 
@@ -578,6 +581,13 @@ fn stacked(s: &Sheet, spec: &ChartSpec, categories: &[String], kind: Kind<'_>, s
         }
     };
     let weights: Vec<f32> = laid.iter().map(|l| l.weight).collect();
+    // the marks in view: a line through every panel, with its label over the first one
+    let downs: Vec<Down> = spec
+        .downs(t, categories)
+        .into_iter()
+        .filter(|down| (first..=end).contains(&down.at))
+        .collect();
+    let top_room = top_room.max(mark_room(t, &downs));
     let bottom = if slider { PANEL_BOTTOM } else { LABELS_BOTTOM };
     let boxes = panel_layout(&weights, top_room, bottom, rect.height());
     // each panel's ticks, then the room their widest label takes
@@ -697,15 +707,21 @@ fn stacked(s: &Sheet, spec: &ChartSpec, categories: &[String], kind: Kind<'_>, s
         s.stop(pos2(x(i), union.center().y));
     }
     // the category under the pointer, over any panel
-    let pointer = s.pointer.filter(|p| union.expand2(vec2(0.0, 8.0)).contains(*p));
-    let pointed = pointer.map(|p| {
-        let at = if bands {
-            ((p.x - left) / band).floor()
+    let places = Places {
+        over: union.expand2(vec2(0.0, 8.0)),
+        start: left,
+        band: if bands {
+            band
         } else {
-            ((p.x - left) / width * shown.saturating_sub(1).max(1) as f32).round()
-        };
-        (first + at.max(0.0) as usize).min(end)
-    });
+            width / shown.saturating_sub(1).max(1) as f32
+        },
+        edge: !bands,
+        sideways: false,
+        first,
+        end,
+    };
+    let pointed = s.pointer.and_then(|p| places.at(p));
+    s.places(places, categories);
     if let Some(i) = pointed {
         for axis in &axes {
             pointer_line(painter, t, x(i), axis.plot);
@@ -838,6 +854,36 @@ fn stacked(s: &Sheet, spec: &ChartSpec, categories: &[String], kind: Kind<'_>, s
                     tip.push(TipRow::new(None, name.clone(), spec.written(Some(volume))));
                 }
             }
+        }
+    }
+
+    let lines: Vec<Down> = downs
+        .iter()
+        .map(|down| Down {
+            label: None,
+            ..down.clone()
+        })
+        .collect();
+    for axis in &axes {
+        draw_down(painter, t, axis.plot, &lines, x);
+    }
+    if let (Some(axis), Some(l)) = (axes.first(), laid.first()) {
+        // a label goes after the name of the panel, and never past the end of the chart
+        let small = small_font(t);
+        let named = l.name.as_ref().map_or(rect.left(), |name| {
+            axis.plot.left() + painter.width_of(name, &font) + 8.0
+        });
+        for down in &downs {
+            let Some(label) = &down.label else { continue };
+            let half = painter.width_of(label, &small) / 2.0;
+            let at = x(down.at).max(named + half).min(rect.right() - half);
+            painter.text(
+                pos2(at, axis.plot.top() - 5.0),
+                Anchor::CenterBottom,
+                label,
+                &small,
+                down.color,
+            );
         }
     }
 

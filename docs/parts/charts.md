@@ -13,6 +13,11 @@ Charts and the dashboard are in a crate of their own, `crates/charts` (`sokkel-g
     are not visible. If that is still more than 10,000 points, it counts places up to 4 px apart as one place. The
     pointer still finds each point.
   - The arrow keys step through the marks of a chart. A screen reader says each mark as the value of the chart.
+  - `Chart::on_press` gives the category that the user presses, as its index and its name. Enter and Space press the
+    category that the arrow keys went to. It is for the kinds that draw along categories. A drag is not a press. The web
+    does not have it. `ChartPanel`, `TimeSeriesPanel` and `BarPanel` have the same option.
+  - The marks of a linked chart and of a candlestick go through each panel, with the label over the first one. The web
+    draws no marks in these two kinds.
   - Numbers and dates are in the language of the app (`Catalog::locale`), or in that of `ChartSpec::locale`. This is
     true for ticks, tooltips, readouts, legends and marks. `format_value` and similar functions write English.
     `format_value_in`, `format_number_in` and `format_tick_in` take a locale.

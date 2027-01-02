@@ -3,6 +3,7 @@
 //! or a press.
 
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 use gpui::Hsla;
 use sokkel_gpui::Tokens;
@@ -167,6 +168,35 @@ pub(crate) enum Grip {
     End { end: End, left: f32, per: f64 },
 }
 
+/// Where the categories are along the axis, so that a press finds the one under it.
+#[derive(Clone, Debug)]
+pub(crate) struct Places {
+    /// The room that a press counts in.
+    pub over: Rect,
+    /// Where the axis starts, and the length of one category on it.
+    pub start: f32,
+    pub band: f32,
+    /// The categories are on the ends of the axis, and not in the middle of their bands.
+    pub edge: bool,
+    pub sideways: bool,
+    /// The first and the last category in view.
+    pub first: usize,
+    pub end: usize,
+}
+
+impl Places {
+    /// The category at `at`: the nearest one on the ends, the band's own in bands.
+    pub fn at(&self, at: Pos2) -> Option<usize> {
+        if !self.over.contains(at) {
+            return None;
+        }
+        let along = (if self.sideways { at.y } else { at.x }) - self.start;
+        let place = along / self.band.max(f32::EPSILON);
+        let place = if self.edge { place.round() } else { place.floor() };
+        Some((self.first + place.max(0.0) as usize).min(self.end))
+    }
+}
+
 pub(crate) struct Sheet<'a> {
     pub t: &'a Tokens,
     pub painter: Painter,
@@ -185,6 +215,10 @@ pub(crate) struct Sheet<'a> {
     pub grips: RefCell<Vec<(Rect, Grip)>>,
     /// What a press at the pointer opens.
     pub press: RefCell<Option<Vec<String>>>,
+    /// Whether the app hears of a press on a category, so that `places` is kept.
+    pub hears: bool,
+    /// The categories along the axis, and their names.
+    pub places: RefCell<Option<(Places, Rc<[String]>)>>,
     /// The value axes drawn along categories, the left and the right one.
     pub scales: Cell<Option<Axes>>,
     /// The value axes to draw on in place of the rows' own.
@@ -208,6 +242,8 @@ impl<'a> Sheet<'a> {
             stops: RefCell::default(),
             grips: RefCell::default(),
             press: RefCell::default(),
+            hears: false,
+            places: RefCell::default(),
             scales: Cell::new(None),
             shared: None,
         }
@@ -228,6 +264,13 @@ impl<'a> Sheet<'a> {
     /// A place the arrow keys put the pointer at, in the order they are named.
     pub fn stop(&self, at: Pos2) {
         self.stops.borrow_mut().push(at);
+    }
+
+    /// Keeps where the categories are, if the app hears of a press on one.
+    pub fn places(&self, places: Places, names: &[String]) {
+        if self.hears {
+            *self.places.borrow_mut() = Some((places, names.into()));
+        }
     }
 
     pub fn grip(&self, over: Rect, grip: Grip) {

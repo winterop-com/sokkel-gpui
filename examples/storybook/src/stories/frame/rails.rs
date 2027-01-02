@@ -206,6 +206,45 @@ fn rails(window: &mut Window, cx: &mut App) -> AnyView {
     .into()
 }
 
+/// Entries with a reading at their end, beside the same ones collapsed.
+fn values(_: &mut Window, cx: &mut App) -> AnyView {
+    crate::still(cx, |_, _| {
+        let place = |id: &'static str, icon| RailEntry::new(id, id).icon(icon).on_go(|_, _, _| {});
+        let groups = || {
+            vec![
+                RailGroup::new(
+                    "load",
+                    [
+                        place("Overview", icons::HOUSE),
+                        place("Runners", icons::SERVER).value("75%").active(true),
+                        place("Queues", icons::LAYERS).value("11 waiting"),
+                        place("Uploads from the outer buoy", icons::UPLOAD).value("315 KB/s"),
+                    ],
+                )
+                .title("Load"),
+                RailGroup::new(
+                    "stations",
+                    [
+                        place("Harbor", icons::MAP_PIN).description("North pier").value("8 ms"),
+                        place("Alerts", icons::BELL).value("2 new").count(2),
+                    ],
+                )
+                .title("Stations"),
+            ]
+        };
+        row()
+            .size_full()
+            .items_stretch()
+            .gap(px(24.0))
+            .child(Rail::new("wide", "Tidevann", groups()).on_collapsed_change(|_, _, _| {}))
+            .child(
+                Rail::new("icons", "Tidevann", groups())
+                    .collapsed(true)
+                    .on_collapsed_change(|_, _, _| {}),
+            )
+    })
+}
+
 struct SubNavs {
     open: bool,
     search: Entity<InputState>,
@@ -311,6 +350,7 @@ pub fn stories() -> Vec<Story> {
             let (from, to) = (point(px(300.0), px(34.0)), s.find("larkspur").center());
             s.drag(from, to);
         }),
+        Story::new("rail", "values", (372.0, 520.0), values),
         Story::new("rail", "", (1080.0, 620.0), rails)
             .act("hover", |s| s.hover("Juniper"))
             .act("flyout", |s| {

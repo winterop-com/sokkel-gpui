@@ -41,6 +41,7 @@ pub const TESTS: &[Test] = &[
     ("a panel is opened, given the keys and closed", panel_toggles),
     ("a panel closes from inside itself", panel_closes_itself),
     ("a panel opens where it is told, inside the screen", panel_places),
+    ("a panel closes when it loses the keys", panel_closes_on_blur),
     ("a screen reader is told as it happens", told_as_it_happens),
     ("Enter runs the best match", best_match),
     ("a result the palette finds is opened as the search's is", found_result),
@@ -916,6 +917,43 @@ fn panel_closes_itself() {
     }
 }
 
+fn panel_closes_on_blur() {
+    let mut play = Play::new((500.0, 300.0), (), |_, _, _| {
+        Button::new("first", "First").into_any_element()
+    });
+    let windows = |stage: &mut Stage| stage.update(|_, cx| cx.windows().len());
+    let toggle = |stage: &mut Stage, panel: &desktop::Panel| {
+        let panel = panel.clone();
+        stage.update(move |_, cx| panel.toggle(cx, |_, cx| cx.new(|_| Second)));
+    };
+    let plain = desktop::Panel::new("New note", size(px(300.0), px(200.0)));
+    toggle(&mut play.stage, &plain);
+    play.stage.activate();
+    assert_eq!(windows(&mut play.stage), 2, "a panel stays, unless it is told to close");
+    play.stage.update(|_, cx| plain.close(cx));
+
+    let panel = plain.clone().close_on_blur();
+    toggle(&mut play.stage, &panel);
+    assert_eq!(windows(&mut play.stage), 2);
+    play.stage.activate();
+    assert_eq!(windows(&mut play.stage), 1);
+    // the press that took the keys does not open it again, and the next one does
+    toggle(&mut play.stage, &panel);
+    assert_eq!(windows(&mut play.stage), 1);
+    toggle(&mut play.stage, &panel);
+    assert_eq!(windows(&mut play.stage), 2);
+
+    // one that asks first stays
+    play.stage.update(|_, cx| {
+        let window = panel.window(cx).expect("it is open");
+        window
+            .update(cx, |_, window, cx| desktop::before_closing(window, cx, |_, _| false))
+            .unwrap()
+    });
+    play.stage.activate();
+    assert_eq!(windows(&mut play.stage), 2);
+}
+
 fn panel_places() {
     let mut play = Play::new((500.0, 300.0), (), |_, _, _| {
         Button::new("first", "First").into_any_element()
@@ -940,6 +978,13 @@ fn panel_places() {
     let at = point(px(40.0), px(60.0));
     let (_, told) = opened(desktop::PanelPlace::At(at), small);
     assert_eq!(told.origin, screen.origin + at);
+    let item = desktop::ScreenPlace {
+        bounds: gpui::Bounds::new(point(px(500.0), px(0.0)), size(px(30.0), px(24.0))),
+        screen: None,
+    };
+    let (_, below) = opened(desktop::PanelPlace::Below(item), small);
+    assert_eq!(below.center().x, item.bounds.center().x);
+    assert!(below.top() >= item.bounds.bottom());
     let larger = size(screen.size.width * 2.0, screen.size.height * 2.0);
     let (_, large) = opened(desktop::PanelPlace::Upper, larger);
     assert_eq!(large, screen);

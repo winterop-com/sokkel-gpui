@@ -44,8 +44,14 @@ ratex-katex-fonts = "0.1.16"
 # gpui stands on all of them already
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSResponder", "NSView", "NSWindow"] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSProcessInfo", "NSString"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "objc2-core-foundation", "NSAppearance", "NSApplication", "NSButton", "NSButtonCell", "NSCell", "NSControl",
+    "NSEvent", "NSFont", "NSFontDescriptor", "NSImage", "NSMenu", "NSMenuItem", "NSResponder", "NSScreen", "NSStatusBar", "NSStatusBarButton", "NSStatusItem",
+    "NSView", "NSWindow",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "NSArray", "NSData", "NSDictionary", "NSEnumerator", "NSGeometry", "NSProcessInfo", "NSString", "NSValue",
+] }
 raw-window-handle = "0.6"
 
 [dev-dependencies]

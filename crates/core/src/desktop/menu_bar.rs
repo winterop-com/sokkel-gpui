@@ -2,6 +2,8 @@
 
 use gpui::{App, Bounds, DisplayId, MenuItem, Pixels, SharedString, Size};
 
+use super::Panel;
+
 /// An image for a [`MenuBarItem`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct MenuBarImage {
@@ -62,7 +64,7 @@ pub struct MenuBarItem {
 
 #[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
 impl MenuBarItem {
-    /// Adds an item to the menu bar. `name` is its accessible name.
+    /// Adds an item to the menu bar. `name` is its first label ([`MenuBarItem::set_label`]).
     pub fn new(name: impl Into<SharedString>, cx: &mut App) -> Self {
         Self {
             #[cfg(target_os = "macos")]
@@ -88,6 +90,20 @@ impl MenuBarItem {
     pub fn set_text(&self, text: Option<&str>) {
         #[cfg(target_os = "macos")]
         self.item.set_text(text.unwrap_or_default());
+    }
+
+    /// What a screen reader says for the item, in place of its text. It also shows when the pointer
+    /// stays on the item. An item that shows readings gives them here in words, such as
+    /// "Queues: 11 wait".
+    pub fn set_label(&self, label: &str) {
+        #[cfg(target_os = "macos")]
+        self.item.set_label(label);
+    }
+
+    /// Draws the item as selected while `panel` is open, as macOS does for a menu. Call it one time.
+    pub fn mark_while_open(&self, panel: &Panel) {
+        #[cfg(target_os = "macos")]
+        panel.on_open_change(self.item.marks());
     }
 
     /// The menu that a press with the right button opens, or a press with Control. An item gives its
@@ -117,11 +133,11 @@ impl MenuBarItem {
 
 #[cfg(target_os = "macos")]
 mod mac {
-    use std::cell::{OnceCell, RefCell};
+    use std::cell::{Cell, OnceCell, RefCell};
     use std::rc::Rc;
 
     use gpui::{Action, App, AsyncApp, Bounds, DisplayId, MenuItem, Pixels, point, px, size};
-    use objc2::rc::Retained;
+    use objc2::rc::{Retained, Weak};
     use objc2::runtime::AnyObject;
     use objc2::{AnyThread as _, DefinedClass as _, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
     use objc2_app_kit::{
@@ -141,6 +157,7 @@ mod mac {
         press: RefCell<Option<Press>>,
         menu: RefCell<Option<Retained<NSMenu>>>,
         actions: RefCell<Vec<Box<dyn Action>>>,
+        marked: Cell<bool>,
     }
 
     define_class!(
@@ -156,6 +173,7 @@ mod mac {
             fn pressed(&self, _: Option<&AnyObject>) {
                 let heard = self.ivars();
                 let main = self.mtm();
+                self.mark_later();
                 let event = NSApplication::sharedApplication(main).currentEvent();
                 let other = event.is_some_and(|event| {
                     event.r#type() == NSEventType::RightMouseDown
@@ -179,6 +197,11 @@ mod mac {
                 }
             }
 
+            #[unsafe(method(mark:))]
+            fn mark(&self, _: Option<&AnyObject>) {
+                self.draw_mark();
+            }
+
             #[unsafe(method(selected:))]
             fn selected(&self, row: &NSMenuItem) {
                 let heard = self.ivars();
@@ -191,6 +214,25 @@ mod mac {
             }
         }
     );
+
+    impl Target {
+        fn draw_mark(&self) {
+            let heard = self.ivars();
+            if let Some(button) = heard.item.get().and_then(|item| item.button(self.mtm())) {
+                button.highlight(heard.marked.get());
+            }
+        }
+
+        /// AppKit takes the mark away when the button goes up. A delayed call waits for that, because
+        /// AppKit follows the button in a run loop mode of its own.
+        fn mark_later(&self) {
+            // SAFETY: the target has the method, which takes one object or none.
+            unsafe {
+                let _: () =
+                    msg_send![self, performSelector: sel!(mark:), withObject: None::<&AnyObject>, afterDelay: 0.0f64];
+            }
+        }
+    }
 
     pub(super) struct Item {
         item: Retained<NSStatusItem>,
@@ -209,6 +251,7 @@ mod mac {
                 press: RefCell::default(),
                 menu: RefCell::default(),
                 actions: RefCell::default(),
+                marked: Cell::default(),
             });
             // SAFETY: the init function of NSObject has no arguments and returns the object.
             let target: Retained<Target> = unsafe { msg_send![super(target), init] };
@@ -224,10 +267,31 @@ mod mac {
                 let weight = unsafe { NSFontWeightRegular };
                 let digits = NSFont::monospacedDigitSystemFontOfSize_weight(NSFont::systemFontSize(), weight);
                 button.setFont(Some(&digits));
-                // SAFETY: the value is a string, as the label must be.
-                let _: () = unsafe { msg_send![&button, setAccessibilityLabel: &*NSString::from_str(name)] };
             }
-            Self { item, target, main }
+            let item = Self { item, target, main };
+            item.set_label(name);
+            item
+        }
+
+        pub(super) fn set_label(&self, label: &str) {
+            if let Some(button) = self.item.button(self.main) {
+                let label = NSString::from_str(label);
+                button.setToolTip(Some(&label));
+                // SAFETY: the value is a string, as the label must be.
+                let _: () = unsafe { msg_send![&button, setAccessibilityLabel: &*label] };
+            }
+        }
+
+        /// The panel keeps this, and the item can keep the panel, so it holds the item weakly.
+        pub(super) fn marks(&self) -> impl Fn(bool, &mut App) + 'static {
+            let target = Weak::from_retained(&self.target);
+            move |open, _| {
+                if let Some(target) = target.load() {
+                    target.ivars().marked.set(open);
+                    target.draw_mark();
+                    target.mark_later();
+                }
+            }
         }
 
         pub(super) fn on_press(&self, press: Press) {

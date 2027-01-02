@@ -37,12 +37,16 @@ desktop::open_window("Tidevann", cx, |window, cx| cx.new(|cx| Console::new(windo
     position. We have not tried any of these three.
   - `PanelPlace::Below` opens it below an item in the menu bar, on the screen of that item and always inside that screen.
   - With `close_on_blur`, it closes when another window gets the keys. It stays if `before_closing` says no.
+  - `on_open_change` says when it opens and when it closes.
   - It counts as a window. An app that called `start` quits when its last window closes, also when that window is a panel.
     If the app must continue, call `cx.set_quit_mode(QuitMode::Explicit)` after `start`.
 - `MenuBarItem` is an item in the menu bar of macOS. The app keeps it, and it goes away when the app drops it.
   - `set_image` replaces the image, for example each second. An SVG is sharp on every screen. macOS draws it in the color
     of the menu bar, or with `colored` in its own colors. `is_dark` says which colors are readable there.
   - `set_text` puts a short text after the image. Its digits all have the same width.
+  - `set_label` sets what a screen reader says in place of the text. It also shows under the pointer. Give the readings
+    in words, and set it again when they change.
+  - `mark_while_open` draws the item as selected while its panel is open.
   - `on_press` gives the place of the item, for `PanelPlace::Below`. A right-click opens the menu of `set_menu`. Without
     `on_press`, each press opens the menu.
   - The menu does not show the keys of its actions. On other systems, the item does nothing.

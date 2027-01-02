@@ -2,7 +2,7 @@
 //! window buttons are above the head of the frame. The module also has the usual menus and keys to
 //! quit, close and hide the app.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -292,6 +292,17 @@ pub struct Panel {
     window: Rc<Cell<Opened>>,
     /// When it closed because it lost the keys.
     left: Rc<Cell<Option<Instant>>>,
+    hears: Hears,
+}
+
+/// What hears that a panel opened or closed.
+type Hears = Rc<RefCell<Vec<Rc<dyn Fn(bool, &mut App)>>>>;
+
+fn tell(hears: &Hears, open: bool, cx: &mut App) {
+    let hears = hears.borrow().clone();
+    for hear in hears {
+        hear(open, cx);
+    }
 }
 
 #[derive(Clone, Copy, Default)]
@@ -312,6 +323,7 @@ impl Panel {
             leaves: false,
             window: Rc::default(),
             left: Rc::default(),
+            hears: Rc::default(),
         }
     }
 
@@ -325,6 +337,11 @@ impl Panel {
     pub fn close_on_blur(mut self) -> Self {
         self.leaves = true;
         self
+    }
+
+    /// Called with `true` when the panel is open, and with `false` when it closed, for each way in which it closes.
+    pub fn on_open_change(&self, hear: impl Fn(bool, &mut App) + 'static) {
+        self.hears.borrow_mut().push(Rc::new(hear));
     }
 
     /// The window of the panel, while it is open.
@@ -363,21 +380,28 @@ impl Panel {
         };
         let (title, opened) = (self.title.clone(), self.window.clone());
         let left = self.leaves.then(|| self.left.clone());
+        let (hears, closed) = (self.hears.clone(), self.hears.clone());
         let opening = cx.open_window(options, move |window, cx| {
             window.set_window_title(&title);
             listed::<Panels>(cx).0.insert(window.window_handle().window_id());
             stays_while_hidden(window);
             let view = build(window, cx);
             let root = crate::root(view, window, cx);
-            if let Some(left) = left {
-                root.update(cx, |_, cx| closes_on_blur(left, window, cx));
-            }
+            root.update(cx, |_, cx| {
+                if let Some(left) = left {
+                    closes_on_blur(left, window, cx);
+                }
+                cx.on_release(move |_, cx| tell(&closed, false, cx)).detach();
+            });
             root
         });
         cx.spawn(async move |cx| match opening.await {
             Ok(window) => {
                 opened.set(Opened::At(window.into()));
-                window.update(cx, |_, window, _| window.activate_window()).ok();
+                // it can be closed already
+                if window.update(cx, |_, window, _| window.activate_window()).is_ok() {
+                    cx.update(|cx| tell(&hears, true, cx));
+                }
             }
             Err(why) => {
                 opened.set(Opened::No);

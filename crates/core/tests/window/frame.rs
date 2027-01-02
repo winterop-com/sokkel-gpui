@@ -933,10 +933,19 @@ fn panel_closes_on_blur() {
     play.stage.update(|_, cx| plain.close(cx));
 
     let panel = plain.clone().close_on_blur();
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let hears = heard.clone();
+    panel.on_open_change(move |open, _| hears.borrow_mut().push(open));
     toggle(&mut play.stage, &panel);
     assert_eq!(windows(&mut play.stage), 2);
+    assert_eq!(*heard.borrow(), [true]);
     play.stage.activate();
     assert_eq!(windows(&mut play.stage), 1);
+    assert_eq!(
+        *heard.borrow(),
+        [true, false],
+        "a panel that loses the keys says that it closed"
+    );
     // the press that took the keys does not open it again, and the next one does
     toggle(&mut play.stage, &panel);
     assert_eq!(windows(&mut play.stage), 1);

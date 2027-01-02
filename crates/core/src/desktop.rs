@@ -5,6 +5,7 @@
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use gpui::{
     AnyView, AnyWindowHandle, App, Bounds, Global, IntoElement, KeyBinding, Menu, MenuItem, OsAction, Pixels, Point,
@@ -15,8 +16,10 @@ use gpui_base::input;
 
 pub use crate::widgets::{drags_window, window_strip};
 use crate::{innermost, within};
+pub use menu_bar::{MenuBarImage, MenuBarItem, MenuBarPress, ScreenPlace};
 pub use place::{NotAPlace, WindowPlace, on_window_place};
 
+mod menu_bar;
 mod place;
 
 actions!(
@@ -239,7 +242,7 @@ pub fn open_window_at<V: Into<AnyView>>(
     cx.activate(true);
 }
 
-/// The place on the main screen where a [`Panel`] opens.
+/// The place on the screen where a [`Panel`] opens. It is the main screen, except for `Below`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum PanelPlace {
     /// In the horizontal center and above the vertical center, where the user expects a question.
@@ -248,6 +251,29 @@ pub enum PanelPlace {
     Center,
     /// At this top left corner, measured from the top left corner of the main screen.
     At(Point<Pixels>),
+    /// Below this place and centered on it, on its own screen and always fully inside that screen.
+    /// Use it with the place of a [`MenuBarItem`].
+    Below(ScreenPlace),
+}
+
+/// The space between a panel and what it opens below, and between it and the edges of the screen.
+const BELOW: Pixels = px(4.0);
+
+/// A press that takes the keys from a panel closes it first, and the app hears of the press after
+/// that. Within this time, the press does not open the panel again.
+const SAME_PRESS: Duration = Duration::from_millis(250);
+
+/// The bounds of a panel of `size` below `item`, inside `room`.
+fn below(item: Bounds<Pixels>, size: Size<Pixels>, room: Bounds<Pixels>) -> Bounds<Pixels> {
+    // the menu bar can be higher than its items
+    let top = item.bottom().max(room.top()) + BELOW;
+    let size = gpui::size(
+        size.width.min(room.size.width - BELOW * 2.0),
+        size.height.min(room.bottom() - BELOW - top),
+    );
+    let left = item.center().x - size.width / 2.0;
+    let left = left.min(room.right() - BELOW - size.width).max(room.left() + BELOW);
+    Bounds::new(point(left, top), size)
 }
 
 /// A small window above the windows of other programs, for example to type a note from anywhere.
@@ -262,7 +288,10 @@ pub struct Panel {
     title: SharedString,
     size: Size<Pixels>,
     place: PanelPlace,
+    leaves: bool,
     window: Rc<Cell<Opened>>,
+    /// When it closed because it lost the keys.
+    left: Rc<Cell<Option<Instant>>>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -280,12 +309,21 @@ impl Panel {
             title: title.into(),
             size,
             place: PanelPlace::default(),
+            leaves: false,
             window: Rc::default(),
+            left: Rc::default(),
         }
     }
 
     pub fn place(mut self, place: PanelPlace) -> Self {
         self.place = place;
+        self
+    }
+
+    /// Closes the panel when another window gets the keys, as a menu does. It stays open if it asks
+    /// first ([`before_closing`]).
+    pub fn close_on_blur(mut self) -> Self {
+        self.leaves = true;
         self
     }
 
@@ -308,8 +346,13 @@ impl Panel {
             return;
         }
         self.window.set(Opened::Soon);
+        let screen = match self.place {
+            PanelPlace::Below(item) => item.screen,
+            _ => None,
+        };
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(self.bounds(cx))),
+            display_id: screen,
             titlebar: None,
             kind: WindowKind::PopUp,
             is_resizable: false,
@@ -319,12 +362,17 @@ impl Panel {
             ..Default::default()
         };
         let (title, opened) = (self.title.clone(), self.window.clone());
+        let left = self.leaves.then(|| self.left.clone());
         let opening = cx.open_window(options, move |window, cx| {
             window.set_window_title(&title);
             listed::<Panels>(cx).0.insert(window.window_handle().window_id());
             stays_while_hidden(window);
             let view = build(window, cx);
-            crate::root(view, window, cx)
+            let root = crate::root(view, window, cx);
+            if let Some(left) = left {
+                root.update(cx, |_, cx| closes_on_blur(left, window, cx));
+            }
+            root
         });
         cx.spawn(async move |cx| match opening.await {
             Ok(window) => {
@@ -367,11 +415,20 @@ impl Panel {
                 let panel = self.clone();
                 cx.defer(move |cx| panel.toggle(cx, build));
             }
+            // the press on the item that opened it is also what closed it
+            None if self.left.take().is_some_and(|at| at.elapsed() < SAME_PRESS) => {}
             _ => self.open(cx, build),
         }
     }
 
     fn bounds(&self, cx: &App) -> Bounds<Pixels> {
+        if let PanelPlace::Below(item) = self.place {
+            let screen = item.screen.and_then(|id| cx.find_display(id));
+            return match screen.or_else(|| cx.primary_display()) {
+                Some(screen) => below(item.bounds, self.size, screen.visible_bounds()),
+                None => Bounds::centered(None, self.size, cx),
+            };
+        }
         let Some(screen) = cx.primary_display().map(|display| display.bounds()) else {
             return Bounds::centered(None, self.size, cx);
         };
@@ -385,9 +442,23 @@ impl Panel {
             PanelPlace::Upper => point(left, (screen.size.height * 0.22).min(spare)),
             PanelPlace::Center => point(left, spare / 2.0),
             PanelPlace::At(at) => at,
+            PanelPlace::Below(item) => item.bounds.origin,
         };
         Bounds::new(screen.origin + from, panel)
     }
+}
+
+fn closes_on_blur<V: 'static>(left: Rc<Cell<Option<Instant>>>, window: &mut Window, cx: &mut gpui::Context<V>) {
+    let mut had = window.is_window_active();
+    cx.observe_window_activation(window, move |_, window, cx| {
+        let has = window.is_window_active();
+        if had && !has && may_close(window, cx) {
+            left.set(Some(Instant::now()));
+            window.remove_window();
+        }
+        had = has;
+    })
+    .detach();
 }
 
 /// The windows a [`Panel`] opened.
@@ -469,6 +540,20 @@ mod tests {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             div()
         }
+    }
+
+    #[test]
+    fn a_panel_below_an_item_stays_inside_its_screen() {
+        let bounds = |x, y, w, h| Bounds::new(point(px(x), px(y)), size(px(w), px(h)));
+        // the menu bar takes the first 24
+        let room = bounds(0.0, 24.0, 1440.0, 876.0);
+        let panel = size(px(360.0), px(500.0));
+        let item = |x| bounds(x, 0.0, 30.0, 24.0);
+        assert_eq!(below(item(700.0), panel, room), bounds(535.0, 28.0, 360.0, 500.0));
+        assert_eq!(below(item(1400.0), panel, room), bounds(1076.0, 28.0, 360.0, 500.0));
+        assert_eq!(below(item(10.0), panel, room), bounds(4.0, 28.0, 360.0, 500.0));
+        let large = size(px(3000.0), px(3000.0));
+        assert_eq!(below(item(700.0), large, room), bounds(4.0, 28.0, 1432.0, 868.0));
     }
 
     #[gpui::test]

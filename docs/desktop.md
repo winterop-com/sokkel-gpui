@@ -28,14 +28,25 @@ desktop::open_window("Tidevann", cx, |window, cx| cx.new(|cx| Console::new(windo
   `set_window_phone(Some(false), window, cx)` to set this for that window only.
 - `Panel` is a small window above the windows of other programs, for example a window for a note from anywhere.
   - The app keeps one `Panel`, with its title, size and place (`PanelPlace`: above the middle, in the middle, or at a
-    point). The app opens, closes or toggles it, and `window` returns its handle. It has no title bar, so its head is a
-    `drags_window`.
+    point of the main screen). The app opens, closes or toggles it, and `window` returns its handle. It has no title
+    bar, so its head is a `drags_window`.
   - On macOS it gets the keys while the program behind it stays in front. It shows in every space and above an app in
     full screen, and it stays while the app is hidden.
   - On Windows it is above the other windows and is not in the taskbar. On X11 it bypasses the window manager, so it can
     be above the other windows and not get the keys. On Wayland it is an ordinary window, and the compositor sets its
     position. We have not tried any of these three.
+  - `PanelPlace::Below` opens it below an item in the menu bar, on the screen of that item and always inside that screen.
+  - With `close_on_blur`, it closes when another window gets the keys. It stays if `before_closing` says no.
   - It counts as a window. An app that called `start` quits when its last window closes, also when that window is a panel.
+    If the app must continue, call `cx.set_quit_mode(QuitMode::Explicit)` after `start`.
+- `MenuBarItem` is an item in the menu bar of macOS. The app keeps it, and it goes away when the app drops it.
+  - `set_image` replaces the image, for example each second. An SVG is sharp on every screen. macOS draws it in the color
+    of the menu bar, or with `colored` in its own colors. `is_dark` says which colors are readable there.
+  - `set_text` puts a short text after the image. Its digits all have the same width.
+  - `on_press` gives the place of the item, for `PanelPlace::Below`. A right-click opens the menu of `set_menu`. Without
+    `on_press`, each press opens the menu.
+  - The menu does not show the keys of its actions. On other systems, the item does nothing.
+  - `cargo run -p sokkel-gpui --example menu_bar` shows an item with a panel.
 - `sokkel_gpui::keep_awake(id, reason, active, window, cx)` keeps the screen awake for a wall display that nobody touches,
   as `useWakeLock` does on the web. Call it when a view is drawn. `Kiosk::awake()` calls it. The effect ends when the view
   is no longer drawn, when no part of the window is in sight, and when the window closes.

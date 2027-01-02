@@ -1,13 +1,17 @@
 //! What charts and panels do in a window, with no picture taken: hard data drawn, and what is
 //! pressed. `cargo test -p sokkel-gpui-charts --test window -- word` runs those named with a word.
 
-use gpui::{SharedString, TextRun, div, font, prelude::*, px, size};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use gpui::{SharedString, TextRun, div, font, point, prelude::*, px, size};
 use sokkel_gpui::{Catalog, col};
 use sokkel_gpui_charts::data::{Cell, Row};
 use sokkel_gpui_charts::{
     AxisSide, Chart, ChartBand, ChartExport, ChartFormat, ChartGrid, ChartImage, ChartKind, ChartLayer, ChartMark,
-    ChartPanel, ChartSpec, ChartStep, ChartTarget, DashboardArrange, DashboardItem, DashboardWidget, LayerMark, Ohlc,
-    PanelSpan, ScoreColumn, ScoreFill, ScoreRow, ScoreTable, Stack, StatPanel,
+    ChartPanel, ChartPress, ChartSpec, ChartStep, ChartTarget, DashboardArrange, DashboardItem, DashboardWidget,
+    LayerMark, LinkedPanel, Ohlc, PanelMark, PanelSpan, ScoreColumn, ScoreFill, ScoreRow, ScoreTable, Stack, StatPanel,
+    Zoom,
 };
 use sokkel_gpui_testkit::{Test, run, stage};
 
@@ -16,6 +20,10 @@ const TESTS: &[Test] = &[
     ("a sparkline draws hard data", a_sparkline_draws_hard_data),
     ("a legend hides in any language", a_legend_hides_in_any_language),
     ("a sunburst opens by key", a_sunburst_opens_by_key),
+    ("a press gives its category", a_press_gives_its_category),
+    ("a drag is not a press", a_drag_is_not_a_press),
+    ("the keys press a category", the_keys_press_a_category),
+    ("linked panels draw their marks", linked_panels_draw_their_marks),
     ("a panel hands its picture over", a_panel_hands_its_picture_over),
     ("the end labels stay inside the chart", the_end_labels_stay_inside),
     ("small multiples draw hard data", small_multiples_draw_hard_data),
@@ -323,6 +331,131 @@ fn a_sunburst_opens_by_key() {
     let whole = shown(&mut stage);
     stage.keys("right enter escape");
     assert!(shown(&mut stage) != whole, "the group is the middle");
+}
+
+const PRESSED: [ChartKind; 5] = [
+    ChartKind::Line,
+    ChartKind::Area,
+    ChartKind::Bar,
+    ChartKind::Linked,
+    ChartKind::Candlestick,
+];
+
+/// Ten days in a chart 400 wide, and the presses that it gives.
+fn pressed(kind: ChartKind, zoom: Option<Zoom>) -> (sokkel_gpui_testkit::Stage, Rc<RefCell<Vec<ChartPress>>>) {
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let hears = heard.clone();
+    let (stage, _) = stage((), move |_, _, _| {
+        let days = (0..10).map(|d| {
+            Row::of([
+                ("x", Cell::from(format!("day {d}"))),
+                ("y", Cell::Number(f64::from(d % 4 + 2))),
+                ("z", Cell::Number(f64::from(d % 3 + 1))),
+            ])
+        });
+        let mut spec = ChartSpec::new(days.collect::<Vec<_>>()).x("x").label("Runs").y("y");
+        spec = match kind {
+            ChartKind::Linked => spec.y("z").panel("z", LinkedPanel::new(PanelMark::Area)),
+            ChartKind::Candlestick => spec.ohlc(Ohlc::new("y", "y", "z", "z")),
+            _ => spec,
+        };
+        if let Some(zoom) = zoom.clone() {
+            spec = spec.zoom(zoom);
+        }
+        let hears = hears.clone();
+        div()
+            .w(px(400.0))
+            .child(Chart::new("chart", kind, spec).on_press(move |press, _, _| hears.borrow_mut().push(press.clone())))
+    });
+    (stage, heard)
+}
+
+fn day_at(index: usize) -> ChartPress {
+    ChartPress {
+        index,
+        category: format!("day {index}").into(),
+    }
+}
+
+fn a_press_gives_its_category() {
+    for kind in PRESSED {
+        let (mut stage, heard) = pressed(kind, None);
+        let chart = stage.find("Runs");
+        let y = chart.top() + px(60.0);
+        stage.press_at(point(chart.right() - px(14.0), y), 1);
+        assert_eq!(heard.take(), [day_at(9)], "{kind:?}");
+        stage.press_at(point(chart.left() + px(2.0), chart.bottom() - px(2.0)), 1);
+        assert_eq!(heard.take(), [], "{kind:?} outside the plot");
+        // a finger does not move over the chart before it presses
+        let (mut stage, heard) = pressed(kind, None);
+        stage.tap("Runs");
+        let taps = heard.take();
+        assert_eq!(taps.len(), 1, "{kind:?}");
+        assert_eq!(taps[0], day_at(taps[0].index), "{kind:?}");
+    }
+    // with a zoom, the place is among all days
+    let (mut stage, heard) = pressed(ChartKind::Linked, Some(Zoom::Between("day 5".into(), "day 7".into())));
+    let chart = stage.find("Runs");
+    stage.press_at(point(chart.right() - px(14.0), chart.top() + px(60.0)), 1);
+    assert_eq!(heard.take(), [day_at(7)]);
+}
+
+fn a_drag_is_not_a_press() {
+    for kind in PRESSED {
+        let (mut stage, heard) = pressed(kind, None);
+        let chart = stage.find("Runs");
+        let from = point(chart.left() + px(200.0), chart.top() + px(60.0));
+        stage.drag(from, from + point(px(60.0), px(0.0)));
+        assert_eq!(heard.take(), [], "{kind:?}");
+        // nor is one that comes back
+        stage.drag_and_hold(from, from + point(px(60.0), px(0.0)));
+        stage.drag(from + point(px(60.0), px(0.0)), from);
+        assert_eq!(heard.take(), [], "{kind:?} and back");
+    }
+}
+
+fn the_keys_press_a_category() {
+    for kind in PRESSED {
+        let (mut stage, heard) = pressed(kind, None);
+        stage.keys("tab enter");
+        assert_eq!(heard.take(), [], "{kind:?} at no day");
+        stage.keys("right right enter");
+        assert_eq!(heard.take(), [day_at(1)], "{kind:?}");
+        stage.keys("end space");
+        assert_eq!(heard.take(), [day_at(9)], "{kind:?}");
+        stage.keys("escape enter");
+        assert_eq!(heard.take(), [], "{kind:?} after Escape");
+    }
+}
+
+fn linked_panels_draw_their_marks() {
+    let (mut stage, view) = stage(None, |mark: &Option<&'static str>, _, _| {
+        let mut spec = ChartSpec::new(rows(&[
+            ("a", "g", 3.0, 4.0),
+            ("b", "g", 2.0, 4.0),
+            ("c", "g", 2.0, 4.0),
+        ]))
+        .x("x")
+        .y("y")
+        .y("z");
+        if let Some(mark) = mark {
+            spec = spec.mark(ChartMark::new(*mark));
+        }
+        div().w(px(300.0)).child(Chart::new("chart", ChartKind::Linked, spec))
+    });
+    let mark = |stage: &mut sokkel_gpui_testkit::Stage, day: &'static str| {
+        stage.update(|_, cx| {
+            view.update(cx, |view, cx| {
+                view.state = Some(day);
+                cx.notify();
+            })
+        });
+    };
+    let plain = stage.image().into_raw();
+    mark(&mut stage, "b");
+    assert!(stage.image().into_raw() != plain, "the mark is drawn");
+    mark(&mut stage, "no such day");
+    assert!(stage.image().into_raw() == plain, "a mark of no category is left out");
 }
 
 fn an_arranged_board_says_what_it_takes() {

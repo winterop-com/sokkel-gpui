@@ -2,27 +2,32 @@
 
 use gpui::{Modifiers, prelude::*, px};
 use sokkel_gpui_charts::data::{Cell, Row};
-use sokkel_gpui_charts::{ChartKind, ChartSpec, LinkedPanel, Ohlc, PanelMark, Zoom};
+use sokkel_gpui_charts::{ChartKind, ChartMark, ChartSpec, LinkedPanel, Ohlc, PanelMark, Zoom};
 
 use super::{at, board, panel};
 use crate::{Story, still};
 
 pub fn stories() -> Vec<Story> {
     vec![
-        Story::new("Chart", "Linked", (1040.0, 484.0), |_, cx| still(cx, |_, _| linked()))
-            .act("hover", |s| s.move_to(at(500.0, 160.0)))
-            .act("dragged", |s| s.drag(at(500.0, 160.0), at(700.0, 160.0)))
-            .act("handle", |s| s.drag_and_hold(at(358.0, 401.0), at(200.0, 401.0)))
-            .act("zoomed", |s| {
-                s.scroll(
-                    at(700.0, 160.0),
-                    at(0.0, 120.0),
-                    Modifiers {
-                        control: true,
-                        ..Modifiers::default()
-                    },
-                )
-            }),
+        Story::new("Chart", "Linked", (1040.0, 484.0), |_, cx| {
+            still(cx, |_, _| linked(None))
+        })
+        .act("hover", |s| s.move_to(at(500.0, 160.0)))
+        .act("dragged", |s| s.drag(at(500.0, 160.0), at(700.0, 160.0)))
+        .act("handle", |s| s.drag_and_hold(at(358.0, 401.0), at(200.0, 401.0)))
+        .act("zoomed", |s| {
+            s.scroll(
+                at(700.0, 160.0),
+                at(0.0, 120.0),
+                Modifiers {
+                    control: true,
+                    ..Modifiers::default()
+                },
+            )
+        }),
+        Story::new("Chart", "Linked marks", (1040.0, 484.0), |_, cx| {
+            still(cx, |_, _| linked(Some(17)))
+        }),
         Story::new("Chart", "Candlestick", (1040.0, 736.0), |_, cx| {
             still(cx, |_, _| candles())
         })
@@ -88,8 +93,9 @@ fn queue() -> Vec<Row> {
     rows
 }
 
-fn linked() -> impl IntoElement {
-    let spec = ChartSpec::new(exports())
+/// `held` is the day that the app holds, as a mark through each panel.
+fn linked(held: Option<usize>) -> impl IntoElement {
+    let mut spec = ChartSpec::new(exports())
         .x("day")
         .y("runs")
         .y("duration")
@@ -101,6 +107,12 @@ fn linked() -> impl IntoElement {
         .panel("duration", LinkedPanel::new(PanelMark::Area).weight(2.0))
         .panel("failed", LinkedPanel::new(PanelMark::Bar).hang(true))
         .zoom(Zoom::Between(day(9), day(29)));
+    if let Some(held) = held {
+        // the label of the first day in view goes after the name of the panel
+        spec = spec
+            .mark(ChartMark::new(day(9)).label("Release"))
+            .mark(ChartMark::new(day(held)).label("Held").color("primary"));
+    }
     let top = panel("nightly-export", "October", ChartKind::Linked, spec).height(px(360.0));
     board([top.into_any_element()])
 }

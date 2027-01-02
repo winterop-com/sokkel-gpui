@@ -19,8 +19,8 @@ use super::frame::{
 use super::loading::loading_over;
 use crate::data::{Row, label_of, number_of};
 use crate::{
-    Chart, ChartExport, ChartFormat, ChartImage, ChartKind, ChartLegend, ChartSpec, LegendStat, LegendState,
-    chart_legend,
+    Chart, ChartExport, ChartFormat, ChartImage, ChartKind, ChartLegend, ChartPress, ChartSpec, LegendStat,
+    LegendState, chart_legend,
 };
 
 /// A table legend of more series than this scrolls in a box of its own.
@@ -241,6 +241,7 @@ pub(crate) struct ChartOptions {
     pub view: Option<bool>,
     pub on_view: Option<Hears<bool>>,
     pub on_export: Option<Hears<ChartExport>>,
+    pub on_press: Option<Hears<ChartPress>>,
 }
 
 impl Default for ChartOptions {
@@ -253,6 +254,7 @@ impl Default for ChartOptions {
             view: None,
             on_view: None,
             on_export: None,
+            on_press: None,
         }
     }
 }
@@ -315,6 +317,22 @@ macro_rules! chart_options {
 }
 pub(crate) use chart_options;
 
+/// The press on a category as a builder method, on a panel whose chart can be drawn along categories.
+macro_rules! press_option {
+    () => {
+        /// Called with the category that the user presses in the chart, as
+        /// [`Chart::on_press`]($crate::Chart::on_press).
+        pub fn on_press(
+            mut self,
+            press: impl Fn(&$crate::ChartPress, &mut gpui::Window, &mut gpui::App) + 'static,
+        ) -> Self {
+            self.options.on_press = Some(std::rc::Rc::new(press));
+            self
+        }
+    };
+}
+pub(crate) use press_option;
+
 impl ChartPanel {
     pub fn new(
         id: impl Into<ElementId>,
@@ -337,6 +355,7 @@ impl ChartPanel {
 
     frame_options!();
     chart_options!();
+    press_option!();
 }
 
 impl RenderOnce for ChartPanel {
@@ -391,7 +410,7 @@ impl RenderOnce for ChartPanel {
             ]
         });
         let (body_id, legend) = (id.clone(), options.legend);
-        let height = options.height;
+        let (height, press) = (options.height, options.on_press);
         let body = move |place: Place, window: &mut Window, cx: &mut App| {
             let t = tokens(window, cx);
             let items = match legend {
@@ -421,7 +440,12 @@ impl RenderOnce for ChartPanel {
                 );
                 room(col())
                     .relative()
-                    .child(Chart::new((body_id.clone(), "chart"), kind, shown).named(title).fill())
+                    .child(
+                        Chart::new((body_id.clone(), "chart"), kind, shown)
+                            .named(title)
+                            .hears_press(press.clone())
+                            .fill(),
+                    )
                     .child(ruler.absolute().inset_0())
             };
             col()

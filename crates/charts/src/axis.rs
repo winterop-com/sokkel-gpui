@@ -15,7 +15,7 @@ use sokkel_gpui::Tokens;
 
 use crate::look::{axis_font, grid_color, label_every, small_font};
 use crate::pen::{Anchor, Face, Painter, Pos2, Rect, Stroke, len, pos2, vec2};
-use crate::sheet::Sheet;
+use crate::sheet::{Places, Sheet};
 use crate::ticks;
 
 /// A value axis' range and step.
@@ -266,22 +266,24 @@ impl Plot {
     /// The category under the pointer, if it is over the plot: the nearest on the ends, the band's
     /// own in bands.
     pub fn hovered(&self, pointer: Option<Pos2>) -> Option<usize> {
-        let pointer = pointer?;
+        self.places()?.at(pointer?)
+    }
+
+    fn places(&self) -> Option<Places> {
         let room = if self.sideways { vec2(8.0, 0.0) } else { vec2(0.0, 8.0) };
-        if self.count == 0 || !self.rect.expand2(room).contains(pointer) {
-            return None;
-        }
-        let along = if self.sideways {
-            pointer.y - self.rect.top()
-        } else {
-            pointer.x - self.rect.left()
-        };
-        let at = if self.edge {
-            (along / self.band()).round()
-        } else {
-            (along / self.band()).floor()
-        };
-        Some((at.max(0.0) as usize).min(self.count - 1))
+        Some(Places {
+            over: self.rect.expand2(room),
+            start: if self.sideways {
+                self.rect.top()
+            } else {
+                self.rect.left()
+            },
+            band: self.band(),
+            edge: self.edge,
+            sideways: self.sideways,
+            first: 0,
+            end: self.count.checked_sub(1)?,
+        })
     }
 
     /// The axis pointer behind the bars of category `i`: a shade of the muted ink at 14 percent
@@ -444,6 +446,9 @@ pub(crate) fn draw(s: &Sheet, layout: &Layout<'_>) -> Plot {
         } else {
             pos2(frame.at(i), plot.center().y)
         });
+    }
+    if let Some(places) = frame.places() {
+        s.places(places, layout.categories);
     }
     frame
 }
